@@ -3,11 +3,13 @@
 // fake server, the second step, what a refused address or downgrade says, and
 // that nothing is sent while offline mode is on.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart' show ChoiceChip;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
@@ -21,12 +23,14 @@ import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
+import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../fakes/fake_security_keys.dart';
 import '../../../helpers/test_app.dart';
+import '../../../security_key/soft_key.dart';
 import '../../spaces/chain_kit.dart';
 import '../sync_screen_kit.dart';
 import 'fake_kemlock_accounts.dart';
@@ -314,6 +318,35 @@ void main() {
       expect(find.text(t('vaultwarden.key.use')), findsOneWidget);
       expect(find.text(t('kemlock.continue')), findsNothing, reason: 'a key has no code to type');
       expect(find.text(t('kemlock.step.useRecovery')), findsOneWidget);
+    });
+
+    testWidgets('the security key button signs the answer with the key alone and signs in', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp', 'webauthn'];
+      final phone = FakeSecurityKeys();
+      // A key with no PIN, holding the credential the server lists, for the server's own name
+      final soft = SoftKey()
+        ..made.add(
+          SoftCredential(
+            id: b64urlDecode(FakeKemlockAccountServer.securityKeyId),
+            rpId: 'kem.example.com',
+            withUv: Uint8List.fromList(List.generate(32, (i) => i + 1)),
+            withoutUv: Uint8List.fromList(List.generate(32, (i) => i + 90)),
+            hmacSecret: true,
+          ),
+        );
+      final kit = await toSecondStep(tester, server, phone: phone);
+
+      await tester.tap(chip(t('kemlock.step.securityKey')));
+      await tester.pumpAndSettle();
+      phone.arrive(FakeKey(productName: 'Example Key', ctap: soft).device(kinds: {SecurityKeyLinkKind.nfc}));
+      await tapButton(tester, t('vaultwarden.key.use'));
+
+      expect(server.securityKeyAnswers.single['id'], FakeKemlockAccountServer.securityKeyId);
+      expect(soft.assertRequests, isNotEmpty);
+      expect(soft.assertRequests.every((request) => !request.containsKey(4)), isTrue, reason: 'a second step asks for no PRF');
+      expect(kit.settings?.kemlock, isNotNull);
+      expect(find.byType(AppAlert), findsNothing);
     });
 
     testWidgets('a security key a phone can\'t read is named as unanswered, with the other methods still on', (tester) async {
