@@ -4,7 +4,9 @@
 /// The steps: the server's address and the email; the ways in the server
 /// offers that email (SSO first when the domain uses it, then a security key,
 /// then the master password; only SSO where "Require SSO" applies); the second
-/// step when the account owes one; trusting a self-signed certificate when the
+/// step when the account owes one (an authenticator code, an emailed code that the
+/// server is asked to send, a security key, or the account's recovery code, which is
+/// always there); trusting a self-signed certificate when the
 /// phone doesn't; and, for a sign-in that left the account closed (SSO, or a
 /// key without PRF), opening it by an approval from another device or by the
 /// master password. An account that SSO just made has no keys: this phone makes
@@ -108,6 +110,11 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   KmSecondStep? _second;
   var _method = 'totp';
+
+  /// Whether the server was asked to mail the code of this second step, and whether that happened on its own already
+  /// (once, when email became the chosen method): later requests are the person's.
+  var _emailSent = false;
+  var _emailAsked = false;
 
   /// Whether this phone waits for another device to approve it.
   var _asking = false;
@@ -244,33 +251,48 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     }
   });
 
-  Future<void> _securityKey() => _run(() async {
+  /// The step that asks the person's security key, or null when the sheet closed meanwhile. [withPrf] is off for a second
+  /// step, which only needs the key's signature.
+  Future<KmKeyStep?> _newKeyStep({required bool withPrf}) async {
     final clock = ref.read(clockProvider);
     final nfcMessage = context.t('vaultwarden.key.hold.ios');
     final nfcFailure = context.t('securityKeys.nfc.failed');
     final suffixes = await ref.read(publicSuffixListProvider.future);
-    if (!mounted) return;
-    final step = _keyStep = KmKeyStep(
+    if (!mounted) return null;
+    return _keyStep = KmKeyStep(
       keys: ref.read(securityKeysProvider),
       hold: ref.read(autoLockHoldsProvider).hold,
       nfcMessage: nfcMessage,
       nfcFailure: nfcFailure,
       now: clock,
       suffixes: suffixes,
+      withPrf: withPrf,
       onStatus: (status) {
         if (mounted) setState(() => _keyStatus = status);
       },
       askPin: (wrong) async => mounted ? showKeyPinPromptFor(context, body: context.t('vaultwarden.key.pin'), wrong: wrong) : null,
     );
+  }
+
+  /// Runs [answer] with the key step, which the person can cancel; nothing was sent to the server then, and the screen is
+  /// as it was.
+  Future<void> _withKey(Future<KmSignInStep> Function(KmKeyStep step) answer, {required bool withPrf}) async {
+    final step = await _newKeyStep(withPrf: withPrf);
+    if (step == null) return;
     try {
-      await _after(await _flow!.passkey(step));
+      await _after(await answer(step));
     } on SecurityKeyCancelled {
       // Nothing was sent to the server: the screen is as it was
     } finally {
       _keyStep = null;
       if (mounted) setState(() => _keyStatus = null);
     }
-  });
+  }
+
+  Future<void> _securityKey() => _run(() => _withKey(_flow!.passkey, withPrf: true));
+
+  /// The second step answered by the person's security key.
+  Future<void> _secondStepKey() => _run(() => _withKey(_flow!.securityKeyStep, withPrf: false));
 
   Future<void> _platformSignIn() => _run(() async {
     try {
@@ -282,25 +304,66 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   Future<void> _secondStep() => _run(() async => _after(await _flow!.secondStep(_method, _code.text.trim())));
 
+  /// Whether this phone can answer a security key second step: it reaches keys, and the sign-in isn't a Compatible
+  /// account's first, whose enrolment takes one code and asks no key.
+  bool get _canKey => vwCanReachKey(_reach) && !(_flow?.enrolling ?? false);
+
+  /// The second-step methods the sheet lets the person choose among, in the server's order. The recovery code is not
+  /// among them: it has a choice of its own, always there.
+  List<String> _choices(KmSecondStep second) => [
+    for (final method in second.methods)
+      if (method == 'totp' || method == 'email' || (method == 'webauthn' && _canKey)) method,
+  ];
+
+  /// Asks the server to mail the code of the email second step, and says so. A refusal (a mail that can't be sent, a rate
+  /// limit) is shown, and the person can ask again.
+  Future<void> _mailCode() async {
+    try {
+      await _flow!.sendEmailCode();
+      if (mounted) setState(() => _emailSent = true);
+    } catch (e) {
+      if (mounted) setState(() => _fail(e));
+    }
+  }
+
+  Future<void> _sendEmail() => _run(_mailCode);
+
+  /// Chooses [method] for the second step. Email has its code mailed the first time it is chosen.
+  void _chooseMethod(String method) {
+    if (_busy) return;
+    setState(() {
+      _method = method;
+      _code.clear();
+      _error = null;
+    });
+    if (method == 'email') unawaited(_run(_mailFirst));
+  }
+
+  /// Mails the email code when email is the chosen method and this second step hasn't had one asked for yet. A Compatible
+  /// account's enrolment has no route to mail from: the server sends nothing before its code.
+  Future<void> _mailFirst() async {
+    if (_emailAsked || (_flow?.enrolling ?? false)) return;
+    _emailAsked = true;
+    await _mailCode();
+  }
+
   /// Goes on from a sign-in step: a second step is asked for, a signed-in account that opens is finished, and
   /// one that doesn't open is left for an approval or the master password.
   Future<void> _after(KmSignInStep step) async {
     if (!mounted) return;
     switch (step) {
       case final KmSecondStep second:
-        final answerable = [
-          for (final method in second.methods)
-            if (method == 'totp' || method == 'email') method,
-        ];
-        if (answerable.isEmpty) {
-          throw KmSignInError(KmSignInIssue.webVaultOnly, detail: second.methods.followedBy(second.unsupported).join(', '));
-        }
+        // Without a method the phone can answer, the recovery code is what is left, and it is always offered
+        final choices = _choices(second);
         setState(() {
           _second = second;
-          _method = answerable.first;
+          _method = choices.isEmpty ? kmRecoveryStep : choices.first;
           _code.clear();
+          _emailSent = false;
+          _emailAsked = false;
           _step = _Step.secondStep;
         });
+        if (_method == 'email') await _mailFirst();
       case final KmSignedIn signed:
         // An account with no keys yet (SSO made it) is enrolled by this phone, which holds its copy of the root key
         // from then on; any other account opens with the phone's copy, or is left for an approval or the password
@@ -558,18 +621,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             icon: const Icon(Icons.nfc_rounded, size: 20),
             label: Text(context.t('kemlock.ways.key')),
           ),
-          if (status != null)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    context.t(status == VwKeyStatus.touch ? 'vaultwarden.key.status.touch' : 'vaultwarden.key.status.waiting'),
-                    style: AppType.body2.copyWith(color: context.bmc.accentText),
-                  ),
-                ),
-                TextButton(onPressed: _cancelKey, child: Text(context.t('changePw.cancel'))),
-              ],
-            ),
+          if (status != null) _keyStatusRow(context, status),
         ],
         if (password) ...[
           if (sso || key || platform) SheetText(context.t('kemlock.ways.password')),
@@ -606,52 +658,116 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     );
   }
 
+  /// What the security key step waits on, with the way to cancel the wait.
+  Widget _keyStatusRow(BuildContext context, VwKeyStatus status) => Row(
+    children: [
+      Expanded(
+        child: Text(
+          context.t(status == VwKeyStatus.touch ? 'vaultwarden.key.status.touch' : 'vaultwarden.key.status.waiting'),
+          style: AppType.body2.copyWith(color: context.bmc.accentText),
+        ),
+      ),
+      TextButton(onPressed: _cancelKey, child: Text(context.t('changePw.cancel'))),
+    ],
+  );
+
+  String _methodLabel(BuildContext context, String method) => context.t(switch (method) {
+    'email' => 'kemlock.step.email',
+    'webauthn' => 'kemlock.step.securityKey',
+    _ => 'kemlock.step.totp',
+  });
+
+  /// The second step: the methods the account has that this phone answers to choose from, with "Use the recovery code" always
+  /// there, and the field or the key for the chosen one.
   Widget _secondStepView(BuildContext context) {
     final second = _second!;
-    final methods = [
-      for (final method in second.methods)
-        if (method == 'totp' || method == 'email') method,
-    ];
+    final choices = _choices(second);
+    final recovery = _method == kmRecoveryStep;
+    final byKey = _method == 'webauthn';
+    final status = _keyStatus;
+    // What the account has that no choice here answers: the methods the phone can't, and a key it can't reach
+    final unanswered = [...second.unsupported, if (second.methods.contains('webauthn') && !choices.contains('webauthn')) 'webauthn'];
+    final enrolling = _flow?.enrolling ?? false;
     return _frame(
       context,
       leading: _back(context, _Step.ways),
       actions: [
         _cancel(context),
-        FilledButton(onPressed: !_busy && _code.text.trim().isNotEmpty ? _secondStep : null, child: Text(context.t('kemlock.continue'))),
+        if (!byKey)
+          FilledButton(onPressed: !_busy && _code.text.trim().isNotEmpty ? _secondStep : null, child: Text(context.t('kemlock.continue'))),
       ],
       children: [
-        Text(context.t('kemlock.step.title'), style: AppType.h6),
+        Text(context.t(recovery ? 'kemlock.step.recoveryTitle' : 'kemlock.step.title'), style: AppType.h6),
         ?_alert,
-        if (methods.length > 1)
-          SegmentedControl<String>(
-            semanticLabel: context.t('kemlock.step.method'),
-            value: _method,
-            onChanged: (value) {
-              if (_busy) return;
-              setState(() {
-                _method = value;
-                _code.clear();
-                _error = null;
-              });
-            },
-            options: [
-              for (final method in methods)
-                SegmentOption(value: method, label: context.t(method == 'email' ? 'kemlock.step.email' : 'kemlock.step.totp')),
+        if (choices.isEmpty && unanswered.isEmpty) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.step.noMethods'))),
+        if (unanswered.isNotEmpty)
+          AppAlert(
+            severity: AlertSeverity.info,
+            child: Text(context.t('kemlock.step.unsupported', {'methods': unanswered.join(', ')})),
+          ),
+        if (choices.length > 1 && !recovery)
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final method in choices)
+                ChoiceChip(
+                  label: Text(_methodLabel(context, method)),
+                  selected: method == _method,
+                  onSelected: _busy ? null : (_) => _chooseMethod(method),
+                ),
             ],
           ),
-        TextField(
-          enableIMEPersonalizedLearning: false,
-          controller: _code,
-          enabled: !_busy,
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => !_busy && _code.text.trim().isNotEmpty ? _secondStep() : null,
-          decoration: InputDecoration(labelText: context.t('kemlock.step.code')),
-        ),
+        if (byKey) ...[
+          SheetText(context.t(_reach.readsOnRequest ? 'vaultwarden.key.hold.ios' : 'vaultwarden.key.hold.android')),
+          FilledButton.icon(
+            onPressed: _busy ? null : _secondStepKey,
+            icon: const Icon(Icons.nfc_rounded, size: 20),
+            label: Text(context.t('vaultwarden.key.use')),
+          ),
+          if (status != null) _keyStatusRow(context, status),
+        ] else ...[
+          if (_method == 'email' && !enrolling)
+            Row(
+              children: [
+                Expanded(child: SheetText(context.t(_emailSent ? 'kemlock.step.emailSent' : 'kemlock.step.emailNotSent'))),
+                TextButton(
+                  onPressed: _busy ? null : _sendEmail,
+                  child: Text(context.t(_emailSent ? 'kemlock.step.sendAgain' : 'kemlock.step.send')),
+                ),
+              ],
+            ),
+          if (recovery) SheetText(context.t('kemlock.step.recoveryBody')),
+          TextField(
+            enableIMEPersonalizedLearning: false,
+            controller: _code,
+            enabled: !_busy,
+            autofocus: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            keyboardType: recovery ? TextInputType.visiblePassword : TextInputType.number,
+            autofillHints: recovery ? null : const [AutofillHints.oneTimeCode],
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => !_busy && _code.text.trim().isNotEmpty ? _secondStep() : null,
+            decoration: InputDecoration(labelText: context.t(recovery ? 'kemlock.step.recoveryCode' : 'kemlock.step.code')),
+          ),
+        ],
+        if (recovery && choices.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _busy ? null : () => _chooseMethod(choices.first),
+              child: Text(context.t('kemlock.step.otherMethod')),
+            ),
+          )
+        else if (!recovery)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: _busy ? null : () => _chooseMethod(kmRecoveryStep),
+              child: Text(context.t('kemlock.step.useRecovery')),
+            ),
+          ),
         if (_busy) _progress(),
       ],
     );
