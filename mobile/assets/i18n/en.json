@@ -2872,7 +2872,6 @@
   "kemlock.ways.trust": "Trust this phone",
   "kemlock.ways.trustHint": "Keeps a copy of your account key on the server that only this phone’s hardware can open, so signing in with SSO later needs no approval. You can remove trust at any time.",
   "kemlock.step.title": "Two-step login",
-  "kemlock.step.method": "Method",
   "kemlock.step.totp": "Authenticator app",
   "kemlock.step.email": "Email",
   "kemlock.step.code": "Code",

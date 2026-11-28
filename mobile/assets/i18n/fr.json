@@ -2872,7 +2872,6 @@
   "kemlock.ways.trust": "Faire confiance à ce téléphone",
   "kemlock.ways.trustHint": "Garde sur le serveur une copie de la clé de votre compte que seul le matériel de ce téléphone peut ouvrir : se connecter ensuite par authentification unique ne demandera aucune approbation. Vous pouvez retirer cette confiance à tout moment.",
   "kemlock.step.title": "Connexion en deux étapes",
-  "kemlock.step.method": "Méthode",
   "kemlock.step.totp": "Application d’authentification",
   "kemlock.step.email": "E-mail",
   "kemlock.step.code": "Code",
