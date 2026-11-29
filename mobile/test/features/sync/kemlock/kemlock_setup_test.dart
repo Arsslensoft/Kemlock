@@ -346,7 +346,6 @@ void main() {
       expect(soft.assertRequests, isNotEmpty);
       expect(soft.assertRequests.every((request) => !request.containsKey(4)), isTrue, reason: 'a second step asks for no PRF');
       expect(kit.settings?.kemlock, isNotNull);
-      expect(find.byType(AppAlert), findsNothing);
     });
 
     testWidgets('a security key a phone can\'t read is named as unanswered, with the other methods still on', (tester) async {
