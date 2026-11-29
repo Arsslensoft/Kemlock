@@ -66,6 +66,18 @@ class _Kit {
     },
   );
 
+  /// The step of a sign-in's second step: the key signs only, with no PRF.
+  late final plainStep = KmKeyStep(
+    keys: phone,
+    now: phone.now,
+    suffixes: bundledSuffixes,
+    withPrf: false,
+    askPin: (wrong) async {
+      pins.add('asked');
+      return Uint8List.fromList(utf8.encode('123456'));
+    },
+  );
+
   KmPasskeyOptions options({String rpId = 'kem.example.com', bool discoverable = false}) => KmPasskeyOptions(
     sealedChallenge: 'sealed-challenge-1',
     challenge: _bytes(32, 200),
@@ -113,6 +125,19 @@ void main() {
         reason: 'the secret of the verified owner, for the mapped salt',
       );
       expect(kit.pins, ['asked'], reason: 'a key with a PIN set is asked for it before the secret');
+    });
+
+    test('as a second step (withPrf off) a key with a PIN and hmac-secret signs with no PIN, no extension and no PRF output', () async {
+      final kit = _Kit();
+      final assertion = await kit.plainStep.assertion(kit.options(), prfEvalInput, _server);
+
+      expect(assertion.credentialId, kit.credentialId);
+      expect(assertion.prfOutput, isNull);
+      expect(kit.pins, isEmpty, reason: 'the PIN is only for the secret');
+      expect(kit.soft.assertRequests, isNotEmpty);
+      for (final request in kit.soft.assertRequests) {
+        expect(request.containsKey(4), isFalse, reason: 'no extensions, so no hmac-secret input');
+      }
     });
 
     test('a challenge for another name is refused before any key is looked for', () async {

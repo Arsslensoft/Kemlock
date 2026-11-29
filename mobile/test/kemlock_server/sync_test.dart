@@ -43,7 +43,8 @@ void main() {
       label: 'second',
       secret: mine.secret,
       addedAt: mine.addedAt,
-      updatedAt: DateTime.now().millisecondsSinceEpoch + 1000,
+      // Later than phone one's copy, and not in the future: an edit dated ahead would outlive the deletion below
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
     two.lists = Lists(accounts: [for (final account in two.lists.accounts) account.id == mine.id ? edited : account]);
     await two.sync();

@@ -98,7 +98,7 @@ void main() {
     await phone.sync();
 
     // The home is the server as the phone was set up with it, reached through a pin the stopped client below
-    // recognises; the replica is the replica of KEMLOCK_REPLICA_URL, or the same server by its other route
+    // recognises; the replica is the one KEMLOCK_REPLICA_URL names
     const downPin = 'DE:AD:BE:EF';
     final replica = replicaUrl;
     final target = KemlockTarget(
@@ -127,7 +127,7 @@ void main() {
       ],
     );
     await phone.sync();
-  }, skip: skipServer);
+  }, skip: skipReplica);
 
   test('a home that answers again takes the phone back after five healthy minutes', () async {
     // A real five minutes is a long test, so this one belongs to the fake clock of km_failover_test.dart; here the

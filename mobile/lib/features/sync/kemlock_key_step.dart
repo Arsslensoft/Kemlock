@@ -9,7 +9,9 @@
 /// - the salt is `SHA-256("WebAuthn PRF" || 0x00 || input)` ([webAuthnPrfSalt]),
 ///   the mapping a browser applies to the relying party's `eval.first`;
 /// - a key without `hmac-secret` still signs in, with no PRF output, and the
-///   account opens by an approval or the password.
+///   account opens by an approval or the password;
+/// - as the second step of a sign-in ([withPrf] off) the key signs only, and its
+///   `hmac-secret` is never asked.
 ///
 /// The PRF output is handed to `kmPasskeySignIn`, which unwraps the root key
 /// with it and wipes it.
@@ -43,6 +45,7 @@ class KmKeyStep implements KmPasskeyAsserter {
     this.onStatus,
     this.now = DateTime.now,
     this.suffixes,
+    this.withPrf = true,
   });
 
   final SecurityKeys keys;
@@ -55,6 +58,9 @@ class KmKeyStep implements KmPasskeyAsserter {
   final String? nfcFailure;
   final void Function(VwKeyStatus status)? onStatus;
   final DateTime Function() now;
+
+  /// Whether the key is also asked for its PRF output. A second step has nothing to open with it.
+  final bool withPrf;
 
   SecurityKeyHub? _hub;
 
@@ -123,7 +129,8 @@ class KmKeyStep implements KmPasskeyAsserter {
       final info = AuthenticatorInfo.parse(answer);
       if (!info.fido2) throw const VwKeyStepError(VwKeyProblem.notFido2);
       final exchange = HmacSecret(session, info);
-      if (pin == null && info.pin == KeyPinState.set && exchange.supported) throw const _PinNeeded();
+      final secret = withPrf && exchange.supported;
+      if (pin == null && info.pin == KeyPinState.set && secret) throw const _PinNeeded();
       final token = pin == null
           ? null
           : await ClientPin(session, info).token(pin, permissions: pinPermissionGetAssertion, rpId: options.rpId);
@@ -135,7 +142,7 @@ class KmKeyStep implements KmPasskeyAsserter {
       for (var start = 0; discoverable ? start == 0 : start < ids.length; start += size) {
         final batch = discoverable ? const <Uint8List>[] : ids.sublist(start, start + size > ids.length ? ids.length : start + size);
         try {
-          if (exchange.supported) {
+          if (secret) {
             final read = await exchange.assertWithSecret(
               token: token,
               rpId: options.rpId,

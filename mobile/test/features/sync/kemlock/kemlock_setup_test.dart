@@ -3,10 +3,13 @@
 // fake server, the second step, what a refused address or downgrade says, and
 // that nothing is sent while offline mode is on.
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show ChoiceChip;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
@@ -20,11 +23,14 @@ import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
+import 'package:kemlock/platform/security_keys.dart';
+import 'package:kemlock/ui/ui.dart' show AppAlert;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../fakes/fake_security_keys.dart';
 import '../../../helpers/test_app.dart';
+import '../../../security_key/soft_key.dart';
 import '../../spaces/chain_kit.dart';
 import '../sync_screen_kit.dart';
 import 'fake_kemlock_accounts.dart';
@@ -164,6 +170,193 @@ void main() {
     await tapButton(tester, t('kemlock.continue'));
 
     expect(kit.settings?.kemlock, isNotNull);
+  });
+
+  group('a second step', () {
+    /// Signs in with the password against [server], which then owes its second step.
+    Future<SyncSheetKit> toSecondStep(WidgetTester tester, FakeKemlockAccountServer server, {FakeSecurityKeys? phone}) async {
+      final kit = await _open(
+        tester,
+        server,
+        phone: phone,
+        overrides: [platformPasskeysProvider.overrideWithValue(_Passkeys(supported: false))],
+      );
+      await _connect(tester);
+      await tester.enterText(field(t('kemlock.field.password')), _password);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.signIn'));
+      return kit;
+    }
+
+    Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+
+    testWidgets('an emailed code is asked of the server once, when email is the only method, and can be asked again', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['email'];
+      final kit = await toSecondStep(tester, server);
+
+      expect(find.text(t('kemlock.step.title')), findsOneWidget);
+      expect(server.emailsSent, 1);
+      expect(find.text(t('kemlock.step.emailSent')), findsOneWidget);
+      await tapButton(tester, t('kemlock.step.sendAgain'));
+      expect(server.emailsSent, 2);
+
+      await tester.enterText(field(t('kemlock.step.code')), server.emailCode);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+      expect(kit.settings?.kemlock, isNotNull);
+    });
+
+    testWidgets('choosing email among other methods asks for the code then, and only then', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp', 'email'];
+      final kit = await toSecondStep(tester, server);
+
+      expect(server.emailsSent, 0, reason: 'the authenticator comes first, and nothing is mailed for it');
+      expect(chip(t('kemlock.step.totp')), findsOneWidget);
+      await tester.tap(chip(t('kemlock.step.email')));
+      await tester.pumpAndSettle();
+      expect(server.emailsSent, 1);
+      // Going away and back doesn't mail a second code on its own
+      await tester.tap(chip(t('kemlock.step.totp')));
+      await tester.pumpAndSettle();
+      await tester.tap(chip(t('kemlock.step.email')));
+      await tester.pumpAndSettle();
+      expect(server.emailsSent, 1);
+
+      await tester.enterText(field(t('kemlock.step.code')), server.emailCode);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+      expect(kit.settings?.kemlock, isNotNull);
+    });
+
+    testWidgets('a mail the server refuses is said, and Send the code tries again', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['email'];
+      server.emailsRefused = 1;
+      await toSecondStep(tester, server);
+
+      expect(server.emailsSent, 0);
+      expect(find.text(t('kemlock.step.emailSent')), findsNothing);
+      expect(find.byType(AppAlert), findsOneWidget);
+      await tapButton(tester, t('kemlock.step.send'));
+      expect(server.emailsSent, 1);
+      expect(find.text(t('kemlock.step.emailSent')), findsOneWidget);
+    });
+
+    testWidgets('"Use the recovery code" is always there, and its code signs the account in', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp'];
+      final kit = await toSecondStep(tester, server);
+
+      await tapButton(tester, t('kemlock.step.useRecovery'));
+      expect(find.text(t('kemlock.step.recoveryTitle')), findsOneWidget);
+      expect(find.text(t('kemlock.step.recoveryBody')), findsOneWidget);
+      await tester.enterText(field(t('kemlock.step.recoveryCode')), ' ${server.recoveryCode} ');
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+      expect(kit.settings?.kemlock, isNotNull);
+    });
+
+    testWidgets('the recovery code can be left for the other methods', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp'];
+      await toSecondStep(tester, server);
+
+      await tapButton(tester, t('kemlock.step.useRecovery'));
+      await tapButton(tester, t('kemlock.step.otherMethod'));
+      expect(field(t('kemlock.step.code')), findsOneWidget);
+      expect(find.text(t('kemlock.step.useRecovery')), findsOneWidget);
+    });
+
+    testWidgets('a wrong recovery code is refused and nothing is turned on', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp'];
+      final kit = await toSecondStep(tester, server);
+
+      await tapButton(tester, t('kemlock.step.useRecovery'));
+      await tester.enterText(field(t('kemlock.step.recoveryCode')), 'not the code');
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+      expect(kit.settings?.kemlock, isNull);
+      expect(find.byType(AppAlert), findsOneWidget);
+    });
+
+    testWidgets('an account that offers only methods the phone can\'t answer still gets the recovery code', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['duo'];
+      final kit = await toSecondStep(tester, server);
+
+      expect(find.text(t('kemlock.step.recoveryTitle')), findsOneWidget);
+      expect(find.text(t('kemlock.step.unsupported', {'methods': 'duo'})), findsOneWidget);
+      expect(find.text(t('kemlock.step.otherMethod')), findsNothing, reason: 'there is no other method to go back to');
+      await tester.enterText(field(t('kemlock.step.recoveryCode')), server.recoveryCode);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+      expect(kit.settings?.kemlock, isNotNull);
+    });
+
+    testWidgets('a server that lists no method at all (mail off) shows the recovery code', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = [];
+      final kit = await toSecondStep(tester, server);
+
+      expect(find.text(t('kemlock.step.noMethods')), findsOneWidget);
+      await tester.enterText(field(t('kemlock.step.recoveryCode')), server.recoveryCode);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+      expect(kit.settings?.kemlock, isNotNull);
+    });
+
+    testWidgets('a security key is a choice where the phone reaches keys, with its own button', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp', 'webauthn'];
+      await toSecondStep(tester, server, phone: FakeSecurityKeys());
+
+      await tester.tap(chip(t('kemlock.step.securityKey')));
+      await tester.pumpAndSettle();
+      expect(find.text(t('vaultwarden.key.use')), findsOneWidget);
+      expect(find.text(t('kemlock.continue')), findsNothing, reason: 'a key has no code to type');
+      expect(find.text(t('kemlock.step.useRecovery')), findsOneWidget);
+    });
+
+    testWidgets('the security key button signs the answer with the key alone and signs in', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp', 'webauthn'];
+      final phone = FakeSecurityKeys();
+      // A key with no PIN, holding the credential the server lists, for the server's own name
+      final soft = SoftKey()
+        ..made.add(
+          SoftCredential(
+            id: b64urlDecode(FakeKemlockAccountServer.securityKeyId),
+            rpId: 'kem.example.com',
+            withUv: Uint8List.fromList(List.generate(32, (i) => i + 1)),
+            withoutUv: Uint8List.fromList(List.generate(32, (i) => i + 90)),
+            hmacSecret: true,
+          ),
+        );
+      final kit = await toSecondStep(tester, server, phone: phone);
+
+      await tester.tap(chip(t('kemlock.step.securityKey')));
+      await tester.pumpAndSettle();
+      phone.arrive(FakeKey(productName: 'Example Key', ctap: soft).device(kinds: {SecurityKeyLinkKind.nfc}));
+      await tapButton(tester, t('vaultwarden.key.use'));
+
+      expect(server.securityKeyAnswers.single['id'], FakeKemlockAccountServer.securityKeyId);
+      expect(soft.assertRequests, isNotEmpty);
+      expect(soft.assertRequests.every((request) => !request.containsKey(4)), isTrue, reason: 'a second step asks for no PRF');
+      expect(kit.settings?.kemlock, isNotNull);
+    });
+
+    testWidgets('a security key a phone can\'t read is named as unanswered, with the other methods still on', (tester) async {
+      final server = await _opaqueServer();
+      server.secondStep = ['totp', 'webauthn'];
+      await toSecondStep(tester, server);
+
+      expect(chip(t('kemlock.step.securityKey')), findsNothing);
+      expect(find.text(t('kemlock.step.unsupported', {'methods': 'webauthn'})), findsOneWidget);
+      expect(field(t('kemlock.step.code')), findsOneWidget);
+    });
   });
 
   testWidgets('SSO comes first with the provider\'s name, and the password is still below it', (tester) async {

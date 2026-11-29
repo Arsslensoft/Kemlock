@@ -147,8 +147,18 @@ class KmSetupFlow {
   /// The master password through OPAQUE.
   Future<KmSignInStep> password(String password) => signIn.password(_email, password);
 
-  /// A code for the second step the server owes.
+  /// A code for the second step the server owes: an authenticator code, an emailed code or the recovery code.
   Future<KmSignInStep> secondStep(String method, String code) => signIn.secondStep(method, code);
+
+  /// Whether a Compatible account's first sign-in waits for its second step, which only that step's code answers: the
+  /// server mails nothing and asks no security key before it.
+  bool get enrolling => signIn.enrolling;
+
+  /// Has the server mail the code of the email second step; a second request mails a new one.
+  Future<void> sendEmailCode() => signIn.sendEmailCode();
+
+  /// The second step answered by a security key, with no PRF asked of it.
+  Future<KmSignInStep> securityKeyStep(KmPasskeyAsserter asserter) => kmSecurityKeySecondStep(signIn, asserter, prfEvalInput);
 
   /// SSO in the system's browser sheet.
   Future<KmSignInStep> sso() => kmSsoSignIn(signIn, browser);

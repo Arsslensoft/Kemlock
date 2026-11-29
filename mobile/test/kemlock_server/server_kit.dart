@@ -10,11 +10,16 @@
 // phone has no registration of its own. Every test adds entries under random ids and deletes them again.
 //
 // - KEMLOCK_PIN: the SHA-256 fingerprint of a self-signed certificate, when the system doesn't trust it.
-// - KEMLOCK_REPLICA_URL and KEMLOCK_REPLICA_PIN: a replica of the same account, for the failover test. With none the
-//   test fails over to the same server, by the device key and not the stored session, which still tries the route.
+// - KEMLOCK_REPLICA_URL and KEMLOCK_REPLICA_PIN: a replica holding a copy of the account, for the failover test, which is
+//   skipped without one: a phone never fails over to its home's own address, and a home refuses the device-key route for
+//   its own accounts.
+//
+// The files share one account and the server's per-address sign-in limit, so run them one at a time
+// (`--concurrency=1`) against a server whose KEMLOCK_RATE_SIGN_IN_PER_MINUTE is raised (100 at most).
 // - The server's approval words are the phone's own, from assets/data/eff_large_wordlist.txt.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:kemlock/core/ids.dart';
@@ -52,6 +57,15 @@ Uri get replicaUrl => switch (Platform.environment['KEMLOCK_REPLICA_URL']) {
   final url? when url.isNotEmpty => Uri.parse(url),
   _ => serverUrl!,
 };
+
+/// Why the failover test is skipped: it needs a replica of its own, at another address.
+String? get skipReplica =>
+    skipServer ??
+    switch (Platform.environment['KEMLOCK_REPLICA_URL']) {
+      final url? when url.isNotEmpty && Uri.parse(url) != serverUrl => null,
+      _ => 'Set KEMLOCK_REPLICA_URL to a replica that holds a copy of the account',
+    };
+
 String? get replicaPin => Platform.environment['KEMLOCK_REPLICA_URL'] == null ? serverPin : Platform.environment['KEMLOCK_REPLICA_PIN'];
 
 /// A client for the server that pins its certificate when [pin] is given.
@@ -133,15 +147,22 @@ Future<LivePhone> signInPhone({String? withPassword}) async {
   }
 }
 
-/// An entry with a random id, so a run never meets another run's.
+/// An entry with a random id and secret, so a run never meets another run's: the merge takes two entries with the same
+/// issuer and secret for one, and keeps the newer.
 OtpAccount testAccount(String label, {int? updatedAt}) => OtpAccount(
   id: newUuid(),
   issuer: 'Kemlock server test',
   label: label,
-  secret: 'JBSWY3DPEHPK3PXP',
+  secret: _randomSecret(),
   addedAt: DateTime.now().millisecondsSinceEpoch,
   updatedAt: updatedAt,
 );
+
+String _randomSecret() {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  final random = Random.secure();
+  return String.fromCharCodes([for (var i = 0; i < 32; i++) alphabet.codeUnitAt(random.nextInt(alphabet.length))]);
+}
 
 /// A client that fails every request as a server that is down does.
 class DownClient extends http.BaseClient {
