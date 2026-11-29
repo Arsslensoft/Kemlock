@@ -701,10 +701,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         ?_alert,
         if (choices.isEmpty && unanswered.isEmpty) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.step.noMethods'))),
         if (unanswered.isNotEmpty)
-          AppAlert(
-            severity: AlertSeverity.info,
-            child: Text(context.t('kemlock.step.unsupported', {'methods': unanswered.join(', ')})),
-          ),
+          AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.step.unsupported', {'methods': unanswered.join(', ')}))),
         if (choices.length > 1 && !recovery)
           Wrap(
             spacing: 8,
