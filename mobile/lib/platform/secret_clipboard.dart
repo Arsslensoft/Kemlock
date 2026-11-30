@@ -49,6 +49,8 @@ class SecretClipboard {
   final Duration? Function() _delay;
   final SensitiveClipboard _channel;
   Timer? _clearTimer;
+  String? _activeToken;
+  var _hasActiveCopy = false;
 
   /// Copies [text]; false when the phone refused.
   Future<bool> copy(String text) async {
@@ -66,13 +68,29 @@ class SecretClipboard {
     }
     _clearTimer?.cancel();
     _clearTimer = null;
+    _activeToken = token;
+    _hasActiveCopy = true;
     if (delay != null) {
       _clearTimer = Timer(delay, () {
         _clearTimer = null;
+        _activeToken = null;
+        _hasActiveCopy = false;
         unawaited(_clear(token));
       });
     }
     return true;
+  }
+
+  /// Immediately clears the last secret this clipboard copied, if still active,
+  /// cancelling any pending clear timer. Used on vault lock, delete and wipe.
+  Future<void> clear() async {
+    _clearTimer?.cancel();
+    _clearTimer = null;
+    if (!_hasActiveCopy) return;
+    final token = _activeToken;
+    _activeToken = null;
+    _hasActiveCopy = false;
+    await _clear(token);
   }
 
   /// Clears what the copy named by [token] left, or blindly without one.
@@ -91,7 +109,12 @@ class SecretClipboard {
     }
   }
 
-  void dispose() => _clearTimer?.cancel();
+  void dispose() {
+    _clearTimer?.cancel();
+    _clearTimer = null;
+    _activeToken = null;
+    _hasActiveCopy = false;
+  }
 }
 
 /// The phone's sensitive copy; tests put a fake in its place.

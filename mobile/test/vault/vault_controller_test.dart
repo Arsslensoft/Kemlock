@@ -1359,7 +1359,7 @@ void main() {
     });
 
     test('they load when the vault opens, and go when it locks', () async {
-      final session = await openNew();
+      await openNew();
       await controller().reconcileKey(yubi, 'YubiKey 5C NFC', listed);
       final held = state().keyAccounts;
 
@@ -1367,7 +1367,7 @@ void main() {
       expect(state().keyAccounts, isEmpty);
       expect(await controller().keyAccess(yubi), isNull);
 
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(state().keyAccounts, held);
     });
 

@@ -234,10 +234,13 @@ class PlatformFileService implements FileService {
 
   /// A new folder of a random name for one file on its way to the share
   /// sheet, so two files of one name don't meet and nothing is written over.
+  /// Placed under `share_out/` (distinct from incoming `share/`) so
+  /// [sweepPhoneScratch] removes it on vault lock or restart if the OS kills
+  /// the app while the share sheet is open.
   Future<Directory> _shareFolder() async {
     final name = [for (final b in randomBytes(8)) b.toRadixString(16).padLeft(2, '0')].join();
     final root = (await getTemporaryDirectory()).path;
-    return Directory('$root${Platform.pathSeparator}share${Platform.pathSeparator}$name').create(recursive: true);
+    return Directory('$root${Platform.pathSeparator}share_out${Platform.pathSeparator}$name').create(recursive: true);
   }
 
   Future<void> _remove(Directory folder) async {

@@ -55,6 +55,13 @@ class SsoCallbackTest {
     }
 
     @Test
+    fun malformedPercentEncodingDoesNotCrash() {
+        assertNull(SsoCallback.accept("kemlock://sso?state=%ZZ", state))
+        assertEquals(emptyMap<String, String>(), SsoCallback.query("state=%ZZ&%2=bad"))
+        assertEquals(mapOf("state" to state), SsoCallback.query("bad=%ZZ&state=$state"))
+    }
+
+    @Test
     fun aStateIsSixteenToTwoFiftySixUrlSafeCharacters() {
         assertTrue(SsoCallback.isValidState(state))
         assertFalse(SsoCallback.isValidState("short"))

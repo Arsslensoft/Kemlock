@@ -75,6 +75,9 @@ abstract interface class DeviceKeys {
 
   /// Deletes the key under [tag], if there is one.
   Future<void> delete(String tag);
+
+  /// Deletes every Kemlock device key held in the phone's hardware.
+  Future<void> deleteAll();
 }
 
 /// [DeviceKeys] over the app's method channel. A build without the native side, such as the tests', has
@@ -133,6 +136,17 @@ class ChannelDeviceKeys implements DeviceKeys {
       await _channel.invokeMethod<void>('delete', {'tag': tag});
     } on MissingPluginException {
       // No native side: no key to delete.
+    } on PlatformException catch (e) {
+      throw _error(e);
+    }
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    try {
+      await _channel.invokeMethod<void>('deleteAll');
+    } on MissingPluginException {
+      // No native side: no keys to delete.
     } on PlatformException catch (e) {
       throw _error(e);
     }

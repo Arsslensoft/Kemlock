@@ -29,7 +29,7 @@ import java.io.IOException
  * A file's name is the passkey's credential id, base64url, with `.json`.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer) {
+class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(root, "autofill"))) {
     constructor(context: Context) : this(context.noBackupFilesDir)
 
     /** Seals the provider's own records; [AutofillKey] on the phone. */
@@ -40,10 +40,11 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer) {
         fun open(envelope: String): ByteArray
     }
 
-    object HardwareSealer : Sealer {
-        override fun seal(plain: ByteArray): String = AutofillKey.seal(plain)
+    class HardwareSealer(private val autofillDir: File) : Sealer {
+        override fun seal(plain: ByteArray): String = AutofillKey.seal(autofillDir, plain)
 
-        override fun open(envelope: String): ByteArray = AutofillKey.open(envelope)
+        override fun open(envelope: String): ByteArray =
+            throw UnsupportedOperationException("Open with an unlocked AutofillDek")
     }
 
     private val inbox = File(root, "inbox")
@@ -150,12 +151,12 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer) {
         ?.sortedBy { it.name }?.flatMap { dir -> records(dir).mapNotNull { (_, o) -> entry(dir.name, o.optJSONObject("passkey")) } }.orEmpty()
 
     /**
-     * [vault]'s own records, with their keys. Needs biometrics just before; throws
-     * [KeyInvalidatedException] once biometrics changed since they were sealed.
+     * [vault]'s own records, with their keys. Pass an unlocked `AutofillDek::open` on the phone;
+     * tests use [sealer]. Throws [KeyInvalidatedException] once biometrics changed since they were sealed.
      */
-    fun openCreated(vault: String): List<PasskeyEntry> = records(createdDir(vault)).mapNotNull { (_, o) ->
+    fun openCreated(vault: String, open: (String) -> ByteArray = sealer::open): List<PasskeyEntry> = records(createdDir(vault)).mapNotNull { (_, o) ->
         try {
-            val r = InboxRecord.parse(String(sealer.open(o.getString("sealed")), Charsets.UTF_8))
+            val r = InboxRecord.parse(String(open(o.getString("sealed")), Charsets.UTF_8))
             PasskeyEntry(vault, r.credentialId, r.rpId, r.rpName, r.userHandle, r.userName, r.userDisplayName, r.privateKey)
         } catch (e: KeyInvalidatedException) {
             throw e

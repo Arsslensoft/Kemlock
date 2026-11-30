@@ -144,13 +144,14 @@ void main() {
       expect(note.copyWith(text: 'edited').toJson()['piv'], json['piv']);
       expect(note.inSpace(null).toJson()['piv'], json['piv']);
 
-      final session = await openNew();
+      await openNew();
       await controller().addNote(note);
       controller().lock();
-      await controller().open(session);
+      final reopened = await vaultStore.unlockVault('pw');
+      await controller().open(reopened);
 
       expect(state().notes.single.toJson()['piv'], json['piv']);
-      expect((await vaultStore.loadNotes(session)).single.toJson()['piv'], json['piv']);
+      expect((await vaultStore.loadNotes(reopened)).single.toJson()['piv'], json['piv']);
     });
 
     test('read the piv object as the management key it keeps, and write it only when set', () {
@@ -173,13 +174,13 @@ void main() {
     });
 
     test('are read again when the vault opens', () async {
-      final session = await openNew();
+      await openNew();
       await controller().addNote(_passport);
       await controller().addNote(_wifi);
 
       controller().lock();
       expect(state().notes, isEmpty);
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
 
       expect(state().notes.map((note) => note.title), ['Passport', 'Wi-Fi']);
     });
@@ -268,7 +269,7 @@ void main() {
 
   group('passkeys', () {
     test('are added, saved encrypted and read again at unlock', () async {
-      final session = await openNew();
+      await openNew();
 
       expect(await controller().addPasskey(_passkey('p1', 'cred-1')), isTrue);
 
@@ -276,7 +277,7 @@ void main() {
       expect(toast()?.message, t('vault.snack.passkeyAdded', {'name': 'github.com'}));
       expect(store.getItem('backmycodes_passkey_data'), isNot(contains('github')));
       controller().lock();
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(state().passkeys.single.credentialId, 'cred-1');
     });
 
@@ -333,7 +334,7 @@ void main() {
 
   group('keys', () {
     test('are added, saved encrypted and read again at unlock', () async {
-      final session = await openNew();
+      await openNew();
 
       expect(await controller().addKey(_key('k1', 'laptop')), isTrue);
 
@@ -341,7 +342,7 @@ void main() {
       expect(toast()?.message, t('vault.snack.keyAdded', {'name': 'laptop'}));
       expect(store.getItem('backmycodes_key_data'), isNot(contains('laptop')));
       controller().lock();
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(state().keys.single.name, 'laptop');
     });
 
@@ -398,12 +399,12 @@ void main() {
       expect(key.toJson(), json);
       expect(key.copyWith(name: 'renamed').toJson(), {...json, 'name': 'renamed'});
 
-      final session = await openNew();
+      await openNew();
       expect(await controller().addKey(key), isTrue);
       final saved = state().keys.single.toJson();
       expect(saved['card'], card);
       controller().lock();
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(state().keys.single.toJson(), saved);
     });
 
@@ -450,14 +451,14 @@ void main() {
 
   group('what sync merged', () {
     test('is saved for every kind, and read again at unlock', () async {
-      final session = await openNew();
+      await openNew();
       await controller().addNote(_wifi);
 
       await controller().applySynced(Lists(keys: [_key('k1', 'laptop')], notes: const [_passport], passkeys: [_passkey('p1', 'cred-1')]));
 
       expect(state().notes.single.title, 'Passport');
       controller().lock();
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(
         (state().keys.single.name, state().notes.single.title, state().passkeys.single.credentialId),
         ('laptop', 'Passport', 'cred-1'),

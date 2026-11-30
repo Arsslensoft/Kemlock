@@ -39,24 +39,49 @@ object MailPipes {
 
     class TimedOut : IOException("The mail app's pipe took too long")
 
+    class BudgetExceeded : IOException("Too many buffered bytes in flight")
+
     /**
      * Reads [pipe] to its end, and no further than [limit] bytes, past which the input is too
-     * large; throws [TimedOut] when it hasn't ended by [deadline], on [now]'s clock.
+     * large; throws [TimedOut] when it hasn't ended by [deadline], on [now]'s clock. When
+     * [budget] is given, reserves bytes from it as chunks arrive and passes the acquired total
+     * to [onAcquired] on success (releasing automatically on failure or [tooLarge]).
      */
-    fun readAll(pipe: Pipe, limit: Long, deadline: Long, now: () -> Long): PgpRequest.Input {
+    fun readAll(
+        pipe: Pipe,
+        limit: Long,
+        deadline: Long,
+        now: () -> Long,
+        budget: InputBudget? = null,
+        onAcquired: ((Long) -> Unit)? = null,
+    ): PgpRequest.Input {
         val out = ByteArrayOutputStream()
         val piece = ByteArray(64 * 1024)
         var total = 0L
-        while (true) {
-            val left = deadline - now()
-            if (left <= 0) throw TimedOut()
-            if (!pipe.await(left)) continue
-            val n = pipe.move(piece, 0, piece.size)
-            if (n < 0) return PgpRequest.Input(out.toByteArray(), tooLarge = false)
-            total += n
-            // Read no further: the mail app's writer gets a broken pipe
-            if (total > limit) return PgpRequest.Input(null, tooLarge = true)
-            out.write(piece, 0, n)
+        var acquired = 0L
+        try {
+            while (true) {
+                val left = deadline - now()
+                if (left <= 0) throw TimedOut()
+                if (!pipe.await(left)) continue
+                val n = pipe.move(piece, 0, piece.size)
+                if (n < 0) {
+                    val bytes = out.toByteArray()
+                    onAcquired?.invoke(acquired)
+                    acquired = 0L
+                    return PgpRequest.Input(bytes, tooLarge = false)
+                }
+                total += n
+                // Read no further: the mail app's writer gets a broken pipe
+                if (total > limit) return PgpRequest.Input(null, tooLarge = true)
+                if (budget != null && n > 0) {
+                    if (!budget.tryAcquire(n.toLong())) throw BudgetExceeded()
+                    acquired += n
+                }
+                out.write(piece, 0, n)
+            }
+        } finally {
+            if (acquired > 0L) budget?.release(acquired)
         }
     }
 

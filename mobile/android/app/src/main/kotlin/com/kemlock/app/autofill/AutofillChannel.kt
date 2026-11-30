@@ -17,6 +17,7 @@ import com.kemlock.app.R
 import com.kemlock.app.passkeys.B64
 import com.kemlock.app.passkeys.KemlockCredentialService
 import com.kemlock.app.passkeys.PasskeyStore
+import com.kemlock.app.passwords.GeneratedPasswords
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -29,8 +30,8 @@ import java.util.concurrent.Executors
  * Key work runs off the main thread, since making a StrongBox key can take seconds.
  */
 class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
+    private val appContext = activity.applicationContext
     private val channel = MethodChannel(messenger, "com.kemlock.app/autofill")
-    private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -46,6 +47,10 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
                 "passkeyStatus" -> result.success(mapOf("supported" to false, "enabled" to false))
                 "turnOn", "openChromeSettings", "openPasskeySettings" -> result.success(false)
                 "readInbox" -> result.success(emptyList<Any>())
+                "removeAll" -> background(result) {
+                    GeneratedPasswords.clearAll(appContext)
+                    null
+                }
                 else -> result.success(null)
             }
         }
@@ -64,9 +69,9 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
                 if (!hasBiometrics()) throw AutofillError("noBiometrics", "No strong biometrics are enrolled")
                 try {
                     val takes = VaultTakes.fromMap(call.argument<Map<String, Any?>>("takes"))
-                    AutofillStore(activity).writeVault(vault, copy, call.argument<String>("index"), takes)
+                    AutofillStore(appContext).writeVault(vault, copy, call.argument<String>("index"), takes)
                     // The inbox key while passkeys or saving logins are on; without it the vault's own records go too
-                    val passkeys = PasskeyStore(activity)
+                    val passkeys = PasskeyStore(appContext)
                     passkeys.setInboxKey(vault, call.argument<String>("inboxKey")?.let(B64::decode))
                     // Passkeys off, saving logins on: the key stays, the passkeys the provider made go
                     if (takes != null && !takes.passkeys) passkeys.forgetCreated(vault)
@@ -80,21 +85,22 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
             "passkeyStatus" -> background(result) { passkeyStatus() }
             "openPasskeySettings" -> result.success(openPasskeySettings())
             "readInbox" -> background(result) {
-                PasskeyStore(activity).readInbox(call.argument<String>("vault")!!).map { (name, content) -> mapOf("name" to name, "content" to content) }
+                PasskeyStore(appContext).readInbox(call.argument<String>("vault")!!).map { (name, content) -> mapOf("name" to name, "content" to content) }
             }
             "clearInbox" -> background(result) {
-                PasskeyStore(activity).clearInbox(call.argument<String>("vault")!!, call.argument<List<String>>("names").orEmpty())
+                PasskeyStore(appContext).clearInbox(call.argument<String>("vault")!!, call.argument<List<String>>("names").orEmpty())
                 null
             }
             "removeVault" -> background(result) {
                 val vault = call.argument<String>("vault")!!
-                AutofillStore(activity).removeVault(vault)
-                PasskeyStore(activity).removeVault(vault)
+                AutofillStore(appContext).removeVault(vault)
+                PasskeyStore(appContext).removeVault(vault)
                 null
             }
             "removeAll" -> background(result) {
-                AutofillStore(activity).removeAll()
-                PasskeyStore(activity).removeAll()
+                AutofillStore(appContext).removeAll()
+                PasskeyStore(appContext).removeAll()
+                GeneratedPasswords.clearAll(appContext)
                 null
             }
             else -> result.notImplemented()
@@ -111,8 +117,8 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
         leftoversRemoved = true
         worker.execute {
             try {
-                AutofillStore(activity).removeAll()
-                PasskeyStore(activity).removeAll()
+                AutofillStore(appContext).removeAll()
+                PasskeyStore(appContext).removeAll()
             } catch (_: Exception) {
                 // Tried again by the next screen
                 leftoversRemoved = false
@@ -136,11 +142,11 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     private fun hasBiometrics(): Boolean =
-        BiometricManager.from(activity).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+        BiometricManager.from(appContext).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun status(): Map<String, Any> {
-        val manager = activity.getSystemService(AutofillManager::class.java)
+        val manager = appContext.getSystemService(AutofillManager::class.java)
         val enabled = manager?.hasEnabledAutofillServices() == true
         return mapOf(
             "supported" to (manager?.isAutofillSupported == true),
@@ -172,7 +178,7 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
             .path("autofill_third_party_mode")
             .build()
         return try {
-            activity.contentResolver.query(uri, arrayOf(CHROME_COLUMN), null, null, null)?.use { cursor ->
+            appContext.contentResolver.query(uri, arrayOf(CHROME_COLUMN), null, null, null)?.use { cursor ->
                 if (!cursor.moveToFirst()) null else cursor.getInt(cursor.getColumnIndexOrThrow(CHROME_COLUMN)) == 0
             }
         } catch (_: Exception) {
@@ -185,12 +191,12 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
      * built in), and whether Kemlock is one of its enabled providers.
      */
     private fun passkeyStatus(): Map<String, Any> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !activity.resources.getBoolean(R.bool.passkeys_supported)) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !appContext.resources.getBoolean(R.bool.passkeys_supported)) {
             return mapOf("supported" to false, "enabled" to false)
         }
-        val manager = activity.getSystemService(android.credentials.CredentialManager::class.java)
+        val manager = appContext.getSystemService(android.credentials.CredentialManager::class.java)
         val enabled = try {
-            manager?.isEnabledCredentialProviderService(ComponentName(activity, KemlockCredentialService::class.java)) == true
+            manager?.isEnabledCredentialProviderService(ComponentName(appContext, KemlockCredentialService::class.java)) == true
         } catch (_: Exception) {
             false
         }
@@ -229,6 +235,8 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     companion object {
+        private val worker = Executors.newSingleThreadExecutor()
+
         @Volatile
         private var leftoversRemoved = false
 

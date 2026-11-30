@@ -118,10 +118,10 @@ void main() {
   testWidgets('a vault opened again drains its inbox at unlock', (tester) async {
     final inbox = await open(tester);
     await putInbox(tester, inbox, 'a.json', _record('cred-a'));
-    final session = container.read(vaultControllerProvider).session!;
 
     container.read(vaultControllerProvider.notifier).lock();
-    await tester.runAsync(() => container.read(vaultControllerProvider.notifier).open(session));
+    final reopened = (await tester.runAsync(() => vaultStore.unlockVault('pw')))!;
+    await tester.runAsync(() => container.read(vaultControllerProvider.notifier).open(reopened));
     await settle(tester);
 
     expect(passkeys().single.credentialId, 'cred-a');

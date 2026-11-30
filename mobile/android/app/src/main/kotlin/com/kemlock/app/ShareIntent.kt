@@ -77,32 +77,60 @@ object ShareIntent {
         return if (clean.isEmpty() || clean == "." || clean == "..") "shared" else clean.take(200)
     }
 
+    /** Maximum bytes copied from an untrusted `ACTION_SEND` stream (100 MiB). */
+    const val MAX_COPY_BYTES = 100L * 1024 * 1024
+
+    /** Maximum milliseconds allowed to read an untrusted `ACTION_SEND` stream. */
+    const val COPY_TIMEOUT_MS = 30_000L
+
     /**
      * Copies [input] as [name] into a new directory with a random name under [root], in
-     * pieces, and gives the file and its size. A stream that fails halfway, or a phone that
-     * runs out of room, leaves neither the file nor its directory.
+     * pieces, and gives the file and its size. A stream that exceeds [maxBytes], takes longer
+     * than [timeoutMs], fails halfway, or runs out of room leaves neither the file nor its
+     * directory.
      */
-    fun copy(input: InputStream, root: File, name: String, random: () -> String = ::randomName): ShareCopy {
+    fun copy(
+        input: InputStream,
+        root: File,
+        name: String,
+        maxBytes: Long = MAX_COPY_BYTES,
+        timeoutMs: Long = COPY_TIMEOUT_MS,
+        now: () -> Long = System::currentTimeMillis,
+        random: () -> String = ::randomName,
+    ): ShareCopy {
         val directory = File(root, random())
         val file = File(directory, safeName(name))
+        val deadline = now() + timeoutMs
         var size = 0L
         try {
             if (!directory.mkdirs()) return ShareCopy.Failed(ShareProblem.NO_ROOM)
             file.outputStream().use { output ->
                 val buffer = ByteArray(64 * 1024)
                 while (true) {
+                    if (Thread.currentThread().isInterrupted || now() > deadline) {
+                        throw ReadFailed(IOException("Share copy timed out"))
+                    }
                     val read = try {
                         input.read(buffer)
                     } catch (e: IOException) {
                         throw ReadFailed(e)
                     }
                     if (read < 0) break
+                    if (Thread.currentThread().isInterrupted || now() > deadline) {
+                        throw ReadFailed(IOException("Share copy timed out"))
+                    }
+                    if (size + read > maxBytes) {
+                        throw TooLarge()
+                    }
                     output.write(buffer, 0, read)
                     size += read
                 }
                 output.fd.sync()
             }
             return ShareCopy.Copied(file, size)
+        } catch (_: TooLarge) {
+            directory.deleteRecursively()
+            return ShareCopy.Failed(ShareProblem.NO_ROOM)
         } catch (e: ReadFailed) {
             directory.deleteRecursively()
             return ShareCopy.Failed(ShareProblem.UNREADABLE)
@@ -127,6 +155,8 @@ object ShareIntent {
     }
 
     private class ReadFailed(cause: IOException) : IOException(cause)
+
+    private class TooLarge : IOException("Shared file exceeds size limit")
 
     private val secure = SecureRandom()
 

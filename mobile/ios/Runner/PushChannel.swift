@@ -32,9 +32,21 @@ final class PushChannel {
     shared.attach(FlutterMethodChannel(name: "com.kemlock.app/push", binaryMessenger: registrar.messenger()))
   }
 
+  private let authorize: (@escaping (Bool) -> Void) -> Void
+  private let registerRemote: () -> Void
   private var channel: FlutterMethodChannel?
   private var token: String?
   private var waiting: [FlutterResult] = []
+
+  init(
+    authorize: @escaping (@escaping (Bool) -> Void) -> Void = { done in
+      UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
+    },
+    registerRemote: @escaping () -> Void = { UIApplication.shared.registerForRemoteNotifications() }
+  ) {
+    self.authorize = authorize
+    self.registerRemote = registerRemote
+  }
 
   private func attach(_ channel: FlutterMethodChannel) {
     self.channel = channel
@@ -47,14 +59,18 @@ final class PushChannel {
     }
   }
 
-  private func requestToken(_ result: @escaping FlutterResult) {
+  func requestToken(_ result: @escaping FlutterResult) {
     if let token = token { return result(token) }
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
-      DispatchQueue.main.async {
+    authorize { [weak self] granted in
+      let finish = {
+        guard let self else { return result(nil) }
         guard granted else { return result(nil) }
+        // Re-check token in case APNs delivered it while requestAuthorization was awaiting.
+        if let token = self.token { return result(token) }
         self.waiting.append(result)
-        UIApplication.shared.registerForRemoteNotifications()
+        self.registerRemote()
       }
+      if Thread.isMainThread { finish() } else { DispatchQueue.main.async(execute: finish) }
     }
   }
 

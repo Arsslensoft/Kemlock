@@ -28,6 +28,9 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import com.kemlock.app.ObscuredTouches
 import com.kemlock.app.R
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import javax.crypto.Cipher
 
 /**
  * What a Kemlock suggestion opens: the biometric prompt, then the code typed in, or in its login
@@ -39,6 +42,7 @@ import com.kemlock.app.R
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class AutofillUnlockActivity : AppCompatActivity() {
+    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var store: AutofillStore
     private var forLogin = false
     private var fieldIds: List<AutofillId> = emptyList()
@@ -77,13 +81,35 @@ class AutofillUnlockActivity : AppCompatActivity() {
             if (forLogin) usernameId == null && passwordId == null else fieldIds.isEmpty() -> finish()
             forLogin && !store.fillsLogins() -> showMessage(getString(R.string.autofill_no_logins))
             !forLogin && !store.hasCopies() -> showMessage(getString(R.string.autofill_no_codes))
-            !AutofillKey.isValid() -> invalidated()
-            savedInstanceState == null -> prompt()
+            !store.isValid() -> invalidated()
+            savedInstanceState == null -> prepareAndPrompt()
             else -> finish()
         }
     }
 
-    private fun prompt() {
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun prepareAndPrompt() {
+        worker.execute {
+            val cipher = try {
+                store.decrypter()
+            } catch (_: KeyInvalidatedException) {
+                runOnUiThread { if (!isFinishing && !isDestroyed) invalidated() }
+                return@execute
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) showMessage(getString(if (forLogin) R.string.autofill_failed_logins else R.string.autofill_failed))
+                }
+                return@execute
+            }
+            runOnUiThread { if (!isFinishing && !isDestroyed) prompt(cipher) }
+        }
+    }
+
+    private fun prompt(cipher: Cipher) {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(if (forLogin) R.string.autofill_prompt_login_title else R.string.autofill_prompt_title))
             .setSubtitle(getString(R.string.autofill_prompt_for, targetLabel()))
@@ -92,7 +118,11 @@ class AutofillUnlockActivity : AppCompatActivity() {
             .setConfirmationRequired(false)
             .build()
         BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = open()
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                val authorized = result.cryptoObject?.cipher
+                    ?: return showMessage(getString(if (forLogin) R.string.autofill_failed_logins else R.string.autofill_failed))
+                open(authorized)
+            }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                 when (errorCode) {
@@ -100,18 +130,28 @@ class AutofillUnlockActivity : AppCompatActivity() {
                     else -> showMessage(errString.toString())
                 }
             }
-        }).authenticate(info)
+        }).authenticate(info, BiometricPrompt.CryptoObject(cipher))
     }
 
-    private fun open() {
-        val opened = try {
-            store.open()
-        } catch (_: KeyInvalidatedException) {
-            return invalidated()
-        } catch (_: Exception) {
-            return showMessage(getString(if (forLogin) R.string.autofill_failed_logins else R.string.autofill_failed))
+    private fun open(authorized: Cipher) {
+        worker.execute {
+            val result = runCatching { store.open(authorized) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.fold(
+                    onSuccess = { opened ->
+                        if (forLogin) openLogins(opened.logins, opened.picks) else openCodes(opened.accounts, opened.picks)
+                    },
+                    onFailure = { e ->
+                        if (e is KeyInvalidatedException) {
+                            invalidated()
+                        } else {
+                            showMessage(getString(if (forLogin) R.string.autofill_failed_logins else R.string.autofill_failed))
+                        }
+                    },
+                )
+            }
         }
-        if (forLogin) openLogins(opened.logins, opened.picks) else openCodes(opened.accounts, opened.picks)
     }
 
     private fun openCodes(accounts: List<CopyAccount>, picks: List<Pick>) {

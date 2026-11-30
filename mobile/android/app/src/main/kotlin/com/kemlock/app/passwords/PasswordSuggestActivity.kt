@@ -160,7 +160,7 @@ class PasswordSuggestActivity : AppCompatActivity() {
         private const val EXTRA_MAX_LENGTH = "com.kemlock.app.passwords.MAX_LENGTH"
         private const val EXTRA_VAULT = "com.kemlock.app.passwords.VAULT"
         private const val EXTRA_VAULT_NAME = "com.kemlock.app.passwords.VAULT_NAME"
-        private const val PREFERENCES = "kemlock_password_generator"
+        private const val PREFERENCES = GeneratedPasswords.GENERATOR_PREFERENCES
         private const val SYMBOL_COLOUR = 0xFFC2410C.toInt()
 
         /**

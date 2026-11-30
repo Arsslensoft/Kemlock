@@ -22,7 +22,6 @@ import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import com.kemlock.app.R
-import com.kemlock.app.autofill.AutofillKey
 import com.kemlock.app.autofill.AutofillStore
 import java.time.Instant
 import java.util.concurrent.ExecutorService
@@ -140,7 +139,7 @@ class KemlockCredentialService : CredentialProviderService() {
             val matches = PasskeyMatching.matching(rpId, wanted.allowed, held)
             if (matches.isEmpty()) continue
             // Biometrics changed: nothing opens until the app is opened, which the action says
-            if (!AutofillKey.isValid()) {
+            if (!AutofillStore(this).isValid()) {
                 locked = true
                 continue
             }

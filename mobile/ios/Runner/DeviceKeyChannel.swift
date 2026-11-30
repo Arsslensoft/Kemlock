@@ -43,6 +43,22 @@ enum DeviceKeychain {
   static let prefix = "com.kemlock.app.devicekey."
   static let eciesAlgorithm = SecKeyAlgorithm.eciesEncryptionStandardVariableIVX963SHA256AESGCM
 
+  /// The app's own Keychain access group from Info.plist's `KemlockUnlockKeychainGroup`, keeping
+  /// Secure Enclave device keys isolated from the AutoFill extension. Nil on unsigned builds.
+  static var accessGroup: String? {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "KemlockUnlockKeychainGroup") as? String else { return nil }
+    // "$(AppIdentifierPrefix)com.kemlock.app" with an empty prefix leaves no team id in front.
+    return group.hasPrefix("com.kemlock.") || group.isEmpty ? nil : group
+  }
+
+  /// The shared access group earlier builds wrote device keys into when `kSecAttrAccessGroup`
+  /// was omitted, used only for migration lookups and clean deletion.
+  static var legacyAccessGroup: String? {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "KemlockKeychainGroup") as? String else { return nil }
+    guard !group.hasPrefix("com.kemlock."), !group.isEmpty, group != accessGroup else { return nil }
+    return group
+  }
+
   /// A tag of plain characters and a limited length, as the Android side takes.
   static func isValidTag(_ tag: String) -> Bool {
     guard (1...128).contains(tag.count) else { return false }
@@ -62,9 +78,10 @@ enum DeviceKeychain {
     return access
   }
 
-  /// What `SecKeyCreateRandomKey` is asked for: a permanent P-256 key in the Secure Enclave under [tag].
-  static func creationAttributes(tag: String, access: SecAccessControl) -> [String: Any] {
-    [
+  /// What `SecKeyCreateRandomKey` is asked for: a permanent P-256 key in the Secure Enclave under [tag],
+  /// explicitly scoped to the app-private [accessGroup] so the AutoFill extension cannot access it.
+  static func creationAttributes(tag: String, access: SecAccessControl, accessGroup: String? = DeviceKeychain.accessGroup) -> [String: Any] {
+    var attributes: [String: Any] = [
       kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
       kSecAttrKeySizeInBits as String: 256,
       kSecAttrTokenID as String: kSecAttrTokenIDSecureEnclave,
@@ -74,14 +91,18 @@ enum DeviceKeychain {
         kSecAttrAccessControl as String: access,
       ] as [String: Any],
     ]
+    if let accessGroup { attributes[kSecAttrAccessGroup as String] = accessGroup }
+    return attributes
   }
 
-  private static func lookup(_ tag: String) -> [String: Any] {
-    [
+  static func lookup(_ tag: String, accessGroup: String? = DeviceKeychain.accessGroup) -> [String: Any] {
+    var query: [String: Any] = [
       kSecClass as String: kSecClassKey,
       kSecAttrApplicationTag as String: applicationTag(tag),
       kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
     ]
+    if let accessGroup { query[kSecAttrAccessGroup as String] = accessGroup }
+    return query
   }
 
   /// Makes the key under [tag], replacing any earlier one.
@@ -95,17 +116,29 @@ enum DeviceKeychain {
     return key
   }
 
-  /// The private key under [tag], a reference into the Secure Enclave.
+  /// The private key under [tag], a reference into the Secure Enclave. Checks the app-private access
+  /// group first, falling back to the legacy shared group for existing keys (attempting migration).
   static func privateKey(_ tag: String) throws -> SecKey {
-    var query = lookup(tag)
+    if let key = try findKey(tag, in: accessGroup) { return key }
+    if let legacy = legacyAccessGroup, let key = try findKey(tag, in: legacy) {
+      if let target = accessGroup {
+        _ = SecItemUpdate(lookup(tag, accessGroup: legacy) as CFDictionary, [kSecAttrAccessGroup as String: target] as CFDictionary)
+      }
+      return key
+    }
+    throw DeviceKeyError.missing
+  }
+
+  private static func findKey(_ tag: String, in group: String?) throws -> SecKey? {
+    var query = lookup(tag, accessGroup: group)
     query[kSecReturnRef as String] = true
     var item: CFTypeRef?
     let status = SecItemCopyMatching(query as CFDictionary, &item)
-    if status == errSecItemNotFound { throw DeviceKeyError.missing }
+    if status == errSecItemNotFound { return nil }
     guard status == errSecSuccess, let item else {
       throw DeviceKeyError.failed((SecCopyErrorMessageString(status, nil) as String?) ?? "Keychain error \(status)")
     }
-    return item as! SecKey  // swiftlint:disable:this force_cast
+    return (item as! SecKey)  // swiftlint:disable:this force_cast
   }
 
   /// [key]'s public point, X9.63: 0x04, x, y.
@@ -158,7 +191,46 @@ enum DeviceKeychain {
   }
 
   static func delete(_ tag: String) {
-    SecItemDelete(lookup(tag) as CFDictionary)
+    SecItemDelete(lookup(tag, accessGroup: accessGroup) as CFDictionary)
+    if let legacy = legacyAccessGroup {
+      SecItemDelete(lookup(tag, accessGroup: legacy) as CFDictionary)
+    }
+  }
+
+  /// Deletes every Kemlock device key (application tag prefixed with [prefix]) across both the
+  /// app-private and legacy shared access groups, leaving AutoFill and unlock keys untouched.
+  static func deleteAll() {
+    deleteAll(in: accessGroup)
+    if let legacy = legacyAccessGroup {
+      deleteAll(in: legacy)
+    }
+  }
+
+  private static func deleteAll(in group: String?) {
+    var query: [String: Any] = [
+      kSecClass as String: kSecClassKey,
+      kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+      kSecReturnAttributes as String: true,
+      kSecMatchLimit as String: kSecMatchLimitAll,
+    ]
+    if let group { query[kSecAttrAccessGroup as String] = group }
+    var items: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess, let list = items as? [[String: Any]] else {
+      return
+    }
+    let prefixData = Data(prefix.utf8)
+    for item in list {
+      guard let tagData = item[kSecAttrApplicationTag as String] as? Data, tagData.starts(with: prefixData) else {
+        continue
+      }
+      var deleteQuery: [String: Any] = [
+        kSecClass as String: kSecClassKey,
+        kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+        kSecAttrApplicationTag as String: tagData,
+      ]
+      if let group { deleteQuery[kSecAttrAccessGroup as String] = group }
+      SecItemDelete(deleteQuery as CFDictionary)
+    }
   }
 }
 
@@ -175,11 +247,6 @@ final class DeviceKeyChannel {
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     if call.method == "hardware" { return result(SecureEnclave.isAvailable) }
-    let arguments = call.arguments as? [String: Any] ?? [:]
-    guard let tag = arguments["tag"] as? String, DeviceKeychain.isValidTag(tag) else {
-      return result(FlutterError(code: "failed", message: "No valid tag", details: nil))
-    }
-    func data(_ name: String) -> Data? { (arguments[name] as? FlutterStandardTypedData)?.data }
     func answer(_ work: @escaping () throws -> Any?) {
       queue.async {
         let outcome = Result { try work() }
@@ -193,6 +260,17 @@ final class DeviceKeyChannel {
         }
       }
     }
+    if call.method == "deleteAll" {
+      return answer {
+        DeviceKeychain.deleteAll()
+        return nil
+      }
+    }
+    let arguments = call.arguments as? [String: Any] ?? [:]
+    guard let tag = arguments["tag"] as? String, DeviceKeychain.isValidTag(tag) else {
+      return result(FlutterError(code: "failed", message: "No valid tag", details: nil))
+    }
+    func data(_ name: String) -> Data? { (arguments[name] as? FlutterStandardTypedData)?.data }
     switch call.method {
     case "create":
       answer {

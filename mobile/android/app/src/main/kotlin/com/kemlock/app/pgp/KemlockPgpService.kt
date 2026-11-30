@@ -42,6 +42,9 @@ class KemlockPgpService : Service() {
     /** The calls under way, [CALLS_PER_CALLER] at most for each app. */
     private val calls = CallerSlots(CALLS_PER_CALLER)
 
+    /** Bounds total concurrent buffered input bytes across all callers so parallel calls cannot OOM. */
+    private val inputBudget = InputBudget(MAX_TOTAL_INPUT)
+
     override fun onCreate() {
         super.onCreate()
         // Dart starts as the first mail app binds, so the first request finds it running
@@ -91,8 +94,15 @@ class KemlockPgpService : Service() {
         }
     }
 
-    private fun read(fd: ParcelFileDescriptor): PgpRequest.Input =
-        MailPipes.readAll(MailPipes.pipe(fd.fileDescriptor, write = false), MAX_INPUT, deadline(), SystemClock::elapsedRealtime)
+    private fun read(fd: ParcelFileDescriptor, onAcquired: (Long) -> Unit): PgpRequest.Input =
+        MailPipes.readAll(
+            MailPipes.pipe(fd.fileDescriptor, write = false),
+            MAX_INPUT,
+            deadline(),
+            SystemClock::elapsedRealtime,
+            budget = inputBudget,
+            onAcquired = onAcquired,
+        )
 
     private fun deadline(): Long = SystemClock.elapsedRealtime() + MailPipes.DEADLINE_MILLIS
 
@@ -141,26 +151,36 @@ class KemlockPgpService : Service() {
         )
         val channel = onMain { KemlockEngine.channels(this).mail }
         if (!channel.ready.await(DART_START_SECONDS, TimeUnit.SECONDS)) return PgpIntents.error(getString(R.string.pgp_error_not_ready))
-        // The input is read only once Dart says the work on it is all that is left
-        val answer = PgpRequest.exchange(request, hasInput = input != null, ask = { ask(channel, it) }) {
-            try {
-                read(input!!)
-            } catch (_: IOException) {
-                null
+        var acquiredBytes = 0L
+        var busy = false
+        try {
+            // The input is read only once Dart says the work on it is all that is left
+            val answer = PgpRequest.exchange(request, hasInput = input != null, ask = { ask(channel, it) }) {
+                try {
+                    read(input!!) { acquiredBytes = it }
+                } catch (_: MailPipes.BudgetExceeded) {
+                    busy = true
+                    null
+                } catch (_: IOException) {
+                    null
+                }
             }
+            if (busy) return PgpIntents.error(getString(R.string.pgp_error_busy))
+            @Suppress("UNCHECKED_CAST")
+            val result = answer?.get("result") as? Map<String, Any?> ?: return PgpIntents.error(getString(R.string.pgp_error_failed))
+            // The output goes before the result is made, so that output not handed over whole makes the result
+            // an error, with no signature or decryption result beside it: never a success over part of a message
+            val bytes = answer["output"] as? ByteArray
+            if (bytes != null && outputAsked && !wroteAll(output, bytes)) return PgpIntents.error(getString(R.string.pgp_error_output))
+            val intent = PgpIntents.result(result)
+            if (PgpRequest.resultCode(result) == OpenPgpApi.RESULT_CODE_USER_INTERACTION_REQUIRED) {
+                pending.put(id, uid, PendingMail(caller, Intent(data)))
+                intent.putExtra(OpenPgpApi.RESULT_INTENT, requestScreen(id))
+            }
+            return intent
+        } finally {
+            if (acquiredBytes > 0L) inputBudget.release(acquiredBytes)
         }
-        @Suppress("UNCHECKED_CAST")
-        val result = answer?.get("result") as? Map<String, Any?> ?: return PgpIntents.error(getString(R.string.pgp_error_failed))
-        // The output goes before the result is made, so that output not handed over whole makes the result
-        // an error, with no signature or decryption result beside it: never a success over part of a message
-        val bytes = answer["output"] as? ByteArray
-        if (bytes != null && outputAsked && !wroteAll(output, bytes)) return PgpIntents.error(getString(R.string.pgp_error_output))
-        val intent = PgpIntents.result(result)
-        if (PgpRequest.resultCode(result) == OpenPgpApi.RESULT_CODE_USER_INTERACTION_REQUIRED) {
-            pending.put(id, uid, PendingMail(caller, Intent(data)))
-            intent.putExtra(OpenPgpApi.RESULT_INTENT, requestScreen(id))
-        }
-        return intent
     }
 
     /**
@@ -192,6 +212,9 @@ class KemlockPgpService : Service() {
     companion object {
         /** 50 MB, decision 10's assumption, to correct by what a phone measures. */
         const val MAX_INPUT = 50L * 1024 * 1024
+
+        /** Total input bytes buffered concurrently across all callers (bounds peak memory with copies + output). */
+        const val MAX_TOTAL_INPUT = 64L * 1024 * 1024
 
         /** How long a request waits for Dart to start. */
         const val DART_START_SECONDS = 10L
