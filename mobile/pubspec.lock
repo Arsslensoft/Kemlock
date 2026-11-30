@@ -591,8 +591,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "df4261e30786d727dbd36939feadc31e0d2ea02c"
-      resolved-ref: "df4261e30786d727dbd36939feadc31e0d2ea02c"
+      ref: "7ce19e96f3bd7bb4c1b72759aa03983d3dec2689"
+      resolved-ref: "7ce19e96f3bd7bb4c1b72759aa03983d3dec2689"
       url: "https://github.com/Arsslensoft/Kemlock-core.git"
     source: git
     version: "0.1.0"
