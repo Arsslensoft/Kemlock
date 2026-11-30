@@ -5,6 +5,26 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.credentials.provider.CallingAppInfo
 import com.kemlock.app.R
+import java.io.IOException
+
+/**
+ * The bundled Public Suffix List (from Flutter's `assets/data/public_suffix_list.dat`), read once
+ * for the process so `CallerCheck` refuses public suffixes as WebAuthn relying party ids.
+ */
+object BundledPublicSuffixes {
+    private const val ASSET = "flutter_assets/assets/data/public_suffix_list.dat"
+
+    @Volatile
+    private var shared: PublicSuffixList? = null
+
+    fun get(context: Context): PublicSuffixList = shared ?: synchronized(this) {
+        shared ?: try {
+            context.assets.open(ASSET).bufferedReader().use { PublicSuffixList.parse(it.readText()) }
+        } catch (_: IOException) {
+            PublicSuffixList.EMPTY
+        }.also { shared = it }
+    }
+}
 
 /**
  * The bundled list of trusted browsers, read once for the process: the passkey provider checks a
@@ -35,10 +55,11 @@ object CallingApps {
     fun check(context: Context): Pair<TrustedBrowsers, CallerCheck> = shared ?: synchronized(this) {
         shared ?: run {
             val browsers = BundledBrowsers.get(context)
+            val suffixes = BundledPublicSuffixes.get(context)
             // The app's storage, where the offline switch is written (preferences_backend.dart), read at each fetch
             val prefs = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             val links = OfflineAssetLinks({ OfflineSetting.isOn(prefs.getString(OfflineSetting.KEY, null)) }, HttpsAssetLinks)
-            (browsers to CallerCheck(browsers, AssetLinks(links))).also { shared = it }
+            (browsers to CallerCheck(browsers, AssetLinks(links), suffixes)).also { shared = it }
         }
     }
 

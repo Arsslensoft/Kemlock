@@ -7,6 +7,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.IDN
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -237,22 +238,100 @@ object HttpsAssetLinks : AssetLinksSource {
 }
 
 /**
+ * The Public Suffix List (publicsuffix.org, MPL 2.0), parsed with the same algorithm as
+ * `kemlock_core/lib/core/public_suffix_list.dart`: ordinary suffixes (`com`, `co.uk`),
+ * wildcards (`*.ck`) and exceptions (`!www.ck`), so single-label TLDs and public suffixes
+ * are refused as WebAuthn relying party ids even if a trusted browser fails to enforce PSL checks.
+ */
+class PublicSuffixList private constructor(
+    private val rules: Set<String>,
+    private val wildcards: Set<String>,
+    private val exceptions: Set<String>,
+) {
+    private fun suffixLabels(labels: List<String>): Int {
+        for (i in labels.indices) {
+            if (labels.subList(i, labels.size).joinToString(".") in exceptions) return labels.size - i - 1
+        }
+        for (i in labels.indices) {
+            val rest = labels.subList(i, labels.size).joinToString(".")
+            if (rest in rules) return labels.size - i
+            if (i + 1 < labels.size && labels.subList(i + 1, labels.size).joinToString(".") in wildcards) return labels.size - i
+        }
+        // The implicit `*` rule treats any single-label TLD as a public suffix
+        return 1
+    }
+
+    /**
+     * The registrable domain of [host] (one label more than its public suffix), or null when
+     * [host] is itself a public suffix or single-label TLD.
+     */
+    fun registrableDomain(host: String): String? {
+        val trimmed = host.lowercase().trimEnd('.')
+        if (trimmed.isEmpty()) return null
+        val labels = trimmed.split('.')
+        val suffix = suffixLabels(labels)
+        if (labels.size <= suffix) return null
+        return labels.subList(labels.size - suffix - 1, labels.size).joinToString(".")
+    }
+
+    companion object {
+        /** Fallback with only the implicit `*` rule (still rejects all single-label TLDs). */
+        val EMPTY = PublicSuffixList(emptySet(), emptySet(), emptySet())
+
+        fun parse(text: String): PublicSuffixList {
+            val rules = HashSet<String>()
+            val wildcards = HashSet<String>()
+            val exceptions = HashSet<String>()
+            for (raw in text.lineSequence()) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("//")) continue
+                var rule = line.split(Regex("\\s"), limit = 2).first().lowercase()
+                val exception = rule.startsWith("!")
+                if (exception) rule = rule.substring(1)
+                val wildcard = rule.startsWith("*.")
+                if (wildcard) rule = rule.substring(2)
+                val ascii = if (rule.all { it.code < 0x80 }) {
+                    rule
+                } else {
+                    try {
+                        IDN.toASCII(rule).lowercase()
+                    } catch (_: IllegalArgumentException) {
+                        continue
+                    }
+                }
+                when {
+                    exception -> exceptions.add(ascii)
+                    wildcard -> wildcards.add(ascii)
+                    else -> rules.add(ascii)
+                }
+            }
+            return PublicSuffixList(rules, wildcards, exceptions)
+        }
+    }
+}
+
+/**
  * Who gets an answer (openspec: add-vault-items, the passkeys spec): a browser only when it is
  * on the list of trusted browsers, for a site the relying party covers; an app only when the
  * relying party's site names it in its asset links. Anyone else is refused before anything is
  * offered, made or signed.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class CallerCheck(private val browsers: TrustedBrowsers, private val assetLinks: AssetLinks) {
+class CallerCheck(
+    private val browsers: TrustedBrowsers,
+    private val assetLinks: AssetLinks,
+    private val suffixes: PublicSuffixList = PublicSuffixList.EMPTY,
+) {
     fun check(caller: Caller, rpId: String): Verdict {
         val rp = rpId.lowercase()
         if (!domain.matches(rp)) return Verdict.Refused(Refusal.BAD_RP_ID)
         if (caller.forWebsite) {
+            if (rp != "localhost" && suffixes.registrableDomain(rp) == null) return Verdict.Refused(Refusal.BAD_RP_ID)
             val origin = caller.origin
             if (origin == null || !browsers.trusts(caller)) return Verdict.Refused(Refusal.UNTRUSTED_BROWSER)
             return if (originFits(origin, rp)) Verdict.Allowed(origin) else Verdict.Refused(Refusal.WRONG_SITE)
         }
-        if (!rp.contains('.') || caller.signers.isEmpty()) return Verdict.Refused(Refusal.BAD_RP_ID)
+        if (!rp.contains('.') || suffixes.registrableDomain(rp) == null || caller.signers.isEmpty()) return Verdict.Refused(Refusal.BAD_RP_ID)
         val listed = try {
             assetLinks.lists(rp, caller)
         } catch (_: OfflineException) {

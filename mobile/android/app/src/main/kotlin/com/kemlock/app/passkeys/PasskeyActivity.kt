@@ -16,6 +16,7 @@ import com.kemlock.app.ObscuredTouches
 import com.kemlock.app.R
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import javax.crypto.Cipher
 
 /**
  * What a Kemlock passkey entry opens: a dialog over the app or site, kept out of screenshots and
@@ -74,6 +75,30 @@ abstract class PasskeyActivity : AppCompatActivity() {
                 }
             }
         }).authenticate(info)
+    }
+
+    /** The biometric prompt bound to [cipher] via `CryptoObject`, then [onSuccess] with the authorized cipher. */
+    protected fun prompt(title: String, rpId: String, cipher: Cipher, onSuccess: (Cipher) -> Unit) {
+        val info = BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle(getString(R.string.autofill_prompt_for, rpId))
+            .setNegativeButtonText(getString(R.string.autofill_cancel))
+            .setAllowedAuthenticators(BIOMETRIC_STRONG)
+            .setConfirmationRequired(false)
+            .build()
+        BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                val authorized = result.cryptoObject?.cipher ?: return showMessage(getString(R.string.passkeys_open_failed))
+                onSuccess(authorized)
+            }
+
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                when (errorCode) {
+                    BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_CANCELED -> cancelled()
+                    else -> showMessage(errString.toString())
+                }
+            }
+        }).authenticate(info, BiometricPrompt.CryptoObject(cipher))
     }
 
     protected fun showMessage(text: String) {
