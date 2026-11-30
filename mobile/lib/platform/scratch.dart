@@ -65,13 +65,14 @@ void deletePickedCopy(String? path, List<Directory> roots) {
 }
 
 /// The folders under a scratch root that hold only plain copies: an export
-/// archive on its way out, what Android's share sheet copied of the last
-/// file shared, what Android's file picker copied, and what Android's
-/// Credential Exchange transfer made of another app's export
+/// archive on its way out, an outgoing file prepared for the share sheet
+/// (`share_out`, distinct from incoming `share/`), what Android's share sheet
+/// copied of the last file shared, what Android's file picker copied, and what
+/// Android's Credential Exchange transfer made of another app's export
 /// (`import_export_temp`, the folder the providerevents library writes to, for an
 /// export to another app as for an import;
 /// `android/.../TransferFiles.kt` deletes it when the answer is in).
-const scratchFolders = {'export', 'share_plus', 'file_picker', 'import_export_temp'};
+const scratchFolders = {'export', 'share_out', 'share_plus', 'file_picker', 'import_export_temp'};
 
 // A random UUID, which the photo picker and the camera name their copies by:
 // a folder `<uuid>/` on Android (and the file picker's on iOS), a file

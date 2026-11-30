@@ -5,6 +5,7 @@ import android.os.Looper
 import com.kemlock.app.SetupLinksChannel
 import com.kemlock.app.ShareChannel
 import com.kemlock.app.clipboard.ClipboardChannel
+import com.kemlock.app.devicekeys.DeviceKeyChannel
 import com.kemlock.app.pgp.MailChannel
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.FlutterEngineCache
@@ -42,6 +43,9 @@ object KemlockEngine {
          * with the engine, so the channel it clears through must too.
          */
         val clipboard = ClipboardChannel(context, engine.dartExecutor.binaryMessenger)
+
+        /** Hardware device keys need no activity and live with the engine across activity handoffs. */
+        val deviceKeys = DeviceKeyChannel(engine.dartExecutor.binaryMessenger)
         private val lifecycle = MethodChannel(engine.dartExecutor.binaryMessenger, "com.kemlock.app/lifecycle")
 
         /**

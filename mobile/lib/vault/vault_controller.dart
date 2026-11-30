@@ -23,7 +23,10 @@ import '../features/lock/unlock_attempts.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/spaces/hidden_passwords.dart';
+import '../features/sync/kemlock/km_trust.dart' show kmTrustTag;
+import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/sync_merge.dart';
+import '../features/sync/sync_store.dart';
 import '../i18n/messages.dart';
 import '../models/backup_service.dart';
 import '../models/contact.dart';
@@ -42,6 +45,10 @@ import '../models/vault_file.dart';
 import '../models/vault_key.dart';
 import '../models/website_rule.dart';
 import '../platform/autofill.dart';
+import '../platform/credential_exchange.dart';
+import '../platform/device_keys.dart';
+import '../platform/push.dart';
+import '../platform/secret_clipboard.dart';
 import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
@@ -236,9 +243,10 @@ class VaultController extends Notifier<VaultState> {
     final store = ref.read(vaultStoreProvider);
     final setUp = store.isVaultSetup();
     // UserDefaults goes with an uninstall and the Keychain doesn't: a start with no vault leaves
-    // no biometric unlock key from an earlier install behind
+    // no biometric unlock key or hardware device key from an earlier install behind
     if (!setUp && defaultTargetPlatform == TargetPlatform.iOS) {
       unawaited(ref.read(unlockKeysProvider).deleteAll().catchError((Object _) {}));
+      unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
     }
     // Key reminders follow the keys: scheduled again whenever a vault opens and whenever its keys
     // change, by hand, by an import or by sync, since nothing can be read once it is locked
@@ -325,6 +333,7 @@ class VaultController extends Notifier<VaultState> {
         offerKeyReplacement: (keyInfo?.exposed ?? false) && !keyInfo!.asked,
       );
     } catch (_) {
+      _wipeSession(session);
       state = VaultState(phase: VaultPhase.locked, vault: vault);
       _toast('app.snack.unlockFailed', const {}, ToastSeverity.error);
       return;
@@ -413,19 +422,36 @@ class VaultController extends Notifier<VaultState> {
     if (session != null) await _store.markKeyAsked(session).catchError((Object _) {});
   }
 
-  /// Locks the vault and forgets its keys and contents.
-  void lock() => state = VaultState(phase: VaultPhase.locked, vault: _describe());
+  /// Overwrites [session]'s in-memory private key bytes before dropping it.
+  void _wipeSession(VaultSession? session) {
+    if (session == null) return;
+    session.secretKey.fillRange(0, session.secretKey.length, 0);
+  }
+
+  /// Locks the vault and forgets its keys and contents, clearing any active
+  /// secret this app copied to the clipboard.
+  void lock() {
+    _wipeSession(state.session);
+    unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
+    state = VaultState(phase: VaultPhase.locked, vault: _describe());
+  }
 
   /// Every vault was wiped from the lock screen; setup comes next. Codes
   /// other apps could fill go too, every file attached to a note, every
-  /// vault's biometric unlock key and every scheduled key reminder, so a
-  /// reset leaves none behind; so does a shared item still waiting, with
-  /// its file.
+  /// vault's biometric unlock key, every hardware device key, push
+  /// registration, Credential Exchange export registration, active clipboard
+  /// secret and every scheduled key reminder, so a reset leaves none behind;
+  /// so does a shared item still waiting, with its file.
   void wiped() {
+    _wipeSession(state.session);
+    unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     unawaited(ref.read(pendingShareProvider.notifier).wipe());
     unawaited(ref.read(keyRemindersProvider).cancelAll());
     unawaited(ref.read(autofillPlatformProvider).removeAll().catchError((Object _) {}));
     unawaited(ref.read(unlockKeysProvider).deleteAll().catchError((Object _) {}));
+    unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
+    unawaited(ref.read(pushTokensProvider).stop().catchError((Object _) {}));
+    unawaited(ref.read(credentialExportProvider).clearExports().catchError((Object _) {}));
     unawaited(ref.read(attachmentStoreProvider).deleteAll().catchError((Object _) {}));
     state = VaultState(phase: VaultPhase.setup, vault: _describe());
   }
@@ -437,16 +463,33 @@ class VaultController extends Notifier<VaultState> {
     lock();
   }
 
-  /// Deletes the open vault, its biometric unlock key and its scheduled key
-  /// reminders; the lock screen or, if it was the last, setup comes next.
+  /// Deletes the open vault, its biometric unlock key, its hardware device
+  /// keys and its scheduled key reminders; the lock screen or, if it was the
+  /// last, setup comes next (with all device-wide registrations cleared).
   void deleteVault() {
     final id = _vaults.active;
+    final accountId = ref.read(syncProvider).settings?.kemlock?.accountId;
+    _wipeSession(state.session);
+    unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     unawaited(ref.read(keyRemindersProvider).cancelVault(id));
-    unawaited(ref.read(autofillPlatformProvider).removeVault(id).catchError((Object _) {}));
     unawaited(ref.read(unlockKeysProvider).delete(id).catchError((Object _) {}));
     unawaited(ref.read(attachmentStoreProvider).deleteVault(id).catchError((Object _) {}));
     _vaults.removeVaultData(id);
-    state = VaultState(phase: _store.isVaultSetup() ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
+    final anyLeft = _store.isVaultSetup();
+    if (anyLeft) {
+      unawaited(ref.read(autofillPlatformProvider).removeVault(id).catchError((Object _) {}));
+      unawaited(ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id)).catchError((Object _) {}));
+      if (accountId != null) {
+        unawaited(ref.read(deviceKeysProvider).delete(kmTrustTag(id, accountId)).catchError((Object _) {}));
+      }
+    } else {
+      unawaited(ref.read(pendingShareProvider.notifier).wipe());
+      unawaited(ref.read(autofillPlatformProvider).removeAll().catchError((Object _) {}));
+      unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
+      unawaited(ref.read(pushTokensProvider).stop().catchError((Object _) {}));
+      unawaited(ref.read(credentialExportProvider).clearExports().catchError((Object _) {}));
+    }
+    state = VaultState(phase: anyLeft ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
   }
 
   /// Re-reads the open vault's name and visibility after Settings changed them.
@@ -485,11 +528,19 @@ class VaultController extends Notifier<VaultState> {
     if (!state.isUnlocked) return;
     final offer = !state.vault.hidden && !_store.unlockMode().needsKey && await ref.read(unlockKeysProvider).status();
     if (!state.isUnlocked) return;
+    final previous = state.session;
     state = state.copyWith(session: session, replacingKey: false, offerBiometric: offer, keyExposed: false, offerKeyReplacement: false);
+    if (previous != null && !identical(previous.secretKey, session.secretKey)) {
+      _wipeSession(previous);
+    }
   }
 
   void passwordChanged(VaultSession session) {
+    final previous = state.session;
     state = state.copyWith(session: session);
+    if (previous != null && !identical(previous.secretKey, session.secretKey)) {
+      _wipeSession(previous);
+    }
     _toast('app.snack.passwordChanged');
   }
 

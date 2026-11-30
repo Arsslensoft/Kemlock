@@ -9,7 +9,8 @@ import java.security.MessageDigest
  * generated password is too long and random to be found from its digest.
  */
 object GeneratedPasswords {
-    private const val PREFERENCES = "kemlock_generated_passwords"
+    const val PREFERENCES = "kemlock_generated_passwords"
+    const val GENERATOR_PREFERENCES = "kemlock_password_generator"
     private const val KEEP_MS = 30 * 60 * 1000L
 
     fun remember(context: Context, password: String, now: Long = System.currentTimeMillis()) {
@@ -21,6 +22,12 @@ object GeneratedPasswords {
 
     fun wasGenerated(context: Context, password: String, now: Long = System.currentTimeMillis()): Boolean =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getLong(digest(password), 0L) >= now - KEEP_MS
+
+    /** Clears both the generated-password digests and the password generator's saved choices on wipe. */
+    fun clearAll(context: Context) {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(GENERATOR_PREFERENCES, Context.MODE_PRIVATE).edit().clear().apply()
+    }
 
     private fun digest(password: String): String =
         MessageDigest.getInstance("SHA-256").digest(password.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }

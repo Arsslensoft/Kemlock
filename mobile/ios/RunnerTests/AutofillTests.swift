@@ -531,4 +531,22 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(Set(identities.map(\.label)), ["Okta"])
     XCTAssertEqual(Set(identities.compactMap(\.recordIdentifier)), ["main/a1"])
   }
+
+  func testCompactPicksDeduplicatesKeepingLatestAndCapsAtLimit() {
+    let picks: [AutofillPick] = [
+      .web("a.example", account: "1"),
+      .web("b.example", account: "2"),
+      .web("a.example", account: "1"),
+      .web("c.example", account: "3"),
+    ]
+
+    XCTAssertEqual(
+      AutofillStore.compactPicks(picks, limit: 10),
+      [.web("b.example", account: "2"), .web("a.example", account: "1"), .web("c.example", account: "3")]
+    )
+    XCTAssertEqual(
+      AutofillStore.compactPicks(picks, limit: 2),
+      [.web("a.example", account: "1"), .web("c.example", account: "3")]
+    )
+  }
 }

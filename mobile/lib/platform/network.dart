@@ -143,12 +143,23 @@ http.Client Function(String? pin) gatedClientFactory(NetworkGate gate, http.Clie
     (pin) => GatedClient(() => make(pin), gate);
 
 class _IoLiveSocket implements LiveSocket {
-  _IoLiveSocket(this._socket) : frames = _socket.where((frame) => frame is String && frame.length <= maxLiveFrameBytes).cast<String>();
+  _IoLiveSocket(this._socket, this._client)
+    : frames = _socket.where((frame) => frame is String && frame.length <= maxLiveFrameBytes).cast<String>() {
+    unawaited(_socket.done.then<void>((_) => _closeClient(), onError: (Object _) => _closeClient()));
+  }
 
   final WebSocket _socket;
+  final HttpClient _client;
+  var _clientClosed = false;
 
   @override
   final Stream<String> frames;
+
+  void _closeClient() {
+    if (_clientClosed) return;
+    _clientClosed = true;
+    _client.close(force: true);
+  }
 
   @override
   Future<void> close() async {
@@ -156,6 +167,8 @@ class _IoLiveSocket implements LiveSocket {
       await _socket.close(WebSocketStatus.normalClosure);
     } on Object {
       // Already closed, or the far end is gone
+    } finally {
+      _closeClient();
     }
   }
 }
@@ -189,7 +202,7 @@ Future<LiveSocket> connectLiveSocket(
   try {
     final socket = await WebSocket.connect(url.toString(), headers: headers, customClient: client).timeout(timeout);
     socket.pingInterval = liveSocketPing;
-    return _IoLiveSocket(socket);
+    return _IoLiveSocket(socket, client);
   } on Object {
     client.close(force: true);
     rethrow;

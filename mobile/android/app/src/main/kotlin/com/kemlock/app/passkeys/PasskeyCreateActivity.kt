@@ -18,7 +18,6 @@ import androidx.credentials.exceptions.domerrors.SecurityError
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import com.kemlock.app.R
-import com.kemlock.app.autofill.AutofillKey
 import com.kemlock.app.autofill.AutofillStore
 
 /**
@@ -60,7 +59,7 @@ class PasskeyCreateActivity : PasskeyActivity() {
     }
 
     private fun create(vault: String, options: CreationOptions, rpId: String, origin: String) {
-        val held = (AutofillStore(this).indexPasskeys() + store.created()).filter { it.rpId == rpId }
+        val held = (AutofillStore(this).indexPasskeys() + store.created()).filter { it.rpId.equals(rpId, ignoreCase = true) }
             .mapNotNull { runCatching { B64.fromUrl(it.credentialId) }.getOrNull() }
         if (options.excluded.any { excluded -> held.any { it.contentEquals(excluded) } }) {
             return fail(CreatePublicKeyCredentialDomException(InvalidStateError(), "Kemlock already holds a passkey the site excludes"))
@@ -89,9 +88,7 @@ class PasskeyCreateActivity : PasskeyActivity() {
      */
     private fun hardwareKey() {
         try {
-            if (AutofillKey.isValid()) return
-            AutofillStore(this).removeAll()
-            AutofillKey.create()
+            AutofillStore(this).ensureKey()
         } catch (_: Exception) {
             // The inbox file is enough to bring the passkey into the vault
         }

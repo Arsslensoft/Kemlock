@@ -115,6 +115,32 @@ class ShareIntentTest {
     }
 
     @Test
+    fun refusesStreamsOverTheByteLimitAndCleansUp() {
+        val bytes = ByteArray(1024) { 3 }
+        val copy = ShareIntent.copy(ByteArrayInputStream(bytes), root, "huge.bin", maxBytes = 512) { "ab12" }
+
+        assertEquals(ShareCopy.Failed(ShareProblem.NO_ROOM), copy)
+        assertEquals(emptyList<File>(), root.walk().filter { it != root }.toList())
+    }
+
+    @Test
+    fun refusesStreamsThatExceedTheReadTimeoutAndCleansUp() {
+        var now = 0L
+        val slow = object : InputStream() {
+            override fun read(): Int = 0
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                now += 5000L
+                b[off] = 1
+                return 1
+            }
+        }
+        val copy = ShareIntent.copy(slow, root, "slow.bin", timeoutMs = 1000L, now = { now }) { "ab12" }
+
+        assertEquals(ShareCopy.Failed(ShareProblem.UNREADABLE), copy)
+        assertEquals(emptyList<File>(), root.walk().filter { it != root }.toList())
+    }
+
+    @Test
     fun tellsAFullPhoneFromOtherFailures() {
         assertTrue(ShareIntent.noRoom(IOException("write failed: ENOSPC (No space left on device)")))
         assertTrue(ShareIntent.noRoom(IOException("copy", IOException("No space left on device"))))

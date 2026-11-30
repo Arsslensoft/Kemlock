@@ -29,25 +29,45 @@ class MailKeyCache {
 
   bool holds(String vaultKeyId) => _opened.containsKey(vaultKeyId);
 
-  void keep(VaultKey key, Uint8List opened) => _opened[key.id] = (privateKey: key.privateKey, opened: opened);
+  void keep(VaultKey key, Uint8List opened) {
+    final previous = _opened[key.id];
+    if (previous != null && !identical(previous.opened, opened)) {
+      previous.opened.fillRange(0, previous.opened.length, 0);
+    }
+    _opened[key.id] = (privateKey: key.privateKey, opened: opened);
+  }
 
-  void clear() => _opened.clear();
+  void clear() {
+    for (final entry in _opened.values) {
+      entry.opened.fillRange(0, entry.opened.length, 0);
+    }
+    _opened.clear();
+  }
 
   /// Drops the keys that are gone from [keys] or changed in them.
   void keepOnly(List<VaultKey> keys) {
     final current = {for (final key in keys) key.id: key.privateKey};
-    _opened.removeWhere((id, entry) => current[id] != entry.privateKey);
+    _opened.removeWhere((id, entry) {
+      if (current[id] == entry.privateKey) return false;
+      entry.opened.fillRange(0, entry.opened.length, 0);
+      return true;
+    });
   }
 
   /// Drops the keys no app of [apps] may use.
   void keepAllowed(List<MailApp> apps) {
     final allowed = {for (final app in apps) ...app.keys};
-    _opened.removeWhere((id, _) => !allowed.contains(id));
+    _opened.removeWhere((id, entry) {
+      if (allowed.contains(id)) return false;
+      entry.opened.fillRange(0, entry.opened.length, 0);
+      return true;
+    });
   }
 }
 
 final mailKeyCacheProvider = Provider<MailKeyCache>((ref) {
   final cache = MailKeyCache();
+  ref.onDispose(cache.clear);
   ref.listen(vaultControllerProvider.select((state) => state.session), (previous, next) {
     if (!identical(previous, next)) cache.clear();
   });

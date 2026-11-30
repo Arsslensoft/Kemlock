@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'app/kemlock_approvals_host.dart';
 import 'app/share_host.dart';
 import 'app/theme_choice.dart';
 import 'core/toasts.dart';
@@ -35,6 +36,8 @@ class KemlockApp extends ConsumerWidget {
     // Android's export requests wait the same way, and Kemlock is listed as an export source once export is on.
     ref.listen(pendingExportRequestProvider, (_, _) {});
     ref.listen(credentialExportRegistrationProvider, (_, _) {});
+    // Push nudges stay listened to outside ShellRoute so locked-vault approval alerts still fire.
+    ref.listen(kemlockPushBridgeProvider, (_, _) {});
     final catalog = ref.watch(messageCatalogProvider);
     return MaterialApp.router(
       title: 'Kemlock',

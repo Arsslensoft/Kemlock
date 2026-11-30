@@ -38,14 +38,22 @@ object SsoCallback {
         return if (MessageDigest.isEqual(got.toByteArray(Charsets.UTF_8), state.toByteArray(Charsets.UTF_8))) link else null
     }
 
-    /** The query's parameters, URL-decoded; the first of a repeated name wins. */
+    /** The query's parameters, URL-decoded; the first of a repeated name wins. Malformed pairs are skipped. */
     fun query(raw: String?): Map<String, String> {
         val out = LinkedHashMap<String, String>()
         if (raw.isNullOrEmpty()) return out
         for (pair in raw.split('&')) {
             val at = pair.indexOf('=')
-            val name = URLDecoder.decode(if (at < 0) pair else pair.substring(0, at), "UTF-8")
-            val value = if (at < 0) "" else URLDecoder.decode(pair.substring(at + 1), "UTF-8")
+            val name = try {
+                URLDecoder.decode(if (at < 0) pair else pair.substring(0, at), "UTF-8")
+            } catch (_: IllegalArgumentException) {
+                continue
+            }
+            val value = try {
+                if (at < 0) "" else URLDecoder.decode(pair.substring(at + 1), "UTF-8")
+            } catch (_: IllegalArgumentException) {
+                continue
+            }
             out.putIfAbsent(name, value)
         }
         return out
@@ -62,12 +70,12 @@ object SsoCallback {
  * `androidx.browser` dependency. A tab closed with Back sends nothing back, so Dart ends the wait itself, from the
  * sign-in sheet's Cancel.
  *
- * The redirect arrives at `MainActivity.onNewIntent` through its `kemlock://sso` filter, which calls [arrived].
+ * The redirect arrives at `MainActivity.onNewIntent` (or `MainActivity.onCreate` if Android killed the activity
+ * while the Custom Tab was open) through its `kemlock://sso` filter, which calls [arrived]. Pending sign-in state
+ * is kept process-wide so activity recreation while the Custom Tab is open does not lose the in-flight request.
  */
 class BrowserAuthChannel(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "com.kemlock.app/browser_auth")
-    private var pending: MethodChannel.Result? = null
-    private var state: String? = null
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -98,7 +106,7 @@ class BrowserAuthChannel(private val activity: Activity, messenger: BinaryMessen
         // A second sign-in replaces the first, which ends as a cancel
         end()?.error("cancelled", null, null)
         pending = result
-        this.state = state
+        pendingState = state
         val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         val extras = Bundle()
         extras.putBinder(CUSTOM_TABS_SESSION, null)
@@ -111,21 +119,26 @@ class BrowserAuthChannel(private val activity: Activity, messenger: BinaryMessen
     }
 
     /** A link the activity was started with. Returns whether it was the pending sign-in's redirect. */
-    fun arrived(link: String): Boolean {
-        val expected = state ?: return false
-        val accepted = SsoCallback.accept(link, expected) ?: return false
-        end()?.success(accepted)
-        return true
-    }
+    fun arrived(link: String): Boolean = BrowserAuthChannel.arrived(link)
 
-    private fun end(): MethodChannel.Result? {
-        val result = pending
-        pending = null
-        state = null
-        return result
-    }
+    companion object {
+        private const val CUSTOM_TABS_SESSION = "android.support.customtabs.extra.SESSION"
+        private var pending: MethodChannel.Result? = null
+        private var pendingState: String? = null
 
-    private companion object {
-        const val CUSTOM_TABS_SESSION = "android.support.customtabs.extra.SESSION"
+        /** Delivers [link] to the pending sign-in (if any) when its `state` matches. Main thread only. */
+        fun arrived(link: String): Boolean {
+            val expected = pendingState ?: return false
+            val accepted = SsoCallback.accept(link, expected) ?: return false
+            end()?.success(accepted)
+            return true
+        }
+
+        private fun end(): MethodChannel.Result? {
+            val result = pending
+            pending = null
+            pendingState = null
+            return result
+        }
     }
 }

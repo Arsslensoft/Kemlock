@@ -209,6 +209,12 @@ object DeviceKeystore {
         val alias = DeviceKeyFormat.alias(tag)
         if (store.containsAlias(alias)) store.deleteEntry(alias)
     }
+
+    /** Deletes every device key, and no other key of the app (unlock and autofill keys stay). */
+    fun deleteAll() {
+        val store = keyStore()
+        store.aliases().toList().filter { it.startsWith(DeviceKeyFormat.PREFIX) }.forEach(store::deleteEntry)
+    }
 }
 
 /**
@@ -217,7 +223,6 @@ object DeviceKeystore {
  */
 class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "com.kemlock.app/device_keys")
-    private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -226,6 +231,7 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         if (call.method == "hardware") return result.success(DeviceKeystore.hardware())
+        if (call.method == "deleteAll") return background(result) { DeviceKeystore.deleteAll() }
         val tag = call.argument<String>("tag")
         if (tag == null || !DeviceKeyFormat.isValidTag(tag)) return result.error("failed", "No valid tag", null)
         when (call.method) {
@@ -273,5 +279,9 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
                 main.post { result.error("failed", e.message, null) }
             }
         }
+    }
+
+    private companion object {
+        val worker = Executors.newSingleThreadExecutor()
     }
 }

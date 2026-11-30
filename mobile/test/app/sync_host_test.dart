@@ -61,7 +61,8 @@ void main() {
     kit.vault.lock();
     await tester.pumpAndSettle();
     expect(kit.settings, isNull);
-    await kit.vault.open(kit.session);
+    final reopened = (await tester.runAsync(() => kit.vaultStore.unlockVault('pw')))!;
+    await kit.vault.open(reopened);
     await tester.pumpAndSettle();
     // Past the five-minute sync and a return to the front
     await tester.pump(const Duration(minutes: 6));

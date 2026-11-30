@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -229,9 +230,10 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
       logins: current.passwords && current.passwordSaving && inboxKey != null,
       suggest: current.passwords && current.passwordSuggesting,
     );
-    final written = '${vault.id}\n$copy\n$index\n$inboxKey\n$takes';
-    if (_last == written) return;
-    _last = written;
+    // Keep only a SHA-256 digest of the last payload so plaintext secrets are not duplicated in memory.
+    final digest = hash.sha256.convert(utf8.encode('${vault.id}\n$copy\n$index\n$inboxKey\n$takes')).toString();
+    if (_last == digest) return;
+    _last = digest;
     try {
       await platform.writeVault(vault.id, copy, index, inboxKey: inboxKey, takes: takes);
       _inboxHanded = inboxKey != null;

@@ -26,6 +26,21 @@ import Security
 /// outside the folder because that goes when biometrics change, and the inbox must not.
 struct AutofillStore {
   static let appGroup = "group.com.kemlock.app"
+  static let maxPicks = 200
+
+  /// Deduplicates [picks] by `(target, account)` keeping the newest occurrence, capped at [limit].
+  static func compactPicks(_ picks: [AutofillPick], limit: Int = maxPicks) -> [AutofillPick] {
+    var seen = Set<String>()
+    var reversed: [AutofillPick] = []
+    for pick in picks.reversed() {
+      let key = "\(pick.target)\u{0}\(pick.account)"
+      if seen.insert(key).inserted {
+        reversed.append(pick)
+        if reversed.count >= limit { break }
+      }
+    }
+    return reversed.reversed()
+  }
 
   let folder: URL
 
@@ -213,34 +228,46 @@ struct AutofillStore {
     return copies
   }
 
-  /// The picks remembered for [vault], decrypted with the key [context] unlocked; later lines win.
+  /// The picks remembered for [vault], decrypted with the key [context] unlocked; later lines win,
+  /// and duplicate/oversized `.picks` files are compacted back to disk.
   func openPicks(_ vault: String, context: LAContext) -> [AutofillPick] {
-    guard let key = AutofillKey.find(context: context), let data = read(picksURL(vault)), let text = String(data: data, encoding: .utf8) else { return [] }
-    return text.split(separator: "\n").compactMap { line in
+    guard let key = AutofillKey.find(context: context) else { return [] }
+    return openPicks(vault, with: key)
+  }
+
+  func openPicks(_ vault: String, with key: SecKey) -> [AutofillPick] {
+    guard let data = read(picksURL(vault)), let text = String(data: data, encoding: .utf8) else { return [] }
+    let rawLines = text.split(separator: "\n").filter { !$0.isEmpty }
+    let decoded: [AutofillPick] = rawLines.compactMap { line in
       guard let sealed = Data(base64Encoded: String(line)), let plain = try? AutofillKey.decrypt(sealed, with: key) else { return nil }
       return try? AutofillPick(lineJSON: plain)
     }
+    let compacted = Self.compactPicks(decoded)
+    if compacted.count < rawLines.count {
+      let url = picksURL(vault)
+      if compacted.isEmpty {
+        remove(url)
+      } else if let lines = try? compacted.map({ try AutofillKey.encrypt(try $0.lineJSON(), to: key).base64EncodedString() }) {
+        try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)
+      }
+    }
+    return compacted
   }
 
   /// Remembers [pick] for [vault]: an encrypted line, which needs only the
   /// public key, and the same in the clear while the vault's index names it
   /// in suggestions (see `AutofillPlainPicks.remembering`); [login] says it
-  /// is a login's pick, not a code's.
+  /// is a login's pick, not a code's. Bounds `.picks` to the most recent
+  /// [maxPicks] lines so it cannot grow unbounded.
   func remember(_ pick: AutofillPick, vault: String, login: Bool = false) throws {
     guard Self.isVaultId(vault), let key = AutofillKey.find() else { return }
-    let line = try AutofillKey.encrypt(try pick.lineJSON(), to: key).base64EncodedString() + "\n"
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    try keepFolderOutOfBackups()
+    let encoded = try AutofillKey.encrypt(try pick.lineJSON(), to: key).base64EncodedString()
     let url = picksURL(vault)
-    if let handle = try? FileHandle(forWritingTo: url) {
-      defer { try? handle.close() }
-      try handle.seekToEnd()
-      try handle.write(contentsOf: Data(line.utf8))
-    } else {
-      try write(Data(line.utf8), to: url)
-    }
+    let existing = read(url).flatMap { String(data: $0, encoding: .utf8) }?.split(separator: "\n").map(String.init).filter { !$0.isEmpty } ?? []
+    let kept = Array((existing + [encoded]).suffix(Self.maxPicks))
+    try write(Data((kept.joined(separator: "\n") + "\n").utf8), to: url)
     guard let plain = AutofillPlainPicks.remembering(pick, login: login, in: plainPicks(vault), index: read(indexURL(vault))) else { return }
-    try write(try AutofillPlainPicks(picks: plain).json(), to: plainPicksURL(vault))
+    try write(try AutofillPlainPicks(picks: Self.compactPicks(plain)).json(), to: plainPicksURL(vault))
   }
 
   /// Every vault's index.

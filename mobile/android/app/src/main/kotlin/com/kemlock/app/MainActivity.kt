@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.view.WindowManager
 import com.kemlock.app.autofill.AutofillChannel
 import com.kemlock.app.browserauth.BrowserAuthChannel
-import com.kemlock.app.devicekeys.DeviceKeyChannel
 import com.kemlock.app.engine.KemlockEngine
 import com.kemlock.app.engine.SharedEngineActivity
 import com.kemlock.app.platformpasskey.PlatformPasskeyChannel
@@ -28,13 +27,16 @@ class MainActivity : FlutterFragmentActivity() {
         // as the Capacitor app's MainActivity did.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         ObscuredTouches.refuse(this)
-        // A recreated activity's link and share were handed over when it was first made
-        if (savedInstanceState == null) {
-            val started = intent
-            // The intent that made Kemlock's task comes again when it is opened from the recent apps:
-            // its link was handed over then, as its share was
-            if (started != null && !ShareIntent.reopened(started.flags)) started.data?.let { channels.links.opened(it.toString()) }
-            channels.share.opened(started)
+        // Handle cold-start / activity-recreation SSO redirects (state-checked and one-shot)
+        val started = intent
+        if (started != null && !ShareIntent.reopened(started.flags)) {
+            val data = started.data?.toString()
+            val consumedBySso = data != null && BrowserAuthChannel.arrived(data)
+            // A recreated activity's link and share were handed over when it was first made
+            if (savedInstanceState == null) {
+                if (data != null && !consumedBySso) channels.links.opened(data)
+                channels.share.opened(started)
+            }
         }
     }
 
@@ -50,7 +52,6 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         AutofillChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         UnlockKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        DeviceKeyChannel(flutterEngine.dartExecutor.binaryMessenger)
         browserAuth = BrowserAuthChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         PlatformPasskeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         SecurityKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)

@@ -18,10 +18,10 @@ import androidx.credentials.exceptions.domerrors.SecurityError
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import com.kemlock.app.R
-import com.kemlock.app.autofill.AutofillKey
 import com.kemlock.app.autofill.AutofillStore
 import com.kemlock.app.autofill.KeyInvalidatedException
 import com.kemlock.app.autofill.PasskeyEntry
+import javax.crypto.Cipher
 
 /**
  * Signs a sign-in with the passkey the person picked: the caller is checked again, the person
@@ -36,7 +36,7 @@ class PasskeyGetActivity : PasskeyActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) return finish()
         reopenOnly = intent.getBooleanExtra(EXTRA_REOPEN, false)
-        if (reopenOnly || !AutofillKey.isValid()) return invalidated()
+        if (reopenOnly || !AutofillStore(this).isValid()) return invalidated()
         val provider = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return finish()
         val option = provider.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
             ?: return fail(GetCredentialUnknownException("Kemlock signs in with passkeys only"))
@@ -54,18 +54,37 @@ class PasskeyGetActivity : PasskeyActivity() {
                 // Offline mode kept Kemlock from asking the site which apps are its own
                 rpId != null && verdict == Verdict.Refused(Refusal.OFFLINE) -> showMessage(getString(R.string.passkeys_offline, rpId))
                 rpId == null || verdict !is Verdict.Allowed -> fail(GetPublicKeyCredentialDomException(SecurityError(), "Kemlock doesn't answer this caller for ${rpId ?: "this site"}"))
-                else -> prompt(getString(R.string.passkeys_get_title), rpId) {
-                    // The hash of its own client data is a browser's to give: one whose origin Android handed over
-                    val browsersHash = option.clientDataHash?.takeIf { provider.callingAppInfo.isOriginPopulated() }
-                    sign(vault, credentialId, rpId, options, verdict.origin, browsersHash)
-                }
+                else -> prepareAndPrompt(vault, credentialId, rpId, options, verdict.origin, option.clientDataHash?.takeIf { provider.callingAppInfo.isOriginPopulated() })
             }
         }
     }
 
-    private fun sign(vault: String, credentialId: String, rpId: String, options: RequestOptions, origin: String, clientDataHash: ByteArray?) {
+    private fun prepareAndPrompt(vault: String, credentialId: String, rpId: String, options: RequestOptions, origin: String, browsersHash: ByteArray?) {
+        background({ AutofillStore(this).decrypter() }) { result ->
+            result.fold(
+                onSuccess = { cipher ->
+                    prompt(getString(R.string.passkeys_get_title), rpId, cipher) { authorized ->
+                        sign(vault, credentialId, rpId, options, origin, browsersHash, authorized)
+                    }
+                },
+                onFailure = { e ->
+                    if (e is KeyInvalidatedException) invalidated() else showMessage(getString(R.string.passkeys_open_failed))
+                },
+            )
+        }
+    }
+
+    private fun sign(
+        vault: String,
+        credentialId: String,
+        rpId: String,
+        options: RequestOptions,
+        origin: String,
+        clientDataHash: ByteArray?,
+        authorized: Cipher,
+    ) {
         background({
-            val passkey = find(vault, credentialId, rpId, options) ?: throw NoSuchElementException()
+            val passkey = find(vault, credentialId, rpId, options, authorized) ?: throw NoSuchElementException()
             PasskeyResponses.assertion(passkey, options.challenge, origin, clientDataHash)
         }) { result ->
             result.fold(
@@ -87,18 +106,24 @@ class PasskeyGetActivity : PasskeyActivity() {
     }
 
     /** The passkey, with its key, from the vault's copy or the provider's own records, if it is for [rpId] and allowed. */
-    private fun find(vault: String, credentialId: String, rpId: String, options: RequestOptions): PasskeyEntry? {
+    private fun find(vault: String, credentialId: String, rpId: String, options: RequestOptions, authorized: Cipher): PasskeyEntry? {
         val id = B64.fromUrl(credentialId)
         if (options.allowed.isNotEmpty() && options.allowed.none { it.contentEquals(id) }) return null
-        val held = AutofillStore(this).openPasskeys(vault) + PasskeyStore(this).openCreated(vault)
-        return held.firstOrNull { it.privateKey != null && it.rpId == rpId && runCatching { B64.fromUrl(it.credentialId) }.getOrNull()?.contentEquals(id) == true }
+        val autofill = AutofillStore(this)
+        val held = autofill.unlockDek(authorized).use { dek ->
+            autofill.openPasskeys(vault, dek) + PasskeyStore(this).openCreated(vault) { dek.open(it) }
+        }
+        return held.firstOrNull {
+            it.privateKey != null && it.rpId.equals(rpId, ignoreCase = true) && runCatching { B64.fromUrl(it.credentialId) }.getOrNull()?.contentEquals(id) == true
+        }
     }
 
     /** Biometrics changed since the key was made: nothing sealed to it opens, so it all goes until the app writes it again. */
     private fun invalidated() {
         invalidated = true
         try {
-            if (!AutofillKey.isValid()) AutofillStore(this).removeAll()
+            val autofill = AutofillStore(this)
+            if (!autofill.isValid()) autofill.removeAll()
         } catch (_: Exception) {
             // Written again when the vault is next opened
         }

@@ -221,6 +221,44 @@ class CallerCheckTest {
         assertTrue(!verdict.offers)
     }
 
+    private val bundledPsl: PublicSuffixList = run {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        while (dir != null) {
+            for (path in listOf("assets/data/public_suffix_list.dat", "../assets/data/public_suffix_list.dat", "../../assets/data/public_suffix_list.dat")) {
+                val file = File(dir, path)
+                if (file.exists()) return@run PublicSuffixList.parse(file.readText())
+            }
+            dir = dir.parentFile
+        }
+        throw IllegalStateException("No assets/data/public_suffix_list.dat above ${System.getProperty("user.dir")}")
+    }
+
+    @Test
+    fun refusesSingleLabelTldsAndPublicSuffixesForWebAndAppCallers() {
+        val check = CallerCheck(TrustedBrowsers(bundled), AssetLinks(Site(links("com.example.shop", appCert))), bundledPsl)
+        for (suffix in listOf("com", "org", "co.uk", "herokuapp.com", "github.io")) {
+            assertEquals(
+                "web:$suffix",
+                Verdict.Refused(Refusal.BAD_RP_ID),
+                check.check(browser("com.android.chrome", chromeRelease, "https://sub.$suffix"), suffix),
+            )
+            assertEquals(
+                "app:$suffix",
+                Verdict.Refused(Refusal.BAD_RP_ID),
+                check.check(app(), suffix),
+            )
+        }
+        // Registrable domains under multi-label public suffixes and localhost for web still pass
+        assertEquals(
+            Verdict.Allowed("https://login.example.co.uk"),
+            check.check(browser("com.android.chrome", chromeRelease, "https://login.example.co.uk"), "example.co.uk"),
+        )
+        assertEquals(
+            Verdict.Allowed("http://localhost:8080"),
+            check.check(browser("com.android.chrome", chromeRelease, "http://localhost:8080"), "localhost"),
+        )
+    }
+
     @Test
     fun readsTheOfflineSwitchAsTheAppWritesIt() {
         assertTrue(OfflineSetting.isOn("{\"on\":true}"))

@@ -21,6 +21,17 @@ final class DeviceKeyChannelTests: XCTestCase {
     XCTAssertEqual(privateAttributes[kSecAttrApplicationTag as String] as? Data, Data("com.kemlock.app.devicekey.dpop.main".utf8))
   }
 
+  func testCreationAndLookupScopeToExplicitAccessGroup() throws {
+    let access = try DeviceKeychain.accessControl()
+    let group = "TEAM123456.com.kemlock.app"
+
+    let attributes = DeviceKeychain.creationAttributes(tag: "dpop.main", access: access, accessGroup: group)
+    let query = DeviceKeychain.lookup("dpop.main", accessGroup: group)
+
+    XCTAssertEqual(attributes[kSecAttrAccessGroup as String] as? String, group)
+    XCTAssertEqual(query[kSecAttrAccessGroup as String] as? String, group)
+  }
+
   func testOnlyTagsOfPlainCharactersAndALimitedLengthAreTaken() {
     XCTAssertTrue(DeviceKeychain.isValidTag("dpop.0a1b:vault-1_x"))
     XCTAssertFalse(DeviceKeychain.isValidTag(""))

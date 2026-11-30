@@ -91,4 +91,26 @@ class MailPipesTest {
             assertEquals(1000L, now)
         }
     }
+
+    @Test
+    fun inputBudgetCapsConcurrentBufferedBytesAndReleasesOnFailure() {
+        val budget = InputBudget(maxBytes = 10)
+        var acquired = 0L
+        val first = MailPipes.readAll(Input(listOf(ByteArray(6))), limit = 10, deadline = 1000, now = { now }, budget = budget) { acquired = it }
+        assertEquals(6, first.bytes?.size)
+        assertEquals(6L, acquired)
+        assertEquals(6L, budget.usedBytes())
+
+        // A second concurrent call needing 5 bytes exceeds the 10-byte budget and releases what it took
+        try {
+            MailPipes.readAll(Input(listOf(ByteArray(3), ByteArray(2))), limit = 10, deadline = 1000, now = { now }, budget = budget)
+            fail("expected BudgetExceeded")
+        } catch (_: MailPipes.BudgetExceeded) {
+            assertEquals(6L, budget.usedBytes())
+        }
+
+        // Releasing the first call frees the full budget
+        budget.release(acquired)
+        assertEquals(0L, budget.usedBytes())
+    }
 }

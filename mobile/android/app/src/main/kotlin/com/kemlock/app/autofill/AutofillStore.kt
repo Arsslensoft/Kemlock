@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import java.io.File
+import javax.crypto.Cipher
 
 /**
  * The files autofill reads, in `noBackupFilesDir/autofill`, out of Android's backups: the key
@@ -65,18 +66,31 @@ class AutofillStore(context: Context) {
     /** When the app last wrote [vault]'s copy, which it does each time the vault is opened, or null for none. */
     fun lastWritten(vault: String): Long? = file(vault, COPY).takeIf { it.exists() }?.lastModified()
 
+    /** Whether the hardware key and its wrapped DEK are present and still valid. */
+    fun isValid(): Boolean = AutofillKey.isValid(dir)
+
+    /** Ensures a valid hardware key and wrapped DEK exist, wiping stale copies first if invalidated. */
+    fun ensureKey() {
+        if (!AutofillKey.isValid(dir)) {
+            removeAll()
+            AutofillKey.create(dir)
+        }
+    }
+
+    /** Initializes a `CryptoObject` decrypt cipher for the hardware key. */
+    fun decrypter(): Cipher = AutofillKey.decrypter()
+
+    /** Unwraps the single DEK using the `CryptoObject`-authorized [cipher]. */
+    fun unlockDek(cipher: Cipher): AutofillDek = AutofillKey.unlockDek(dir, cipher)
+
     /**
-     * Seals [copy] to the key, making the key first, and writes it with [index], or removes the
-     * index, and with [takes], or removes them for an app that sent none.
+     * Seals [copy] to the DEK public key, making the hardware key and DEK first, and writes it with
+     * [index], or removes the index, and with [takes], or removes them for an app that sent none.
      */
     fun writeVault(vault: String, copy: String, index: String?, takes: VaultTakes? = null) {
-        if (!AutofillKey.isValid()) {
-            // A key biometrics changed under opens nothing written before: start again
-            removeAll()
-            AutofillKey.create()
-        }
+        ensureKey()
         dir.mkdirs()
-        writeAtomically(file(vault, COPY), AutofillKey.seal(copy.toByteArray()))
+        writeAtomically(file(vault, COPY), AutofillKey.seal(dir, copy.toByteArray()))
         // Marks a copy for passkeys alone, which the code service leaves out; one from before passkeys has no mark
         val noCodes = file(vault, NO_CODES)
         if (CopyFormat.fillsCodes(copy)) noCodes.delete() else noCodes.writeText("")
@@ -121,24 +135,37 @@ class AutofillStore(context: Context) {
     /** What every vault's copy and picks hold, once opened. */
     class Opened(val accounts: List<CopyAccount>, val logins: List<LoginEntry>, val picks: List<Pick>)
 
-    /** Every vault's copy and picks, opened. Needs biometrics just before; see [AutofillKey.open]. */
-    fun open(): Opened {
+    /** Every vault's copy and picks, opened using a `CryptoObject`-authorized [cipher] off the main thread. */
+    fun open(cipher: Cipher): Opened = unlockDek(cipher).use { dek -> openWith(dek) }
+
+    /** Every vault's copy and picks, opened with [dek], compacting any duplicate or oversized `.picks` files. */
+    fun openWith(dek: AutofillDek): Opened {
         val accounts = mutableListOf<CopyAccount>()
         val logins = mutableListOf<LoginEntry>()
         val picks = mutableListOf<Pick>()
         for (vault in vaults()) {
-            val copy = String(AutofillKey.open(file(vault, COPY).readText()))
+            val copy = String(dek.open(file(vault, COPY).readText()))
             accounts += CopyFormat.parseCopy(copy)
             logins += CopyFormat.parseLogins(copy)
             val sealed = file(vault, PICKS)
             if (sealed.exists()) {
-                sealed.readLines().filter { it.isNotBlank() }.mapNotNullTo(picks) { line ->
+                val rawLines = sealed.readLines().filter { it.isNotBlank() }
+                val decoded = rawLines.mapNotNull { line ->
                     try {
-                        Pick.parse(vault, String(AutofillKey.open(line)))
-                    } catch (e: KeyInvalidatedException) {
-                        throw e
+                        Pick.parse(vault, String(dek.open(line)))
                     } catch (_: Exception) {
                         null
+                    }
+                }
+                val compacted = compactPicks(decoded)
+                picks += compacted
+                if (compacted.size < rawLines.size) {
+                    runCatching {
+                        if (compacted.isEmpty()) {
+                            sealed.delete()
+                        } else {
+                            writeAtomically(sealed, compacted.joinToString("\n", postfix = "\n") { dek.seal(it.toJson().toByteArray()) })
+                        }
                     }
                 }
             }
@@ -168,11 +195,11 @@ class AutofillStore(context: Context) {
         }
     }
 
-    /** The passkeys of [vault]'s copy, with their keys. Needs biometrics just before; see [AutofillKey.open]. */
-    fun openPasskeys(vault: String): List<PasskeyEntry> {
+    /** The passkeys of [vault]'s copy, with their keys, opened with [dek]. */
+    fun openPasskeys(vault: String, dek: AutofillDek): List<PasskeyEntry> {
         val copy = file(vault, COPY)
         if (!copy.exists()) return emptyList()
-        return CopyFormat.parsePasskeys(String(AutofillKey.open(copy.readText())))
+        return CopyFormat.parsePasskeys(String(dek.open(copy.readText())))
     }
 
     /**
@@ -197,11 +224,16 @@ class AutofillStore(context: Context) {
 
     /**
      * Remembers [pick], sealed, and in the clear too while its vault names it in suggestions: a
-     * code's while the vault names services, a [login]'s while its passwords are on.
+     * code's while the vault names services, a [login]'s while its passwords are on. Bounds the
+     * file to the most recent [MAX_PICKS] entries so `.picks` cannot grow unbounded.
      */
     fun remember(pick: Pick, login: Boolean = false) {
         dir.mkdirs()
-        file(pick.vault, PICKS).appendText(AutofillKey.seal(pick.toJson().toByteArray()) + "\n")
+        val picksFile = file(pick.vault, PICKS)
+        val existing = if (picksFile.exists()) picksFile.readLines().filter { it.isNotBlank() } else emptyList()
+        val nextLine = AutofillKey.seal(dir, pick.toJson().toByteArray())
+        val trimmed = (existing + nextLine).takeLast(MAX_PICKS)
+        writeAtomically(picksFile, trimmed.joinToString("\n", postfix = "\n"))
         val index = file(pick.vault, INDEX).takeIf { it.exists() }?.readText() ?: return
         if (!CopyFormat.namesAccounts(index) && !(login && CopyFormat.holdsLogins(index))) return
         val plain = file(pick.vault, PLAIN_PICKS)
@@ -210,7 +242,7 @@ class AutofillStore(context: Context) {
         } catch (_: Exception) {
             emptyList()
         }
-        writeAtomically(plain, CopyFormat.plainPicks(known.filter { it.target != pick.target || it.account != pick.account } + pick))
+        writeAtomically(plain, CopyFormat.plainPicks(compactPicks(known + pick)))
     }
 
     private fun writeAtomically(target: File, text: String) {
@@ -223,6 +255,7 @@ class AutofillStore(context: Context) {
     }
 
     companion object {
+        const val MAX_PICKS = 200
         private const val COPY = ".copy"
         private const val INDEX = ".index.json"
         private const val PICKS = ".picks"
@@ -230,5 +263,17 @@ class AutofillStore(context: Context) {
         private const val NO_CODES = ".nocodes"
         private const val TAKES = ".takes.json"
         private val validVault = Regex("^[A-Za-z0-9_-]{1,64}$")
+
+        /** Deduplicates [picks] by `(target, account)` keeping the newest occurrence, capped at [limit]. */
+        fun compactPicks(picks: List<Pick>, limit: Int = MAX_PICKS): List<Pick> {
+            val latest = LinkedHashMap<Pair<Target, String>, Pick>()
+            for (pick in picks) {
+                val key = pick.target to pick.account
+                latest.remove(key)
+                latest[key] = pick
+            }
+            val list = latest.values.toList()
+            return if (list.size > limit) list.takeLast(limit) else list
+        }
     }
 }

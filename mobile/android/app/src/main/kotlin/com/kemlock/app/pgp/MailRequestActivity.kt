@@ -31,19 +31,23 @@ class MailRequestActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         KemlockEngine.obtain(this)
+        // Read and validate requestId BEFORE super.onCreate(), which synchronously calls configureFlutterEngine()
+        val id = intent.getStringExtra(PgpRequest.EXTRA_REQUEST)
+        val valid = id != null && KemlockPgpService.pending.peek(id) != null
+        if (valid) {
+            requestId = id
+            open[id!!] = WeakReference(this)
+        }
         super.onCreate(savedInstanceState)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         ObscuredTouches.refuse(this)
-        val id = intent.getStringExtra(PgpRequest.EXTRA_REQUEST)
-        if (id == null || KemlockPgpService.pending.peek(id) == null) {
+        if (!valid) {
             // Forged, or forgotten after ten minutes or a restart of the process
             closedByDart = true
             setResult(RESULT_CANCELED)
             finish()
             return
         }
-        requestId = id
-        open[id] = WeakReference(this)
     }
 
     override fun getCachedEngineId(): String = KemlockEngine.ID
