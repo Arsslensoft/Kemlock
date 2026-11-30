@@ -168,4 +168,60 @@ class CopyFormatTest {
         assertNull(Target.parse("app:com.example.app"))
         assertEquals(Target.Web("github.com"), Target.web("GitHub.com."))
     }
+
+    @Test
+    fun autofillEnvelopeRoundTripsAndDekCloseZeroesPrivateBytes() {
+        val pair = com.kemlock.app.passkeys.P256.newKeyPair()
+        val pub = com.kemlock.app.passkeys.P256.point(pair.public)
+        val scalar = com.kemlock.app.passkeys.P256.scalar(pair.private)
+        val pkcs8 = com.kemlock.app.passkeys.P256.pkcs8(scalar, pub)
+        val dek = AutofillDek(scalar, pkcs8, pub)
+        val plain = "secret-autofill-copy".toByteArray()
+
+        val sealed = dek.seal(plain)
+        assertArrayEquals(plain, dek.open(sealed))
+
+        // Tampered envelope fails authentication
+        val otherPair = com.kemlock.app.passkeys.P256.newKeyPair()
+        val otherPub = com.kemlock.app.passkeys.P256.point(otherPair.public)
+        val otherScalar = com.kemlock.app.passkeys.P256.scalar(otherPair.private)
+        val otherDek = AutofillDek(otherScalar, com.kemlock.app.passkeys.P256.pkcs8(otherScalar, otherPub), otherPub)
+        try {
+            otherDek.open(sealed)
+            org.junit.Assert.fail("another DEK opened the envelope")
+        } catch (_: Exception) {
+            // expected
+        } finally {
+            otherDek.close()
+        }
+
+        dek.close()
+        assertTrue(scalar.all { it == 0.toByte() })
+        assertTrue(pkcs8.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun compactPicksDeduplicatesAndCapsAtLimit() {
+        val picks = listOf(
+            Pick("v1", Target.web("a.example"), "1"),
+            Pick("v1", Target.web("b.example"), "2"),
+            Pick("v1", Target.web("a.example"), "1"),
+            Pick("v1", Target.web("c.example"), "3"),
+        )
+        assertEquals(
+            listOf(
+                Pick("v1", Target.web("b.example"), "2"),
+                Pick("v1", Target.web("a.example"), "1"),
+                Pick("v1", Target.web("c.example"), "3"),
+            ),
+            AutofillStore.compactPicks(picks, limit = 10),
+        )
+        assertEquals(
+            listOf(
+                Pick("v1", Target.web("a.example"), "1"),
+                Pick("v1", Target.web("c.example"), "3"),
+            ),
+            AutofillStore.compactPicks(picks, limit = 2),
+        )
+    }
 }
