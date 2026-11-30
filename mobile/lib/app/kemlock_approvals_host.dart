@@ -11,11 +11,140 @@ import '../platform/push.dart';
 import '../platform/reminders.dart';
 import '../vault/vault_controller.dart';
 
+/// Root-level push-nudge and approval-notification bridge that stays alive across
+/// vault lock/unlock transitions (outside the unlocked `ShellRoute`), so an
+/// `approval` push nudge arriving while the vault is locked still raises the
+/// fixed-text notification. Also listened to by [KemlockApprovalsHost] so tests
+/// mounting `SyncHost` without `KemlockApp` get the same single subscription.
+class _KemlockPushBridge {
+  _KemlockPushBridge(this._ref) {
+    _ref.listen(kemlockHostProvider, (_, host) {
+      if (host != null) {
+        unawaited(_clearNotice());
+      }
+    }, fireImmediately: true);
+    final push = _ref.read(pushTokensProvider);
+    _nudges = push.onMessage.listen(_nudged);
+    _tokenChanges = push.onTokenChanged.listen((_) => unawaited(_tokenChanged()));
+    _taps = _ref.read(approvalNoticeProvider).taps.listen((_) => _noticeTapped());
+  }
+
+  final Ref _ref;
+  late final StreamSubscription<PushNudge> _nudges;
+  late final StreamSubscription<void> _tokenChanges;
+  late final StreamSubscription<void> _taps;
+  var _noticeShown = false;
+  var _disposed = false;
+
+  /// The fixed-text notice was tapped while the app runs: the unlock comes first if the vault is locked, and the
+  /// host reading the requests when it starts shows the request after it. With the vault open, read them now.
+  void _noticeTapped() {
+    if (_disposed || _ref.read(vaultControllerProvider).session == null) {
+      return;
+    }
+    unawaited(_clearNotice());
+    unawaited(_ref.read(kemlockApprovalsProvider.notifier).refresh());
+  }
+
+  /// Raises the notification that a device asks to sign in, with its fixed text. A phone that can't show it
+  /// (no permission, no notifications) shows nothing: the request is read at the next open.
+  Future<void> _raiseNotice() async {
+    try {
+      _noticeShown = true;
+      await _ref.read(approvalNoticeProvider).show();
+    } on Object {
+      // Nothing to show with; the request waits for the next open
+    }
+  }
+
+  /// Takes back the notice this bridge raised, once the vault is open and the request is read.
+  Future<void> _clearNotice() async {
+    if (!_noticeShown) {
+      return;
+    }
+    _noticeShown = false;
+    try {
+      await _ref.read(approvalNoticeProvider).clear();
+    } on Object {
+      // A notice that can't be cleared is cleared by the person
+    }
+  }
+
+  /// What another device's nudge asks for, which carries only its type. Nothing is fetched while the vault is
+  /// locked or Kemlock Server sync is off, or the person turned the push switch off: the nudge is dropped, and
+  /// the next open syncs anyway. A locked vault's `approval` nudge raises the fixed-text notification, which names
+  /// no one: tapping it opens the unlock, and the request shows once the vault is open.
+  void _nudged(PushNudge nudge) {
+    if (_disposed) {
+      return;
+    }
+    final vault = _ref.read(vaultControllerProvider);
+    if (vault.session == null) {
+      if (vault.phase == VaultPhase.locked && nudge == PushNudge.approval) {
+        unawaited(_raiseNotice());
+      }
+      return;
+    }
+    final target = _ref.read(syncProvider).settings?.kemlock;
+    if (target == null || !target.push) {
+      return;
+    }
+    switch (nudge) {
+      case PushNudge.sync:
+        _ref.read(syncProvider.notifier).requestSync();
+      case PushNudge.approval:
+        unawaited(_ref.read(kemlockApprovalsProvider.notifier).refresh());
+    }
+  }
+
+  /// The phone's push token changed (a new UnifiedPush endpoint) or went (the distributor ended the registration, or was
+  /// uninstalled). A new one is sent to the server at once, by a sync run, which registers a token it doesn't hold; a lost one is
+  /// taken back from the server, which would otherwise keep pushing to an address that no longer reaches this phone. Nothing
+  /// is done while the vault is locked, Kemlock Server sync is off or the person turned the push switch off: the next open
+  /// syncs anyway, and registers the token it finds.
+  Future<void> _tokenChanged() async {
+    if (_disposed || _ref.read(vaultControllerProvider).session == null) {
+      return;
+    }
+    final target = _ref.read(syncProvider).settings?.kemlock;
+    if (target == null || !target.push) {
+      return;
+    }
+    final token = await _ref.read(pushTokensProvider).pushToken();
+    if (_disposed) {
+      return;
+    }
+    if (token != null) {
+      _ref.read(syncProvider.notifier).requestSync();
+      return;
+    }
+    try {
+      await _ref.read(kemlockPushOffProvider)(target);
+    } on Object {
+      // The server can't be reached: it drops an address that no longer answers on its own
+    }
+  }
+
+  void dispose() {
+    _disposed = true;
+    unawaited(_nudges.cancel());
+    unawaited(_tokenChanges.cancel());
+    unawaited(_taps.cancel());
+  }
+}
+
+/// Keeps the push-nudge and locked-vault approval-notice listener active from
+/// the root of the app, even while the vault is locked and `ShellRoute` is
+/// unmounted.
+final kemlockPushBridgeProvider = Provider<void>((ref) {
+  final bridge = _KemlockPushBridge(ref);
+  ref.onDispose(bridge.dispose);
+});
+
 /// Reads the sign-in requests other devices of the account have made, while the vault is open: when the
 /// Kemlock Server host starts and after each sync (which a nudge also runs), and shows each new one in the
 /// approval sheet over the current screen (add-kemlock-server-sync, design 11). A request is shown once; one
-/// the person dismissed is not shown again, but stays listed for the next read. It also listens to the phone's push: a
-/// message is a nudge, and a new endpoint is registered with the server at once (plan add-unifiedpush).
+/// the person dismissed is not shown again, but stays listed for the next read.
 class KemlockApprovalsHost extends ConsumerStatefulWidget {
   const KemlockApprovalsHost({super.key, required this.child});
 
@@ -28,17 +157,13 @@ class KemlockApprovalsHost extends ConsumerStatefulWidget {
 class _KemlockApprovalsHostState extends ConsumerState<KemlockApprovalsHost> {
   final _shown = <String>{};
   var _open = false;
-  StreamSubscription<PushNudge>? _nudges;
-  StreamSubscription<void>? _tokenChanges;
-  StreamSubscription<void>? _taps;
-  var _noticeShown = false;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual(kemlockPushBridgeProvider, (_, _) {});
     ref.listenManual(kemlockHostProvider, (_, host) {
       if (host != null) {
-        unawaited(_clearNotice());
         unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
       }
     }, fireImmediately: true);
@@ -46,105 +171,6 @@ class _KemlockApprovalsHostState extends ConsumerState<KemlockApprovalsHost> {
       if (at != null && at != previous) unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
     });
     ref.listenManual(kemlockApprovalsProvider, (_, pending) => _showNext());
-    _nudges = ref.read(pushTokensProvider).onMessage.listen(_nudged);
-    _tokenChanges = ref.read(pushTokensProvider).onTokenChanged.listen((_) => unawaited(_tokenChanged()));
-    _taps = ref.read(approvalNoticeProvider).taps.listen((_) => _noticeTapped());
-  }
-
-  /// The fixed-text notice was tapped while the app runs: the unlock comes first if the vault is locked, and the
-  /// host reading the requests when it starts shows the request after it. With the vault open, read them now.
-  void _noticeTapped() {
-    if (!mounted || ref.read(vaultControllerProvider).session == null) {
-      return;
-    }
-    unawaited(_clearNotice());
-    unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
-  }
-
-  /// Raises the notification that a device asks to sign in, with its fixed text. A phone that can't show it
-  /// (no permission, no notifications) shows nothing: the request is read at the next open.
-  Future<void> _raiseNotice() async {
-    try {
-      _noticeShown = true;
-      await ref.read(approvalNoticeProvider).show();
-    } on Object {
-      // Nothing to show with; the request waits for the next open
-    }
-  }
-
-  /// Takes back the notice this host raised, once the vault is open and the request is read.
-  Future<void> _clearNotice() async {
-    if (!_noticeShown) {
-      return;
-    }
-    _noticeShown = false;
-    try {
-      await ref.read(approvalNoticeProvider).clear();
-    } on Object {
-      // A notice that can't be cleared is cleared by the person
-    }
-  }
-
-  /// What another device's nudge asks for, which carries only its type. Nothing is fetched while the vault is
-  /// locked or Kemlock Server sync is off, or the person turned the push switch off: the nudge is dropped, and
-  /// the next open syncs anyway. A locked vault's `approval` nudge raises the fixed-text notification, which names
-  /// no one: tapping it opens the unlock, and the request shows once the vault is open.
-  void _nudged(PushNudge nudge) {
-    if (!mounted) {
-      return;
-    }
-    if (ref.read(vaultControllerProvider).session == null) {
-      if (nudge == PushNudge.approval) {
-        unawaited(_raiseNotice());
-      }
-      return;
-    }
-    final target = ref.read(syncProvider).settings?.kemlock;
-    if (target == null || !target.push) {
-      return;
-    }
-    switch (nudge) {
-      case PushNudge.sync:
-        ref.read(syncProvider.notifier).requestSync();
-      case PushNudge.approval:
-        unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
-    }
-  }
-
-  /// The phone's push token changed (a new UnifiedPush endpoint) or went (the distributor ended the registration, or was
-  /// uninstalled). A new one is sent to the server at once, by a sync run, which registers a token it doesn't hold; a lost one is
-  /// taken back from the server, which would otherwise keep pushing to an address that no longer reaches this phone. Nothing
-  /// is done while the vault is locked, Kemlock Server sync is off or the person turned the push switch off: the next open
-  /// syncs anyway, and registers the token it finds.
-  Future<void> _tokenChanged() async {
-    if (!mounted || ref.read(vaultControllerProvider).session == null) {
-      return;
-    }
-    final target = ref.read(syncProvider).settings?.kemlock;
-    if (target == null || !target.push) {
-      return;
-    }
-    final token = await ref.read(pushTokensProvider).pushToken();
-    if (!mounted) {
-      return;
-    }
-    if (token != null) {
-      ref.read(syncProvider.notifier).requestSync();
-      return;
-    }
-    try {
-      await ref.read(kemlockPushOffProvider)(target);
-    } on Object {
-      // The server can't be reached: it drops an address that no longer answers on its own
-    }
-  }
-
-  @override
-  void dispose() {
-    unawaited(_nudges?.cancel());
-    unawaited(_tokenChanges?.cancel());
-    unawaited(_taps?.cancel());
-    super.dispose();
   }
 
   void _showNext() {

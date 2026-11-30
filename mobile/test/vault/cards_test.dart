@@ -111,7 +111,7 @@ void main() {
 
   group('cards', () {
     test('are added, stamped and saved encrypted, and come back at the next opening', () async {
-      final session = await openNew();
+      await openNew();
 
       expect(await controller().addCard(_visa), isTrue);
 
@@ -126,7 +126,7 @@ void main() {
       expect(store.getItem('backmycodes_identity_data'), isNull);
 
       controller().lock();
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(state().cards, [card]);
     });
 
@@ -170,7 +170,7 @@ void main() {
 
   group('identities', () {
     test('are added, stamped and saved encrypted, and come back at the next opening', () async {
-      final session = await openNew();
+      await openNew();
 
       expect(await controller().addIdentity(_me), isTrue);
 
@@ -184,7 +184,7 @@ void main() {
       expect(store.getItem('backmycodes_card_data'), isNull);
 
       controller().lock();
-      await controller().open(session);
+      await controller().open(await vaultStore.unlockVault('pw'));
       expect(state().identities, [identity]);
     });
 

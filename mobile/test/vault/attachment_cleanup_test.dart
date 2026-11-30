@@ -99,7 +99,7 @@ void main() {
     await controller().addNote(SecureNote(id: 'n1', title: 'Passport', addedAt: 0, attachments: [kept]));
     controller().lock();
 
-    await controller().open(session);
+    await controller().open(await vaultStore.unlockVault('pw'));
     await pumpEventQueue();
 
     // The removed one was a day old and named by no note; the fresh one may

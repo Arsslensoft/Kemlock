@@ -99,4 +99,11 @@ class FakeDeviceKeys implements DeviceKeys {
     signing.remove(tag);
     wrapping.remove(tag);
   }
+
+  @override
+  Future<void> deleteAll() async {
+    calls.add('deleteAll');
+    signing.clear();
+    wrapping.clear();
+  }
 }

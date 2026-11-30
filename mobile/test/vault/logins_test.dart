@@ -89,7 +89,7 @@ void main() {
   }
 
   test('are added, stamped and saved encrypted, and come back at the next opening', () async {
-    final session = await openNew();
+    await openNew();
 
     expect(await controller().addLogin(_larkspur), isTrue);
 
@@ -103,7 +103,7 @@ void main() {
     expect(stored, isNot(contains('ada@example.org')));
 
     controller().lock();
-    await controller().open(session);
+    await controller().open(await vaultStore.unlockVault('pw'));
     expect(state().logins, [login]);
   });
 

@@ -137,7 +137,7 @@ void main() {
     app.controller.deleteVault();
     await tester.pumpAndSettle();
 
-    expect(app.autofill.calls.last, 'remove $mainVault');
+    expect(app.autofill.calls.last, 'removeAll');
     expect(app.autofill.copies, isEmpty);
   });
 
