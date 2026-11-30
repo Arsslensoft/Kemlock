@@ -42,6 +42,8 @@ class SharedEngineActivity(private val activity: Activity) {
         val ACTIVITY_CHANNELS = listOf(
             "com.kemlock.app/autofill",
             "com.kemlock.app/unlock",
+            "com.kemlock.app/browser_auth",
+            "com.kemlock.app/platform_passkeys",
             "com.kemlock.app/security_keys",
             "com.kemlock.app/security_keys/events",
         )

@@ -103,7 +103,6 @@ object UnlockKeystore {
  */
 class UnlockKeyChannel(private val activity: FragmentActivity, messenger: BinaryMessenger) : MethodChannel.MethodCallHandler {
     private val channel = MethodChannel(messenger, "com.kemlock.app/unlock")
-    private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -119,7 +118,10 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
             "status" -> result.success(status())
             "seal" -> {
                 val key = call.argument<ByteArray>("key")
-                if (vault == null || key == null || key.size != 32) return fail(result, UnlockError.Failed("No vault or key"))
+                if (vault == null || key == null || key.size != 32) {
+                    key?.fill(0)
+                    return fail(result, UnlockError.Failed("No vault or key"))
+                }
                 seal(vault, key, reason, result)
             }
             "open" -> {
@@ -135,20 +137,42 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
     private fun status(): Boolean = UnlockError.available(BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG))
 
     private fun seal(vault: String, key: ByteArray, reason: String, result: MethodChannel.Result) {
-        if (!status()) return fail(result, UnlockError.Unavailable())
+        if (!status()) {
+            key.fill(0)
+            return fail(result, UnlockError.Unavailable())
+        }
         worker.execute {
             val cipher = try {
                 UnlockKeystore.create(vault)
                 UnlockKeystore.encrypter(vault)
             } catch (e: Exception) {
+                key.fill(0)
                 runCatching { UnlockKeystore.delete(vault) }
                 main.post { fail(result, UnlockError.fromKey(e)) }
                 return@execute
             }
             main.post {
-                prompt(reason, cipher, result, onFailure = { runCatching { UnlockKeystore.delete(vault) } }) { authorised ->
-                    val ct = authorised.doFinal(key)
-                    Base64.encodeToString(UnlockWrap.pack(authorised.iv, ct), Base64.NO_WRAP)
+                if (activity.isFinishing || activity.isDestroyed) {
+                    key.fill(0)
+                    runCatching { UnlockKeystore.delete(vault) }
+                    fail(result, UnlockError.Cancelled())
+                    return@post
+                }
+                prompt(
+                    reason,
+                    cipher,
+                    result,
+                    onFailure = {
+                        key.fill(0)
+                        runCatching { UnlockKeystore.delete(vault) }
+                    },
+                ) { authorised ->
+                    try {
+                        val ct = authorised.doFinal(key)
+                        Base64.encodeToString(UnlockWrap.pack(authorised.iv, ct), Base64.NO_WRAP)
+                    } finally {
+                        key.fill(0)
+                    }
                 }
             }
         }
@@ -167,7 +191,13 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
                 main.post { fail(result, error) }
                 return@execute
             }
-            main.post { prompt(reason, cipher, result) { authorised -> authorised.doFinal(wrapped.ct) } }
+            main.post {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    fail(result, UnlockError.Cancelled())
+                    return@post
+                }
+                prompt(reason, cipher, result) { authorised -> authorised.doFinal(wrapped.ct) }
+            }
         }
     }
 
@@ -221,5 +251,9 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
                 main.post { fail(result, UnlockError.fromKey(e)) }
             }
         }
+    }
+
+    private companion object {
+        val worker = Executors.newSingleThreadExecutor()
     }
 }

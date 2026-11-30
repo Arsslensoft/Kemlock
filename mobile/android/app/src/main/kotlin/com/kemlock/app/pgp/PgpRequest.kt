@@ -256,6 +256,30 @@ class CallerSlots(private val max: Int) {
 }
 
 /**
+ * Total concurrent input bytes buffered across all in-flight `KemlockPgpService` calls, so
+ * parallel calls cannot multiply peak heap usage (input + channel copy + output) into OOM.
+ */
+class InputBudget(val maxBytes: Long) {
+    private var used = 0L
+
+    @Synchronized
+    fun tryAcquire(bytes: Long): Boolean {
+        if (bytes < 0 || bytes > maxBytes - used) return false
+        used += bytes
+        return true
+    }
+
+    @Synchronized
+    fun release(bytes: Long) {
+        if (bytes <= 0) return
+        used = (used - bytes).coerceAtLeast(0L)
+    }
+
+    @Synchronized
+    fun usedBytes(): Long = used
+}
+
+/**
  * The write ends of the output pipes apps made, until the `execute` they are for takes them: by
  * the caller's pid and the pipe id it chose, for its uid. Each uid has [perCaller] at most, its
  * oldest closed to make room, and one not taken within [lifetimeMillis] is closed, so that no app

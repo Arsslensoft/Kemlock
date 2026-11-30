@@ -10,7 +10,13 @@ import android.provider.OpenableColumns
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Hands what other apps share to lib/platform/shared_items.dart (openspec: add-share-extension,
@@ -28,7 +34,9 @@ import java.util.concurrent.Executors
  */
 class ShareChannel(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "com.kemlock.app/share")
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker = Executors.newFixedThreadPool(MAX_CONCURRENT_SHARES)
+    private val watchdog = Executors.newSingleThreadScheduledExecutor()
+    private val activeShares = AtomicInteger(0)
     private val main = Handler(Looper.getMainLooper())
     private val handOver = ShareHandOver<Map<String, Any?>> { channel.invokeMethod("item", it) }
 
@@ -65,11 +73,43 @@ class ShareChannel(private val context: Context, messenger: BinaryMessenger) {
             ShareKind.FILE -> {
                 val uri = stream ?: return
                 val type = intent.type
-                handOver.copying()
-                worker.execute {
-                    val handed = copy(uri, type)
-                    main.post { handOver.copied(handed) }
+                if (activeShares.incrementAndGet() > MAX_CONCURRENT_SHARES) {
+                    activeShares.decrementAndGet()
+                    handOver.ready(refused(ShareProblem.UNREADABLE))
+                    return
                 }
+                handOver.copying()
+                val delivered = AtomicBoolean(false)
+                val openStream = AtomicReference<InputStream?>()
+                val taskRef = AtomicReference<Future<*>?>()
+                fun finish(handed: Map<String, Any?>) {
+                    if (delivered.compareAndSet(false, true)) {
+                        main.post { handOver.copied(handed) }
+                    }
+                }
+                val timeout = watchdog.schedule(
+                    {
+                        // Closing the stream unblocks a stalled provider pipe so the worker thread cannot deadlock forever
+                        runCatching { openStream.getAndSet(null)?.close() }
+                        taskRef.get()?.cancel(true)
+                        finish(refused(ShareProblem.UNREADABLE))
+                    },
+                    ShareIntent.COPY_TIMEOUT_MS,
+                    TimeUnit.MILLISECONDS,
+                )
+                taskRef.set(
+                    worker.submit {
+                        try {
+                            val handed = copy(uri, type, openStream)
+                            timeout.cancel(false)
+                            finish(handed)
+                        } finally {
+                            timeout.cancel(false)
+                            runCatching { openStream.getAndSet(null)?.close() }
+                            activeShares.decrementAndGet()
+                        }
+                    },
+                )
             }
         }
     }
@@ -83,25 +123,35 @@ class ShareChannel(private val context: Context, messenger: BinaryMessenger) {
         }
 
     /** Copies the file at [uri] into the cache; what to hand Dart, or why it was refused. */
-    private fun copy(uri: Uri, type: String?): Map<String, Any?> {
+    private fun copy(uri: Uri, type: String?, openStream: AtomicReference<InputStream?>): Map<String, Any?> {
         val resolver = context.contentResolver
         @Suppress("DEPRECATION")
         val provider = ShareIntent.providerAuthority(uri.authority)?.let { context.packageManager.resolveContentProvider(it, 0)?.packageName }
         if (!ShareIntent.mayRead(uri.scheme, provider, context.packageName)) return refused(ShareProblem.UNREADABLE)
         var name: String? = null
+        var declaredSize: Long? = null
         try {
-            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst() && !cursor.isNull(0)) name = cursor.getString(0)
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    if (!cursor.isNull(0)) name = cursor.getString(0)
+                    if (cursor.columnCount > 1 && !cursor.isNull(1)) declaredSize = cursor.getLong(1)
+                }
             }
         } catch (e: Exception) {
-            // The name is a courtesy; the URI's last part will do
+            // The name and size are courtesies; the streaming cap below always enforces the limit
         }
+        if (declaredSize != null && declaredSize!! > ShareIntent.MAX_COPY_BYTES) return refused(ShareProblem.NO_ROOM)
         val input = try {
             resolver.openInputStream(uri)
         } catch (e: Exception) {
             null
         } ?: return refused(ShareProblem.UNREADABLE)
-        val copied = input.use { ShareIntent.copy(it, File(context.cacheDir, "share"), name ?: uri.lastPathSegment.orEmpty()) }
+        openStream.set(input)
+        val copied = try {
+            input.use { ShareIntent.copy(it, File(context.cacheDir, "share"), name ?: uri.lastPathSegment.orEmpty()) }
+        } finally {
+            openStream.set(null)
+        }
         return when (copied) {
             is ShareCopy.Copied -> mapOf(
                 "path" to copied.file.path,
@@ -114,4 +164,8 @@ class ShareChannel(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun refused(problem: ShareProblem): Map<String, Any?> = mapOf("error" to problem.code)
+
+    private companion object {
+        const val MAX_CONCURRENT_SHARES = 4
+    }
 }
