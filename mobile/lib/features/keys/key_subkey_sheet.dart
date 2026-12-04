@@ -14,6 +14,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import 'key_edit_gate.dart';
 import 'key_expiry_sheet.dart';
+import 'key_widgets.dart';
 
 /// Adds a subkey to a PGP key, made on the phone (openspec:
 /// add-pgp-key-editing). Pops true once the change is saved.
@@ -42,7 +43,7 @@ class KeySubkeySheet extends ConsumerStatefulWidget {
 
 class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
   var _use = crypto.PgpSubkeyUse.encrypt;
-  var _type = crypto.PgpKeyType.ed25519;
+  var _type = crypto.PgpKeyType.pqCat5;
   var _expiry = ExpiryChoice.never;
   DateTime? _picked;
   var _busy = false;
@@ -98,28 +99,38 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
   }
 
   /// The types a subkey of [key] can be, for [_use], with the message of
-  /// each (openspec: add-post-quantum-pgp, design decision 14): a version 6
-  /// key takes only its own post-quantum kind.
+  /// each: a version 6 key takes version 6 post-quantum subkeys (preferring
+  /// its primary key's own tier first); a version 4 key offers post-quantum
+  /// encryption subkeys first, then classical ones.
   List<(crypto.PgpKeyType, String)> _types(VaultKey key) {
     final encrypt = _use == crypto.PgpSubkeyUse.encrypt;
-    if (_isVersion6(key)) return [(crypto.PgpKeyType.pqStandard, encrypt ? 'keys.change.subkey.pqStandard' : 'keys.change.subkey.mlDsa')];
+    final info = _keyInfo(key);
+    if (info?.version == 6) {
+      if (info?.primary.algorithm == 'mld65') {
+        return [(crypto.PgpKeyType.pqStandard, encrypt ? 'keys.change.subkey.pqStandard' : 'keys.change.subkey.mlDsa')];
+      }
+      return [(crypto.PgpKeyType.pqCat5, encrypt ? 'keys.change.subkey.pqCat5' : 'keys.change.subkey.mlDsa87')];
+    }
     return [
-      (crypto.PgpKeyType.ed25519, encrypt ? 'keys.change.subkey.curve25519' : 'keys.change.subkey.ed25519'),
-      (crypto.PgpKeyType.rsa4096, 'keys.change.subkey.rsa4096'),
       if (encrypt) ...[
+        (crypto.PgpKeyType.pqCat5, 'keys.change.subkey.pqCat5'),
         (crypto.PgpKeyType.pqStandard, 'keys.change.subkey.pqStandard'),
         (crypto.PgpKeyType.pqGnupg, 'keys.change.subkey.pqGnupg'),
       ],
+      (crypto.PgpKeyType.ed25519, encrypt ? 'keys.change.subkey.curve25519' : 'keys.change.subkey.ed25519'),
+      (crypto.PgpKeyType.rsa4096, 'keys.change.subkey.rsa4096'),
     ];
   }
 
-  bool _isVersion6(VaultKey key) {
+  crypto.PgpKeyInfo? _keyInfo(VaultKey key) {
     try {
-      return crypto.readPgpKeyInfo(unb64(key.publicKey ?? key.privateKey)).version == 6;
+      return crypto.readPgpKeyInfo(unb64(key.publicKey ?? key.privateKey));
     } on Exception {
-      return false;
+      return null;
     }
   }
+
+  bool _isVersion6(VaultKey key) => _keyInfo(key)?.version == 6;
 
   /// The type chosen, or the first offered when it is not offered for [_use].
   crypto.PgpKeyType _typeFor(VaultKey key) {
@@ -166,10 +177,11 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
     final readers = key == null || _isVersion6(key)
         ? null
         : switch (type) {
-            crypto.PgpKeyType.pqStandard => 'keys.change.subkey.readers.standard',
+            crypto.PgpKeyType.pqCat5 || crypto.PgpKeyType.pqStandard => 'keys.change.subkey.readers.standard',
             crypto.PgpKeyType.pqGnupg => 'keys.change.subkey.readers.gnupg',
             _ => null,
           };
+    final warnings = crypto.warningsForPgpKeyType(type, subkeyUse: _use);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -209,6 +221,7 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
                       style: AppType.caption.copyWith(color: p.textSecondary),
                     ),
                   ],
+                  if (warnings.isNotEmpty) ...[const SizedBox(height: 12), CryptoWarningAlerts(warnings: warnings)],
                   const SizedBox(height: 12),
                   Group(
                     children: [

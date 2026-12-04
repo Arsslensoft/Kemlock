@@ -19,6 +19,8 @@ import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../notes/note_files.dart';
+import 'key_bridge.dart';
+import 'key_widgets.dart';
 
 /// Opens the sheet that signs a file or text with the SSH key [key].
 Future<void> showSignSheet(BuildContext context, VaultKey key) => showAppBottomSheet<void>(
@@ -296,6 +298,7 @@ class _SignSheetState extends ConsumerState<SignSheet> {
                   }),
                   controller: _namespace,
                 ),
+                CryptoWarningLines(padding: const EdgeInsets.only(top: 12), warnings: keyWarningsOf(key)),
                 const SizedBox(height: 16),
                 FilledButton.icon(
                   key: const ValueKey('sign-submit'),

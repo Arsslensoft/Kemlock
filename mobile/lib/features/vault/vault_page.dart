@@ -22,6 +22,7 @@ import '../files/file_sheet.dart';
 import '../files/file_size.dart';
 import '../identities/identity_sheet.dart';
 import '../keys/key_bridge.dart';
+import '../keys/key_health.dart';
 import '../keys/key_reminders.dart';
 import '../keys/key_sheet.dart';
 import '../keys/key_standing.dart';
@@ -230,6 +231,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             scrollable: true,
           ),
           if (_filter == VaultFilter.keys) const PgpActionsRow(),
+          if (_filter == VaultFilter.keys && !searching) const KeyHealthRow(),
           if (_filter == VaultFilter.logins && !searching) const PasswordHealthRow(),
           if (shown == 0)
             EmptyState(

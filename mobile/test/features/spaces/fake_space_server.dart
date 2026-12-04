@@ -291,6 +291,7 @@ class FakeSpaceServer {
         ],
         'grants': <Object?>[],
         'groups': <Object?>[],
+        'bitwardenOrganization': false,
       });
     }
     if (route == '/spaces/$space/chain' && request.method == 'POST' && chain.entries.isEmpty) {
@@ -450,7 +451,8 @@ class FakeSpaceServer {
       return _problem(member == null ? 404 : 403, member == null ? 'not-found' : 'forbidden');
     }
     return _json([
-      for (final listed in state.members.values) {..._memberDto(listed.id, listed), ...?memberFacts[listed.id]},
+      for (final listed in state.members.values)
+        {'bitwardenInvitation': false, ..._memberDto(listed.id, listed), ...?memberFacts[listed.id]},
     ]);
   }
 
@@ -546,6 +548,7 @@ class FakeSpaceServer {
         ],
         'grants': <Object?>[],
         'groups': <Object?>[],
+        'bitwardenOrganization': false,
       });
     }
     return _problem(404, 'not-found');

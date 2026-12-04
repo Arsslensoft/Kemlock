@@ -54,6 +54,7 @@ const fixtureKeys = <String, (String, String)>{
   'sq-protected': ('keys/sequoia/pqc/standard-protected.secret.asc', 'Fixture Sequoia'),
   'kyber-protected': ('keys/gnupg/pqc/ky768-cv25519-protected.secret.asc', 'Fixture Kyber Protected'),
   'mldsa87': ('keys/rfc9980/a4-secret.asc', 'RFC 9980 A.4'),
+  'slhdsa': ('keys/rfc9980/a5-secret.asc', 'RFC 9980 A.5'),
 };
 
 /// A job that does its work on the test's own isolate, as it is asked

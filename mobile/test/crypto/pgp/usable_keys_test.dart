@@ -317,9 +317,10 @@ void main() {
       expect(certificate.encryptionKey(now).name, 'ky768_cv25519');
     });
 
-    test('keys of the algorithms not used are refused by name', () async {
-      expect(() async => (await _read(key('rfc9980/a4-public.asc'))).encryptionKey(now), throwsUnsupported('mld87'));
-      expect(() async => (await _read(key('rfc9980/a5-public.asc'))).signingKey(now), throwsUnsupported('SLH-DSA-SHAKE-128s'));
+    test('RFC 9980 A.4 ML-DSA-87+Ed448 / ML-KEM-1024+X448 is usable; SLH-DSA is refused by name', () async {
+      expect((await _read(key('rfc9980/a4-public.asc'))).encryptionKey(now).name, 'mlk1024');
+      expect((await _read(key('rfc9980/a4-secret.asc'))).signingKey(now).name, 'mld87');
+      expect(() async => (await _read(key('rfc9980/a5-secret.asc'))).signingKey(now), throwsUnsupported('SLH-DSA-SHAKE-128s'));
     });
 
     test('the version 2 form only when every recipient reads it', () async {

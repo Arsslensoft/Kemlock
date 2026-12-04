@@ -82,6 +82,8 @@ class KeyFacts extends StatelessWidget {
       _ => null,
     };
 
+    final cryptoWarnings = crypto.warningsForParsedKey(parsed, now: now);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -97,6 +99,7 @@ class KeyFacts extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
+        if (cryptoWarnings.isNotEmpty) ...[CryptoWarningAlerts(warnings: cryptoWarnings), const SizedBox(height: 12)],
         Group(
           children: [
             GroupRow(
@@ -211,6 +214,62 @@ class KeyFacts extends StatelessWidget {
           ],
         ],
       ],
+    );
+  }
+}
+
+/// Alerts for weak or non-post-quantum cryptographic algorithms, ciphers,
+/// hashes or key derivations.
+class CryptoWarningAlerts extends StatelessWidget {
+  const CryptoWarningAlerts({super.key, required this.warnings});
+
+  final List<crypto.CryptoWarning> warnings;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, warning) in warnings.indexed) ...[
+        if (i > 0) const SizedBox(height: 8),
+        AppAlert(
+          key: ValueKey('key-crypto-warning-${warning.kind.name}'),
+          severity: warning.isWeak ? AlertSeverity.error : AlertSeverity.warning,
+          child: Text(context.t(cryptoWarningMessageId(warning.kind), {'detail': warning.detail ?? ''})),
+        ),
+      ],
+    ],
+  );
+}
+
+/// Compact warning lines (without `AppAlert` chrome) for sign, verify and
+/// decrypt sheets that reserve `AppAlert` for the primary verdict banner.
+class CryptoWarningLines extends StatelessWidget {
+  const CryptoWarningLines({super.key, required this.warnings, this.padding = EdgeInsets.zero});
+
+  final List<crypto.CryptoWarning> warnings;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    if (warnings.isEmpty) return const SizedBox.shrink();
+    final p = context.palette;
+    return Padding(
+      padding: padding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, warning) in warnings.indexed) ...[
+            if (i > 0) const SizedBox(height: 4),
+            Text(
+              context.t(cryptoWarningMessageId(warning.kind), {'detail': warning.detail ?? ''}),
+              key: ValueKey('crypto-warning-line-${warning.kind.name}'),
+              style: AppType.caption.copyWith(color: warning.isWeak ? p.error : p.warning),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

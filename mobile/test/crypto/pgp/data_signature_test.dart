@@ -467,13 +467,10 @@ void main() {
       expect(inline.signatures.single.verdict, SignatureVerdict.good);
     });
 
-    test('a signature by ML-DSA-87 or SLH-DSA cannot be checked, and is not called good or bad', () async {
-      for (final (section, name) in [
-        ('a4', 'mld87'),
-        ('a5', 'SLH-DSA-SHAKE-128s'),
-        ('a6', 'SLH-DSA-SHAKE-128f'),
-        ('a7', 'SLH-DSA-SHAKE-256s'),
-      ]) {
+    test('RFC 9980 A.4 ML-DSA-87+Ed448 verifies as good; SLH-DSA cannot be checked', () async {
+      final a4 = await detached(key('rfc9980/a4-signature.asc'), testing, key('rfc9980/a4-public.asc'));
+      expect(a4.verdict, SignatureVerdict.good);
+      for (final (section, name) in [('a5', 'SLH-DSA-SHAKE-128s'), ('a6', 'SLH-DSA-SHAKE-128f'), ('a7', 'SLH-DSA-SHAKE-256s')]) {
         final result = await detached(key('rfc9980/$section-signature.asc'), testing, key('rfc9980/$section-public.asc'));
         expect((result.verdict, result.detail), (SignatureVerdict.unsupported, name), reason: section);
       }

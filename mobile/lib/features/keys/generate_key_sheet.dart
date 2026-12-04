@@ -10,6 +10,7 @@ import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import 'key_bridge.dart';
+import 'key_widgets.dart';
 
 /// Makes a new key pair on the phone and puts it in the vault.
 Future<void> showGenerateKeySheet(BuildContext context) =>
@@ -21,10 +22,16 @@ final keyGeneratorProvider = Provider<crypto.KeyGeneration Function(crypto.KeyRe
 /// The kinds the sheet makes.
 const _kinds = [crypto.KeyKind.ssh, crypto.KeyKind.signing, crypto.KeyKind.exchange, crypto.KeyKind.pgp];
 
-/// The PGP key types, in the order of their cards (design decision 12 of
-/// add-post-quantum-pgp), and the one chosen first.
-const _pgpTypes = [crypto.PgpKeyType.ed25519, crypto.PgpKeyType.pqStandard, crypto.PgpKeyType.pqGnupg, crypto.PgpKeyType.rsa4096];
-const _defaultPgpType = crypto.PgpKeyType.pqStandard;
+/// The PGP key types, in the order of their cards, with the strongest
+/// RFC 9980 Category 5 post-quantum key chosen first.
+const _pgpTypes = [
+  crypto.PgpKeyType.pqCat5,
+  crypto.PgpKeyType.pqStandard,
+  crypto.PgpKeyType.pqGnupg,
+  crypto.PgpKeyType.ed25519,
+  crypto.PgpKeyType.rsa4096,
+];
+const _defaultPgpType = crypto.PgpKeyType.pqCat5;
 
 /// The expiries offered, in years; null is never.
 const _expiryChoices = <int?>[1, 2, 5, null];
@@ -193,6 +200,7 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
     final p = context.palette;
     final working = _running != null;
     final algorithms = crypto.generatedAlgorithms[_kind] ?? const [];
+    final warnings = _pgp ? crypto.warningsForPgpKeyType(_pgpType) : crypto.warningsForGeneratedAlgorithm(_algorithm);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -233,6 +241,7 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
                     ],
                     onChanged: working ? null : (algorithm) => setState(() => _algorithm = algorithm ?? _algorithm),
                   ),
+                if (warnings.isNotEmpty) ...[const SizedBox(height: 12), CryptoWarningAlerts(warnings: warnings)],
                 const SizedBox(height: 16),
                 TextField(
                   enableIMEPersonalizedLearning: false,

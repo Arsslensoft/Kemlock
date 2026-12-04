@@ -210,6 +210,11 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  if (crypto.warningsForPgpInfo(info, transferableKey: unb64(contact.publicKey), now: now) case final warnings
+                      when warnings.isNotEmpty) ...[
+                    CryptoWarningAlerts(warnings: warnings),
+                    const SizedBox(height: 12),
+                  ],
                   Group(
                     key: const ValueKey('contact-facts'),
                     children: [
@@ -261,12 +266,18 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
                         for (final user in info.userIds) Text(user, style: AppType.body2.copyWith(color: p.text)),
                         const SizedBox(height: 6),
                         Text(
-                          context.t('keys.pgp.primary', {'algorithm': info.primary.algorithm, 'purposes': purposes(info.primary)}),
+                          context.t('keys.pgp.primary', {
+                            'algorithm': pgpKeyAlgorithmName(info.primary.algorithm),
+                            'purposes': purposes(info.primary),
+                          }),
                           style: AppType.caption.copyWith(color: p.textSecondary),
                         ),
                         for (final subkey in info.subkeys)
                           Text(
-                            context.t('keys.pgp.subkey', {'algorithm': subkey.algorithm, 'purposes': purposes(subkey)}),
+                            context.t('keys.pgp.subkey', {
+                              'algorithm': pgpKeyAlgorithmName(subkey.algorithm),
+                              'purposes': purposes(subkey),
+                            }),
                             style: AppType.caption.copyWith(color: p.textSecondary),
                           ),
                       ],

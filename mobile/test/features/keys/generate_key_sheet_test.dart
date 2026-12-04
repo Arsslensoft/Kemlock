@@ -9,24 +9,39 @@ import '../../helpers/test_app.dart';
 import 'keys_kit.dart';
 
 void main() {
-  testWidgets('makes an Ed25519 SSH key by default, under its name, with an ssh-ed25519 line', (tester) async {
+  testWidgets('makes a hybrid post-quantum ML-DSA-44 + Ed25519 SSH key by default, with an ssh-mldsa44-ed25519 line', (tester) async {
     final keys = KeysApp(tester);
     await keys.start();
     await keys.openAdd('vault.add.generateKey');
 
-    expect(find.text(t('keys.generate.default', {'name': 'Ed25519'})), findsOneWidget);
+    expect(find.text(t('keys.generate.default', {'name': 'ML-DSA-44 + Ed25519'})), findsOneWidget);
+    expect(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum')), findsNothing);
     await tester.enterText(find.widgetWithText(TextField, t('keys.generate.name')), 'laptop');
     await keys.tap(find.text(t('keys.generate.button')));
     expect(find.text(t('keys.generate.working')), findsOneWidget);
     final generation = keys.generations.single;
-    expect((generation.request as crypto.NewKeyRequest).algorithm, crypto.GeneratedAlgorithm.ed25519);
+    expect((generation.request as crypto.NewKeyRequest).algorithm, crypto.GeneratedAlgorithm.mldsa44Ed25519);
     await tester.runAsync(generation.finish);
     await keys.settle();
 
     final key = keys.keys.single;
-    expect((key.name, key.kind, key.algorithm, key.origin), ('laptop', KeyKind.ssh, 'ed25519', KeyOrigin.generated));
+    expect(
+      (key.name, key.kind, key.algorithm, key.origin),
+      ('laptop', KeyKind.ssh, crypto.GeneratedAlgorithm.mldsa44Ed25519.id, KeyOrigin.generated),
+    );
     await keys.tap(find.text('laptop'));
-    expect(find.textContaining(RegExp(r'^ssh-ed25519 \S+ laptop$')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^ssh-mldsa44-ed25519 \S+ laptop$')), findsOneWidget);
+  });
+
+  testWidgets('warns when a classical non-post-quantum SSH algorithm is chosen', (tester) async {
+    final keys = KeysApp(tester);
+    await keys.start();
+    await keys.openAdd('vault.add.generateKey');
+
+    await keys.tap(find.text(t('keys.generate.default', {'name': 'ML-DSA-44 + Ed25519'})));
+    await keys.tap(find.text('Ed25519').last);
+    expect(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum')), findsOneWidget);
+    expect(find.text(t('keys.warning.notPostQuantum', {'detail': 'Ed25519'})), findsOneWidget);
   });
 
   testWidgets('a PGP key needs a name and an email, and says which is missing', (tester) async {
@@ -45,8 +60,8 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, t('keys.generate.pgp.email')), 'ada@example.org');
     await keys.tap(find.text(t('keys.generate.button')));
     final request = keys.generations.single.request as crypto.PgpKeyRequest;
-    // The standard post-quantum key, chosen first since add-post-quantum-pgp
-    expect((request.name, request.email, request.type), ('Ada Lovelace', 'ada@example.org', crypto.PgpKeyType.pqStandard));
+    // The strongest Category 5 post-quantum key, chosen first
+    expect((request.name, request.email, request.type), ('Ada Lovelace', 'ada@example.org', crypto.PgpKeyType.pqCat5));
   });
 
   testWidgets('a cancelled generation adds nothing', (tester) async {
@@ -89,10 +104,10 @@ void main() {
     await keys.openAdd('vault.add.generateKey');
 
     await keys.tap(find.text(t('keys.generate.kind.exchange')));
-    expect(find.text(t('keys.generate.default', {'name': 'X25519'})), findsOneWidget);
-    await keys.tap(find.text(t('keys.generate.default', {'name': 'X25519'})));
+    expect(find.text(t('keys.generate.default', {'name': 'ML-KEM-1024'})), findsOneWidget);
+    await keys.tap(find.text(t('keys.generate.default', {'name': 'ML-KEM-1024'})));
     expect(find.text('ML-KEM-768'), findsWidgets);
-    expect(find.text('ML-KEM-1024'), findsWidgets);
+    expect(find.text('X25519'), findsWidgets);
   });
 
   // openspec: add-post-quantum-pgp, task 6.5
@@ -134,24 +149,32 @@ void main() {
       return keys.generations.single.request as crypto.PgpKeyRequest;
     }
 
-    testWidgets('four cards in order, each with its caption, the standard one chosen and recommended', (tester) async {
+    testWidgets('five cards in order, each with its caption, the Category 5 PQ one chosen and recommended', (tester) async {
       await openPgp(tester);
       final cards = tester.widgetList<OptionCard>(find.byType(OptionCard)).toList();
       expect(
         [for (final card in cards) card.title],
-        [t('keys.generate.pgp.ed25519'), t('keys.generate.pgp.pqStandard'), t('keys.generate.pgp.pqGnupg'), t('keys.generate.pgp.rsa4096')],
+        [
+          t('keys.generate.pgp.pqCat5'),
+          t('keys.generate.pgp.pqStandard'),
+          t('keys.generate.pgp.pqGnupg'),
+          t('keys.generate.pgp.ed25519'),
+          t('keys.generate.pgp.rsa4096'),
+        ],
       );
       expect(
         [for (final card in cards) card.caption],
         [
-          t('keys.generate.pgp.ed25519.caption'),
+          t('keys.generate.pgp.pqCat5.caption'),
           t('keys.generate.pgp.pqStandard.caption'),
           t('keys.generate.pgp.pqGnupg.caption'),
+          t('keys.generate.pgp.ed25519.caption'),
           t('keys.generate.pgp.rsa4096.caption'),
         ],
       );
-      expect([for (final card in cards) card.selected], [false, true, false, false]);
-      expect([for (final card in cards) card.tag], [null, t('keys.generate.pgp.recommended'), null, null]);
+      expect([for (final card in cards) card.selected], [true, false, false, false, false]);
+      expect([for (final card in cards) card.tag], [t('keys.generate.pgp.recommended'), null, null, null, null]);
+      expect(t('keys.generate.pgp.pqCat5.caption'), contains('ML-KEM-1024'));
       expect(t('keys.generate.pgp.pqStandard.caption'), contains('Sequoia and Proton, not by GnuPG'));
       expect(t('keys.generate.pgp.pqGnupg.caption'), contains('signatures stay Ed25519'));
       expect(t('keys.generate.pgp.ed25519.caption'), contains('Not post-quantum'));

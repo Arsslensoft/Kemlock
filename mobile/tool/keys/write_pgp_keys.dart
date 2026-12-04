@@ -18,6 +18,7 @@ import 'package:kemlock/crypto/keys/keys.dart';
 String pgpKeyFileName(PgpKeyType type) => switch (type) {
   PgpKeyType.ed25519 => 'ed25519',
   PgpKeyType.rsa4096 => 'rsa4096',
+  PgpKeyType.pqCat5 => 'pq-cat5',
   PgpKeyType.pqStandard => 'pq-standard',
   PgpKeyType.pqGnupg => 'pq-gnupg',
 };

@@ -26,13 +26,14 @@ void main() {
     return keys;
   }
 
-  testWidgets('the default type for each use: Curve25519 to encrypt, Ed25519 to sign, never expiring', (tester) async {
+  testWidgets('the default type for each use: ML-KEM-1024+X448 to encrypt, Ed25519 to sign on v4, never expiring', (tester) async {
     final keys = await open(tester);
 
-    expect(inSheet(find.text(t('keys.change.subkey.curve25519'))), findsOneWidget);
+    expect(inSheet(find.text(t('keys.change.subkey.pqCat5'))), findsOneWidget);
     expect(inSheet(find.text(t('keys.change.expiry.neverBody'))), findsOneWidget);
     await keys.tap(inSheet(find.text(t('keys.change.subkey.sign'))));
     expect(inSheet(find.text(t('keys.change.subkey.ed25519'))), findsOneWidget);
+    expect(inSheet(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum'))), findsOneWidget);
 
     await keys.tap(add());
     final asked = requested(keys);
@@ -95,11 +96,11 @@ void main() {
       await keys.tap(find.text(t(message)).last);
     }
 
-    testWidgets('a version 4 key offers both to encrypt, each saying who reads it, and neither to sign', (tester) async {
+    testWidgets('a version 4 key offers PQ subkeys to encrypt, each saying who reads it, and none to sign', (tester) async {
       final keys = await open(tester);
-      expect(readers(), findsNothing);
+      expect(inSheet(find.text(t('keys.change.subkey.readers.standard'))), findsOneWidget);
 
-      await pick(keys, 'keys.change.subkey.curve25519', 'keys.change.subkey.pqStandard');
+      await pick(keys, 'keys.change.subkey.pqCat5', 'keys.change.subkey.pqStandard');
       expect(inSheet(find.text(t('keys.change.subkey.readers.standard'))), findsOneWidget);
       await keys.tap(add());
       expect((requested(keys).type, requested(keys).use), (crypto.PgpKeyType.pqStandard, crypto.PgpSubkeyUse.encrypt));
@@ -116,6 +117,7 @@ void main() {
       expect(inSheet(find.text(t('keys.change.subkey.ed25519'))), findsOneWidget);
       expect(readers(), findsNothing);
       await keys.tap(inSheet(find.text(t('keys.change.subkey.ed25519'))));
+      expect(find.text(t('keys.change.subkey.pqCat5')), findsNothing);
       expect(find.text(t('keys.change.subkey.pqStandard')), findsNothing);
       expect(find.text(t('keys.change.subkey.pqGnupg')), findsNothing);
     });
@@ -141,7 +143,7 @@ void main() {
 
     testWidgets('a Kyber subkey added is listed in the key sheet by its name', (tester) async {
       final keys = await open(tester);
-      await pick(keys, 'keys.change.subkey.curve25519', 'keys.change.subkey.pqGnupg');
+      await pick(keys, 'keys.change.subkey.pqCat5', 'keys.change.subkey.pqGnupg');
       await keys.tap(add());
       await keys.finishChange();
 

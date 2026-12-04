@@ -495,8 +495,8 @@ void main() {
     });
 
     testWidgets('a key Kemlock cannot sign with is not offered to sign as', (tester) async {
-      await open(tester, keys: ['mldsa87', 'ed']);
-      // RFC 9980's A.4 key, first in the vault, goes by its user ID's name
+      await open(tester, keys: ['slhdsa', 'ed']);
+      // RFC 9980's A.5 key, first in the vault, goes by its user ID's name
       expect(find.text(t('pgp.encrypt.signAs', {'name': 'Fixture Ed25519'})), findsOneWidget);
       expect(find.descendant(of: find.byType(EncryptSheet), matching: find.textContaining('PQC user')), findsNothing);
     });
