@@ -21,7 +21,7 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../contacts/contact_widgets.dart' show contactDate;
-import '../keys/key_bridge.dart' show pgpKeyAlgorithmName;
+import '../keys/key_bridge.dart' show cryptoWarningMessageId, pgpKeyAlgorithmName;
 import '../keys/key_standing.dart';
 import 'pgp_controller.dart';
 import 'pgp_job.dart';
@@ -121,6 +121,8 @@ String encryptionSummary(pgp.PgpDecrypted message) {
       ? null
       : algorithm == 'cv25519'
       ? 'X25519'
+      : algorithm == 'cv448'
+      ? 'X448'
       : algorithm.startsWith('rsa')
       ? 'RSA ${algorithm.substring(3)}'
       : pgpKeyAlgorithmName(algorithm);
@@ -356,6 +358,14 @@ class SignatureBanner extends ConsumerWidget {
           if (fingerprint != null) ...[
             const SizedBox(height: 2),
             Text(groupedFingerprint(fingerprint), style: AppType.mono(fontSize: 12, color: p.textSecondary)),
+          ],
+          for (final warning in pgp.warningsForPgpSignature(result)) ...[
+            const SizedBox(height: 4),
+            Text(
+              context.t(cryptoWarningMessageId(warning.kind), {'detail': warning.detail ?? ''}),
+              key: ValueKey('pgp-sig-warning-${warning.kind.name}'),
+              style: AppType.caption.copyWith(color: warning.isWeak ? p.error : p.warning),
+            ),
           ],
           if (result.verdict == pgp.SignatureVerdict.unknownSigner && onGiveKey != null)
             Align(

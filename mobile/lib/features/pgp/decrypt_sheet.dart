@@ -25,6 +25,7 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../keys/card_key_use.dart';
+import '../keys/key_bridge.dart' show cryptoWarningMessageId;
 import '../keys/key_standing.dart';
 import '../notes/note_files.dart' show fileSizeText;
 import 'add_someone_sheet.dart';
@@ -431,6 +432,16 @@ class _DecryptSheetState extends ConsumerState<DecryptSheet> with ClosesOnLock {
               ],
             ),
           ),
+          if (pgp.warningsForPgpDecrypted(message) case final cryptoWarnings when cryptoWarnings.isNotEmpty)
+            for (final warning in cryptoWarnings)
+              Padding(
+                key: ValueKey('pgp-encryption-warning-${warning.kind.name}'),
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                child: Text(
+                  context.t(cryptoWarningMessageId(warning.kind), {'detail': warning.detail ?? ''}),
+                  style: AppType.body2.copyWith(color: warning.isWeak ? p.error : p.warning),
+                ),
+              ),
         ],
         const SizedBox(height: 20),
         Rise(

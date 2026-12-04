@@ -359,14 +359,14 @@ void main() {
       expect(tester.getTopLeft(subkeyAlert).dy, lessThan(tester.getTopLeft(find.textContaining('Primary key, ed25519')).dy));
     });
 
-    testWidgets("an SSH key's sheet says nothing of expiry", (tester) async {
+    testWidgets("an SSH key's sheet says nothing of expiry, and warns when classical", (tester) async {
       await openKey(tester);
 
       expect(expiryRow, findsNothing);
       expect(find.text(t('keys.field.expiry')), findsNothing);
       expect(standingAlert, findsNothing);
       expect(subkeyAlert, findsNothing);
-      expect(find.descendant(of: find.byType(KeySheet), matching: find.byType(AppAlert)), findsNothing);
+      expect(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum')), findsOneWidget);
     });
   });
 
@@ -698,11 +698,26 @@ void main() {
       expect(t('keys.pgp.readers.gnupg'), contains('signatures stay Ed25519'));
     });
 
-    testWidgets("RFC 9980's A.4 key is named, and the sheet says Kemlock cannot sign with it", (tester) async {
+    testWidgets("RFC 9980's A.4 key is usable and post-quantum; A.5 (SLH-DSA) says Kemlock cannot sign with it", (tester) async {
       await openKey(tester, path: 'rfc9980/a4-secret.asc', name: 'A.4');
       expect(find.textContaining('ML-DSA-87 + Ed448'), findsWidgets);
-      expect(find.text(t('keys.pgp.cannotSign', {'algorithm': 'ML-DSA-87 + Ed448'})), findsOneWidget);
-      expect(find.text(t('keys.pgp.cannotEncrypt', {'algorithm': 'ML-KEM-1024 + X448'})), findsOneWidget);
+      expect(find.textContaining('ML-KEM-1024 + X448'), findsWidgets);
+      expect(find.byKey(const ValueKey('keys.pgp.cannotSign')), findsNothing);
+      expect(find.byKey(const ValueKey('keys.pgp.cannotEncrypt')), findsNothing);
+      expect(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum')), findsNothing);
+    });
+
+    testWidgets("RFC 9980's A.5 SLH-DSA key says Kemlock cannot sign with it", (tester) async {
+      await openKey(tester, path: 'rfc9980/a5-secret.asc', name: 'A.5');
+      expect(find.text(t('keys.pgp.cannotSign', {'algorithm': 'SLH-DSA-SHAKE-128s'})), findsOneWidget);
+    });
+
+    testWidgets('weak RSA 2048 key shows a weak-RSA error alert', (tester) async {
+      await openKey(tester, path: 'openssl/rsa2048.pkcs8.pem', name: 'old-rsa');
+      final alert = find.byKey(const ValueKey('key-crypto-warning-weakRsa'));
+      expect(alert, findsOneWidget);
+      expect(tester.widget<AppAlert>(alert).severity, AlertSeverity.error);
+      expect(find.text(t('keys.warning.weakRsa', {'detail': 'RSA 2048'})), findsOneWidget);
     });
 
     testWidgets("an Ed25519 key's sheet is as it was: no line about who reads it", (tester) async {

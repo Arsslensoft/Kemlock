@@ -15,6 +15,7 @@ import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../notes/note_files.dart';
+import 'key_widgets.dart';
 import 'sign_sheet.dart';
 import 'ssh_fingerprint.dart';
 
@@ -439,6 +440,7 @@ class _VerifySheetState extends ConsumerState<VerifySheet> {
                       key: const ValueKey('signer-fingerprint'),
                       style: AppType.mono(fontSize: 13, color: p.text),
                     ),
+                    CryptoWarningLines(padding: const EdgeInsets.only(top: 6), warnings: warningsForSshSignature(signer)),
                   ],
                 ],
               ],

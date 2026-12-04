@@ -292,6 +292,10 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
     preloginCalls++;
     return answer({
       'kdf': {'memoryKib': memoryKib, 'iterations': iterations, 'parallelism': parallelism, 'salt': b64urlEncode(fakeSalt)},
+      'secretKeyVersion': 0,
+      'opaqueEpoch': 1,
+      'authProtocolVersion': 1,
+      'oprfSuite': 1,
     });
   }
 

@@ -17,6 +17,8 @@ import '../../i18n/messages.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../keys/card_key_use.dart';
+import '../keys/key_bridge.dart';
+import '../keys/key_widgets.dart';
 import '../notes/note_files.dart' show fileSizeText;
 import '../vault/add_to_vault_sheet.dart';
 import 'encrypt_sheet.dart' show showPgpSignerPicker, vaultKeyOfPerson;
@@ -282,6 +284,14 @@ class _SignSheetState extends ConsumerState<SignSheet> with ClosesOnLock {
                         padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
                         child: Text(context.t('pgp.sign.body'), style: AppType.caption.copyWith(color: p.textSecondary)),
                       ),
+                      if (vaultKeyOfPerson(ref, signer) case final signerKey?)
+                        CryptoWarningLines(
+                          padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                          warnings: [
+                            for (final w in keyWarningsOf(signerKey, now: ref.watch(clockProvider)()))
+                              if (!signer.ed25519Signatures || w.kind != pgp.CryptoWarningKind.pgpPartialPostQuantum) w,
+                          ],
+                        ),
                       const SizedBox(height: 20),
                       if (_error != null) PgpErrorLine(_error!),
                       if (made && !working)

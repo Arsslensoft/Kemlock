@@ -151,9 +151,9 @@ void main() {
     expect(find.text(t('pgp.error.unsupportedKey', {'name': 'brainpoolP256r1'})), findsOneWidget);
 
     // A version 6 key is written to since add-post-quantum-pgp; RFC 9980's
-    // ML-DSA-87 key is of a kind Kemlock does not use, named in full
-    await paste(pgp, fixtureText('keys/rfc9980/a4-public.asc'));
-    expect(find.text(t('pgp.error.unsupportedKey', {'name': 'ML-DSA-87 + Ed448'})), findsOneWidget);
+    // SLH-DSA key (A.5) is of a kind Kemlock does not use, named in full
+    await paste(pgp, fixtureText('keys/rfc9980/a5-public.asc'));
+    expect(find.text(t('pgp.error.unsupportedKey', {'name': 'SLH-DSA-SHAKE-128s'})), findsOneWidget);
 
     // A key whose subkey binding was tampered with
     final broken = fixtureBytes('keys/gnupg/rsa3072.public.gpg');
