@@ -1020,7 +1020,7 @@ class _PendingTile extends StatelessWidget {
             ),
             Text(
               context.t('space.pending.source', {
-                'source': change.source == 'bitwarden' || change.source == 'sso' ? change.source : 'other',
+                'source': change.source == 'sso' ? change.source : 'other',
               }),
             ),
             if (plan.effect?.replaces.isNotEmpty ?? false) Text(context.t('space.pending.replaces')),
