@@ -9,8 +9,10 @@ import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/public_suffixes.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/lock/password_strength.dart';
+import 'package:kemlock/features/security/security_report.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:kemlock_core/features/reports/report_lists.dart';
 import 'package:kemlock_core/features/reports/strength/strength.dart';
 
 /// The app's copy, read from the asset files once for every test.
@@ -32,17 +34,31 @@ List<Override> testOverrides({KeyValueStore? store, DateTime? now, DateTime Func
   clockProvider.overrideWithValue(clock ?? () => now ?? testNow),
   // The asset bundle can't load it in fake time; the file is read once per test run
   publicSuffixListProvider.overrideWith((ref) => bundledSuffixes),
-  _strengthOverride(),
+  ...reportDataOverrides(),
 ];
 
 /// The strength estimator's bundled data, read from the repository once per test run, as the asset bundle can't load it in fake
 /// time.
 final StrengthData testStrengthData = StrengthData.fromJson(jsonDecode(File(strengthDataAsset).readAsStringSync()) as Map<String, Object?>);
 
-/// Puts [testStrengthData] in use for the meters, and in the provider for what reads it from there.
-Override _strengthOverride() {
+/// The report lists that ship with the app (core's `data/reports`), read from the repository once per test run, for the same
+/// reason.
+final ReportLists testReportLists = ReportLists.fromJson(
+  breaches: _readReportFile('breaches'),
+  twoFactor: _readReportFile('two_factor'),
+  passkeys: _readReportFile('passkeys'),
+);
+
+Object? _readReportFile(String name) => jsonDecode(File('$reportDataFolder/$name.json').readAsStringSync());
+
+/// What the security reports read from the asset bundle, which can't load in fake time: the estimator's data, put in use for the
+/// meters and in its provider, and the bundled report lists.
+List<Override> reportDataOverrides() {
   useStrengthData(testStrengthData);
-  return strengthDataProvider.overrideWith((ref) => testStrengthData);
+  return [
+    strengthDataProvider.overrideWith((ref) => testStrengthData),
+    bundledReportListsProvider.overrideWith((ref) async => testReportLists),
+  ];
 }
 
 /// The bundled Public Suffix List, read from the repository once per test run.

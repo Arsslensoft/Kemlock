@@ -127,6 +127,7 @@ class TestApp {
     attachmentStoreProvider.overrideWithValue(attachments),
     // The asset bundle can't load it in fake time; the file is read once per test run
     publicSuffixListProvider.overrideWith((ref) => bundledSuffixes),
+    ...reportDataOverrides(),
   ];
 
   /// Sets a vault up on the "phone" before the app starts.
