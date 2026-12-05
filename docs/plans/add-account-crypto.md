@@ -28,7 +28,7 @@ The app already has:
 - ML-KEM-1024 (`mobile/lib/crypto/ml_kem.dart`, ported from `@noble/post-quantum`);
 - ML-DSA-65 (`ml_dsa.dart`, used for RFC 9980's OpenPGP composite);
 - AES-256-GCM (`aes_gcm.dart`), HKDF-SHA256 (`hkdf.dart`) and SHA-3 (`keccak.dart`);
-- Argon2id (`DartArgon2id` through `bitwarden.dart`);
+- Argon2id (`DartArgon2id`);
 - X25519 and Ed25519 through `package:cryptography` (`keys/algorithms.dart`).
 
 It has no account keys, no item envelope, no manifest and no OPAQUE.
@@ -40,8 +40,7 @@ and to the server's CC0 `test-vectors/` when they are published.
 ## What changes
 
 - **Account keys**, as `crypto.md` "Account keys" defines them:
-  - a 64-byte root, which on a Compatible account is the Bitwarden user key `bwOpenUserKey`
-    already opens;
+  - a 64-byte root;
   - the Kemlock user key `HKDF(root, "kemlock/v1/user")`;
   - its labelled children `item-wrap`, `private-keys` and `manifest`.
 - **The master key**: Argon2id over the NFC password, with the settings and salt the server
@@ -84,7 +83,7 @@ Out of scope:
   `crypto.md`, and a later plan adds the flows.
 - Any change to the vault's own ML-KEM key pair, its sealed values (`vault/sealed_value.dart`), or
   any released format. The vault, exports, QR transfers, sync files, invites, Recovery Kit pieces
-  and Vaultwarden items stay byte for byte.
+  stay byte for byte.
 - Gating: none. This plan adds primitives only, and every feature is free.
 
 Settled by `crypto.md`, and no longer questions for the owner:
@@ -164,8 +163,7 @@ app's existing formats keep their own padded base64; only Kemlock API values use
 
 ### 3. Keys from the root
 
-- **Root.** On a Compatible account, the 64 bytes `bwOpenUserKey` returns. On a Kemlock-only
-  account, 64 random bytes made at registration.
+- **Root.** 64 random bytes made at registration.
 - **Children.** The user key and its children are as `crypto.md` "Account keys" lists, nothing
   more:
   - `item-wrap` wraps the owner's item keys;
@@ -187,8 +185,6 @@ space key's place as the parent of `item-wrap` for that collection's items. It i
 - **Input.** The password is the UTF-8 of its NFC form, and the output is 32 bytes.
 - **Use.** The same master key is OPAQUE's password input and half of the password wrap's
   key-derivation input, so a sign-in runs Argon2id once.
-- **Moving accounts.** When a Compatible account becomes Kemlock-only, the root stays and only its
-  wrap changes.
 
 ### 5. `kx1`, the sealed box, `sig1`, bundle and fingerprint
 
@@ -324,9 +320,6 @@ unknown account, whose fake KE2 the server makes per RFC 9807's section on unkno
 "kemlock/v1/password-wrap")`, with the additional data
 `"kemlock/v1/root-wrap" ‖ account id ‖ u32be(key version)`. Neither key alone opens it.
 
-**Compatible accounts** keep Bitwarden's wrap. The sync plan enrols OPAQUE once, through the route
-that takes the Bitwarden hash; the client side is this plan's registration.
-
 ### 8. The other wraps
 
 These aren't in `crypto.md` yet, apart from the approval seal. They are proposed here and listed
@@ -385,10 +378,8 @@ This also covers, for the new keys, the audit's note that `lock()` drops keys wi
 
 ## Behaviour
 
-1. **One root per account.** A Compatible account's root is its Bitwarden user key, and the user
-   key and its children derive from it under `crypto.md`'s labels.
-   - With the Vaultwarden fixtures opened by their password, the user key equals the server's
-     vector.
+1. **One root per account.** The user key and its children derive from the root under
+   `crypto.md`'s labels.
 2. **The password wrap needs both keys.**
    - With the right password, the wrap gives the root.
    - With the right master key and another export key, or the reverse, it fails.
@@ -458,7 +449,7 @@ build-and-test pass after merging runs, together with `flutter analyze` and `dar
 ### 2. Keys from the root
 
 - [x] 2.1 Root, user key and children per `crypto.md`. Verified by `hkdf_tree_test.dart` against
-  the Vaultwarden fixtures' user keys, and against the server's `account-keys` vectors once copied.
+  the server's `account-keys` vectors once copied.
 
 ### 3. `kx1` and the sealed box
 
@@ -595,8 +586,7 @@ The kemlock-server session decides each, and this plan follows.
   rule, and supplies collection keys.
 - `docs/plans/add-duplicate-cleaner.md` derives its dedup key from the user key or a space key, per
   `crypto.md`.
-- `docs/plans/move-off-vaultwarden-sync.md` relies on design 3: a Compatible account's root is its
-  Bitwarden user key. It also uses legacy ids and signs a manifest after the move.
+- `docs/plans/move-off-vaultwarden-sync.md` uses legacy ids and signs a manifest after the move.
 - `docs/plans/add-cards-identities-and-websites.md` adds the `card` and `identity` kinds, both
   already in `crypto.md`.
 - `docs/plans/add-credential-exchange.md` uploads through `kem1`; it needs nothing else here.
