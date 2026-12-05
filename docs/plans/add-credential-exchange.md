@@ -119,7 +119,7 @@ The tasks assume the recommended option of each.
      Edge, Safari, Firefox, LastPass and NordPass CSVs, 1PUX, KDBX 3.1 and 4
      with key files, Bitwarden's password-protected JSON, Dashlane's CSV
      ZIP, Keeper's JSON and Proton Pass's ZIP. On phones, CXF already
-     covers Apple, Google, 1Password, Bitwarden and Dashlane, and KDBX
+     covers Apple, Google, 1Password and Dashlane, and KDBX
      alone is a project.
    - *Folded in.* One import plan, much larger, with every format's
      fixtures to collect first.
@@ -834,12 +834,12 @@ the owner.
 ### 7. On devices
 
 - [ ] 7.1 On an Android 14 phone with Play services, import with test
-  accounts from Google Password Manager, 1Password, Bitwarden and Dashlane.
+  accounts from Google Password Manager, 1Password and Dashlane.
   Then check a phone without Play services, or the free build. Record what
   passed in this plan.
 - [ ] 7.2 Collect real hand-offs made with test accounts, never anyone's
-  own data. Sources: Apple Passwords on iOS 26, and Google, 1Password,
-  Bitwarden and Dashlane on Android. Each goes into
+  own data. Sources: Apple Passwords on iOS 26, and Google, 1Password
+  and Dashlane on Android. Each goes into
   `mobile/test/fixtures/import/cxf/<app>/`, with a `README.md` giving the
   app, its version, the platform, the date and what was set up. Verify
   that a test reads each one into the expected entries.
@@ -1019,7 +1019,7 @@ the owner.
     hashed ids in the app's preferences come back with a restored backup (and
     are harmless); an allowlist of receiving apps.
 - [ ] 8.7 On devices: the owner exports from Kemlock to Apple Passwords on
-  iOS 26, and to 1Password and Bitwarden on Android 14 and on Android 15 (where the system also checks the caller's
+  iOS 26, and to 1Password on Android 14 and on Android 15 (where the system also checks the caller's
   right to write the URI), with test accounts, and the S1 check of the review notes.
   Record what passed in this plan.
 
@@ -1057,7 +1057,7 @@ Not opened (it refused automated access), and cited only as unconfirmed:
 - `docs/plans/add-account-crypto.md`: no code dependency. Items get their
   item keys when the server sync writes them, not at import.
 - `docs/plans/move-off-vaultwarden-sync.md`: none. Cards and identities
-  stay out of Vaultwarden sync, as the cards plan says.
+  are not read from the old Vaultwarden, as the cards plan says.
 - Earlier plans, in git history before 5ba88b42: add-code-imports
   (`detectFile`, `formats/limits.dart`, `skippedEntries`; must land
   first), add-fdroid-release (the parts split and the free build's check),
