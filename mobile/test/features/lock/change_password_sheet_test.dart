@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
 import 'package:kemlock/features/lock/change_password_sheet.dart';
+import 'package:kemlock/features/security/report_settings.dart';
+import 'package:kemlock/features/security/security_local.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/platform/network.dart';
@@ -321,17 +323,20 @@ void main() {
       expect(pwned.requests, isEmpty);
     });
 
-    testWidgets('the checkbox is the vault\'s setting: ticking it turns the check on for the vault', (tester) async {
+    testWidgets('the checkbox is the account\'s setting: ticking it turns the check on for every device', (tester) async {
       final pwned = FakePwnedPasswords();
       final phone = phoneWith(pwned, on: false);
       await open(tester, phone);
 
+      // The vault is open, so the choice is the account's synced setting, and this phone agrees to what its owner just ticked
       await tapOn(tester, find.text(t('leakCheck.option')));
-      expect(phone.container.read(prefsProvider).leakCheck, isTrue);
+      expect(phone.container.read(leakCheckProvider), isTrue);
+      expect(phone.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.confirmed);
+      expect(phone.store.getItem(prefsKey) ?? '', isNot(contains('leakCheck')));
 
       await tapOn(tester, find.text(t('leakCheck.option')));
-      expect(phone.container.read(prefsProvider).leakCheck, isFalse);
-      expect(phone.store.getItem(prefsKey), isNot(contains('leakCheck')));
+      expect(phone.container.read(leakCheckProvider), isFalse);
+      expect(phone.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.notAsked);
     });
   });
 

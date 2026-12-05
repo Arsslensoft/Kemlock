@@ -51,10 +51,11 @@ Future<TestApp> openVaultWith(
   String route = '/settings',
   Map<String, Object?>? prefs,
   Override? breaches,
+  bool useFixtureList = true,
   List<Override> overrides = const [],
   void Function(TestApp app)? before,
 }) async {
-  tester.view.physicalSize = const Size(800, 3200);
+  tester.view.physicalSize = const Size(800, 3800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = TestApp();
@@ -65,7 +66,14 @@ Future<TestApp> openVaultWith(
   });
   if (prefs != null) app.store.setItem(prefsKey, jsonEncode(prefs));
   before?.call(app);
-  await app.pump(tester, overrides: [appVersionProvider.overrideWith((ref) async => '1.1.0'), breaches ?? fixtureBreachList, ...overrides]);
+  await app.pump(
+    tester,
+    overrides: [
+      appVersionProvider.overrideWith((ref) async => '1.1.0'),
+      if (useFixtureList) breaches ?? fixtureBreachList,
+      ...overrides,
+    ],
+  );
   await app.unlock(tester, 'pw');
   app.container.read(routerProvider).go(route);
   await tester.pumpAndSettle();

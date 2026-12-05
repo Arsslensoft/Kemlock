@@ -51,13 +51,17 @@ final ReportLists testReportLists = ReportLists.fromJson(
 
 Object? _readReportFile(String name) => jsonDecode(File('$reportDataFolder/$name.json').readAsStringSync());
 
+/// The report lists the app ships with, when a test needs other ones than the files (a shorter breach list that a refresh then
+/// adds to). Set it in `setUp` and clear it in `tearDown`.
+ReportLists? testBundledListsOverride;
+
 /// What the security reports read from the asset bundle, which can't load in fake time: the estimator's data, put in use for the
 /// meters and in its provider, and the bundled report lists.
 List<Override> reportDataOverrides() {
   useStrengthData(testStrengthData);
   return [
     strengthDataProvider.overrideWith((ref) => testStrengthData),
-    bundledReportListsProvider.overrideWith((ref) async => testReportLists),
+    bundledReportListsProvider.overrideWith((ref) async => testBundledListsOverride ?? testReportLists),
   ];
 }
 

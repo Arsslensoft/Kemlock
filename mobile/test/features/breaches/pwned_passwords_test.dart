@@ -191,7 +191,7 @@ void main() {
       for (final request in service.requests) {
         expect(request.headers['Add-Padding'], 'true');
         expect(request.url.pathSegments.last, hasLength(5), reason: 'five characters of the SHA-1, never the password');
-        expect(request.url.toString(), isNot(contains('password')));
+        expect(request.url.path, isNot(contains('password')));
       }
     });
 

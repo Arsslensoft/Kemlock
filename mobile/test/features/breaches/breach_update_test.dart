@@ -1,12 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/features/breaches/breach_providers.dart';
 import 'package:kemlock/features/security/report_settings.dart';
-import 'package:kemlock/features/security/security_report.dart';
 import 'package:kemlock/platform/network.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart';
@@ -31,7 +29,6 @@ final _shippedLists = ReportLists(
   twoFactor: testReportLists.twoFactor,
   passkeys: testReportLists.passkeys,
 );
-final Override _shipped = bundledReportListsProvider.overrideWith((ref) async => _shippedLists);
 
 /// The four requests of a refresh that is due: the newest breach, the breaches, and 2FA Directory's two lists.
 const _allFour = ['haveibeenpwned.com', 'haveibeenpwned.com', 'api.2fa.directory', 'passkeys-api.2fa.directory'];
@@ -45,9 +42,13 @@ Finder _switchOf(String primary) => find.descendant(of: find.widgetWithText(Grou
 
 // The refresh itself (what it keeps, what it refuses) is core's, with its own tests; these are about when the app runs it.
 void main() {
+  // The phone ships with fewer breaches than Have I Been Pwned lists now, so a refresh has something to add
+  setUp(() => testBundledListsOverride = _shippedLists);
+  tearDown(() => testBundledListsOverride = null);
+
   testWidgets('makes no request when the account has updates off', (tester) async {
     final hibp = _service();
-    final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], breaches: _shipped, overrides: hibp.overrides);
+    final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], useFixtureList: false, overrides: hibp.overrides);
 
     expect(hibp.requests, isEmpty);
     expect(app.container.read(breachFindingsProvider).serviceCount, 0);
@@ -59,7 +60,7 @@ void main() {
       tester,
       accounts: [breachAccount('a', 'Trello')],
       prefs: {'breachRefresh': true},
-      breaches: _shipped,
+      useFixtureList: false,
       overrides: hibp.overrides,
     );
 
@@ -84,7 +85,7 @@ void main() {
 
   testWidgets('turning the synced switch on in Settings checks at once, and the breaches follow', (tester) async {
     final hibp = _service();
-    final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], breaches: _shipped, overrides: hibp.overrides);
+    final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], useFixtureList: false, overrides: hibp.overrides);
     expect(find.text(t('settings.listRefresh.detail')), findsOneWidget);
     expect(tester.widget<Switch>(_switchOf(t('settings.listRefresh'))).value, isFalse);
 
@@ -111,7 +112,7 @@ void main() {
       accounts: [breachAccount('a', 'Trello'), breachAccount('b', 'Adobe')],
       services: [breachCodes('s', 'Canva')],
       prefs: {'breachRefresh': true},
-      breaches: _shipped,
+      useFixtureList: false,
       overrides: first.overrides,
     );
     final second = _service();
@@ -119,7 +120,7 @@ void main() {
       tester,
       accounts: [breachAccount('z', 'GitHub')],
       prefs: {'breachRefresh': true},
-      breaches: _shipped,
+      useFixtureList: false,
       overrides: second.overrides,
     );
 
@@ -137,7 +138,7 @@ void main() {
       tester,
       accounts: [breachAccount('a', 'Trello')],
       prefs: {'breachRefresh': true},
-      breaches: _shipped,
+      useFixtureList: false,
       overrides: hibp.overrides,
     );
 
@@ -162,7 +163,7 @@ void main() {
       tester,
       accounts: [breachAccount('a', 'Trello'), breachAccount('b', 'Adobe')],
       prefs: prefs,
-      breaches: _shipped,
+      useFixtureList: false,
       overrides: hibp.overrides,
       before: (app) {
         app.store
