@@ -116,16 +116,22 @@ Future<bool> migrateReportPrefs(Ref ref) async {
 }
 
 /// The two things that follow the synced settings for as long as a vault is open, read once by the app's shell: a vault that
-/// just opened with report preferences of the old kind moves them into the synced item, and a synced `leakCheck` that turned false
-/// takes every device's agreement with it, so this device forgets what it answered and asks again the next time the check is
-/// turned on. A vault locking turns the setting back to its default for a moment: that is not the person turning it off.
+/// just opened with report preferences of the old kind moves them into the synced item, and while a vault is open with the synced
+/// `leakCheck` off, this device holds no answer to the check's question, so it asks again the next time the check is turned on.
+/// A locked vault says nothing: its settings are not loaded, and that is not the person turning the check off.
 final reportSettingsEffectsProvider = Provider<void>((ref) {
   ref.listen(vaultControllerProvider.select((state) => state.isUnlocked), (_, unlocked) {
-    if (unlocked) unawaited(migrateReportPrefs(ref));
+    // After the build: a provider may not change another while it is being made, and the first call comes from its creation
+    if (unlocked) unawaited(Future<void>.microtask(() => migrateReportPrefs(ref)));
   }, fireImmediately: true);
-  ref.listen(leakCheckProvider, (was, now) {
-    if (was == true && !now && ref.read(vaultControllerProvider).isUnlocked) {
+  void forgetAnswerWhenOff() {
+    if (ref.read(vaultControllerProvider).isUnlocked &&
+        !ref.read(leakCheckProvider) &&
+        ref.read(deviceLeakChoiceProvider) != DeviceLeakChoice.notAsked) {
       ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.notAsked);
     }
-  });
+  }
+
+  ref.listen(leakCheckProvider, (_, _) => forgetAnswerWhenOff());
+  ref.listen(vaultControllerProvider.select((state) => state.isUnlocked), (_, _) => forgetAnswerWhenOff());
 });
