@@ -1,10 +1,7 @@
 /// The account's devices, adapted from the design canvas's Devices sheet
-/// (add-kemlock-server-sync, task 9.4): each device's name and its last use of
-/// the Kemlock API and of the Bitwarden API, either one "never"; this phone
-/// marked; any other device signed out from the list, or all of them at once;
-/// and this phone's trust removed. The server shows one row for a phone that
-/// uses both APIs, as the phone registers with its Vaultwarden device
-/// identifier.
+/// (add-kemlock-server-sync, task 9.4): each device's name and its last use,
+/// or "never"; this phone marked; any other device signed out from the list,
+/// or all of them at once; and this phone's trust removed.
 library;
 
 import 'dart:async';
@@ -101,8 +98,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     }, done: done);
   }
 
-  String _when(KmDevice device, DateTime? at) =>
-      at == null ? context.t('kemlock.devices.never') : syncTime(context, at.millisecondsSinceEpoch);
+  String _when(DateTime? at) => at == null ? context.t('kemlock.devices.never') : syncTime(context, at.millisecondsSinceEpoch);
 
   @override
   Widget build(BuildContext context) {
@@ -147,8 +143,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
                       ),
                   ],
                 ),
-                SheetText(context.t('kemlock.devices.kemlockUse', {'when': _when(device, device.lastKemlock)})),
-                SheetText(context.t('kemlock.devices.bitwardenUse', {'when': _when(device, device.lastBitwarden)})),
+                SheetText(context.t('kemlock.devices.lastSeen', {'when': _when(device.lastSeen)})),
                 if (!device.current)
                   Align(
                     alignment: AlignmentDirectional.centerStart,

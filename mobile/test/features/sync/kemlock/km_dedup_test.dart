@@ -104,7 +104,7 @@ class _Phone {
   }
 }
 
-/// A phone of the same account that sends no tags, as a Bitwarden client doesn't.
+/// A phone of the same account that sends no tags, as an older client doesn't.
 KmPhone _untagged(_Phone phone, {Lists lists = const Lists()}) =>
     KmPhone(phone.server, clock: phone.clock, crypto: phone.crypto.alike(), lists: lists);
 

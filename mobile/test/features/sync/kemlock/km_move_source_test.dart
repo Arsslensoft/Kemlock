@@ -1,5 +1,5 @@
-// The first step of a move (move-off-vaultwarden-sync, task 3.1): the old store's ordinary run, with files,
-// merged into the vault before anything is copied; a run that stops stops the move with its own error.
+// The first step of a move: the old store read once, with files, and merged into the vault before anything is
+// copied; a read that stops stops the move with its own error.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -13,24 +13,25 @@ import 'package:kemlock/features/sync/kemlock/km_move_source.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_codec.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_sync.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_move_read.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock_core/features/sync/vaultwarden/vw_codec.dart';
 
 import '../../../fakes/fake_attachments.dart';
 import '../fake_webdav.dart';
 import '../vaultwarden/fake_vaultwarden.dart';
 import '../vaultwarden/vw_kit.dart';
+import '../vaultwarden/vw_writer.dart';
 
 final _owner = Owner.user('00000000-0000-4000-8000-000000000001');
 
 OtpAccount _account(String id, {String? issuer}) =>
     OtpAccount(id: id, issuer: issuer ?? id, label: 'me@example.com', secret: 'JBSWY3DPEHPK3PXP', addedAt: 1);
 
-VaultwardenScopeSync _scope(FakeVaultwarden server, VaultwardenTarget target) => VaultwardenScopeSync(
+VaultwardenMoveRead _scope(FakeVaultwarden server, VaultwardenTarget target) => VaultwardenMoveRead(
   connection: VwConnection(
     api: VwApi(server.client),
     server: FakeVaultwarden.url,
@@ -43,7 +44,7 @@ VaultwardenScopeSync _scope(FakeVaultwarden server, VaultwardenTarget target) =>
 
 VaultwardenMoveSource _source(FakeVaultwarden server, VaultwardenTarget target) => VaultwardenMoveSource(
   target: target,
-  run: (local, state, {required now, choice}) => _scope(server, target).sync(local, state, now: now, choice: choice),
+  run: (local, state, {required now, choice}) => _scope(server, target).read(local, state, now: now, choice: choice),
 );
 
 void main() {
@@ -51,10 +52,15 @@ void main() {
     test('merges an entry another device added into the vault, so the plan holds it', () async {
       final server = FakeVaultwarden();
       final target = await makeHome(server, VaultwardenMode.sealed);
-      await _scope(server, target).sync(
-        Lists(accounts: [_account('orbit-1', issuer: 'Orbit')]),
-        const ScopeState(known: []),
-        now: server.revision + 500,
+      // Another device's entry, as the old sync had written it
+      server.put(
+        await VwWriter(userKey: server.userKey, userId: FakeVaultwarden.userId).create(
+          _account('orbit-1', issuer: 'Orbit'),
+          form: target.mode,
+          home: target.home,
+          folderId: server.folders.keys.first,
+          sealKey: unb64(target.seal!.key),
+        ),
       );
 
       final synced = await _source(server, target).sync(

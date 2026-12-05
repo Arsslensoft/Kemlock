@@ -11,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/send.dart';
 import 'package:kemlock/features/sends/new_send_sheet.dart';
-import 'package:kemlock/features/sends/send_edit_sheet.dart';
 import 'package:kemlock/features/sends/sends_page.dart';
 import 'package:kemlock/features/sends/sends_providers.dart';
 import 'package:kemlock/features/sends/sends_service.dart';
@@ -23,7 +22,6 @@ import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/files.dart';
 import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/ui/ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/test_app.dart';
@@ -73,28 +71,6 @@ KmSend _send(
   );
 }
 
-const _foreignId = '3f2c9a71-e4b0-4856-8a00-0000000000';
-
-/// A Send a Bitwarden app made, as the list holds it: the server's plain fields only.
-ForeignSend _foreign(int n, {String kind = sendKindText, bool disabled = false, int? maxAccess, int accessCount = 0}) {
-  final id = '$_foreignId${n.toString().padLeft(2, '0')}';
-  final send = KmForeignSend(
-    id: id,
-    accessId: sendAccessId(uuidBytes(id)),
-    kind: kind,
-    hasPassword: false,
-    accessCount: accessCount,
-    hideEmail: false,
-    disabled: disabled,
-    deletionAt: DateTime.now().add(const Duration(days: 3)),
-    createdAt: DateTime.now(),
-    revisedAt: DateTime.now(),
-    maxAccess: maxAccess,
-    file: kind == sendKindFile ? const KmSendFile(size: 30, ready: true) : null,
-  );
-  return ForeignSend(send: send, status: sendStatus(send, DateTime.now()));
-}
-
 OwnedSend _owned(KmSend send, String? name, {SendStatus? status}) => OwnedSend(
   send: send,
   status: status ?? sendStatus(send, DateTime.now()),
@@ -113,8 +89,6 @@ class _FakeService extends SendsService {
   Object? makeError;
   Object? listError;
   var listed = <OwnedSend>[];
-  var listedForeign = <ForeignSend>[];
-  final deletedForeign = <String>[];
 
   @override
   Future<MadeSend> make(NewSend input) async {
@@ -125,19 +99,10 @@ class _FakeService extends SendsService {
   }
 
   @override
-  Future<SendsListing> listing() async {
+  Future<List<OwnedSend>> list() async {
     final error = listError;
     if (error != null) throw error;
-    return SendsListing(owned: listed, foreign: listedForeign);
-  }
-
-  @override
-  Future<void> deleteForeign(ForeignSend foreign) async {
-    deletedForeign.add(foreign.send.id);
-    listedForeign = [
-      for (final other in listedForeign)
-        if (other.send.id != foreign.send.id) other,
-    ];
+    return listed;
   }
 }
 
@@ -312,93 +277,11 @@ void main() {
       expect(find.text(t('sends.status.unreadable')), findsOneWidget);
     });
 
-    testWidgets('shows the Sends a Bitwarden app made in a section of their own, with the line about where to open them', (tester) async {
-      final service = _FakeService()
-        ..listed = [_owned(_send(1), 'Active one')]
-        ..listedForeign = [_foreign(1), _foreign(2, kind: sendKindFile, disabled: true)];
-      final app = _SheetsApp(tester, service);
-      await app.start();
-      await app.openPage();
-
-      expect(find.text(t('sends.foreign.title').toUpperCase()), findsOneWidget);
-      expect(find.text(t('sends.foreign.note')), findsOneWidget);
-      expect(find.text(t('sends.foreign.name', {'kind': 'text'})), findsOneWidget);
-      expect(find.text(t('sends.foreign.name', {'kind': 'file'})), findsOneWidget);
-      expect(find.text('Active one'), findsOneWidget);
-      expect(find.text(t('sends.status.off').toUpperCase()), findsOneWidget);
-    });
-
-    testWidgets('shows no empty state when only Bitwarden Sends are listed', (tester) async {
-      final app = _SheetsApp(tester, _FakeService()..listedForeign = [_foreign(1)]);
-      await app.start();
-      await app.openPage();
-      expect(find.text(t('sends.foreign.title').toUpperCase()), findsOneWidget);
-      expect(find.text(t('sends.empty.title')), findsNothing);
-    });
-
-    testWidgets('shows the empty state and no Bitwarden section when nothing is listed', (tester) async {
+    testWidgets('shows the empty state when nothing is listed', (tester) async {
       final app = _SheetsApp(tester, _FakeService());
       await app.start();
       await app.openPage();
-      expect(find.text(t('sends.foreign.title').toUpperCase()), findsNothing);
       expect(find.text(t('sends.empty.title')), findsOneWidget);
-    });
-
-    testWidgets('a tap on a Bitwarden Send says to use that app, and opens no sheet to edit, copy or share it', (tester) async {
-      final service = _FakeService()..listedForeign = [_foreign(1)];
-      final app = _SheetsApp(tester, service);
-      await app.start();
-      await app.openPage();
-
-      await tester.tap(find.text(t('sends.foreign.name', {'kind': 'text'})));
-      await app.pumpFor(const Duration(milliseconds: 600));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ForeignSendSheet), findsOneWidget);
-      expect(find.byType(SendEditSheet), findsNothing);
-      expect(find.byType(SendDetailSheet), findsNothing);
-      // The line is on the page behind the sheet and in the sheet
-      expect(find.text(t('sends.foreign.note')), findsNWidgets(2));
-      expect(find.text(t('sends.detail.edit')), findsNothing);
-      expect(find.text(t('sends.detail.copy')), findsNothing);
-      expect(find.text(t('sends.detail.share')), findsNothing);
-      expect(find.text(t('sends.detail.view')), findsNothing);
-      expect(find.text(t('sends.detail.delete')), findsOneWidget);
-      expect(service.deletedForeign, isEmpty);
-    });
-
-    testWidgets('deletes a Bitwarden Send after the confirm dialog, and not when it is cancelled', (tester) async {
-      final service = _FakeService()..listedForeign = [_foreign(1), _foreign(2)];
-      final app = _SheetsApp(tester, service);
-      await app.start();
-      await app.openPage();
-
-      await tester.tap(find.text(t('sends.foreign.name', {'kind': 'text'})).first);
-      await app.pumpFor(const Duration(milliseconds: 600));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(t('sends.detail.delete')));
-      await app.pumpFor(const Duration(milliseconds: 600));
-      await tester.pumpAndSettle();
-      expect(find.byType(ConfirmDialog), findsOneWidget);
-      expect(find.text(t('sends.foreign.delete.body')), findsOneWidget);
-
-      await tester.tap(find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('changePw.cancel'))));
-      await app.pumpFor(const Duration(milliseconds: 600));
-      await tester.pumpAndSettle();
-      expect(service.deletedForeign, isEmpty);
-      expect(find.byType(ForeignSendSheet), findsOneWidget);
-
-      await tester.tap(find.text(t('sends.detail.delete')));
-      await app.pumpFor(const Duration(milliseconds: 600));
-      await tester.pumpAndSettle();
-      await tester.tap(find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('sends.delete.confirm'))));
-      await app.pumpFor(const Duration(milliseconds: 600));
-      await app.pumpFor(const Duration(milliseconds: 600));
-
-      expect(service.deletedForeign, ['${_foreignId}01']);
-      expect(find.byType(ForeignSendSheet), findsNothing);
-      expect(find.byKey(const ValueKey('foreign:${_foreignId}01')), findsNothing);
-      expect(find.byKey(const ValueKey('foreign:${_foreignId}02')), findsOneWidget);
     });
 
     testWidgets('fits each row and its sheet on a phone 360 wide, long status and all', (tester) async {

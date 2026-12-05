@@ -88,7 +88,7 @@ class WebsiteRuleController extends ChangeNotifier {
     final uri = input.uri;
     if (uri == null) return null;
     if (was == null) return WebsiteRule(uri, match: _match);
-    // Bitwarden's checksum of a URI is of the one it read
+    // A checksum of a URI that an import carried is of the one it read
     final extra = <String, Object?>{...was.extra};
     if (was.uri != uri) extra.remove('uriChecksum');
     return WebsiteRule(uri, match: _match, extra: extra);
@@ -120,7 +120,7 @@ const _advancedCode = -2;
 
 /// One website of a login or code: its address, the rule picker with Starts with
 /// and Regular expression under Advanced, the hint of where it fills (the
-/// add-cards-identities-and-websites plan, design decision 8), Bitwarden's warning
+/// add-cards-identities-and-websites plan, design decision 8), the warning
 /// for the two advanced rules, and for a Regular expression the test box.
 ///
 /// [label] names the address field; [onRemove], when given, puts a remove button in

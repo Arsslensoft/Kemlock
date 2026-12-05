@@ -6,7 +6,7 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/ml_kem.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_backend.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_access.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';

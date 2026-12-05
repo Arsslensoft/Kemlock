@@ -26,7 +26,7 @@ enum PasskeyBytes {
   /// UP, UV, BE and BS.
   static let assertionFlags: UInt8 = 0x01 | 0x04 | 0x08 | 0x10
 
-  /// The length of a new credential id: 16 bytes, which Bitwarden keeps as a GUID.
+  /// The length of a new credential id: 16 bytes.
   static let credentialIdLength = 16
 
   static var aaguidBytes: Data { withUnsafeBytes(of: aaguid.uuid) { Data($0) } }

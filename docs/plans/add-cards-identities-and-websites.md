@@ -2,7 +2,7 @@
 
 Kemlock gains two vault kinds, cards and identities, so the importers and
 Credential Exchange of Kemlock Server have somewhere to put them. Logins
-and codes also gain Bitwarden's match rules for each website. Nothing
+and codes also gain match rules for each website. Nothing
 released changes shape: an item, file or vault that doesn't use these
 features stays byte for byte what this version writes today.
 
@@ -19,7 +19,7 @@ identities").
 A login also fills only on the base domain of each host it keeps. A
 company sign-in used on `example.co` and on `example-co.okta.com`, or a
 login that must not fill on one subdomain, can't be described today. The
-same decision record allows Bitwarden's six match rules, with regular
+same decision record allows six match rules, with regular
 expressions under Advanced, a test box and a warning ("Regular-expression
 rules"). The design doc's "Logins with several websites" section says how
 that stays readable by older builds. Mockups: "Item · several websites"
@@ -46,14 +46,14 @@ https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo.
   the vault under their own keys, sync through WebDAV in the vault and its
   spaces, and go into encrypted and plain exports and back through import.
   Older versions keep them, untouched, as later lists. They stay out of QR
-  transfers and out of Vaultwarden sync, which counts what it doesn't
-  carry, as it does for logins. Nothing fills them yet.
+  transfers. Nothing fills them yet.
 - **Websites with match rules.** Logins and OTP accounts gain an optional
   `uris` list beside `websites`. Each entry is an address and an optional
   rule: Default (today's behaviour), Base domain, Host, Starts with,
-  Exact, Regular expression or Never. The rules are Bitwarden's
-  `UriMatchStrategy` numbers, so a rule crosses between Kemlock and
-  Bitwarden formats unchanged. `websites` keeps holding the hosts, so
+  Exact, Regular expression or Never. These are Kemlock's six match rules
+  (Base domain, Host, Starts with, Exact, Regular expression, Never;
+  numbered 0, 1, 2, 3, 4, 5 as in the vault format), held by core
+  `website_rule.dart`. `websites` keeps holding the hosts, so
   older builds fill as before. They carry `uris` in `extra`, and a newer
   build reconciles the two lists on reading.
 - **AutoFill follows the rules on phones.** Phones see only a host, so
@@ -63,17 +63,10 @@ https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo.
   `domains` it already has. The browser extension matches whole addresses
   through one Dart matcher.
 - **Starts with and Regular expression sit under Advanced.** They carry
-  Bitwarden's warning. A regular expression also gets a test box: type an
-  address and see whether the rule fills there. Patterns are matched by a
+  a warning. A regular expression also gets a test box: type an address
+  and see whether the rule fills there. Patterns are matched by a
   linear-time matcher with length limits, so no pattern can hang the app
   or the extension.
-- **Vaultwarden keeps a code's websites in its item.** A plain code's
-  Bitwarden item lists the code's own websites after the 2FA directory's,
-  with their rules. For codes with websites of their own, a second
-  checksum over the URIs, in the `Kemlock` field's `extra`, brings edits
-  made in a Bitwarden app back to the code. A code without websites of its
-  own writes exactly what it writes today, `uriSum` included: it gets none.
-  A write never drops a URI a Bitwarden app added.
 
 Out of scope:
 
@@ -82,10 +75,8 @@ Out of scope:
   duplicate tags (`add-duplicate-cleaner.md`), and Kemlock Server sync
   (`add-kemlock-server-sync.md`). This plan gives them the kinds and fields
   to map to.
-- Custom fields on items, Bitwarden's equivalent domains, a global default
+- Custom fields on items, equivalent domains, a global default
   rule setting, and Android app matching by Digital Asset Links.
-- Cards and identities as Bitwarden card (3) and identity (4) ciphers,
-  unless the owner picks that in question 2.
 - Changing what the Swift or Kotlin autofill readers parse.
 
 ## Decisions for the owner
@@ -95,30 +86,19 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
 1. **What shape does an identity take?**
    - (a) A structured `address` and a `documents` list, each document with
      its own type, number, country and dates. **Recommended**: CXF carries
-     several documents with their own dates and countries, and Bitwarden's
-     three numbers (passport, licence, SSN) map onto three entries.
-   - (b) Bitwarden's flat identity fields (`address1-3`, `passportNumber`,
+     several documents with their own dates and countries, and a
+     passport, a licence and a social security number map onto three
+     entries.
+   - (b) A flat identity (`address1-3`, `passportNumber`,
      `licenseNumber`, `ssn`). It is simpler, but it drops a second
      document and every document's dates.
 
    The tasks assume (a).
-2. **What does Vaultwarden sync do with cards and identities?**
-   - (a) Keep them on the phone, never written to an item, counted on the
-     sync sheet, as logins are. **Recommended**: Amethystora leaves those
-     types alone, and `move-off-vaultwarden-sync.md` moves this data to
-     `kem1` items anyway.
-   - (b) Seal them in a sealed home only. Older builds would carry two
-     kinds they skip.
-   - (c) Write them as Bitwarden card and identity ciphers in plain homes,
-     so Bitwarden apps see them. This needs two new plain-field kinds and
-     their codec.
-
-   The tasks assume (a).
-3. **Where does "Base domain" fill on a host anyone can open a site under
+2. **Where does "Base domain" fill on a host anyone can open a site under
    (okta.com, slack.com) or on an IP?**
    - (a) On that host only, whatever the rule. **Recommended**: otherwise
      one rule picked in good faith fills a password on every Okta tenant.
-   - (b) On the whole shared domain, as Bitwarden does.
+   - (b) On the whole shared domain.
 
    The tasks assume (a).
 
@@ -140,8 +120,7 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
   `hashCode`), in `SyncDoc.fromJson` and the set of keys it keeps out of
   `extra`, and in `combineKeyCopies`, `mergeScope`, `sameDoc`,
   `scopeLists` and `applyScope` (`lib/features/sync/sync_merge.dart`).
-  `vw_sync.dart` keeps `keyAccounts` and `logins` on the phone at lines
-  331 and 829, and leaves them out of `scopeSum`. Frozen merges in
+  Frozen merges in
   `test/compat/before_vault_items`, `before_key_accounts` and
   `before_logins` prove older phones pass later lists through.
 - **Websites today.** `Login.websites` and `OtpAccount.websites` are lists
@@ -152,15 +131,6 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
   adds an account's websites as typed, which fills on that host and its
   subdomains. The autofill copy's `domains` and the `=` prefix are all the
   Swift and Kotlin readers know.
-- **Vaultwarden.** Logins are never written to an item (the
-  `add-passwords` plan, decision 7). A plain code's item is a Bitwarden
-  login whose `uris` hold one entry, the 2FA directory's website, with
-  `match: null` (`VwWriter.create`, `vw_codec.dart:504`). A passkey's item
-  holds `https://<rpId>`. An update starts from the item as the server
-  gave it and replaces only Kemlock's own values, so `uris` go back
-  untouched today. The `Kemlock` field's plain JSON (`PlainField`,
-  `vw_formats.dart`) keeps unknown keys in `extra`, and its `entry` is the
-  account's whole JSON, so `uris` already ride inside it.
 - **The browser extension** matches in Dart, in the core (the
   `add-browser-extension` plan, decision 8; its task 7.6 isn't built
   yet). Its tasks 2.3 to 2.5 will move `lib/models`, `lib/core` and the
@@ -177,8 +147,8 @@ merge are where they were. The new files therefore go in the app, at
 Flutter imports, so task 2.3 of the `add-browser-extension` plan can move
 them with the rest.
 
-**Owner's answers (task 0.2), 2026-11-21.** Question 1 (a), question 2 (a)
-and question 3 (a): every recommendation, as the tasks assume.
+**Owner's answers (task 0.2), 2026-11-21.** Question 1 (a) and question 2 (a):
+every recommendation, as the tasks assume.
 
 ### 1. `Card` and `Identity` models
 
@@ -204,17 +174,17 @@ Identity  id, name, title?, givenName?, middleName?, familyName?,
 - `document.type` is one of `passport`, `driversLicence`, `idCard`,
   `taxNumber`, `other`. An unknown value reads as `other` and is written
   back as it was read, so a later type survives.
-- `brand` is stored, not derived, because Bitwarden and CXF carry one
+- `brand` is stored, not derived, because CXF carries one
   that may not match the number's prefix (co-branded cards). The sheet
   offers one from the IIN ranges of Visa, Mastercard, Amex, Discover,
   Diners, JCB, UnionPay and Maestro.
 - Calendar dates are `yyyy-mm-dd` strings, and month and year are
   integers. Epoch ms stays for timestamps. A CXF `yyyy-mm` expiry becomes
   two integers, without a day the person never gave.
-- *Alternative: Bitwarden's flat identity.* Weighed in owner question 1.
+- *Alternative: a flat identity* with `address1-3`, `passportNumber`,
+  `licenseNumber` and `ssn`. Weighed in owner question 1.
 - *Alternative: an `Address` kind of its own*, as CXF has. Rejected for
-  now: Bitwarden folds it into identities, and one address per identity
-  covers both. A CXF address with no person becomes an identity named
+  now: one address per identity is enough. A CXF address with no person becomes an identity named
   after it (`add-credential-exchange.md`).
 
 ### 2. Storage keys and the controller
@@ -241,12 +211,6 @@ without them has the same storage keys it has today.
   both. The plain export's warning names card numbers and document
   numbers. QR transfers stay codes-only, and their "not included" line
   names both.
-- Vaultwarden: both kinds are kept local next to `logins` at both places
-  in `vw_sync.dart`, left out of `scopeSum`, and counted on the sync
-  sheet. A test holds that a run writes no cipher for either and keeps
-  both.
-- *Alternatives:* sealed-home items, or Bitwarden card (3) and identity
-  (4) ciphers. Weighed in owner question 2.
 
 ### 4. Secrets on screen
 
@@ -267,18 +231,16 @@ WebsiteRule  uri, match? (0 base domain, 1 host, 2 starts with,
 Login and OtpAccount gain  uris?: [WebsiteRule]
 ```
 
-- `match` is Bitwarden's `UriMatchStrategy` number, so a `bw` item's
-  `login.uris[]` maps one to one and back. A number this version doesn't
-  know reads as "fills nowhere", is kept, and shows as "Unknown rule".
-  *Alternative: rule names as strings*, as the mockup's code uses. Rejected:
-  every crossing to and from Bitwarden would need a table.
+- `match` is the rule's number in the vault format. A number this version
+  doesn't know reads as "fills nowhere", is kept, and shows as "Unknown
+  rule". *Alternative: rule names as strings*, as the mockup's code uses.
+  Rejected: the vault format holds numbers, and names would need a table.
 - `uri` keeps what the rule needs:
   - Default, Base domain, Host and Never: the host as `normaliseWebsite`
     gives it, with a port for Host if one was typed.
   - Starts with and Exact: the address with its scheme and host in
     lowercase and its host in ASCII form.
   - Regular expression: the pattern as typed.
-  - A URI read from a Bitwarden item is kept exactly as read.
 - **Written only when needed.** A model writes `uris` only when some entry
   isn't a bare host on Default, so an item that uses only Default
   websites writes exactly today's JSON. In memory, `uris` is always the
@@ -311,14 +273,14 @@ import:
   and 4, 5 and unknown give nothing. For accounts: Default keeps the host
   and its subdomains, as `autofillDomains` adds websites today, and the
   others map as for logins. On every rule, a host under `sharedHosts` or
-  an IP becomes `=host` (owner question 3). `loginDomains` and
+  an IP becomes `=host` (owner question 2). `loginDomains` and
   `autofillDomains` call it, so the copy keeps version 1 and the native
   readers don't change.
 - `fillsOn(rule, address)` answers for a whole address, for the extension
   and the test box. Host compares host and port, with default ports by
   scheme. Starts with is a prefix test, and Exact an equality test, both
   after lowercasing the scheme and host. Regular expression is a search,
-  ignoring case, as Bitwarden's `new RegExp(uri, "i").test(url)`.
+  ignoring case.
 
 ### 7. Regular expressions: a linear-time engine, not `RegExp`
 
@@ -340,7 +302,7 @@ O(pattern × address).
 - **Bounds:** a pattern over 256 characters is refused. An address over
   2,048 characters never matches. A pattern whose NFA would exceed 4,096
   states is refused, since `{m,n}` expands.
-- A pattern read from a Bitwarden item that the engine refuses is kept as
+- A pattern read from a vault that the engine refuses is kept as
   written, fills nowhere, and is marked "Can't be checked".
 - *Alternative: `RegExp` with static checks for nested quantifiers.*
   Rejected: it catches `(a+)+` but not `(a|a)*` or `.*.*.*x`, which are
@@ -348,7 +310,7 @@ O(pattern × address).
 - *Alternative: `RegExp` in an isolate with a deadline.* Rejected: the
   extension has no isolates, and two engines could answer differently.
 - Cases go in `mobile/test/fixtures/websites/rules.json`: rule, saved URI,
-  address and expected answer, including Bitwarden's own examples. The app
+  address and expected answer. The app
   and the extension, both in this repo, are held to it. It is offered to
   the kemlock-server session for the web vault; if the server publishes
   website-rule vectors of its own, the app reads those as well, and where
@@ -375,44 +337,7 @@ O(pattern × address).
   `VaultItemKind`, and the add button lists both. The card and identity
   sheets follow the login sheet's layout.
 
-### 9. A code's websites in its Vaultwarden item
-
-- **Create:** a plain code's `login.uris` is the directory's website, as
-  today, then each of the code's own websites as
-  `{uri, uriChecksum, match}`. A code with no websites of its own writes
-  exactly today's single entry, so `formats.json` and `vault-items.json`
-  don't change.
-- **Update:** on its own items (`own: true`), Kemlock touches the URIs
-  after the first only when the code's own websites changed on the phone
-  since the last write, and then only as a patch:
-  - a website added on the phone is appended as a URI;
-  - a website removed on the phone removes the URI with that address;
-  - a website whose rule changed updates that URI's `match`;
-  - every other URI after the first, including any a Bitwarden app added
-    that Kemlock never took in, is kept exactly as read, in place.
-  The first URI stays first. Linked and picked-up logins (`own: false`) are
-  the person's own Bitwarden logins, and their URIs are never written.
-- **A second sum, only for codes with websites of their own.**
-  `PlainField.extra` gains `uriSum` on an item whose code has at least one
-  website of its own, and on no other. It is the first 16 bytes of SHA-256
-  over the canonical JSON of the URIs after the first, as Kemlock last saw
-  them after its write (decrypted `uri` and `match`), base64, made as
-  `valuesSum` is. Older builds keep it, because `PlainField` passes `extra`
-  through.
-  - On reading an item whose revision changed and which carries `uriSum`,
-    the reader decrypts its URIs.
-  - If their sum differs, they were edited in another app, and the URIs
-    after the first replace the code's own websites. A `uri` that
-    `normaliseWebsite` can't read is kept only for rules 2, 3 and 4.
-  - An item without `uriSum` (a code with no websites of its own, or one
-    written before this change) takes nothing in, and gains `uriSum` only
-    when the person gives the code a website on the phone. So the `Kemlock`
-    field of every plain code without websites stays byte for byte what
-    `formats.json` pins.
-- Sealed homes need nothing: the account's JSON, `uris` included, is
-  inside the seal.
-
-### 10. Sequencing with the core package
+### 9. Sequencing with the core package
 
 The `add-browser-extension` plan's tasks 2.3 to 2.5 move `lib/models`,
 `lib/core`'s matching and the sync merge into `packages/kemlock_core`
@@ -421,9 +346,9 @@ every new model and `website_rules.dart` free of Flutter imports. If it
 lands first, task 2.3 there moves the new files with the rest. If the
 move lands first, the new files go straight into the core, and the app
 imports them through the old paths' exports. Task 0.1 checks which case
-applies. The UI and `vw_codec.dart` stay in the app either way.
+applies. The UI stays in the app either way.
 
-### 11. Fixtures, written once
+### 10. Fixtures, written once
 
 - `mobile/test/fixtures/cards/`: a vault storage dump with both keys, an
   encrypted and a plain export, and a sync document with cards and
@@ -433,11 +358,9 @@ applies. The UI and `vw_codec.dart` stay in the app either way.
   account with every rule, and the same entries as the previous version
   writes them back (`uris` in `extra`).
 - `mobile/test/fixtures/websites/rules.json` (decision 7).
-- `mobile/test/fixtures/vaultwarden/code-websites.json`: a plain code's
-  item with websites, and the same item after a Bitwarden-side edit.
 - Existing fixtures are only read, never rewritten.
 
-### 12. Free, and the commit scopes
+### 11. Free, and the commit scopes
 
 Cards and identities are free, as logins are, on every backend. Commits use these
 scopes (`sync` is added to `CLAUDE.md` by the main session before building
@@ -456,19 +379,13 @@ starts):
 - [An older build fills a Host website on its base domain] → The sheet
   says so under "What other apps see". The gap closes as builds update,
   and it never fills on a site outside the saved domain.
-- [The regex engine answers differently from Bitwarden's on an exotic
-  pattern] → Unsupported constructs are refused, never approximated.
-  `rules.json` holds Bitwarden's own examples. A refused pattern fills
-  nowhere rather than somewhere wrong.
+- [The regex engine answers differently from `RegExp` on an exotic
+  pattern] → Unsupported constructs are refused, never approximated. A
+  refused pattern fills nowhere rather than somewhere wrong.
 - [Two lists, `websites` and `uris`, drift apart] → One function writes
   both, and one reads and reconciles. Property tests generate random
   edits from an "older build" that touches only `websites`, and check the
   invariants after each read.
-- [A Bitwarden-side edit of a code's URIs is lost to a concurrent Kemlock
-  edit] → The usual `lastKnownRevisionDate` check makes the Kemlock write
-  fail and re-read first, as for every plain value today. And a write only
-  patches the URIs the phone's change touched, so a URI added elsewhere
-  is never dropped.
 - [Card numbers on screen] → They are masked by default, reveals are
   gated, `FLAG_SECURE` and the iOS snapshot cover are already in place,
   and the full number can't be searched.
@@ -561,10 +478,6 @@ shows numbers and codes.
 - When the QR transfer sheet is opened, it lists cards among what isn't
   included.
 
-**Vaultwarden sync leaves cards on the phone and says so.**
-- When a vault with two cards syncs with Vaultwarden, no item is written
-  for them, both stay, and the sheet says two cards stay on this phone.
-
 ### Identities
 
 **An identity holds a person's details.** It has a name for the list and
@@ -605,16 +518,13 @@ name, the person's names, the company, the email or the tags.
 **Identities are kept and carried as cards are.** That means sealed
 storage under their own key, deletion with the vault, re-sealing, WebDAV
 in the vault and its spaces, and both exports. They stay out of QR
-transfers, stay on the phone with Vaultwarden, pass through older versions
-untouched, and Undo works after a delete.
+transfers, pass through older versions untouched, and Undo works after a delete.
 - When a locked vault's storage is read, no name, address, email or
   document number appears in it.
 - When an older phone writes a sync file holding identities, they are
   still in it, unchanged.
 - When an identity with two documents is exported and imported into an
   empty vault, it arrives with both.
-- When a vault with an identity syncs with Vaultwarden, no item is written
-  for it, and the sheet says one identity stays on this phone.
 
 ### Websites and their rules
 
@@ -648,7 +558,7 @@ rule: the host and its subdomains.
 
 **Shared hosts and IP addresses stay exact.** A website under a host
 anyone can open a site under, or an IP address, fills on itself only,
-whatever its rule (owner question 3).
+whatever its rule (owner question 2).
 - When example-co.okta.com is on Base domain, the login fills there and
   not on other-co.okta.com, and the sheet says why.
 
@@ -663,7 +573,7 @@ lowercase; the path, query and fragment compare as written.
   port 8080.
 
 **Advanced rules carry a warning.** Starts with and Regular expression
-appear only under Advanced, with Bitwarden's warning that the rule is
+appear only under Advanced, with a warning that the rule is
 dangerous if used carelessly.
 - When the person picks Starts with, the warning shows under the website.
 
@@ -683,7 +593,7 @@ the address's length. An address over 2,048 characters never matches.
   supported, and Save is unavailable.
 - When `(a+)+$` is tested on 2,000 letters "a" and a "!", the test box
   answers at once that it doesn't match.
-- When a code's Bitwarden item holds a pattern the matcher refuses, the
+- When a code holds a pattern the matcher refuses, the
   website is kept, marked "Can't be checked", and fills nowhere.
 
 **Older versions keep filling on the hosts.** `websites` keeps the hosts
@@ -703,18 +613,6 @@ it is on Regular expression or Never, which that version doesn't show.
 - When the older phone removes example-co.okta.com, it goes, and
   wiki.example.co stays on Never.
 
-**A code's websites travel in its Vaultwarden item.** A plain-synced code
-lists its own websites in the item's URIs with Bitwarden rules, after the
-2FA directory's website, which stays first. Edits made in a Bitwarden app
-come back at the next sync. A code without websites writes the item
-exactly as before.
-- When a GitHub code has github.example.org on Host, its URIs are
-  github.com with no rule, then github.example.org with rule 1.
-- When that rule is set to Exact in the Bitwarden app and Kemlock syncs,
-  the code's website has the rule Exact.
-- When a code has no websites of its own, its item is byte for byte what
-  this version writes today.
-
 **A Never website doesn't link a code.** Offering a login's code by
 website skips Never websites, on both sides.
 - When a code's only website, example.co, is on Never, a new login for
@@ -723,7 +621,7 @@ website skips Never websites, on both sides.
 ## Tasks
 
 Cards and identities (groups 1 to 4) come before any importer of
-`add-credential-exchange.md`. Website rules (groups 5 to 8) don't depend
+`add-credential-exchange.md`. Website rules (groups 5 to 7) don't depend
 on them and may be built in a worktree of their own. Coding agents don't
 run builds, tests, CI or `pub get`. Each "Verify" names the test that the
 single build-and-test pass after merging runs, from the main session, or a
@@ -731,7 +629,7 @@ check the owner makes on a device.
 
 ### 0. Before starting
 
-- [x] 0.1 Check whether the `add-browser-extension` plan's tasks 2.3 to 2.5 have moved `lib/models`, `lib/core` and the sync merge into `packages/kemlock_core`. Record which paths the new files take under Design decision 10 of this plan. Verify that the note names the commit the check was made at.
+- [x] 0.1 Check whether the `add-browser-extension` plan's tasks 2.3 to 2.5 have moved `lib/models`, `lib/core` and the sync merge into `packages/kemlock_core`. Record which paths the new files take under Design decision 9 of this plan. Verify that the note names the commit the check was made at.
 - [x] 0.2 Get the owner's answers to the three Decisions for the owner. Update this plan to the answers before group 1. Verify that the plan records the answers and the date.
 
 ### 1. Card and identity models
@@ -752,7 +650,6 @@ check the owner makes on a device.
 - [x] 3.3 Write `mobile/test/fixtures/cards/sync-with-cards.json` (own scope and a space) once. Verify that it reads and merges in a test. (Written in 153dec7f; `cards_fixtures_test.dart` reads and merges it, verified 2026-11-22.)
 - [x] 3.4 Add both kinds to the encrypted and plain export payloads and to import, for new ids only. Add the export sheet's chips, the "older versions" line, and the plain export's warning naming card and document numbers. Add both to the QR sheet's "not included" line. Verify with round-trip tests, a frozen copy of today's `_payload` opening the new file for its codes, and widget tests of both sheets.
 - [x] 3.5 Write `mobile/test/fixtures/cards/export-with-cards.json` and `export-with-cards-plain.json` once. Verify that the import test opens both. (Written in 153dec7f; `cards_fixtures_test.dart` opens both, verified 2026-11-22.)
-- [x] 3.6 Keep both kinds on the phone in `vw_sync.dart` beside `logins` (both places), out of `scopeSum`, and count them on the Vaultwarden sheet. Verify with a test that a run writes no cipher for them and keeps them, and that the sheet shows the count.
 
 ### 4. Card and identity screens
 
@@ -769,7 +666,7 @@ check the owner makes on a device.
 
 ### 6. The matcher
 
-- [x] 6.1 Write `mobile/test/fixtures/websites/rules.json` once. Each case has a rule, a saved URI, an address, the expected answer and the expected phone domains. Include Bitwarden's documented examples, shared hosts, IPs, ports, and the scenarios in Behaviour. Add a README saying it is never regenerated. Verify that the file and README exist.
+- [x] 6.1 Write `mobile/test/fixtures/websites/rules.json` once. Each case has a rule, a saved URI, an address, the expected answer and the expected phone domains. Include shared hosts, IPs, ports, and the scenarios in Behaviour. Add a README saying it is never regenerated. Verify that the file and README exist.
 - [x] 6.2 Implement the pattern engine in `lib/core/website_rules.dart` per decision 7: the parser, refusals with reasons, length and state bounds, and Pike VM matching ignoring case. Verify with every regex case of `rules.json`, a test that each refused construct gives its reason, and a step-count test: the engine counts the state steps a match takes, and `(a+)+$` against 2,000 letters and a "!" stays under the bound of NFA states × (address length + 1), with no wall-clock timing.
 - [x] 6.3 Implement `fillsOn` and `phoneDomains`, and make `loginDomains` and `autofillDomains` call `phoneDomains`. Verify with every case of `rules.json`, every existing `autofill_copy_test.dart` and `login_sites_test.dart` expectation unchanged, and the copy still at version 1.
 - [x] 6.4 Skip Never websites in `offeredAccount`, on both sides. Verify with a test of the "A Never website doesn't link a code" scenario.
@@ -782,30 +679,24 @@ check the owner makes on a device.
 - [x] 7.3 Give the account sheet's own websites rules, keeping the directory's website first and fixed. Verify with a widget test, and that the `add-passwords` account-websites tests still pass.
 - [x] 7.4 Add the `en.json` and `fr.json` copy for groups 5 to 7. Verify with `test/i18n/messages_test.dart`.
 
-### 8. Vaultwarden
+### 8. Integration
 
-- [x] 8.1 On create, write a code's own websites after the directory's URI. On update, patch them only for `own: true` items whose websites changed on the phone, keeping every other URI, per decision 9. Verify with codec tests that a code without websites matches `formats.json` and `vault-items.json` byte for byte, `Kemlock` field included, that linked logins' URIs are never written, and that a URI a Bitwarden app added to a code without websites survives a Kemlock edit of the code's issuer.
-- [x] 8.2 Add `uriSum` to `PlainField.extra` only for codes with websites of their own, and take in the URIs of a changed revision whose sum differs. Verify with tests against `test/fake_vaultwarden.dart`: a Bitwarden-side rule change reaches the code; an item without `uriSum` takes nothing in and gains none on a write that adds no website; an older build's `PlainField` (a frozen copy) passes `uriSum` through.
-- [x] 8.3 Write `mobile/test/fixtures/vaultwarden/code-websites.json` once, holding the item and the item after a Bitwarden edit. Verify that the codec tests read it.
-
-### 9. Integration
-
-- [x] 9.1 After merging, the main session runs `dart format`, `flutter analyze` and the whole `flutter test` suite once from `mobile/`. Verify that all three pass, and record the counts in this plan. (2026-11-22 at b4674433: `dart format` leaves nothing to change, `flutter analyze` finds no issues, and `flutter test` passes 9,143 with 474 skipped.)
-- [ ] 9.2 The owner, on an Android phone and an iPhone, adds a card and an identity, reveals and copies their secrets, and syncs them through WebDAV to a second phone, then fills a login with a Host website and one with a Never website. Record what passed in this plan. (code done; verify after merge)
+- [x] 8.1 After merging, the main session runs `dart format`, `flutter analyze` and the whole `flutter test` suite once from `mobile/`. Verify that all three pass, and record the counts in this plan. (2026-11-22 at b4674433: `dart format` leaves nothing to change, `flutter analyze` finds no issues, and `flutter test` passes 9,143 with 474 skipped.)
+- [ ] 8.2 The owner, on an Android phone and an iPhone, adds a card and an identity, reveals and copies their secrets, and syncs them through WebDAV to a second phone, then fills a login with a Host website and one with a Never website. Record what passed in this plan. (code done; verify after merge)
 
 ## Dependencies
 
-- `docs/plans/add-credential-exchange.md` maps Bitwarden, CXF and the
-  Dart importers onto cards, identities and `uris`, so groups 1 to 4 land
-  before its first importer.
+- `docs/plans/add-credential-exchange.md` maps the importers' formats (a
+  Bitwarden export file among them, and CXF) onto cards, identities and
+  `uris`, so groups 1 to 4 land before its first importer.
 - `docs/plans/add-duplicate-cleaner.md` makes `card` tags from the number
   and expiry, `identity` tags, and one `cred` and `account` tag per
   website. It skips Regular expression and Never websites, and merges
   `uris` by taking the union, with the narrower rule kept for an address
   with two rules.
-- `docs/plans/move-off-vaultwarden-sync.md` maps a `bw` login's
-  `login.uris[]` one to one onto `uris`, keeps the first URI first, and
-  moves cards and identities kept on the phone into `kem1` items.
+- `docs/plans/move-off-vaultwarden-sync.md` moves a vault off Vaultwarden into
+  native Kemlock items, and moves cards and identities already on the phone
+  into `kem1` items. It doesn't read cards or identities from Vaultwarden.
 - `docs/plans/add-kemlock-server-sync.md` carries both kinds and `uris`
   inside the encrypted `kem1` item, under the kinds `card` and `identity`
   that the server's `crypto.md` already names. The server sees neither.
@@ -814,6 +705,6 @@ check the owner makes on a device.
 - `docs/plans/add-account-crypto.md`: no dependency. Nothing here needs
   the account keys.
 - Outside this set: the `add-browser-extension` plan's move into
-  `packages/kemlock_core` (decision 10) and its matching task 7.6 (task
+  `packages/kemlock_core` (decision 9) and its matching task 7.6 (task
   6.5 here). The `add-passwords` plan (git history before 5ba88b42) is
   the base for logins and account websites.

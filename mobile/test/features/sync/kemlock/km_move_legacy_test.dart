@@ -1,4 +1,4 @@
-// Task 8.2 of move-off-vaultwarden-sync: the vault of `legacy-v0.1.0.json` (never regenerated) moved through the
+// The vault of `legacy-v0.1.0.json` (never regenerated) moved through the
 // fake Kemlock API. Its ids, such as `acc-1`, aren't UUIDs: each travels as its legacy-id UUID, and the entry keeps
 // its own id inside, which the check reads back.
 import 'dart:convert';
@@ -45,7 +45,7 @@ class _Source implements KmMoveSource {
 
 class _Old implements KmMoveOldStore {
   @override
-  Future<KmOldStoreResult> finish(Set<String> confirmed) async => const KmOldStoreResult(KmOldStore.copyKept);
+  Future<KmOldStoreResult> finish(Set<String> confirmed) async => const KmOldStoreResult(KmOldStore.homeLeft);
 }
 
 void main() {

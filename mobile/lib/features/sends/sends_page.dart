@@ -5,10 +5,6 @@
 /// A row opens its sheet, with Copy link, Share link, Show text (which makes no public request, so it spends no open),
 /// Edit and Delete. A Send whose meta doesn't open here shows as "Can't be read on this phone", with Delete only.
 ///
-/// The Sends the account made from a Bitwarden app are in a section of their own, "Made in a Bitwarden app". Their key
-/// isn't Kemlock's, so nothing of them is opened: a row shows what the server keeps in plain, and its sheet says to open,
-/// change or share it there, with Delete only.
-///
 /// The page says why it lists nothing: offline mode, no Kemlock Server sync, a session the server ended, or a home
 /// server that is away. "Open a Send" works whatever the account.
 library;
@@ -47,7 +43,7 @@ class SendsPage extends ConsumerStatefulWidget {
 }
 
 class _SendsPageState extends ConsumerState<SendsPage> {
-  SendsListing? _sends;
+  List<OwnedSend>? _sends;
   Object? _error;
   var _loading = false;
 
@@ -72,7 +68,7 @@ class _SendsPageState extends ConsumerState<SendsPage> {
       _error = null;
     });
     try {
-      final sends = await service.listing();
+      final sends = await service.list();
       if (mounted) setState(() => _sends = sends);
     } on Object catch (e) {
       if (mounted) {
@@ -93,11 +89,6 @@ class _SendsPageState extends ConsumerState<SendsPage> {
 
   Future<void> _openRow(OwnedSend owned) async {
     final changed = await showSendDetailSheet(context, owned);
-    if (changed == true && mounted) unawaited(_load());
-  }
-
-  Future<void> _openForeign(ForeignSend foreign) async {
-    final changed = await showForeignSendSheet(context, foreign);
     if (changed == true && mounted) unawaited(_load());
   }
 
@@ -179,10 +170,10 @@ class _SendsPageState extends ConsumerState<SendsPage> {
                   title: context.t('sends.empty.title'),
                   body: context.t('sends.empty.body'),
                 ),
-              if (sends != null && sends.owned.isNotEmpty)
+              if (sends != null && sends.isNotEmpty)
                 Group(
                   children: [
-                    for (final (i, owned) in sends.owned.indexed)
+                    for (final (i, owned) in sends.indexed)
                       _SendRow(
                         key: ValueKey('send:${owned.send.id}'),
                         owned: owned,
@@ -191,24 +182,6 @@ class _SendsPageState extends ConsumerState<SendsPage> {
                       ),
                   ],
                 ),
-              if (sends != null && sends.foreign.isNotEmpty) ...[
-                SectionLabel(context.t('sends.foreign.title')),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-                  child: Text(context.t('sends.foreign.note'), style: AppType.caption.copyWith(color: p.textSecondary)),
-                ),
-                Group(
-                  children: [
-                    for (final (i, foreign) in sends.foreign.indexed)
-                      _ForeignRow(
-                        key: ValueKey('foreign:${foreign.send.id}'),
-                        foreign: foreign,
-                        first: i == 0,
-                        onTap: () => unawaited(_openForeign(foreign)),
-                      ),
-                  ],
-                ),
-              ],
             ],
           ],
         ),
@@ -229,9 +202,6 @@ String _statusOf(SendStatus status) => switch (status) {
   SendStatus.off => 'sends.status.off',
   SendStatus.waitingForFile => 'sends.status.waiting',
 };
-
-String _foreignName(BuildContext context, ForeignSend foreign) =>
-    context.t('sends.foreign.name', {'kind': foreign.isFile ? 'file' : 'text'});
 
 class _SendRow extends StatelessWidget {
   const _SendRow({super.key, required this.owned, required this.first, required this.onTap});
@@ -260,133 +230,6 @@ class _SendRow extends StatelessWidget {
           ? StatusTag(label: context.t(_statusId(owned)), tone: StatusTone.danger)
           : StatusTag(label: context.t(_statusId(owned)), tone: tone ?? StatusTone.accent),
       onTap: onTap,
-    );
-  }
-}
-
-/// A Send a Bitwarden app made: its kind and what the server keeps in plain, and a tap that opens its sheet.
-class _ForeignRow extends StatelessWidget {
-  const _ForeignRow({super.key, required this.foreign, required this.first, required this.onTap});
-
-  final ForeignSend foreign;
-  final bool first;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final send = foreign.send;
-    final tone = foreign.status == SendStatus.active ? StatusTone.accent : StatusTone.warning;
-    return GroupRow(
-      first: first,
-      icon: Icon(foreign.isFile ? Icons.attach_file_rounded : Icons.notes_rounded),
-      primary: _foreignName(context, foreign),
-      secondary: [
-        context.t('sends.row.opens', {'count': send.accessCount, 'limit': send.maxAccess ?? 'none'}),
-        context.t('sends.row.deletes', {'date': sendsDate(context, send.deletionAt)}),
-      ].join(' · '),
-      tag: StatusTag(label: context.t(_statusOf(foreign.status)), tone: tone),
-      onTap: onTap,
-    );
-  }
-}
-
-/// Opens the sheet of [foreign]; true when the Send was deleted, so the list is read again.
-Future<bool?> showForeignSendSheet(BuildContext context, ForeignSend foreign) => showAppBottomSheet<bool>(
-  context,
-  label: _foreignName(context, foreign),
-  builder: (_) => ForeignSendSheet(foreign: foreign),
-);
-
-/// What a Send made in a Bitwarden app offers: the line that says to use that app, and Delete. It has no Copy link,
-/// Share, Show text or Edit, and opens no edit sheet: its key isn't Kemlock's, so nothing of it is decrypted here.
-class ForeignSendSheet extends ConsumerStatefulWidget {
-  const ForeignSendSheet({super.key, required this.foreign});
-
-  final ForeignSend foreign;
-
-  @override
-  ConsumerState<ForeignSendSheet> createState() => _ForeignSendSheetState();
-}
-
-class _ForeignSendSheetState extends ConsumerState<ForeignSendSheet> {
-  var _busy = false;
-  String? _error;
-
-  Future<void> _delete() async {
-    final service = ref.read(sendsServiceProvider);
-    if (service == null || _busy) return;
-    final confirmed = await showConfirmDialog(
-      context,
-      icon: const Icon(Icons.delete_outline_rounded),
-      title: context.t('sends.delete.title'),
-      body: Text(context.t('sends.foreign.delete.body')),
-      confirmLabel: context.t('sends.delete.confirm'),
-      cancelLabel: context.t('changePw.cancel'),
-    );
-    if (!confirmed || !mounted) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await service.deleteForeign(widget.foreign);
-      if (!mounted) return;
-      ref.read(toastsProvider.notifier).show(context.t('sends.deleted'));
-      Navigator.of(context).pop(true);
-    } on Object catch (e) {
-      if (mounted) setState(() => _error = sendsErrorText(context, e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final foreign = widget.foreign;
-    final send = foreign.send;
-    return PopScope(
-      canPop: !_busy,
-      child: SyncSheetFrame(
-        icon: Icon(foreign.isFile ? Icons.attach_file_rounded : Icons.notes_rounded),
-        title: _foreignName(context, foreign),
-        actions: [
-          FilledButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: Text(context.t('sends.detail.close'))),
-        ],
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              StatusTag(
-                label: context.t(_statusOf(foreign.status)),
-                tone: foreign.status == SendStatus.active ? StatusTone.accent : StatusTone.warning,
-              ),
-              Text(
-                context.t('sends.row.opens', {'count': send.accessCount, 'limit': send.maxAccess ?? 'none'}),
-                style: AppType.caption.copyWith(color: p.textSecondary),
-              ),
-            ],
-          ),
-          SheetText(context.t('sends.row.deletes', {'date': sendsDate(context, send.deletionAt)})),
-          SheetText(context.t('sends.foreign.note')),
-          if (_error case final error?) AppAlert(severity: AlertSeverity.error, child: Text(error)),
-          if (_busy) const LinearProgressIndicator(),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: p.error),
-                onPressed: _busy ? null : () => unawaited(_delete()),
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                label: Text(context.t('sends.detail.delete')),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

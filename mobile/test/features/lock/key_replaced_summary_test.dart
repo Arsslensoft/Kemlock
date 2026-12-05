@@ -62,10 +62,11 @@ VaultState _vault({
   passkeys: passkeys,
 );
 
-List<String> _lines(VaultState vault, {({bool webDav, bool spaces, bool vaultwarden})? sync, RecoveryKitInfo? oldKit, int? lastExportAt}) =>
-    [for (final (_, id) in KeyReplacedSummary.linesFor(vault, sync: sync, oldKit: oldKit, lastExportAt: lastExportAt)) id];
+List<String> _lines(VaultState vault, {({bool webDav, bool spaces})? sync, RecoveryKitInfo? oldKit, int? lastExportAt}) => [
+  for (final (_, id) in KeyReplacedSummary.linesFor(vault, sync: sync, oldKit: oldKit, lastExportAt: lastExportAt)) id,
+];
 
-const _noSync = (webDav: false, spaces: false, vaultwarden: false);
+const _noSync = (webDav: false, spaces: false);
 
 /// What the last screen of a key replacement lists (openspec:
 /// replace-vault-key-pair, task 6.3).
@@ -78,7 +79,7 @@ void main() {
   test('lists every kind and WebDAV sync for a vault that has them', () {
     final every = _vault(accounts: [_account], services: [_service], notes: [_note], keys: [_key], passkeys: [_passkey]);
 
-    expect(_lines(every, sync: (webDav: true, spaces: false, vaultwarden: false)), [
+    expect(_lines(every, sync: (webDav: true, spaces: false)), [
       'replaceKey.done.codes',
       'replaceKey.done.backupCodes',
       'replaceKey.done.keys',
@@ -89,11 +90,7 @@ void main() {
   });
 
   test('lists the shared spaces for a vault in one', () {
-    expect(_lines(_vault(), sync: (webDav: false, spaces: true, vaultwarden: false)), ['replaceKey.done.spaces']);
-  });
-
-  test('lists Vaultwarden for a vault that syncs with it', () {
-    expect(_lines(_vault(), sync: (webDav: false, spaces: false, vaultwarden: true)), ['replaceKey.done.vaultwarden']);
+    expect(_lines(_vault(), sync: (webDav: false, spaces: true)), ['replaceKey.done.spaces']);
   });
 
   test('lists the exports made while the old kit existed, and not those from before it', () {
@@ -112,13 +109,13 @@ void main() {
       'replaceKey.done.nothing',
       for (final (_, id) in KeyReplacedSummary.linesFor(
         _vault(accounts: [_account], services: [_service], notes: [_note], keys: [_key], passkeys: [_passkey]),
-        sync: (webDav: true, spaces: true, vaultwarden: true),
+        sync: (webDav: true, spaces: true),
         oldKit: const RecoveryKitInfo(kitId: 'K', threshold: 1, shares: 1, createdAt: '2026-01-01T00:00:00.000Z'),
         lastExportAt: DateTime.utc(2026, 6).millisecondsSinceEpoch,
       ))
         id,
     ];
-    expect(ids, hasLength(11));
+    expect(ids, hasLength(10));
     for (final locale in AppLocale.values) {
       for (final id in ids) {
         final text = testCatalog.of(locale).t(id).toLowerCase();
@@ -159,7 +156,7 @@ void main() {
     for (final id in ['replaceKey.done.codes', 'replaceKey.done.notes', 'replaceKey.done.webdav']) {
       expect(find.text(t(id)), findsOneWidget, reason: id);
     }
-    for (final id in ['replaceKey.done.backupCodes', 'replaceKey.done.spaces', 'replaceKey.done.vaultwarden', 'replaceKey.done.exports']) {
+    for (final id in ['replaceKey.done.backupCodes', 'replaceKey.done.spaces', 'replaceKey.done.exports']) {
       expect(find.text(t(id)), findsNothing, reason: id);
     }
   });

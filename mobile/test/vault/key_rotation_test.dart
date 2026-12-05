@@ -114,7 +114,7 @@ void main() {
     Map<String, Object?> config([String id = mainVault]) =>
         jsonDecode(store.getItem(vaults.vaultKey(keyConfig, id))!) as Map<String, Object?>;
 
-    test('every item, the sync and Vaultwarden settings and the unknown key read back unchanged', () async {
+    test('every item, the sync settings, the Vaultwarden session and the unknown key read back unchanged', () async {
       final old = await vault.setupVault('pw');
       await fillVault(vault, store, keyFuture, old);
 

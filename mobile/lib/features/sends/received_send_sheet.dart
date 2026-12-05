@@ -44,19 +44,12 @@ import 'sends_recipient.dart';
 import 'sends_service.dart' show sendFileLimit;
 import 'sends_support.dart';
 
-/// Reads [text] for a Send link and opens it: a Kemlock Send in its sheet, a Bitwarden one in the browser (which asks
-/// first while offline mode is on). False when [text] holds no Send link; the link is never read from the clipboard
-/// here, only from what the person pasted or another app shared.
+/// Reads [text] for a Send link and opens it in its sheet. False when [text] holds no Send link; the link is never read
+/// from the clipboard here, only from what the person pasted or another app shared.
 Future<bool> openSendLinkText(BuildContext context, WidgetRef ref, String text) async {
   final link = SendLink.parse(text);
   if (link == null) return false;
-  switch (link) {
-    case BitwardenSendLink(:final url):
-      final uri = Uri.tryParse(url);
-      if (uri != null) await ref.read(linkOpenerProvider).open(context, uri);
-    case final SendLink send:
-      await showReceivedSendSheet(context, send);
-  }
+  await showReceivedSendSheet(context, link);
   return true;
 }
 

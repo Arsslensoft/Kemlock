@@ -22,6 +22,7 @@ import 'package:http/http.dart' as http;
 
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
+import '../../platform/pinned_http.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
@@ -29,10 +30,9 @@ import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
+import 'removal_guard.dart';
 import 'sync.dart';
 import 'vaultwarden/vw_api.dart' show VwClientInfo;
-import 'vaultwarden/vw_http.dart';
-import 'vaultwarden/vw_sync.dart';
 import 'webdav.dart';
 
 /// How long sync waits after the last change before syncing it, in ms.
@@ -55,7 +55,7 @@ class ScopeStatus {
   /// Why the last try failed, or null when it went through.
   final SyncProblem? problem;
 
-  /// Vaultwarden: with [SyncProblem.removals], how many entries would go;
+  /// With [SyncProblem.removals], how many entries would go;
   /// after a sync that went through, how many items were left alone because
   /// they can't be read.
   final int count;
@@ -111,28 +111,28 @@ String? spaceName(SyncSettings? settings, String? spaceId) {
 /// mode is on. Tests override it with a fake server's client.
 final webDavProvider = Provider<WebDav>((ref) => WebDav(ref.watch(gatedClientProvider)));
 
-/// Makes the plain client the Vaultwarden factory wraps, pinning a self-signed
+/// Makes the plain client the servers' factory wraps, pinning a self-signed
 /// certificate's fingerprint when given one. Tests override it to see what the gate lets
 /// through.
-final vwPlainClientFactoryProvider = Provider<http.Client Function(String? pin)>(
+final plainPinnedClientFactoryProvider = Provider<http.Client Function(String? pin)>(
   (ref) =>
-      (pin) => vwHttpClient(pin: pin),
+      (pin) => pinnedHttpClient(pin: pin),
 );
 
-/// Makes the client Vaultwarden sync talks through: a gated one, which makes no request
+/// Makes the client the servers are talked to through: a gated one, which makes no request
 /// while offline mode is on. Tests override it with a fake server's client.
-final vwClientFactoryProvider = Provider<http.Client Function(String? pin)>(
-  (ref) => gatedClientFactory(ref.watch(networkGateProvider), ref.watch(vwPlainClientFactoryProvider)),
+final pinnedClientFactoryProvider = Provider<http.Client Function(String? pin)>(
+  (ref) => gatedClientFactory(ref.watch(networkGateProvider), ref.watch(plainPinnedClientFactoryProvider)),
 );
 
-/// Who this phone says it is to a Vaultwarden server: Bitwarden's device type 1 on iOS and 0 on Android. The names and
+/// Who this phone says it is to the old Vaultwarden server of a move: device type 1 on iOS and 0 on Android. The names and
 /// the version are `VwClientInfo`'s own.
 final vwClientInfoProvider = Provider<VwClientInfo>((ref) => VwClientInfo(deviceType: Platform.isIOS ? 1 : 0));
 
-/// Makes the client Kemlock Server sync talks through: the same gated, certificate-pinning factory
-/// Vaultwarden uses, so nothing is sent while offline mode is on and a server whose certificate the
-/// system doesn't trust is trusted only for the one the person compared. `KmApi` makes no client of its own.
-final kemlockClientFactoryProvider = Provider<http.Client Function(String? pin)>((ref) => ref.watch(vwClientFactoryProvider));
+/// Makes the client Kemlock Server sync talks through: the gated, certificate-pinning factory, so nothing is sent
+/// while offline mode is on and a server whose certificate the system doesn't trust is trusted only for the one the
+/// person compared. `KmApi` makes no client of its own.
+final kemlockClientFactoryProvider = Provider<http.Client Function(String? pin)>((ref) => ref.watch(pinnedClientFactoryProvider));
 
 /// Signs this phone out of Kemlock Server when sync is turned off: opens the session and asks the server to
 /// end this device's session. A server that can't be reached throws, and "Turn off" then only forgets the session
@@ -239,7 +239,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     if (state.running != running) _update(state._with(running: running));
   }
 
-  /// What the user decided about a Vaultwarden sync that stopped before
+  /// What the user decided about a run that stopped before
   /// removing many entries, until a sync goes through with it.
   RemovalChoice? get removalChoice => _removalChoice;
 

@@ -24,7 +24,7 @@ object PasskeyResponses {
     /** A new passkey: the record the vault takes in, and the response the site gets. */
     class Created(val record: InboxRecord, val json: String)
 
-    /** 16 random bytes, which Bitwarden keeps as a GUID, so plain Vaultwarden storage round-trips. */
+    /** 16 random bytes. */
     fun newCredentialId(): ByteArray = ByteArray(16).also(random::nextBytes)
 
     fun clientDataJson(type: String, challenge: ByteArray, origin: String): String =

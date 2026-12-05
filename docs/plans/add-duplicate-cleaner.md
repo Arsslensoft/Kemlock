@@ -97,8 +97,8 @@ thousands of items.
   - Items without tags on the server are backfilled. Turning it off
     deletes the uploaded tags.
   - Server groups are hints that the phone checks again.
-- **Nothing existing changes shape.** No sync file, export, QR transfer or
-  Vaultwarden item gains a key.
+- **Nothing existing changes shape.** No sync file, export or QR transfer
+  gains a key.
 
 Out of scope:
 
@@ -234,7 +234,7 @@ The current code that shapes this:
    - `backmycodes_dedup_answers`: the dismissals and the merge records. It
      isn't rebuildable, so it is kept apart from the cache.
 
-   Neither goes into exports, QR transfers, sync files or Vaultwarden. The
+   Neither goes into exports, QR transfers or sync files. The
    dedup key is held only while tags are made, then wiped.
 5. **Matching.**
    - **Within an owner:** stored tags are bucketed by value, compared with
@@ -420,8 +420,8 @@ The current code that shapes this:
 ### Server matching
 
 - **Off until turned on.** It's only offered for an owner synced with
-  Kemlock Server. A first sign-in uploads nothing, and a WebDAV or
-  Vaultwarden vault sees no switch.
+  Kemlock Server. A first sign-in uploads nothing, and a WebDAV vault
+  sees no switch.
 - **The explainer comes first.** Cancelling it uploads nothing.
 - **Space admins decide.**
   - A member who isn't an admin sees the switch's state but can't change
@@ -431,7 +431,7 @@ The current code that shapes this:
 - **Only `cred` leaves the device.** A login with two websites writes two
   `cred` tags and no `account` tag. A code, note, card, passkey, key,
   backup-code list or identity writes no tag at all.
-- **Backfill.** A login changed through the Bitwarden API gets its `cred`
+- **Backfill.** A login changed by another client gets its `cred`
   tags with `PUT /kem/v1/items/{id}/tags` and `If-Match`. A stale revision
   is retried at the next sync.
 - **Hints only.** A server group whose passwords differ isn't shown, and
@@ -595,7 +595,7 @@ is `vault`, with `import` for tasks group 1.
   skipping stale revisions. Read `GET /kem/v1/duplicates` as hints checked
   on the device. Share dismissals through `POST` and `DELETE
   /kem/v1/duplicates/dismissals`. Verify with fake-server tests:
-  - a Bitwarden-written item is backfilled;
+  - an item another client wrote is backfilled;
   - a stale revision is retried;
   - a server group with different passwords isn't shown;
   - a dismissal hides the group on the other device.

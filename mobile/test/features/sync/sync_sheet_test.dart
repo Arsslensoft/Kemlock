@@ -11,6 +11,7 @@ import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/ui/ui.dart';
 
@@ -52,6 +53,50 @@ void main() {
     // The key is derived from the passphrase and the new salt; the passphrase itself isn't kept
     expect(personal.key, b64(await deriveSyncKey('shared secret phrase', personal.kdf!, derive: fastKdf)));
     expect(personal.toJson().toString(), isNot(contains('shared secret phrase')));
+  });
+
+  testWidgets('a vault that was synced with Vaultwarden is offered the move to Kemlock Server, and syncs nowhere', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    await kit.save(
+      const SyncSettings(
+        vaultwarden: VaultwardenTarget(
+          server: 'https://vault.example.com',
+          email: 'me@example.com',
+          home: 'home-1',
+          mode: VaultwardenMode.sealed,
+        ),
+      ),
+    );
+    await kit.open(tester);
+
+    expect(find.text(t('kemlock.move.vw.offer')), findsOneWidget);
+    expect(find.text(t('sync.body')), findsOneWidget, reason: 'sync is off: the sheet is the one that turns it on');
+    expect(kit.settings!.syncsOwnEntries, isFalse);
+  });
+
+  testWidgets('WebDAV sync cannot be turned on while the vault’s entries are still in a Vaultwarden home', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    await kit.save(
+      const SyncSettings(
+        vaultwarden: VaultwardenTarget(
+          server: 'https://vault.example.com',
+          email: 'me@example.com',
+          home: 'home-1',
+          mode: VaultwardenMode.sealed,
+        ),
+      ),
+    );
+    await kit.open(tester);
+
+    await kit.fillDav(tester);
+    await tester.enterText(field(t('sync.field.passphrase')), 'shared secret phrase');
+    await tester.pump();
+
+    expect(button(tester, t('sync.connect')).onPressed, isNull);
+    expect(kit.settings!.personal, isNull);
+    expect(kit.server.requests, isEmpty);
   });
 
   testWidgets('keeps the passphrase from the phone’s password manager and the keyboard’s learning', (tester) async {

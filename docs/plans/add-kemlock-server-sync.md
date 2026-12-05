@@ -1,7 +1,7 @@
 # Kemlock Server sync
 
-This plan adds Kemlock Server as a third backend in Settings › Sync, beside
-a WebDAV folder and Vaultwarden. The phone signs in by the master password
+This plan adds Kemlock Server as a second backend in Settings › Sync, beside
+a WebDAV folder. The phone signs in by the master password
 through OPAQUE, by a passkey or security key with PRF, or by SSO followed by
 an approval or a trusted device. It then syncs the vault's own entries
 through the server's own API, `/kem/v1`, with tokens bound to the phone,
@@ -10,15 +10,17 @@ server is down.
 
 ## Why
 
-Vaultwarden sync has four limits:
+A WebDAV folder is the only other place the vault's own entries sync to, and
+it has four limits:
 
-- It can carry only what fits in Bitwarden ciphers.
-- It sees a hash of the master password at every sign-in.
+- It carries the vault as one file, not as an item per entry.
 - It can't sign someone in through their company's SSO and then open the
   vault without the master password.
+- It can't tell other devices to sync now, or approve a new device from one
+  already signed in.
 - It can't fall back to a second server.
 
-Kemlock Server (`../kemlock-server`, AGPL-3.0) fixes each of these with its
+Kemlock Server (`../kemlock-server`, AGPL-3.0) does each of these with its
 own API. Its design is "Kemlock Server: design and architecture"
 (https://claude.ai/artifact/2NWbdYSZaFK84mnLMWvx1Y), and the owner settled its
 open questions on 21 November 2026 in its Decisions table. The server is
@@ -29,21 +31,18 @@ exist.
 
 ## What changes
 
-- **A third sync backend.** Settings › Sync offers "Kemlock Server" beside
-  "WebDAV folder" and "Vaultwarden". A vault's own entries sync through
-  exactly one of WebDAV and Kemlock Server. After a move from a plain
-  Vaultwarden home (`move-off-vaultwarden-sync`), a Vaultwarden target may
-  stay beside Kemlock Server as a Bitwarden copy. WebDAV spaces keep syncing
-  as they do.
+- **A second sync backend.** Settings › Sync offers "Kemlock Server" beside
+  "WebDAV folder". A vault's own entries sync through exactly one of WebDAV
+  and Kemlock Server. WebDAV spaces keep syncing as they do.
 - **Finding the server.** The person types the server's address. A vault
-  already syncing with Vaultwarden is offered the move when that server's
-  `/api/config` says `/kem/v1` exists (its `kemlock` member). The move itself is
+  whose entries were kept in a Vaultwarden home is offered the move from it
+  when it sets up Kemlock Server. The move itself is
   `move-off-vaultwarden-sync`; this plan shows the offer and signs in.
 - **Signing in**, each way the server offers for the account:
   - the master password through OPAQUE. The server learns nothing it could
-    test guesses against.
-  - on a Compatible account's first Kemlock sign-in, the Bitwarden password
-    hash once, after which the phone enrols OPAQUE;
+    test guesses against. A phone refuses a lower `authProtocolVersion` or
+    `secretKeyVersion`, or a changed server key, than it has seen for the
+    account (`KmSignInIssue.downgrade`);
   - a passkey or security key with the PRF extension, which signs in and
     also opens the account;
   - SSO with the company's OpenID Connect provider, in the system's browser
@@ -58,8 +57,6 @@ exist.
     copied off the phone is useless elsewhere.
   - If a refresh token is used twice, the server ends the phone's session,
     and the phone says so.
-  - The phone registers with the device identifier it already uses with
-    Vaultwarden, so the server shows one device for both APIs.
 - **Syncing.**
   - The phone asks for what changed since its opaque cursor.
   - It merges with the merge WebDAV sync already uses (`mergeScope`).
@@ -68,8 +65,7 @@ exist.
     server.
   - Deletions arrive as tombstones.
   - A note's files go up and down as the same `KMA1` bytes.
-  - The removal guard of Vaultwarden sync stops a run that would empty the
-    vault.
+  - The removal guard stops a run that would empty the vault.
   - Every run checks the account's signed manifest, so a rolled-back,
     missing or resurrected item stops the run. A run that wrote signs a new
     manifest at its end.
@@ -90,8 +86,7 @@ exist.
   - Approving seals the account's user key to that device's one-time key.
     The server only relays it.
   - Settings lists the account's devices. Each row shows the device's last
-    use of the Kemlock API and of the Bitwarden API. Any other device can
-    be signed out from the list.
+    use. Any other device can be signed out from the list.
 - **Failover.** The phone keeps each vault's server list: the home first,
   then its replicas.
   - It switches after two failed requests or 10 seconds without an answer.
@@ -102,16 +97,16 @@ exist.
   - Changes only the home may accept (the master password, two-step login)
     wait, and the sync sheet says so.
 - **Nothing existing changes shape.** The new settings member and sealed keys
-  are new keys older builds keep or ignore. WebDAV and Vaultwarden sync,
-  their files and their fixtures stay byte for byte.
+  are new keys older builds keep or ignore. WebDAV sync, its files and its
+  fixtures stay byte for byte.
 
 Out of scope:
 
 - The primitives: OPAQUE, the user key and its wraps, the exchange and
   signing keys, item envelopes, fingerprints and the manifest
   (`add-account-crypto`). This plan calls them.
-- Moving entries off Vaultwarden or WebDAV, and keeping a plain home's
-  Bitwarden copy (`move-off-vaultwarden-sync`).
+- Moving entries from an old Vaultwarden home or a WebDAV file into Kemlock
+  Server (`move-off-vaultwarden-sync`).
 - Spaces on the server, collection keys and member fingerprints
   (`add-server-spaces`).
 - Duplicate tags and `/kem/v1/duplicates` (`add-duplicate-cleaner`).
@@ -188,8 +183,8 @@ recommendation, as each one says.
    - *Recommendation: (a)*. Without push, an SSO sign-in on another device
      waits until this phone is opened. The tasks assume (a).
 8. **Which second steps does the app answer?**
-   - (a) An authenticator code, an email code, and a security key. Duo,
-     YubiKey OTP and the recovery code point to the web vault.
+   - (a) An authenticator code, an email code, and a security key. Duo
+     and the recovery code point to the web vault.
    - (b) (a) plus Duo through the browser sheet.
    - *Recommendation: (a)* in this plan. The tasks assume (a).
 9. **Is the client written by hand or generated from the OpenAPI spec?**
@@ -204,8 +199,8 @@ recommendation, as each one says.
 ### Context
 
 - **Sync today** runs per vault in scopes (`sync_scheduler.dart`):
-  - The vault's own entries go to WebDAV (`personalScope`) or Vaultwarden
-    (`vaultwardenScope`). Each WebDAV space is its own scope.
+  - The vault's own entries go to WebDAV (`personalScope`). Each WebDAV
+    space is its own scope.
   - A run takes this phone's `Lists` and the ids the scope held after its
     last run (`ScopeState.known`). It returns the merged `SyncDoc`, the new
     `known`, and a state map kept sealed.
@@ -214,19 +209,18 @@ recommendation, as each one says.
     the higher HOTP counter, joins contacts' keys, and uses
     `combineKeyCopies` for PGP keys. The server design calls this "the
     field-level merge". This plan reuses it unchanged.
-  - `SyncSettings` keeps `personal`, `spaces` and `vaultwarden`, with
-    `extra` for keys a version doesn't know.
-- **Vaultwarden sync** already has most of the hardening this client needs,
-  from the 21 November 2026 audit:
+  - `SyncSettings` keeps `personal`, `spaces` and, from older builds, a
+    `vaultwarden` home that only the move reads, with `extra` for keys a
+    version doesn't know.
+- **The Vaultwarden client**, which stays only for the move's reads, already
+  has most of the hardening this client needs, from the 21 November 2026
+  audit:
   - `vw_api.dart` never follows a redirect.
   - Answers go through `readAnswer` with a cap.
   - `vw_http.dart` pins one compared certificate.
   - KDF costs are checked (07f6bf46).
   - The removal guard counts over a day (`removalWindow`).
   - Tombstones are clamped to now.
-  - Security-key second steps claim the web vault's origin (`vwKeyOrigin`).
-  - The vault's device id (`VwCredentials.deviceId`) is a UUID made once per
-    vault.
 - **Network.** Every request passes `NetworkGate` (`platform/network.dart`),
   so offline mode can stop it. `test/platform/network_callers_test.dart`
   fails when any other file makes a client, a socket or a browser launch.
@@ -243,7 +237,7 @@ recommendation, as each one says.
   (`packages/parts_store`, `packages/parts_free`) behind `kemlock_ports`.
   The free build has no Play services (`add-fdroid-release`).
 - **`add-browser-extension`** plans to move the crypto, the models, the
-  vault store, the sync merge and the Vaultwarden engine into a pure-Dart
+  vault store and the sync engines into a pure-Dart
   `packages/kemlock_core`, leaving an `export` at each old path. That move
   isn't done.
 - **The server's routes.** The names below are the design doc's. Routes the
@@ -252,7 +246,7 @@ recommendation, as each one says.
   server has, and those it hasn't built yet, which the client is written to
   this plan's shape for.
 
-### 1. The engine is pure Dart beside the Vaultwarden one
+### 1. The engine is pure Dart
 
 `lib/features/sync/kemlock/` holds:
 
@@ -266,7 +260,7 @@ recommendation, as each one says.
 
 None imports Flutter. Platform parts come in through interfaces: the device
 key, the browser sheet, PRF and push. `add-browser-extension`'s core move can
-take the folder with the Vaultwarden engine, and the extension can add a
+take the folder, and the extension can add a
 Kemlock backend later. Sheets live in `lib/features/sync/`
 (`kemlock_sheet.dart`, `kemlock_login.dart`, `kemlock_devices.dart`,
 `kemlock_approval.dart`).
@@ -283,9 +277,8 @@ per server, and `extra`.
 
 - **The invariant:** at most one of `personal` and `kemlock` holds the
   vault's own entries.
-- `vaultwarden` may sit beside `kemlock` only as the Bitwarden copy that
-  `move-off-vaultwarden-sync` keeps, which its scope state marks
-  `copyOf`.
+- A `vaultwarden` member left by an older build is only the record of a home
+  to move from (`move-off-vaultwarden-sync`). No scope syncs it.
 - `syncsOwnEntries` counts `kemlock`.
 - An older build keeps `kemlock` in `extra`, sees sync as off, and may turn
   WebDAV on beside it. When this build then finds both, it pauses both and
@@ -430,15 +423,15 @@ the merged state and sends it after the last batch. The server's app contract (n
 has `PUT` and `GET /kem/v1/manifests/{owner}`, the owner `user:<uuid>`, with
 `{"manifest", "signature"}` as base64url; a counter at or below the stored one is a 409 `stale-manifest`.
 
-### 6. One removal guard for both servers
+### 6. One removal guard for both backends
 
-Vaultwarden's two rules move unchanged into `sync/removal_guard.dart`:
+`sync/removal_guard.dart` holds two rules:
 
 - more than three removals and more than a quarter of the scope;
 - counted together with the last day's removals in `removalWindow`.
 
-That move is its own refactor commit. Vaultwarden and Kemlock Server then
-call the same code, and the same cases pin both. A stopped run raises
+WebDAV and Kemlock Server call the same code, and the same cases pin both.
+A stopped run raises
 `SyncProblem.removals` with its count, and the sheet's Keep and Remove
 reuse `RemovalChoice`.
 
@@ -461,44 +454,23 @@ each sheet is a plain view and each step a unit test.
         to 10 passes, 16 to 1,024 MiB, and 1 to 16 lanes, Amethystora's
         bounds in the design.
      2. Then `…/auth/opaque/start` with KE1, and `…/finish` with KE3.
-   - **Password, a Compatible account without OPAQUE.**
-     1. Bitwarden prelogin, with the KDF checked by `bitwarden.dart`'s
-        existing bounds.
-     2. The hash goes once to the route that takes it (the server has none yet; built to
-        `…/auth/bitwarden`).
-     3. The phone runs OPAQUE registration in the same session *(route to
-        confirm)*, then signs in again through OPAQUE.
-     4. The user key is the Bitwarden one, so it doesn't change.
-   - **No downgrade.** Once this phone has seen an account enrolled in
-     OPAQUE (a successful OPAQUE sign-in or registration), it records that
-     in `backmycodes_kemlock_account` as `opaqueEnrolled`. From then on it
-     refuses the Bitwarden-hash route for that account, whatever the server
-     says. OPAQUE can't tell a plain wrong password from a server that
-     isn't the one set up, so the sheet says both: "Wrong password, or this
-     isn't the server you set up", with the server's address, and nothing
-     derived from the password is sent. A hostile or rolled-back server can
-     always claim OPAQUE isn't enrolled, so only the phone's own record can
-     close the route. Removing the
-     record needs the person to turn sync off for that account.
+   - **No downgrade.** The phone refuses a lower `authProtocolVersion` or
+     `secretKeyVersion` than it has seen for the account, and a changed
+     server key, in the prelogin answer, before Argon2id runs
+     (`KmSignInIssue.downgrade`). Nothing derived from the password is sent.
    - **Passkey or security key.** `…/auth/passkey/options`, then `…/verify`
      (decision 8).
    - **SSO** (decision 9).
 4. **A second step**, when the server asks for one. The phone answers an
-   authenticator code, an email code, or a security key through the CTAP
-   path Vaultwarden's provider 7 uses.
+   authenticator code, an email code, or a security key through the app's
+   CTAP path.
 5. **Device registration**:
    - the device key's public JWK;
    - the name ("Kemlock on <model>");
-   - the push token, if any;
-   - the vault's Vaultwarden device identifier (`VwCredentials.deviceId`),
-     when the vault syncs or synced with Vaultwarden on this server's
-     Bitwarden API.
+   - the push token, if any.
 
-   With that identifier, the server shows one device with each API's last
-   use, which `move-off-vaultwarden-sync` relies on to tell when no device
-   uses the Bitwarden API any more. The sheet then offers "Trust this
-   phone", on by default, which sends the user key wrapped by the
-   trusted-device key.
+   The sheet then offers "Trust this phone", on by default, which sends the
+   user key wrapped by the trusted-device key.
 
 Tokens and the device id are sealed in `backmycodes_kemlock_session`. The
 account's user key and key pairs are sealed in `backmycodes_kemlock_account`,
@@ -512,9 +484,8 @@ with SSO opens the account without an approval.
 This is owner decision 4.
 
 - **Security keys over NFC and USB, on both platforms.** They go through the
-  app's own CTAP stack, as `add-vaultwarden-security-key` does.
-  - The client data claims the server's web-vault origin, by `vwKeyOrigin`'s
-    rule.
+  app's own CTAP stack.
+  - The client data claims the server's web-vault origin.
   - PRF is hmac-secret with WebAuthn's salt mapping,
     `SHA-256("WebAuthn PRF" || 0x00 || input)`.
   - This works with any server.
@@ -686,8 +657,7 @@ takes it, so each behaviour below is a unit test.
 - **`add-browser-extension`.** Decision 1 applies: no gate.
 - **`add-fdroid-release`.** The free build stays free of Play services.
   `network_callers_test` and that change's class scan keep checking it.
-- **`add-passwords`.** Logins sync to Kemlock Server, which Vaultwarden
-  sync never did (its decision 7).
+- **`add-passwords`.** Logins sync to Kemlock Server (its decision 7).
 
 ### 15. Contract: a hand-written client held to the spec
 
@@ -749,11 +719,10 @@ vault's entries and WebDAV spaces stay, and the account stays on the server.
 ### The backend
 
 - **Kemlock Server is a sync backend.** Settings › Sync offers it beside a
-  WebDAV folder and Vaultwarden. Only one of WebDAV and Kemlock Server
+  WebDAV folder. Only one of WebDAV and Kemlock Server
   holds the vault's own entries. Choosing one while the other is on asks
   first. WebDAV spaces keep syncing.
-  - *Sync off:* the sheet offers "WebDAV folder", "Vaultwarden" and
-    "Kemlock Server".
+  - *Sync off:* the sheet offers "WebDAV folder" and "Kemlock Server".
   - *From WebDAV:* picking Kemlock Server says WebDAV sync of own entries
     stops, and changes nothing until confirmed.
   - *A WebDAV space:* its file keeps syncing on the same schedule, byte for
@@ -762,17 +731,12 @@ vault's entries and WebDAV spaces stay, and the account stays on the server.
   `/kem/v1/config` is read before any sign-in. A certificate the phone
   doesn't trust is offered only by fingerprint comparison, then pinned.
   - *Plain http:* refused, nothing sent.
-  - *Not a Kemlock Server:* says so, and offers Vaultwarden when
-    `/api/config` answers.
+  - *Not a Kemlock Server:* says so, and sends nothing more.
   - *Self-signed:* the SHA-256 fingerprint is shown; one certificate is
     trusted after the person confirms.
-- **A Vaultwarden address that serves the Kemlock API offers the move.** At
-  a sync, when `/api/config` says `/kem/v1` exists, the Vaultwarden sheet
-  shows "This server also speaks Kemlock's own API" with Move and Not now.
-  The offer shows at most once a day until answered, and changes nothing
-  on its own.
-  - *Not now:* the offer stays hidden until Settings › Sync is opened on a
-    later day.
+- **A vault kept in a Vaultwarden home offers the move.** In Settings › Sync,
+  a line says that signing in to a Kemlock Server moves the vault's entries
+  from the home (`move-off-vaultwarden-sync`). It changes nothing on its own.
 
 ### Signing in
 
@@ -789,19 +753,12 @@ vault's entries and WebDAV spaces stay, and the account stays on the server.
   - *Wrong password:* "wrong email or password", no lockout.
   - *The salt first:* the Argon2id settings and salt are read before KE1 is
     sent.
-- **No downgrade to the password hash.** Once the phone has seen an account
-  enrolled in OPAQUE, it never sends the Bitwarden hash for it again.
-  - *The server later claims OPAQUE isn't enrolled:* the sign-in stops with
-    "Wrong password, or this isn't the server you set up", naming the
-    server's address, and nothing derived from the password is sent. A plain
-    wrong password reads the same, as OPAQUE can't tell the two apart.
-- **A Compatible account moves to OPAQUE once.** The Bitwarden hash goes
-  once to the Kemlock route that takes it. OPAQUE is enrolled in the same
-  sign-in, and later sign-ins use OPAQUE. KDF costs are checked first.
-  - *First sign-in of a copied account:* one hash, then OPAQUE, no second
-    prompt.
-  - *A PBKDF2 cost of 1:* the sign-in stops before anything derived from
-    the password is sent.
+- **No downgrade.** The phone refuses a lower `authProtocolVersion` or
+  `secretKeyVersion` than it has seen for the account, and a changed server
+  key (`KmSignInIssue.downgrade`).
+  - *The server answers a lower `authProtocolVersion`:* the sign-in stops,
+    and nothing derived from the password is sent.
+  - *The server's key changed:* the same stop.
 - **A passkey or security key with PRF signs in and opens the account.**
   Without PRF, opening goes on by approval or password.
   - *A security key with PRF over NFC or USB:* signed in and open.
@@ -836,12 +793,6 @@ vault's entries and WebDAV spaces stay, and the account stays on the server.
   - *Copied tokens:* refused elsewhere, since no proof can be signed.
   - *No hardware key:* a software key sealed in the vault, and the sheet
     says so.
-- **The phone is one device for both APIs.** When the vault syncs or synced
-  with Vaultwarden on the same server, registration sends that
-  Vaultwarden device identifier.
-  - *A vault on Vaultwarden that signs in to Kemlock Server:* the devices
-    list shows one "Kemlock on Pixel 9" with both APIs' last use, not two
-    rows.
 - **Signing out and being signed out.** Turning sync off signs out on the
   server and deletes the session. When the server ends the session, the
   phone says why and keeps every entry.
@@ -932,14 +883,10 @@ vault's entries and WebDAV spaces stay, and the account stays on the server.
 - **Requests reach a phone that isn't open.** A notification names no device
   or account. Tapping it opens the unlock, then the request. The F-Droid
   build shows requests at the next open.
-- **The account's devices are listed, with each API's use.** Each row shows
-  the name, what it opens, and its last use of the Kemlock API and of the
-  Bitwarden API, either one "never". This phone is marked. Any other device
-  can be signed out, and "Sign out everywhere else" is offered.
-  - *The Bitwarden extension:* listed with its last Bitwarden API use and
-    "Kemlock API: never".
-  - *This phone after a move:* one row with both dates, the Bitwarden one
-    going stale once its copy stops.
+- **The account's devices are listed.** Each row shows the name, what it
+  opens, and its last use. This phone is marked. Any other device can be
+  signed out, and "Sign out everywhere else" is offered.
+  - *A browser:* listed with its last use.
   - *Signing out "Kemlock on Pixel 9":* its session ends and the row goes.
 - **This phone's trust can be removed.** The server deletes its wrapped
   copy and the phone deletes its hardware key. The next SSO sign-in needs
@@ -985,21 +932,21 @@ main session adds to `CLAUDE.md` in a `docs` commit before building starts,
 with `android` and `ios` for the native channels. Tests go in their own
 `test(sync)` commits after their code.
 
-This plan owns the `SyncSettings` invariant (task 2.1) and the `/api/config`
-discovery (task 12.2); `move-off-vaultwarden-sync` uses both.
+This plan owns the `SyncSettings` invariant (task 2.1);
+`move-off-vaultwarden-sync` uses it.
 
 ### 1. Groundwork and the contract
 
-- [x] 1.2 Settle every route, the kind names, the `/api/config` flag's name, the device registration's Vaultwarden identifier field, and the approval fingerprint's derivation with the server's code, and record them in `mobile/test/fixtures/kemlock/README.md` and in this plan. Verify that nothing is left marked to confirm in either. (Read from the server's `build/vertical-slice`: every route the client calls is served and settled against its code, and recorded in the README. The server list and promotion record, the replica sign-in, siblings, passkeys with PRF, the approval poll's `accountId`, the account's keys, the manifest, the device list, the Bitwarden enrolment, the four SSO routes (start, callback, finish, backchannel-logout; `km_sso.dart` matches their bodies, answers, PKCE and `kemlock://sso` redirect), and the push token are served. The push token is not a member of the device body, which refuses unknown fields; the client registers it at `POST /kem/v1/devices/push-token` as `{kind: "fcm" or "apns", token}`. The `/api/config` flag is the `kemlock` member `{api: "<domain>/kem/v1", versions: ["v1"]}`, which `KemlockOffer.fromConfig` reads. Not served, and the client does without: the provider name and "Require SSO" in `/auth/methods`, passkeys in `/auth/methods`, and a file's size and SHA-256 in `FileDto`. Not checked: the WebAuthn second step's challenge options, which the client does not call, as it offers a code, authenticator or email as a second step. Kinds `key`, `key-otp` and `contact` are not in `crypto.md`; the server takes any kind of 1 to 64 characters. Nothing is marked to confirm in the code or the README.)
+- [x] 1.2 Settle every route, the kind names, and the approval fingerprint's derivation with the server's code, and record them in `mobile/test/fixtures/kemlock/README.md` and in this plan. Verify that nothing is left marked to confirm in either. (Read from the server's `build/vertical-slice`: every route the client calls is served and settled against its code, and recorded in the README. The server list and promotion record, the replica sign-in, siblings, passkeys with PRF, the approval poll's `accountId`, the account's keys, the manifest, the device list, the four SSO routes (start, callback, finish, backchannel-logout; `km_sso.dart` matches their bodies, answers, PKCE and `kemlock://sso` redirect), and the push token are served. The push token is not a member of the device body, which refuses unknown fields; the client registers it at `POST /kem/v1/devices/push-token` as `{kind: "fcm" or "apns", token}`. Not served, and the client does without: the provider name and "Require SSO" in `/auth/methods`, passkeys in `/auth/methods`, and a file's size and SHA-256 in `FileDto`. Not checked: the WebAuthn second step's challenge options, which the client does not call, as it offers a code, authenticator or email as a second step. Kinds `key`, `key-otp` and `contact` are not in `crypto.md`; the server takes any kind of 1 to 64 characters. Nothing is marked to confirm in the code or the README.)
 - [x] 1.3 Add `fake_kemlock_server.dart` in `mobile/test/features/sync/kemlock/`, in the style of `fake_vaultwarden.dart`. It serves config, methods, OPAQUE with a fake crypto, sync pages, batches with `If-Match` and create-if-absent, 409, files, approvals, devices, device challenges and tokens with DPoP checks. Verify with its own smoke test that a batch put sent twice leaves one item.
 - [x] 1.4 Add the `add-account-crypto` interface of design decision 4 as an abstract class with a fake. Verify that the fake seals and opens an item, and that a changed revision fails to open. (`add-account-crypto`'s Dart landed first, so `km_crypto.dart` holds only the part the run uses, items and the manifest, with `AccountItemCrypto` over the real code; sign-in's parts join it in group 5. The fake keeps the real `kem1` and signs with a cheap MAC.)
 
 ### 2. Settings and stored state
 
-- [x] 2.1 Add `KemlockTarget` and `SyncSettings.kemlock`, keeping unknown keys. Add the invariant of design decision 2, including the `copyOf` exception for the Vaultwarden copy. Verify with model tests: round trips, unknown keys, older settings byte for byte, and the both-set case reading as "ask".
+- [x] 2.1 Add `KemlockTarget` and `SyncSettings.kemlock`, keeping unknown keys. Add the invariant of design decision 2. Verify with model tests: round trips, unknown keys, older settings byte for byte, and the both-set case reading as "ask". (The `copyOf` exception for a Vaultwarden copy was dropped when Vaultwarden and Bitwarden sync was removed.)
 - [x] 2.2 Add `backmycodes_kemlock_session`, `backmycodes_kemlock_account` and `backmycodes_kemlock_cache` as sealed values. Verify that `test/vault/unknown_sealed_value_test.dart` lists them, that `VaultRegistry.removeVaultData` removes them, and that a key-pair replacement re-seals them.
-- [x] 2.3 Add `kemlockScope` to `SyncScheduler` beside WebDAV and Vaultwarden. Verify with `sync_scheduler_test.dart`: the scope runs on open, settle, front, the period and Sync now, and a run that raced a user change is redone. (code done; the host makes the backend once sign-in exists)
-- [x] 2.4 Put no gate on the backend (owner decision 1). Verify with a widget test that the sync sheet opens for Kemlock Server as it does for Vaultwarden, with no check. (The sync sheet is one sheet for every backend and opens with no check; the widget test is the existing sheet's.)
+- [x] 2.3 Add `kemlockScope` to `SyncScheduler` beside WebDAV. Verify with `sync_scheduler_test.dart`: the scope runs on open, settle, front, the period and Sync now, and a run that raced a user change is redone. (code done; the host makes the backend once sign-in exists)
+- [x] 2.4 Put no gate on the backend (owner decision 1). Verify with a widget test that the sync sheet opens for Kemlock Server as it does for WebDAV, with no check. (The sync sheet is one sheet for every backend and opens with no check; the widget test is the existing sheet's.)
 
 ### 3. The client, its limits and DPoP
 
@@ -1015,8 +962,8 @@ discovery (task 12.2); `move-off-vaultwarden-sync` uses both.
 
 ### 5. Signing in
 
-- [x] 5.1 Write `km_signin.dart`'s steps: config, methods, the Argon2id settings and salt before KE1, OPAQUE with the bounds, the Bitwarden hash once then enrolment, the `opaqueEnrolled` record that refuses the hash route afterwards, the second step, and registration with the Vaultwarden device identifier when there is one. Verify against the fake server for each behaviour under "Signing in", including a PBKDF2 cost of 1 and an Argon2 memory of 2 GiB stopping before anything is sent, and a fake that claims "not enrolled" after an OPAQUE sign-in getting no hash. (The server's app contract has since been built, with the Bitwarden-hash and enrolment routes and the read of the account's keys, `GET /kem/v1/account/keys` (the wrapped root key, bundle and sealed private keys, with no PRF wraps). Tests are written in `km_signin_test.dart` and run after merging.)
-- [x] 5.2 Build the setup and sign-in sheets: address, email, ways in, password, second step, "Trust this phone", and the push line. Adapt `SignIn.dc.html` and `Unlock.dc.html` from the design canvas (https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo) to the phone's sheets. Add the copy to `en.json` and `fr.json`. Verify with widget tests for each way in, the "Require SSO" case, and `test/i18n/messages_test.dart`. (`KemlockSetup` in `kemlock_setup.dart` over `KmSetupFlow` in `kemlock_flow.dart`; the sync sheet offers "Kemlock Server" beside the other two. A security key is offered as a way in, not as a second step, which needs the server's challenge options the client doesn't read yet, so a second step the sheet answers is a code, authenticator or email. The device is named "Kemlock on Android" or "on iPhone", as no plugin reads the model, and the device key is tagged by vault. Not done: offering Vaultwarden when `/api/config` answers at a non-Kemlock address. Tests are in `kemlock_setup_test.dart`, run after merging.)
+- [x] 5.1 Write `km_signin.dart`'s steps: config, methods, the Argon2id settings and salt before KE1, OPAQUE with the bounds, the refusal of a downgrade (`KmSignInIssue.downgrade`), the second step, and registration. Verify against the fake server for each behaviour under "Signing in", including an Argon2 memory of 2 GiB stopping before anything is sent, and a lower `authProtocolVersion` or a changed server key being refused. (The Bitwarden hash, its enrolment route and the `opaqueEnrolled` record were dropped with Bitwarden sync. The server's app contract has since been built, with the read of the account's keys, `GET /kem/v1/account/keys` (the wrapped root key, bundle and sealed private keys, with no PRF wraps). Tests are written in `km_signin_test.dart` and run after merging.)
+- [x] 5.2 Build the setup and sign-in sheets: address, email, ways in, password, second step, "Trust this phone", and the push line. Adapt `SignIn.dc.html` and `Unlock.dc.html` from the design canvas (https://claude.ai/artifact/4wvdwScsMsGu6NMSj6ptPo) to the phone's sheets. Add the copy to `en.json` and `fr.json`. Verify with widget tests for each way in, the "Require SSO" case, and `test/i18n/messages_test.dart`. (`KemlockSetup` in `kemlock_setup.dart` over `KmSetupFlow` in `kemlock_flow.dart`; the sync sheet offers "Kemlock Server" beside WebDAV. A security key is offered as a way in, not as a second step, which needs the server's challenge options the client doesn't read yet, so a second step the sheet answers is a code, authenticator or email. The device is named "Kemlock on Android" or "on iPhone", as no plugin reads the model, and the device key is tagged by vault. Tests are in `kemlock_setup_test.dart`, run after merging.)
 - [x] 5.3 Seal the session and account, rotate the refresh token, and handle the server ending the session for each reason. Verify against the fake: a refresh token used twice shows "ended for safety"; signing out from another device shows its message; entries stay in every case. (The host's backend is `KmHost` in `km_host.dart`, made by `makeKmHost` and run by the scheduler from `SyncHost`; "Turn off" signs out through it. The server's reasons for ending a session map to the sheet's words in `problemOf`, and a session the server ended is kept marked so every later run says so without asking. Tests are in `km_host_test.dart`, run after merging.)
 
 ### 6. SSO through the system browser
@@ -1027,12 +974,12 @@ discovery (task 12.2); `move-off-vaultwarden-sync` uses both.
 
 ### 7. Passkeys and security keys with PRF
 
-- [x] 7.1 Sign in with a security key through `lib/security_key`'s CTAP, with the web-vault origin and WebAuthn's PRF salt mapping. Verify with the fake authenticator: the client data matches `vwKeyOrigin`'s rule, the salt is `SHA-256("WebAuthn PRF" || 0x00 || input)`, and the PRF output opens the fake's wrapped user key. (`kmPasskeySignIn` in `km_passkey.dart` and `KmKeyStep` in `kemlock_key_step.dart`; the key is asked through `HmacSecret.assertWithSecret`, the `hmac-secret` exchange of the vault unlock widened to take the server's name and client data hash. The server's passkey routes are `POST /auth/passkey/options`, with no email and no body (the credentials are discoverable, so the allow list is empty), and `/verify`, which takes the sealed challenge and the credential as a browser's `toJSON()` (with the user handle and none of the PRF output) and answers the tokens and the passkey's copy of the root key for the current key version. `GET /account/keys` has no `prfWraps`. A security key is asked with no allow list, through a discoverable option of `HmacSecret.assertWithSecret` and `getAssertion`. The client reads `GET /account/passkeys` and `PUT /account/passkeys/{id}/prf`, and stores no wrap after a sign-in, which the plan does not ask for. The fake authenticator is the existing `SoftKey`, which can hold a discoverable credential. Tests are in `km_passkey_test.dart`, run after merging.)
+- [x] 7.1 Sign in with a security key through `lib/security_key`'s CTAP, with the web-vault origin and WebAuthn's PRF salt mapping. Verify with the fake authenticator: the client data claims the server's web-vault origin, the salt is `SHA-256("WebAuthn PRF" || 0x00 || input)`, and the PRF output opens the fake's wrapped user key. (`kmPasskeySignIn` in `km_passkey.dart` and `KmKeyStep` in `kemlock_key_step.dart`; the key is asked through `HmacSecret.assertWithSecret`, the `hmac-secret` exchange of the vault unlock widened to take the server's name and client data hash. The server's passkey routes are `POST /auth/passkey/options`, with no email and no body (the credentials are discoverable, so the allow list is empty), and `/verify`, which takes the sealed challenge and the credential as a browser's `toJSON()` (with the user handle and none of the PRF output) and answers the tokens and the passkey's copy of the root key for the current key version. `GET /account/keys` has no `prfWraps`. A security key is asked with no allow list, through a discoverable option of `HmacSecret.assertWithSecret` and `getAssertion`. The client reads `GET /account/passkeys` and `PUT /account/passkeys/{id}/prf`, and stores no wrap after a sign-in, which the plan does not ask for. The fake authenticator is the existing `SoftKey`, which can hold a discoverable credential. Tests are in `km_passkey_test.dart`, run after merging.)
 - [x] 7.2 Add Credential Manager passkeys with `prf` on Android 14 and later, offered only when the server's `assetlinks.json` names the app. Verify with a Kotlin test of the request JSON, and a Dart test that iOS never offers a platform passkey. (code done; verify on a device: Credential Manager is called through the platform API with the bundles `androidx.credentials` writes, so there is no new library and no Gradle dependency (`androidx.credentials` is already one), and the free build has it too. Dart builds the request JSON and reads the answer, and the Dart tests in `km_platform_passkey_test.dart` check the JSON and that iOS never offers it; `PlatformPasskey.requestProblem` refuses a request with no challenge, relying party or `prf` input before the picker shows, and the Kotlin test `PlatformPasskeyTest` checks it with the request Dart writes, the bundle the request travels in, and the support and error words. Offered only where the account has a passkey, the phone is on Android 14 or later and the server's `assetlinks.json` names the app.)
 
 ### 8. The sync run
 
-- [x] 8.1 Move Vaultwarden's removal guard into `sync/removal_guard.dart` in a `refactor(sync)` commit. Verify that every existing Vaultwarden guard test passes unchanged. (Vaultwarden still exports RemovalChoice, removalWindow and lostLately, so its tests stay as they were.)
+- [x] 8.1 Put the removal guard in `sync/removal_guard.dart` in a `refactor(sync)` commit. Verify that every existing guard test passes unchanged. (It exports `RemovalChoice`, `removalWindow` and `lostLately`, so the tests that name them stay as they were.)
 - [x] 8.2 Write `km_sync.dart`'s run of design decision 2: cache, delta pages, the unknown-kind pass-through, merge, diff, guard, batches, the 409 loop, tombstone clamp, and the cursor stored last. Verify against the fake for each behaviour under "Syncing", including a run killed after the delta and before the store. (Tombstones carry no time on the server, so a deletion is dated by when this phone first saw it. The host-side backend that opens the sealed session and account and calls KmScopeSync is task 5.3.)
 - [x] 8.3 Map each list to its kind and each id through the legacy-id mapping (design decision 3). Only after task 1.2 has the server's confirmation of every kind name, write `mobile/test/fixtures/kemlock/items.json` once, holding each kind's plaintext JSON, with a README saying it is never regenerated. Verify that each kind round-trips byte for byte through the fake and the fixture, that `acc-1` travels as the server's legacy-id vector UUID and comes back as `acc-1`, and that an entry moved into a space pairs by its original id. (Done as far as the server has confirmed: items.json holds the kinds crypto.md lists that the app has a model for; key, key-otp and contact, and certificate, card and identity, get their own files once confirmed, as an existing fixture is never edited.)
 - [x] 8.4 Check the manifest each run (design decision 5), keep the deleted-id record, and sign one manifest at the end of a run that wrote. Verify against the fake: a rolled-back, a missing and a resurrected item stop with `older`; an unlisted item is held and applied once a later manifest lists it; a run that wrote sends exactly one manifest, after its last batch.
@@ -1045,7 +992,7 @@ discovery (task 12.2); `move-off-vaultwarden-sync` uses both.
 - [x] 9.1 Write `km_approvals.dart`: read pending requests on open, nudge and sync; drop requests over 15 minutes; Approve through `ownerCheckProvider`, sealing to the one-time key; Deny. Verify against the fake: an approval sends a blob the fake opens with the request's key; Deny sends none. (`KmApprovals` in `km_approvals.dart`. The approval is shown and checked by the server's five words (`km_phrase.dart`, `crypto.md` "Device-approval phrase") in place of the 12 groups of digits of design 11. The server's list returns no one-time public key for a request, only its own `phrase`, so an approving phone can't compute the words or seal; the client is written to a `publicKey` member of each request and says so when it is missing. The sealed box's extra binding is empty, which `crypto.md` doesn't fix for this context. Tests are in `km_approvals_test.dart`, run after merging.)
 - [x] 9.2 Add the approval sheet with the approval fingerprint in `FingerprintView` (design decision 11), and its warning when the digits differ. Verify with a widget test, and with the server's approval-fingerprint vectors once copied by `add-account-crypto`'s script. (The sheet shows the five words this phone computes, as 9.1 does, in place of `FingerprintView`'s digits, so the server's fingerprint vectors do not apply. `KemlockApprovalSheet` in `kemlock_approval.dart`; `KemlockApprovalsHost` reads the requests when the host starts and after each sync, and shows each new one once. Tests are in `kemlock_approval_test.dart`, run after merging.)
 - [x] 9.3 Add this phone's own approval wait after SSO: polling every 2 seconds for up to 15 minutes, then opening the answer. Verify with a fake clock: an answer at 40 s opens the account; none in 15 minutes ends with the other ways offered. (`KmApprovalFlow` in `km_approvals.dart`, tested with a fake clock in `km_approvals_test.dart`: an answer at 40 s opens the account, and none in 15 minutes ends with the other ways offered. Run after merging.)
-- [x] 9.4 Build the devices list, adapted from `Devices.dc.html`: each device's name, what it opens, and its last Kemlock API and Bitwarden API use; this phone marked; sign out one or all others; removing trust. Verify with widget tests: the Bitwarden extension shows "Kemlock API: never"; a phone registered with its Vaultwarden identifier is one row with both dates. (`KemlockDevicesSheet` in `kemlock_devices.dart`, opened from the on sheet. It shows each device's two uses and this phone marked, without a line for "what it opens", as the server's list gives only a name and a kind. Tests are in `kemlock_devices_test.dart`, run after merging.)
+- [x] 9.4 Build the devices list, adapted from `Devices.dc.html`: each device's name, what it opens, and its last use; this phone marked; sign out one or all others; removing trust. Verify with widget tests: each device shows its last use, and this phone is marked. (`KemlockDevicesSheet` in `kemlock_devices.dart`, opened from the on sheet. It shows each device's last use and this phone marked, without a line for "what it opens", as the server's list gives only a name and a kind. Tests are in `kemlock_devices_test.dart`, run after merging.)
 
 ### 10. Failover
 
@@ -1059,16 +1006,15 @@ discovery (task 12.2); `move-off-vaultwarden-sync` uses both.
 - [x] 11.2 Route nudges: `sync` runs the scheduler only while open; `approval` raises the fixed-text notification that opens the unlock, then the request. Verify with tests: a nudge while locked fetches nothing; tapping the notification lands on the request after unlock. (code done; verify on a device: `KemlockApprovalsHost` routes a `sync` nudge to the scheduler only while the vault is open, Kemlock Server sync is on and the push switch is on, and an `approval` nudge to a read of the requests, which shows the sheet; the host registers the push token with the server. An `approval` nudge at a locked vault raises `ApprovalNotice` (in `platform/reminders.dart`, over `flutter_local_notifications`, one channel `approval_requests` and one id): fixed words, no device and no account, and nothing fetched. On iOS, with no engine running, the relay's alert push is the notice; on Android nothing raises it until the app is next open. Tapping it launches the app, which shows the unlock as any launch does; the host then starts, reads the requests and shows the sheet, and the notice is taken back. A tap while the app runs with the vault open reads the requests at once. The phone is asked for permission to show it once, after it gives a push token (iOS; Android gives none now, and so is not asked). Tests are in `kemlock_notice_test.dart`, run after merging, including the tap, then the unlock, then the request; the tap through a real unlock is tried on a phone in task 13.4. The relay's alert push must carry `type` at the top level of the payload and `content-available`: that shape is assumed.)
 - [x] 11.3 Add the `/kem/v1/live` socket in `platform/network.dart` behind the gate: DPoP on upgrade, open only in front and unlocked, back-off from 2 s to 5 minutes. Verify with a fake socket server: a `sync` frame runs the scheduler; hiding the app closes it; offline mode refuses it. (`connectLiveSocket` in `platform/network.dart` is the one place the app makes a WebSocket, dart:io's own, with no new package: it passes the gate, takes only `wss` (`ws` on loopback in tests), trusts the system or the server's pinned certificate, and pings every 30 seconds to find a dead connection. `KmLive` in `km_live.dart` keeps one socket open, backing off 2 s, 4 s, … to 5 minutes (a socket that stayed open a minute starts it over), and reads a frame, a JSON object with a `type` or the bare type, `sync` or `approval`. `KmHost.liveUpgrade` builds each upgrade: the access token (renewed first) and a fresh DPoP proof for the `GET`. `KemlockLiveHost` in `lib/app` opens it only in front, with the vault unlocked, Kemlock Server sync on and offline mode off, closes it otherwise, and turns a `sync` frame into `requestSync` and an `approval` frame into a read of the requests. The five-minute schedule stays as the floor. Assumed, as the server's code has no `/live` yet: the frame's shape; and that the upgrade needs no DPoP nonce, since dart:io's WebSocket doesn't hand back the refusal's headers, so a server that asks for one fails the first attempt and the back-off tries again. Tests are in `km_live_test.dart`, `kemlock_live_test.dart` and `live_socket_test.dart`, run after merging.)
 
-### 12. Offline mode and the Vaultwarden offer
+### 12. Offline mode
 
 - [x] 12.1 Check that every Kemlock request, the browser sheet, the socket and push registration pass `NetworkGate`. Verify with offline-mode tests for each, and that the sheet shows sync paused. (Checked by reading: every Kemlock request goes through the gated, pinning client (`kemlockClientFactoryProvider`); the SSO sheet through `ChannelBrowserAuth`'s gate check; the live socket through `connectLiveSocket`, which `KemlockLiveHost` does not even try while offline mode is on; and the host, approvals and devices are reset to none while it is on. One gap found: the push token was asked of FCM or APNs with no gate, a request to Google's or Apple's servers; it now isn't asked while offline mode is on. The device registration that carries the token is part of the sign-in, which passes the gate. Tests: `km_gate_test.dart` (requests), `kemlock_offline_test.dart` (the browser sheet and the socket), `kemlock_live_test.dart` (the socket closes), `kemlock_setup_test.dart` and `kemlock_sheet_test.dart` (the sheets say sync is paused), run after merging. The token's own gate has no test: the setup sheet offers no way to connect while offline, so only the sign-in can reach it.)
-- [x] 12.2 Read `/api/config` at a Vaultwarden sync and show the move offer at most once a day. Move hands off to `move-off-vaultwarden-sync`'s sheet. Verify with `fake_vaultwarden.dart` serving the flag: the offer shows and Not now hides it until a later day. (The flag is the `kemlock` member of `/api/config`, read from the server's code: `{"api": "https://host/kem/v1", "versions": ["v1"]}`; `KemlockOffer.fromConfig` in `vw_kemlock_offer.dart` wants `v1` among the versions and an https address. It is read when the Vaultwarden "on" sheet opens, not inside the sync run, so the sync's own requests stay as they were, and it is when the person can act; the sheet shows "This server also speaks Kemlock's own API" with Move and Not now. The day it was shown, `kemlockOfferDay` (`yyyy-mm-dd`, the phone's calendar day), is kept in the Vaultwarden target, written only once there is one, so older settings keep their bytes. The offer is read and shown only on a day other than that, so Not now keeps it hidden until a later day, and a server with no Kemlock API costs one small request each time the sheet opens and saves nothing. Offline mode reads nothing. The seam for `move-off-vaultwarden-sync`: `moveOffVaultwardenProvider` in `vw_kemlock_offer.dart` is a `MoveOffVaultwardenSheet`, a function of the sheet's context, the Vaultwarden target and the offer; that plan overrides it with its sheet. Its default only says, in a toast, that moving isn't in this version. Tests are in `vaultwarden_move_offer_test.dart`, run after merging.)
 
 ### 13. The real crypto, the server's vectors, and end to end
 
 - [x] 13.1 Replace the fake of task 1.4 with `add-account-crypto`'s implementation. Verify that every test of groups 3 to 12 still passes and that the shared vectors in `mobile/test/fixtures/server/` pass through this plan's code. (Production has used `AccountItemCrypto` since task 1.4; what was left was the tests. `real_km_crypto.dart` has `RealKmCrypto`, the production crypto over a `KmTestAccount`'s keys, and `useRealCrypto` makes the kit's phones use it, so `km_sync_real_test.dart` and `km_manifest_real_test.dart` run every test of `km_sync_test.dart` and `km_manifest_test.dart` again on the real `kem1` and `sig1` (ML-DSA-65 with Ed25519), with a long timeout as `sig1` is slow in pure Dart. The other suites still use the fake, which is quick, and any can be run on the real crypto the same way. `km_server_vectors_test.dart` opens the server's `kem1.json` envelopes through `AccountItemCrypto` (and refuses a changed revision or kind), verifies the signed `manifest.json` cases (and refuses a flipped signature, another key and another owner), and checks `kmItemId` against the item cases of `legacy-ids.json`. Nothing in `mobile/test/fixtures/server` was edited. Not run here: a test that expects the fake's own errors may differ on the real crypto, and the single pass will say which.)
-- [x] 13.2 Copy the server's OpenAPI JSON into `mobile/test/fixtures/server/openapi.json` with its commit, and add the contract test of design decision 15. Verify in the pass after merging that it passes, and that it fails on a renamed field in a test-local copy. (Code done; the run is pending the main session's pass, which is the verification. The JSON is copied at server 2f66a04 (`SOURCE.json`). `openapi_checker.dart` is a small checker of the schema subset the document uses (`$ref`, `type` and its lists for null, `properties`, `required`, `additionalProperties`, `items`, `enum`, `allOf`, `oneOf`, `anyOf`, `minimum`, the `uuid` and `int32` formats), which `FakeKemlockServer.client` and `FakeSpaceServer.client` report each exchange to when a test sets `OpenApiChecker.active` (the sign-in, dedup and Sends fakes extend the first): path, query and header parameters, the DPoP headers, the request body, and the answer's status, content type and body. `openapi_contract_test.dart` runs the client's flows through the fakes (sign-in, second step, Bitwarden enrolment, SSO, passkeys, approvals, devices, account keys and their enrolment, sync with a file and the manifest, the key copy, the duplicate cleaner, Sends, the space routes) and expects no violation beyond the gaps of the document it lists; it renames `writes` of the batch and `cursor` of the delta in a copy of the spec and expects the checker to report them; and it lists each route the client code names, with where it comes from, and checks each is in the document with its method and that no route string of the code is missing from the list. The document has no examples, so the fake can't answer with them: its answers are checked against the schemas instead. Found: the client asked `/spaces/{id}/pending` where the server's route is `/spaces/{id}/chain/pending` (fixed with its fake and a test); the fakes left out members the document requires (`vaults` of `/config`, the KDF and wrap of `/account/keys`, the space DTOs, the manifest's `storedAt`, `siblings` of a space's delta) and answered 200 where it says 204 (fixed). What the document lacks or gets wrong is in `mobile/test/fixtures/kemlock/README.md` for the server session; the client calls no route it lacks.)
-- [ ] 13.3 Add `mobile/test/kemlock_server/`, run only when `KEMLOCK_URL` is set, like `test/vaultwarden_server/`: sign in, sync two simulated devices, approve, and fail over between two servers. Verify by one run against the server's development build, made by the main session after merging, and record it here. (code done; verify by a run: `server_kit.dart` says how to run it, with `KEMLOCK_URL`, `KEMLOCK_EMAIL` and `KEMLOCK_PASSWORD` of an account made beforehand on the development build (the phone has no registration) and, for a pin, `KEMLOCK_PIN`. `sync_test.dart` signs in with the master password, syncs two simulated phones both ways with an edit and a deletion, and checks that a signed-out phone is told and keeps its entries; `approval_failover_test.dart` approves and denies a new phone's request with the same five words on both, and fails over from a home made to fail to the replica by the device key (`KEMLOCK_REPLICA_URL` and `KEMLOCK_REPLICA_PIN` for a second server, else the same server by its replica route). Not run here, so the result is for the main session to record under this task.)
+- [x] 13.2 Copy the server's OpenAPI JSON into `mobile/test/fixtures/server/openapi.json` with its commit, and add the contract test of design decision 15. Verify in the pass after merging that it passes, and that it fails on a renamed field in a test-local copy. (Code done; the run is pending the main session's pass, which is the verification. The JSON is copied at server 2f66a04 (`SOURCE.json`). `openapi_checker.dart` is a small checker of the schema subset the document uses (`$ref`, `type` and its lists for null, `properties`, `required`, `additionalProperties`, `items`, `enum`, `allOf`, `oneOf`, `anyOf`, `minimum`, the `uuid` and `int32` formats), which `FakeKemlockServer.client` and `FakeSpaceServer.client` report each exchange to when a test sets `OpenApiChecker.active` (the sign-in, dedup and Sends fakes extend the first): path, query and header parameters, the DPoP headers, the request body, and the answer's status, content type and body. `openapi_contract_test.dart` runs the client's flows through the fakes (sign-in, second step, SSO, passkeys, approvals, devices, account keys and their enrolment, sync with a file and the manifest, the key copy, the duplicate cleaner, Sends, the space routes) and expects no violation beyond the gaps of the document it lists; it renames `writes` of the batch and `cursor` of the delta in a copy of the spec and expects the checker to report them; and it lists each route the client code names, with where it comes from, and checks each is in the document with its method and that no route string of the code is missing from the list. The document has no examples, so the fake can't answer with them: its answers are checked against the schemas instead. Found: the client asked `/spaces/{id}/pending` where the server's route is `/spaces/{id}/chain/pending` (fixed with its fake and a test); the fakes left out members the document requires (`vaults` of `/config`, the KDF and wrap of `/account/keys`, the space DTOs, the manifest's `storedAt`, `siblings` of a space's delta) and answered 200 where it says 204 (fixed). What the document lacks or gets wrong is in `mobile/test/fixtures/kemlock/README.md` for the server session; the client calls no route it lacks.)
+- [ ] 13.3 Add `mobile/test/kemlock_server/`, run only when `KEMLOCK_URL` is set: sign in, sync two simulated devices, approve, and fail over between two servers. Verify by one run against the server's development build, made by the main session after merging, and record it here. (code done; verify by a run: `server_kit.dart` says how to run it, with `KEMLOCK_URL`, `KEMLOCK_EMAIL` and `KEMLOCK_PASSWORD` of an account made beforehand on the development build (the phone has no registration) and, for a pin, `KEMLOCK_PIN`. `sync_test.dart` signs in with the master password, syncs two simulated phones both ways with an edit and a deletion, and checks that a signed-out phone is told and keeps its entries; `approval_failover_test.dart` approves and denies a new phone's request with the same five words on both, and fails over from a home made to fail to the replica by the device key (`KEMLOCK_REPLICA_URL` and `KEMLOCK_REPLICA_PIN` for a second server, else the same server by its replica route). Not run here, so the result is for the main session to record under this task.)
 - [ ] 13.4 On an iPhone and an Android phone, check: password sign-in, SSO with approval, a security key over NFC, Android Credential Manager, push approvals, the live socket, and a failover with the home stopped. Record what passed in this plan; where no phone is at hand, leave a "Not done:" note saying what was checked instead. (Not done: no phone was at hand, and the device keys, the push token and its nudges, the notification's tap through the unlock, the live socket, the SSO sheets, a security key over NFC and Credential Manager are all native code that only a device runs. Checked instead: the Dart halves against fakes, and the Kotlin and Swift of each channel's pure parts by unit tests written for the single pass. To check on a phone: 4.1's keys, 6.1's sheets, 7.2's Credential Manager, 11.1's token and nudges, 11.2's notification and tap, and 11.3's socket.)
 - [x] 13.5 Describe Kemlock Server sync in the README's sync section: what the server and the push relay see, the device key, and failover. Verify that the README names each stored key of design decision 7. (The README's "How sync works" has a "Kemlock Server sync" subsection: signing in, the device key, what the server and the push relay see, approvals, failover, and what is kept on the phone, which names `backmycodes_kemlock_session`, `backmycodes_kemlock_account` and `backmycodes_kemlock_cache` and the `kemlock` member of the sync settings. The build section's "Push on Android" says that neither build has Firebase and how a nudge reaches an Android phone.)
 
@@ -1080,11 +1026,9 @@ vectors:
 - `GET /kem/v1/config`: the server's identity key, the vault's server list
   with each server's role and address, the home epoch, the promotion record
   when one exists, and the ways in it supports.
-- The `/api/config` flag that `/kem/v1` exists, and its name (served: the `kemlock` member, `{api, versions}`).
 - A route listing an email's ways in, SSO's provider name, and whether
   "Require SSO" applies, the same for unknown emails.
-- OPAQUE start and finish (RFC 9807), OPAQUE registration, and the route that
-  takes a Compatible account's Bitwarden hash once.
+- OPAQUE start and finish (RFC 9807), and OPAQUE registration.
 - The second-step challenge and answer for authenticator codes, email codes
   and security keys, with the WebAuthn origin the server checks.
 - Passkey options and verify with the `prf` extension, and
@@ -1094,11 +1038,9 @@ vectors:
   redirect.
 - DPoP (RFC 9449) with ES256 on every token, `DPoP-Nonce`, rotating refresh
   tokens, revoke on reuse, and a reason when a session ends.
-- Device registration that takes the device key's JWK, a name, a push token,
-  and the vault's Vaultwarden device identifier, matched to the Bitwarden
-  API's device of that identifier.
-- The device list, with each device's last use of the Kemlock API and of the
-  Bitwarden API.
+- Device registration that takes the device key's JWK, a name and a push
+  token.
+- The device list, with each device's last use.
 - Device-key challenge and sign-in on a replica.
 - The trusted-device copy: store, fetch after SSO, delete.
 - The Argon2id settings and salt before OPAQUE's KE1, from a prelogin-style
@@ -1129,8 +1071,7 @@ vectors:
   `identity` kinds and the `uris` key. This plan carries them as items. It
   doesn't wait for that plan: kinds it doesn't know pass through.
 - `docs/plans/move-off-vaultwarden-sync.md` builds on this plan's sign-in,
-  batch writer, kind list, settings invariant, device identifier and
-  per-device API use. The offer of task 12.2 hands off to it.
+  batch writer, kind list and settings invariant.
 - `docs/plans/add-server-spaces.md` adds space-owned scopes on this engine,
   with its client, tokens and cursor.
 - `docs/plans/add-duplicate-cleaner.md` adds `tags` and `tagVersion` to this
@@ -1141,4 +1082,4 @@ vectors:
 - From the history before 5ba88b42: `add-offline-mode` (the gate),
   `add-cloud-drive-sync` (sync on every backend), `add-browser-extension` (the
   core move), `add-fdroid-release` (the free build), `add-passwords` (logins
-  in sync) and `add-vaultwarden-security-key` (the CTAP path and origin).
+  in sync) and the earlier security-key plan (the CTAP path and origin).

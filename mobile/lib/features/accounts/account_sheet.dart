@@ -26,7 +26,6 @@ import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_store.dart';
-import '../sync/vaultwarden/vaultwarden_login.dart';
 import '../vault/owner_check.dart';
 import 'account_websites.dart';
 import 'key_transfer_actions.dart';
@@ -382,8 +381,6 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
           AccountBreaches(account: account),
 
-          VaultwardenLoginPanel(account: account),
-
           KeyTransferActions(account: account),
 
           if (_panel != _Panel.edit) CustomFieldsView(fields: account.fields, hideSecrets: hidesSecretsOf(ref, account)),
@@ -393,20 +390,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
             padding: const EdgeInsets.only(top: 16),
             child: PressScale(
               child: TextButton.icon(
-                onPressed: () async {
-                  // The code is in the user's own Vaultwarden login: say so first
-                  final linked = ref.read(vwLinkedLoginProvider(account.id)).value;
-                  if (linked != null) {
-                    final remove = context.t('accountCard.tooltip.remove');
-                    final confirmed = await showConfirmDialog(
-                      context,
-                      title: remove,
-                      body: Text(context.t('vaultwarden.deleteLinked', {'name': linked.name})),
-                      confirmLabel: remove,
-                      cancelLabel: context.t('changePw.cancel'),
-                    );
-                    if (!confirmed || !context.mounted) return;
-                  }
+                onPressed: () {
                   Navigator.of(context).pop();
                   widget.onDelete(account.id);
                 },

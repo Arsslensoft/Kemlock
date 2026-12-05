@@ -16,7 +16,6 @@ import 'sync_kdf.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
-import 'vaultwarden/vaultwarden_sheet.dart';
 import 'webdav.dart';
 
 /// Sets up, runs and turns off syncing the open vault's own entries,
@@ -41,7 +40,7 @@ class SyncSheet extends ConsumerStatefulWidget {
 }
 
 /// Where the vault's own entries sync, as the off sheet asks.
-enum _Where { webdav, vaultwarden, kemlock }
+enum _Where { webdav, kemlock }
 
 class _SyncSheetState extends ConsumerState<SyncSheet> {
   var _where = _Where.webdav;
@@ -68,9 +67,15 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     Navigator.of(context).pop();
   }
 
-  // Nothing connects while offline mode is on (openspec: add-offline-mode, "Setting up a server waits")
+  // Nothing connects while offline mode is on (openspec: add-offline-mode, "Setting up a server waits"), nor while the vault's
+  // entries are still kept in a Vaultwarden home: the move from it would end WebDAV sync, so it waits for the move
   bool get _canConnect =>
-      !ref.read(offlineProvider) && !_busy && _dav.url.trim().isNotEmpty && _dav.username.trim().isNotEmpty && _passphrase.text.isNotEmpty;
+      !ref.read(offlineProvider) &&
+      !_busy &&
+      ref.read(syncProvider).settings?.vaultwarden == null &&
+      _dav.url.trim().isNotEmpty &&
+      _dav.username.trim().isNotEmpty &&
+      _passphrase.text.isNotEmpty;
 
   Future<void> _connect() async {
     final session = ref.read(vaultControllerProvider).session;
@@ -129,30 +134,32 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     if (sync.settings?.kemlock case final target? when !sync.settings!.ownEntriesClash) {
       return KemlockOn(target: target, onClose: () => Navigator.of(context).pop());
     }
-    if (sync.settings?.vaultwarden case final target?) {
-      return VaultwardenOn(target: target, onClose: () => Navigator.of(context).pop());
-    }
-    if (personal == null && _where == _Where.vaultwarden) {
-      return VaultwardenSetup(top: _whereChoice(context), onClose: () => Navigator.of(context).pop());
-    }
     if (personal == null && _where == _Where.kemlock) {
       return KemlockSetup(top: _whereChoice(context), onClose: () => Navigator.of(context).pop());
     }
     return PopScope(canPop: !_busy, child: personal != null ? _on(context, sync, personal) : _off(context));
   }
 
-  /// WebDAV folder or Vaultwarden, at the top of the off sheet.
-  Widget _whereChoice(BuildContext context) => SegmentedControl<_Where>(
-    semanticLabel: context.t('sync.where'),
-    value: _where,
-    onChanged: (where) => setState(() {
-      _where = where;
-      _error = null;
-    }),
-    options: [
-      SegmentOption(value: _Where.webdav, label: context.t('sync.where.webdav')),
-      SegmentOption(value: _Where.vaultwarden, label: context.t('sync.where.vaultwarden')),
-      SegmentOption(value: _Where.kemlock, label: context.t('sync.where.kemlock')),
+  /// WebDAV folder or Kemlock Server, at the top of the off sheet. A vault whose entries were kept in a Vaultwarden
+  /// home moves them by signing in to a Kemlock Server, which the line under the choice says.
+  Widget _whereChoice(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      SegmentedControl<_Where>(
+        semanticLabel: context.t('sync.where'),
+        value: _where,
+        onChanged: (where) => setState(() {
+          _where = where;
+          _error = null;
+        }),
+        options: [
+          SegmentOption(value: _Where.webdav, label: context.t('sync.where.webdav')),
+          SegmentOption(value: _Where.kemlock, label: context.t('sync.where.kemlock')),
+        ],
+      ),
+      if (ref.watch(syncProvider.select((sync) => sync.settings?.vaultwarden)) != null)
+        AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.move.vw.offer'))),
     ],
   );
 

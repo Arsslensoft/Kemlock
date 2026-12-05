@@ -1,5 +1,5 @@
 /// The brands the card sheet offers, as stored on a card. They are the names
-/// Bitwarden writes, so a brand crosses between the two unchanged.
+/// other password managers write, so a brand crosses between them unchanged.
 const cardBrands = ['Visa', 'Mastercard', 'Amex', 'Discover', 'Diners Club', 'JCB', 'UnionPay', 'Maestro'];
 
 /// The first [length] digits of [digits] as a number, or null when there are fewer.

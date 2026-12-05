@@ -25,7 +25,7 @@ class KeyReplacedSummary extends ConsumerWidget {
   /// The message ids of the lines that apply, with their icons.
   static List<(IconData, String)> linesFor(
     VaultState vault, {
-    ({bool webDav, bool spaces, bool vaultwarden})? sync,
+    ({bool webDav, bool spaces})? sync,
     RecoveryKitInfo? oldKit,
     int? lastExportAt,
   }) {
@@ -38,7 +38,6 @@ class KeyReplacedSummary extends ConsumerWidget {
       if (vault.notes.isNotEmpty) (Icons.sticky_note_2_outlined, 'replaceKey.done.notes'),
       if (sync?.webDav ?? false) (Icons.cloud_outlined, 'replaceKey.done.webdav'),
       if (sync?.spaces ?? false) (Icons.groups_outlined, 'replaceKey.done.spaces'),
-      if (sync?.vaultwarden ?? false) (Icons.shield_outlined, 'replaceKey.done.vaultwarden'),
       // An export made while the old kit existed carries a wrap the old pieces open
       if (kitMadeAt != null && lastExportAt != null && lastExportAt >= kitMadeAt) (Icons.description_outlined, 'replaceKey.done.exports'),
     ];
@@ -49,9 +48,7 @@ class KeyReplacedSummary extends ConsumerWidget {
     final p = context.palette;
     final vault = ref.watch(vaultControllerProvider);
     final settings = ref.watch(syncProvider.select((sync) => sync.settings));
-    final sync = settings == null
-        ? null
-        : (webDav: settings.personal != null, spaces: settings.spaces.isNotEmpty, vaultwarden: settings.vaultwarden != null);
+    final sync = settings == null ? null : (webDav: settings.personal != null, spaces: settings.spaces.isNotEmpty);
     final lines = linesFor(vault, sync: sync, oldKit: oldKit, lastExportAt: lastExportAt);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

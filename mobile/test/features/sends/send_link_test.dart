@@ -18,7 +18,7 @@ void main() {
   final keyText = b64urlEncode(key);
   final link = 'https://vault.example.com/#/send/$access/$keyText';
 
-  SendLink read(String text) => SendLink.parse(text)! as SendLink;
+  SendLink read(String text) => SendLink.parse(text)!;
 
   group('building', () {
     test('writes the link of crypto.md: the access id and the key in the fragment', () {
@@ -105,12 +105,9 @@ void main() {
       expect(SendLink.parse('just some words'), isNull);
     });
 
-    test('reads a key of 22 characters as a Bitwarden Send, for the browser', () {
-      final bitwarden = 'https://vault.bitwarden.com/#/send/$access/${b64urlEncode(Uint8List(16))}';
-      final parsed = SendLink.parse(bitwarden);
-      expect(parsed, isA<BitwardenSendLink>());
-      expect((parsed! as BitwardenSendLink).url, bitwarden);
-      expect((parsed as BitwardenSendLink).host, 'vault.bitwarden.com');
+    test('refuses a key that is not 32 bytes', () {
+      expect(SendLink.parse('https://vault.example.com/#/send/$access/${b64urlEncode(Uint8List(16))}'), isNull);
+      expect(SendLink.parse('https://vault.example.com/#/send/$access/${b64urlEncode(Uint8List(33))}'), isNull);
     });
 
     test('hides the key when printed', () {
@@ -119,8 +116,6 @@ void main() {
       expect(text, contains('vault.example.com'));
       expect(text, contains(access));
       expect(text, isNot(contains(keyText)));
-      final bitwarden = SendLink.parse('https://vault.bitwarden.com/#/send/$access/${b64urlEncode(Uint8List(16))}')!;
-      expect('$bitwarden', contains('key hidden'));
     });
 
     test('wipes the key on request', () {

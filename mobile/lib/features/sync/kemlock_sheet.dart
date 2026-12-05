@@ -132,19 +132,16 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
   List<Widget> _removals(BuildContext context, int count) {
     final store = ref.read(syncProvider.notifier);
     return [
-      SheetText(context.t('vaultwarden.removals.body', {'count': count})),
+      SheetText(context.t('sync.removals.body', {'count': count})),
       Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          FilledButton.tonal(
-            onPressed: () => store.decideRemovals(RemovalChoice.keep),
-            child: Text(context.t('vaultwarden.removals.keep')),
-          ),
+          FilledButton.tonal(onPressed: () => store.decideRemovals(RemovalChoice.keep), child: Text(context.t('sync.removals.keep'))),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: context.palette.error),
             onPressed: () => store.decideRemovals(RemovalChoice.remove),
-            child: Text(context.t('vaultwarden.removals.remove')),
+            child: Text(context.t('sync.removals.remove')),
           ),
         ],
       ),

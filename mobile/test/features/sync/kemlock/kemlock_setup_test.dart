@@ -13,11 +13,9 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
-import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
-import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
@@ -134,23 +132,6 @@ void main() {
     await tapButton(tester, t('kemlock.signIn'));
 
     expect(find.text(t('kemlock.signin.wrongPassword')), findsOneWidget);
-    expect(kit.settings?.kemlock, isNull);
-  });
-
-  testWidgets('a phone that saw the account enrolled says it may be the wrong password or the wrong server, and names the address', (
-    tester,
-  ) async {
-    final server = await _opaqueServer();
-    server.opaqueRecord = null;
-    final kit = await _open(tester, server, before: (kit) async => kmRememberOpaque(VaultKmValues(kit.vaultStore, kit.session)));
-
-    await _connect(tester);
-    await tester.enterText(field(t('kemlock.field.password')), _password);
-    await tester.pump();
-    await tapButton(tester, t('kemlock.signIn'));
-
-    expect(find.text(t('kemlock.signin.downgrade', {'host': 'kem.example.com'})), findsOneWidget);
-    expect(server.bitwardenHashes, isEmpty);
     expect(kit.settings?.kemlock, isNull);
   });
 
@@ -315,7 +296,7 @@ void main() {
 
       await tester.tap(chip(t('kemlock.step.securityKey')));
       await tester.pumpAndSettle();
-      expect(find.text(t('vaultwarden.key.use')), findsOneWidget);
+      expect(find.text(t('kemlock.key.use')), findsOneWidget);
       expect(find.text(t('kemlock.continue')), findsNothing, reason: 'a key has no code to type');
       expect(find.text(t('kemlock.step.useRecovery')), findsOneWidget);
     });
@@ -340,7 +321,7 @@ void main() {
       await tester.tap(chip(t('kemlock.step.securityKey')));
       await tester.pumpAndSettle();
       phone.arrive(FakeKey(productName: 'Example Key', ctap: soft).device(kinds: {SecurityKeyLinkKind.nfc}));
-      await tapButton(tester, t('vaultwarden.key.use'));
+      await tapButton(tester, t('kemlock.key.use'));
 
       expect(server.securityKeyAnswers.single['id'], FakeKemlockAccountServer.securityKeyId);
       expect(soft.assertRequests, isNotEmpty);

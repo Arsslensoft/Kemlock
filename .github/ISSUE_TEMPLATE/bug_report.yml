@@ -106,7 +106,7 @@ body:
         - Notes and other items
         - AutoFill
         - Backup, export and import
-        - Sync (WebDAV, Vaultwarden, Kemlock Server)
+        - Sync (WebDAV, Kemlock Server, Move from Vaultwarden)
         - Lock screen and unlocking
         - Spaces and sharing
         - Language or appearance

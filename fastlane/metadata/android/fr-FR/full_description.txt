@@ -6,7 +6,7 @@ Kemlock garde vos codes à usage unique, codes de secours, clés, notes et clés
 <li>Codes de secours pour chaque service, barrés à mesure que vous les utilisez</li>
 <li>Clés SSH et OpenPGP, notes sécurisées avec fichiers joints, et clés d’accès</li>
 <li>Exports chiffrés, transfert par QR vers un autre téléphone, et un kit de récupération que vous pouvez partager entre personnes de confiance</li>
-<li>Synchronisation par votre propre dossier WebDAV ou votre propre Vaultwarden, et espaces partagés pour la famille ou une équipe</li>
+<li>Synchronisation par votre propre dossier WebDAV ou Kemlock Server, et espaces partagés pour la famille ou une équipe</li>
 <li>Plusieurs coffres, déverrouillage biométrique ou par clé de sécurité, remplissage automatique et fournisseur de clés d’accès</li>
 <li>Mode hors ligne, qui arrête toute requête réseau</li>
 </ul>
@@ -23,7 +23,7 @@ Chaque version peut être recompilée depuis son étiquette en un fichier identi
 <b>Ce qui passe par le réseau, et vers qui</b>
 Rien, sauf si vous l’activez :
 <ul>
-<li>La synchronisation ne parle qu’au serveur WebDAV ou Vaultwarden que vous indiquez, et lui envoie votre coffre chiffré.</li>
+<li>La synchronisation ne parle qu’au serveur WebDAV ou Kemlock que vous indiquez, et lui envoie votre coffre chiffré.</li>
 <li>Les alertes de fuites et la vérification de mot de passe interrogent Have I Been Pwned, un service dont le logiciel n’est pas libre. Les deux restent désactivées tant que vous ne les activez pas ; la vérification envoie cinq caractères d’une empreinte du nouveau mot de passe principal, jamais le mot de passe.</li>
 <li>Chercher la clé OpenPGP de quelqu’un par son adresse interroge son domaine, puis keys.openpgp.org après votre accord.</li>
 </ul>

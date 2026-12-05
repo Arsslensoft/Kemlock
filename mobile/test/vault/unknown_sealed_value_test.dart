@@ -4,7 +4,7 @@ import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/space_head_store.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_backend.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_access.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';

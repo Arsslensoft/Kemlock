@@ -61,8 +61,7 @@ can't read it.
 
   The app reads the link, asks for the password if the Send has one, then shows the text or offers
   the file. Recipients need no account. A link in the web vault's format is the same link
-  (`https://<host>/#/send/<accessId>/<key>`) and opens the same way. A Bitwarden Send link, whose
-  key is 16 bytes, is handed to the browser.
+  (`https://<host>/#/send/<accessId>/<key>`) and opens the same way.
 - **The password proof.** The app never sends the password. It sends the 32-byte Argon2id proof
   that `crypto.md` "Password" fixes: 19 MiB, 2 passes, 1 lane, run off the UI thread.
 - **Offline mode** stops every Send request, making and opening alike, and the sheets say so.
@@ -73,10 +72,8 @@ can't read it.
 
 Out of scope:
 
-- Sends of a Bitwarden app on the Bitwarden API. `crypto.md` keeps them in Bitwarden's format, and
-  "a client never mixes the two". The app opens no Bitwarden Send: it hands the link to the browser.
-  The Sends the account made from a Bitwarden app are listed, and can be deleted, but not opened,
-  edited or shared (design 5).
+- Sends in any other format than `crypto.md`'s. A row of the list whose `sealedKey` isn't 64 bytes,
+  as an older server made it, is left out of the list (design 5).
 - A recipient page in the web vault. It is the server's, and it has one (see "Agreed with the
   server").
 - Opening `https` Send links straight from a tap in another app, through Android App Links or iOS
@@ -99,8 +96,8 @@ recommendation, as each one says.
 
 1. **Can recipients open Sends in the app, or only in the browser?**
    - (a) In the app, for anyone with Kemlock and an unlocked vault, no account needed. A link
-     arrives through the share sheet or the paste field. A link the app can't open (a Bitwarden
-     Send, a key of the wrong length) goes to the browser through `LinkOpener`.
+     arrives through the share sheet or the paste field. A link the app can't open (a key of the
+     wrong length) goes to the browser through `LinkOpener`.
    - (b) Only in the browser. The app hands every Send link to `LinkOpener`.
    - (c) (a), plus claiming `https` links through App Links and Universal Links for one host fixed
      at build time, if Kemlock ever runs a hosted server.
@@ -242,8 +239,7 @@ tests.
   - the first such URL inside a longer text, such as a message pasted whole.
 
   It refuses anything else. The access id must decode to 16 bytes, which is the send id. The key
-  must decode to 32 bytes, which makes it a Kemlock Send. A 16-byte key is a Bitwarden Send and
-  comes back as `BitwardenSendLink`, for the browser. `http`, a user-info part, a query and padded
+  must decode to 32 bytes. `http`, a user-info part, a query and padded
   base64 are refused, by the same strict decoder as `encoding.dart`.
 - **Requests.** The access route is built from the link's scheme, host, port and path, plus the
   access id, through `KmApi`'s `_api` rule (`server.path + /kem/v1 + route`). The key goes into no
@@ -303,15 +299,9 @@ until … lands them", `create.rs`). Deleting on failure gives the same result f
   - `accessCount ≥ maxAccess`: used up;
   - `file.ready` false: waiting for its file;
   - otherwise active.
-- **Sends made in a Bitwarden app.** The server keeps them in the same table, and the list returns
-  them with a `sealedKey` that is the UTF-8 of Bitwarden's key string, not 64 bytes. `KmSendsApi.list`
-  returns each as a `KmForeignSend`: the id, kind, deletion date, expiry, open count and limit, password
-  flag and on/off switch, which the server keeps in plain. Their `meta`, `sealedKey` and `payload` are
-  never decoded, and nothing is decrypted. A `sealedKey` that isn't base64url still fails the whole list.
-  The page shows them in their own section, "Made in a Bitwarden app", with the line "Made in a
-  Bitwarden app. Open, change or share it there." A tap opens a small sheet with that line, the status
-  and Delete, which asks first and uses the same `DELETE /kem/v1/sends/{id}`. It has no Copy link, Share,
-  Show text or Edit. The app keeps no count or limit of the account's Sends, so none includes them.
+- **Sends an older server made.** A row of the list whose `sealedKey` is base64url of another length than
+  64 bytes is left out by `KmSendsApi.list`; the rest of the list is shown. A `sealedKey` that isn't
+  base64url still fails the whole list.
 - **Copy link** rebuilds the link from `K`. Nothing about a Send is stored on the phone, so the list
   is read again each time the page opens, and pulled down to refresh.
 - **View.** The owner reads a text Send's content by opening `payload` with `K`, from the DTO. That
@@ -361,25 +351,23 @@ a recipient page.
 
 `SendsService.open(link)`:
 
-1. If the link is a `BitwardenSendLink`, hand it to `LinkOpener.open`, which asks first while
-   offline mode is on, and stop.
-2. Build a `KmApi` over the gated client with no pin, system trust only. The recipient has never
+1. Build a `KmApi` over the gated client with no pin, system trust only. The recipient has never
    seen this server, so there is nothing to pin and no certificate to offer. It must be https.
-3. Send `POST /kem/v1/send-access/{accessId}` with an empty body and no proof, and with no
+2. Send `POST /kem/v1/send-access/{accessId}` with an empty body and no proof, and with no
    `Authorization` and no DPoP, even when the host is the recipient's own server.
    - On 401 `send-password-required`, ask for the password, make the proof, and send again with
      `{"password": <proof>}`.
    - On `send-wrong-password`, say so and ask again.
    - On 404, say "This Send isn't available. It may have expired, been used up or been deleted."
      The server doesn't say which.
-4. Check the answer:
+3. Check the answer:
    - `kind` is `text` or `file`;
    - `payload` opens under the payload key with this id and kind;
    - the payload JSON is the kind's, exactly;
    - for a file, `fileSize == kma1Length(payload.size)`.
 
    Anything else shows "This link doesn't open", and nothing is shown.
-5. Show the text, or the file's name, type and size with Save and Share. A file's bytes are fetched
+4. Show the text, or the file's name, type and size with Save and Share. A file's bytes are fetched
    only on Save or Share (`POST …/file`), which spends the open. The sheet says so when the Send has
    an open limit.
 
@@ -442,7 +430,6 @@ outside the shell that holds them today.
   - New Send is disabled with that reason.
   - A link that arrives says the same, with "Open in browser", which goes through `LinkOpener`'s
     offline prompt.
-  - A Bitwarden link goes through that prompt too.
 - **Failover.** Sends live on the home server only. While the phone is on a replica
   (`kemlockAwayProvider`), making, listing and editing are refused through `KmHost.requireHome`,
   and the page says "Your home server is offline since 09:12. Sends are kept there". Opening a link
@@ -550,8 +537,6 @@ Sends in place, readable from the web vault.
   - *A link inside a message's text:* found and opened.
   - *A server under a path, `https://example.com/kemlock/#/send/…`:* the request goes to
     `https://example.com/kemlock/kem/v1/send-access/<id>`.
-- **A Bitwarden Send goes to the browser.**
-  - *A 22-character key:* `LinkOpener` opens it, and nothing is requested by the app.
 - **A password is asked only when the server says so.**
   - *Right password:* the text shows.
   - *Wrong password:* "Wrong password", asked again.
@@ -619,7 +604,7 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
   `problem.rs`, `crypto.md`) and recorded in the README with every slug. The byte format matches
   `crypto.md` and `fixtures/server/send.json` is the server's file. Found and fixed: the upload's
   answer was read with 16 KiB, too little for a long meta (26bc5a12); the list failed on a
-  Bitwarden API Send, which shares the table (9aead28e); and the fake differed on the 400 slug, an
+  row an older server made (9aead28e); and the fake differed on the 400 slug, an
   edit under a "Remove Send" policy, a note's upload, the 429's wait and the order of the public
   checks, and lacked `sends` in `features`. All seven points under "Agreed with the server" are
   settled. Not modelled in the fake: the file Send quota (`storage-*`), the 411, and a limit lowered
@@ -656,9 +641,9 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
 ### 3. Links
 
 - [x] 3.1 Write `features/sends/send_link.dart`: `sendLink`, `SendLink.parse` (a whole URL, a URL
-  inside text, a path before the `#`), `BitwardenSendLink`, and a `toString` that hides the key.
+  inside text, a path before the `#`), and a `toString` that hides the key.
   Verify with `test/features/sends/send_link_test.dart`. It refuses `http`, padded base64, a 31-byte
-  key, a query and user info. It reads a 22-character key as Bitwarden's. It round-trips a link the
+  key, a query and user info. It round-trips a link the
   web vault's `sendLink` would write.
 - [x] 3.2 Add `test/features/sends/no_link_logging_test.dart`: it fails when a file under
   `lib/features/sends/` or `km_sends_api.dart` calls `print` or `debugPrint`. It also checks that a
@@ -722,7 +707,7 @@ a check the owner makes on a device. Run Flutter from `mobile/`. Commits follow 
   - a shared Send link opens the Send sheet;
   - another shared text is handled as before;
   - a link shared while locked opens after unlocking.
-- [x] 7.2 Write `SendsService.open` (design 7): the Bitwarden hand-off, the access with and without
+- [x] 7.2 Write `SendsService.open` (design 7): the access with and without
   the proof, the checks of the answer, 404 and 429. Verify against the fake:
   - a Send opens with no account and no token;
   - a wrong password is asked again;
@@ -803,11 +788,9 @@ and recorded in `mobile/test/fixtures/kemlock/README.md`. Each point is settled:
 - **Telling clients about Sends.** `/kem/v1/config` lists `sends` in `features`. It doesn't give
   `max_file_size`, so the sheet learns the limit from the 413 `file-too-large` and its `maxSize`.
   The app doesn't gate New Send on the feature: a server without the routes answers 404.
-- **Bitwarden links.** The server never sees a key, so it can't promise anything about its length.
-  `crypto.md` gives a Kemlock Send a 32-byte key (43 characters) and Bitwarden's is 16 bytes (22),
-  and the client tells them apart by it. The Bitwarden API's Sends share the table and come back in
-  `GET /kem/v1/sends` with a `sealedKey` that isn't 64 bytes; the client lists those as Sends made in
-  a Bitwarden app, to see and delete, and decrypts none of them (design 5).
+- **Key length.** The server never sees a key, so it can't promise anything about its length.
+  `crypto.md` gives a Kemlock Send a 32-byte key (43 characters), and the client refuses any other. A row
+  of `GET /kem/v1/sends` with a `sealedKey` that isn't 64 bytes is left out of the list.
 - **The 429 answer.** It carries `retryAfter` and `Retry-After`: 1 second after the tenth try, then
   doubling.
 - **Lost opens.** The rule is the server's: a text Send's open is counted before the answer is

@@ -40,8 +40,8 @@ vaults: a flaw in how they sealed one, which Kemlock still opens, is in scope.
   kept in memory and on disk, the clipboard, screenshots and backups, AutoFill on Android and iOS,
   passkeys, deep links and the QR codes it reads.
 - **The formats**: the vault, exports, QR transfers, sync files, invites and Recovery Kit pieces,
-  the Kemlock account protocol and the sync it speaks to a WebDAV folder, Vaultwarden or Kemlock
-  Server. This includes the cryptography itself (ML-KEM-1024, AES-256-GCM, scrypt, Argon2id, OPAQUE,
+  the Kemlock account protocol and the sync it speaks to a WebDAV folder or Kemlock
+  Server, and Move from Vaultwarden. This includes the cryptography itself (ML-KEM-1024, AES-256-GCM, scrypt, Argon2id, OPAQUE,
   the OpenPGP and SSH code) and any way of making a file the app accepts that it should not, or of
   making it open a vault wrongly. These formats must stay byte for byte what past versions wrote,
   so a fix may have to be a new format version that the old one refuses, not a change to the old one.
@@ -56,7 +56,7 @@ vaults: a flaw in how they sealed one, which Kemlock still opens, is in scope.
   password, as the README says.
 - Flaws in Flutter, Android, iOS, a mail app or a password manager Kemlock talks to, with no
   Kemlock part in them: report those to their projects.
-- Flaws in a particular Kemlock Server or Vaultwarden operator's server: report to that operator.
+- Flaws in a particular Kemlock Server operator's server, or in the Vaultwarden server a move reads: report to that operator.
   Flaws in the Kemlock Server software go to its own
   [security policy](https://github.com/Arsslensoft/Kemlock-Server/security/policy), and the browser
   extension's to [its repository](https://github.com/Arsslensoft/Kemlock-browser/security/policy).

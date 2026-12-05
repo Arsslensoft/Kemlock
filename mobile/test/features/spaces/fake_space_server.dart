@@ -93,7 +93,7 @@ class FakeSpaceServer {
   /// The latest manifest, as the server stores it.
   ({Uint8List manifest, Uint8List signature, String signer, int counter})? manifest;
 
-  /// Changes queued from outside Kemlock clients (the Bitwarden routes, the group sync), as the server's pending
+  /// Changes queued from outside Kemlock clients (the group sync), as the server's pending
   /// changes: `{id, source, queuedAt, requestedBy, change}`.
   final pending = <Map<String, Object?>>[];
 
@@ -291,7 +291,6 @@ class FakeSpaceServer {
         ],
         'grants': <Object?>[],
         'groups': <Object?>[],
-        'bitwardenOrganization': false,
       });
     }
     if (route == '/spaces/$space/chain' && request.method == 'POST' && chain.entries.isEmpty) {
@@ -451,8 +450,7 @@ class FakeSpaceServer {
       return _problem(member == null ? 404 : 403, member == null ? 'not-found' : 'forbidden');
     }
     return _json([
-      for (final listed in state.members.values)
-        {'bitwardenInvitation': false, ..._memberDto(listed.id, listed), ...?memberFacts[listed.id]},
+      for (final listed in state.members.values) {..._memberDto(listed.id, listed), ...?memberFacts[listed.id]},
     ]);
   }
 
@@ -548,7 +546,6 @@ class FakeSpaceServer {
         ],
         'grants': <Object?>[],
         'groups': <Object?>[],
-        'bitwardenOrganization': false,
       });
     }
     return _problem(404, 'not-found');

@@ -1,6 +1,5 @@
-/// The move off Vaultwarden or WebDAV sync as the open vault runs it (move-off-vaultwarden-sync, designs 5 and
-/// 9, tasks 3.5, 5.1, 5.3 and 8): the sealed record's state for the screens and the scheduler, the move
-/// itself over the Kemlock host's session, and "Go back to Vaultwarden".
+/// Move from Vaultwarden, and the move off WebDAV sync, as the open vault runs them: the sealed record's state for the
+/// screens and the scheduler, and the move itself over the Kemlock host's session. The Vaultwarden home is only read.
 ///
 /// [kemlockMoveProvider] holds the record as the vault has it. The scheduler asks it whether the vault's own
 /// entries wait ([KmMoveState.pausesSync]): they do while the record isn't loaded and while a move is
@@ -23,14 +22,12 @@ import '../../vault/attachment_store.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart' show VaultSession;
-import '../backup/two_factor_directory.dart';
 import '../duplicates/duplicate_sites.dart';
 import 'attachment_sync.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_dedup.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_move.dart';
-import 'kemlock/km_move_back.dart';
 import 'kemlock/km_move_end.dart';
 import 'kemlock/km_move_old_store.dart';
 import 'kemlock/km_move_record.dart';
@@ -43,9 +40,8 @@ import 'removal_guard.dart';
 import 'sync.dart';
 import 'sync_merge.dart';
 import 'sync_store.dart';
-import 'vaultwarden/vw_backend.dart';
-import 'vaultwarden/vw_file_sync.dart';
-import 'vaultwarden/vw_models.dart';
+import 'vaultwarden/vw_access.dart';
+import 'vaultwarden/vw_downloads.dart';
 
 /// The move as the screens and the scheduler see it.
 class KmMoveState {
@@ -105,25 +101,6 @@ final kemlockMoveRunProvider = Provider<KmMoveRun>(
       (target, {onProgress, choice}) => runKmMove(ref, target, onProgress: onProgress, choice: choice),
 );
 
-/// Restores a closed home from the Bitwarden trash, for "Go back to Vaultwarden". Tests override it.
-final kemlockRestoreHomeProvider = Provider<Future<int> Function(VaultwardenTarget target)>(
-  (ref) => (target) async {
-    final controller = ref.read(vaultControllerProvider);
-    final backend = VaultwardenBackend(
-      vault: ref.read(vaultStoreProvider),
-      session: controller.session!,
-      clientFor: ref.read(vwClientFactoryProvider),
-      info: ref.read(vwClientInfoProvider),
-      clock: ref.read(clockProvider),
-    );
-    try {
-      return await backend.restoreHome(target);
-    } finally {
-      backend.dispose();
-    }
-  },
-);
-
 /// The open vault's move record and run.
 final kemlockMoveProvider = NotifierProvider<KemlockMove, KmMoveState>(KemlockMove.new);
 
@@ -150,14 +127,6 @@ class KemlockMove extends Notifier<KmMoveState> {
     KmMoveRecord? record;
     try {
       record = await _store(session).load();
-      // Past the window "Go back to Vaultwarden" was offered, only a few keys of the move are kept
-      if (record != null && record.isDone && !record.isTrimmed) {
-        final at = record.finishedAt;
-        if (at != null && ref.read(clockProvider)().millisecondsSinceEpoch - at >= kmGoBackWindow.inMilliseconds) {
-          record = record.trimmed();
-          await _store(session).save(record);
-        }
-      }
     } on Object {
       // A record that can't be read is no move: the vault's own sync runs as it did
     }
@@ -181,7 +150,7 @@ class KemlockMove extends Notifier<KmMoveState> {
     if (state.unfinished) {
       return resume();
     }
-    final source = kmMoveSourceOf(settings, target);
+    final source = kmMoveSourceOf(settings);
     if (source == null) {
       return;
     }
@@ -191,7 +160,6 @@ class KemlockMove extends Notifier<KmMoveState> {
       home: source.home,
       mode: source.mode,
       startedAt: ref.read(clockProvider)().millisecondsSinceEpoch,
-      extra: {if (source.vaultwarden case final home?) kmGoBackTargetKey: home.toJson()},
     );
     await _store(session).save(record);
     state = state.copyWith(loaded: true, record: record, error: null);
@@ -203,11 +171,30 @@ class KemlockMove extends Notifier<KmMoveState> {
   /// answer to the removal guard's question when the old store's run asked one.
   Future<void> resume({RemovalChoice? choice}) async {
     await _loading;
+    await _forgetFinishedHome();
     final target = ref.read(syncProvider).settings?.kemlock;
     if (!state.loaded || !state.unfinished || state.running || target == null || ref.read(offlineProvider)) {
       return;
     }
     await _run(target, choice: choice);
+  }
+
+  /// A finished move whose Vaultwarden home is still in the settings (the phone stopped before the end of the move saved
+  /// them): the home is no longer used, so its settings, scope and session are dropped.
+  Future<void> _forgetFinishedHome() async {
+    final session = ref.read(vaultControllerProvider).session;
+    final sync = ref.read(syncProvider.notifier);
+    final settings = sync.snapshot.settings;
+    final record = state.record;
+    if (session == null || settings == null || record == null || !record.isDone) {
+      return;
+    }
+    if (settings.kemlock == null || settings.vaultwarden == null) {
+      return;
+    }
+    await sync.saveSettings(settings.copyWith(vaultwarden: null), session);
+    await sync.forgetScope(vaultwardenScope, session);
+    ref.read(vaultStoreProvider).removeEncryptedValue(keyVaultwardenSession);
   }
 
   Future<void> _run(KemlockTarget target, {RemovalChoice? choice}) async {
@@ -245,37 +232,6 @@ class KemlockMove extends Notifier<KmMoveState> {
       }
     }
   }
-
-  /// Goes back to the Vaultwarden home a sealed move closed, while it is offered (30 days): restores the home from
-  /// the trash and turns the Kemlock target off for the vault's own entries. Throws what the restore throws,
-  /// and a [StateError] when going back isn't offered.
-  Future<void> goBack() async {
-    await _loading;
-    final session = ref.read(vaultControllerProvider).session;
-    final sync = ref.read(syncProvider.notifier);
-    final settings = sync.snapshot.settings;
-    final record = state.record;
-    if (session == null || settings == null || record == null) {
-      throw StateError('no move to go back from');
-    }
-    final stored = record.extra[kmGoBackTargetKey];
-    if (stored is! Map<String, Object?>) {
-      throw StateError('the home is not kept');
-    }
-    final target = VaultwardenTarget.fromJson(stored);
-    final back = await goBackToVaultwarden(
-      record: record,
-      target: target,
-      settings: settings,
-      restore: () => ref.read(kemlockRestoreHomeProvider)(target),
-      now: ref.read(clockProvider)(),
-    );
-    await _store(session).save(back.record);
-    await sync.forgetScope(vaultwardenScope, session);
-    await sync.forgetScope(kemlockScope, session);
-    state = state.copyWith(record: back.record);
-    await sync.saveSettings(back.settings, session);
-  }
 }
 
 /// The old store of a move that isn't there any more, for a move resumed after its settings were
@@ -302,7 +258,7 @@ class _GoneSource implements KmMoveSource {
       throw StateError('the old store is no longer set up');
 }
 
-/// Runs the move of the open vault to [target] with the real stores: the old store's own run, the copy, the
+/// Runs the move of the open vault to [target] with the real stores: the old store's read, the copy, the
 /// files, the check and the old store, over the Kemlock host's session. See [KmMoveRunner].
 Future<KmMoveOutcome> runKmMove(
   Ref ref,
@@ -329,32 +285,24 @@ Future<KmMoveOutcome> runKmMove(
     throw StateError('the move has no record');
   }
   final scope = record.source == vaultwardenSource ? vaultwardenScope : personalScope;
-  final stored = record.extra[kmGoBackTargetKey];
-  final vaultwarden = settings.vaultwarden ?? (stored is Map<String, Object?> ? VaultwardenTarget.fromJson(stored) : null);
-  VaultwardenBackend? backend;
+  final vaultwarden = settings.vaultwarden;
+  VaultwardenAccess? access;
   final KmMoveSource source;
   final KmMoveOldStore oldStore;
   if (record.source == vaultwardenSource && vaultwarden != null) {
-    final used = backend = VaultwardenBackend(
+    final used = access = VaultwardenAccess(
       vault: vault,
       session: session,
-      clientFor: ref.read(vwClientFactoryProvider),
+      clientFor: ref.read(pinnedClientFactoryProvider),
       info: ref.read(vwClientInfoProvider),
-      websiteFor: (issuer) {
-        final domain = ref.read(twoFactorDirectoryProvider).value?.findService(issuer)?.domain;
-        return domain == null || domain.isEmpty ? null : 'https://$domain';
-      },
-      files: VwFiles(store: attachments, vaultId: vaultId),
+      files: VwDownloads(store: attachments, vaultId: vaultId),
       clock: clock,
     );
     source = VaultwardenMoveSource(
       target: vaultwarden,
-      run: (local, state, {required now, choice}) => used.sync(vaultwarden, local, state, now: now, choice: choice),
+      run: (local, state, {required now, choice}) => used.read(vaultwarden, local, state, now: now, choice: choice),
     );
-    oldStore = VaultwardenOldStore(
-      mode: vaultwarden.mode,
-      close: (confirmed) => used.closeHome(vaultwarden, confirmed: confirmed),
-    );
+    oldStore = const VaultwardenOldStore();
   } else if (record.source == webdavSource && settings.personal != null) {
     final webDav = ref.read(webDavProvider);
     source = WebDavMoveSource(
@@ -365,9 +313,7 @@ Future<KmMoveOutcome> runKmMove(
     oldStore = const WebDavOldStore();
   } else {
     source = _GoneSource(record);
-    oldStore = record.source == webdavSource
-        ? const WebDavOldStore()
-        : VaultwardenOldStore(mode: VaultwardenMode.plain, close: (_) async => throw StateError('the home is not set up'));
+    oldStore = record.source == webdavSource ? const WebDavOldStore() : const VaultwardenOldStore();
   }
   try {
     return await host.withAccount(target, (connection, account) async {
@@ -405,6 +351,8 @@ Future<KmMoveOutcome> runKmMove(
             );
             await sync.saveScopeStates(end.states, session);
             await sync.saveSettings(end.settings, session);
+            // The Vaultwarden session is of no use once the home is left: the move was its only reader
+            if (result.outcome == KmOldStore.homeLeft) access?.forgetCredentials();
           },
           onProgress: onProgress,
           clock: clock,
@@ -421,6 +369,6 @@ Future<KmMoveOutcome> runKmMove(
       }
     });
   } finally {
-    backend?.dispose();
+    access?.dispose();
   }
 }

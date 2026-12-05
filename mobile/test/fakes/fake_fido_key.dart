@@ -26,8 +26,7 @@ class FakeCredential {
 }
 
 /// A credential a site keeps for its second step, on a [FakeFidoKey]: not a
-/// passkey, so the key answers for it only when the site names its [id]
-/// (openspec: add-vaultwarden-security-key).
+/// passkey, so the key answers for it only when the site names its [id].
 class FakeSignInCredential {
   FakeSignInCredential({required this.rpId, required this.id, required this.keyPair});
 
@@ -425,7 +424,7 @@ class FakeFidoKey extends FakeCtapAuthenticator {
   static Uint8List _rpIdHash(String rpId) => Uint8List.fromList(sha256.convert(utf8.encode(rpId)).bytes);
 
   // ─── Signing in to a site with a credential it lists ───────────────────
-  // (openspec: add-vaultwarden-security-key). `authenticatorGetAssertion`
+  // `authenticatorGetAssertion`
   // for credentials that are not passkeys on the key: a site's second
   // step. It is kept apart from the passkeys above and from anything
   // another change adds for the same command.

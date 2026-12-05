@@ -137,7 +137,7 @@ final gatedClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-/// A factory of gated clients over [make], for Vaultwarden, which makes a
+/// A factory of gated clients over [make], for the servers, which makes a
 /// client per pinned certificate.
 http.Client Function(String? pin) gatedClientFactory(NetworkGate gate, http.Client Function(String? pin) make) =>
     (pin) => GatedClient(() => make(pin), gate);
@@ -176,7 +176,7 @@ class _IoLiveSocket implements LiveSocket {
 /// Opens a WebSocket through the gate, with dart:io's own: the only place the app makes one. The gate refuses it
 /// while offline mode is on, an address that isn't `wss` is refused (`ws` only when [allowPlain], which tests use
 /// on loopback), and a certificate the system doesn't trust is accepted only when its SHA-256 is [pin], as the
-/// pinned HTTP client of Vaultwarden and Kemlock Server does. The upgrade follows no redirect.
+/// pinned HTTP client of Kemlock Server does. The upgrade follows no redirect.
 Future<LiveSocket> connectLiveSocket(
   NetworkGate gate,
   Uri url, {

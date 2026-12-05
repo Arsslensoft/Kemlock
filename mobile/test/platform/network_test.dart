@@ -7,8 +7,8 @@ import 'package:http/testing.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/breaches/pwned_passwords.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
 import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/vaultwarden/vaultwarden_sheet.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/platform/network.dart';
@@ -185,7 +185,7 @@ void main() {
         overrides: [
           keyValueStoreProvider.overrideWithValue(store),
           plainClientProvider.overrideWithValue(mock),
-          vwPlainClientFactoryProvider.overrideWithValue((_) => mock()),
+          plainPinnedClientFactoryProvider.overrideWithValue((_) => mock()),
         ],
       );
       addTearDown(wired.dispose);
@@ -204,7 +204,7 @@ void main() {
 
     Future<void> prelogin() async {
       try {
-        await VwApi(wired.read(vwClientFactoryProvider)(null)).prelogin(server, 'me@example.org');
+        await VwApi(wired.read(pinnedClientFactoryProvider)(null)).prelogin(server, 'me@example.org');
       } on VwError {
         // The mock is no Vaultwarden, and offline nothing answers
       }
@@ -239,7 +239,7 @@ void main() {
     test('refuse the certificate probe while offline mode is on', () async {
       wired.read(offlineProvider.notifier).set(true);
 
-      await expectLater(wired.read(vwCertificateProbeProvider)(server), throwsA(isA<OfflineException>()));
+      await expectLater(wired.read(kemlockCertificateProbeProvider)(server), throwsA(isA<OfflineException>()));
     });
   });
 

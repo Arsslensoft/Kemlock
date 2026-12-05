@@ -1,6 +1,5 @@
-// The devices list (add-kemlock-server-sync, task 9.4): each device's last use
-// of the Kemlock API and of the Bitwarden API, this phone marked, a device or
-// all the others signed out, and this phone's trust removed.
+// The devices list (add-kemlock-server-sync, task 9.4): each device's last use,
+// this phone marked, a device or all the others signed out, and this phone's trust removed.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
@@ -33,20 +32,16 @@ final Map<String, Object?> _phone = {
   'kind': 'kemlock-android',
   'createdAt': '2026-11-01T08:00:00Z',
   'lastSeenAt': '2026-11-22T09:00:00Z',
-  'lastKemlockUseAt': '2026-11-22T09:00:00Z',
-  'lastBitwardenUseAt': '2026-11-10T12:00:00Z',
   'current': true,
   'trusted': false,
 };
 
 final Map<String, Object?> _extension = {
   'id': 'dev-2',
-  'name': 'Bitwarden extension',
-  'kind': 'bitwarden',
+  'name': 'Kemlock extension',
+  'kind': 'kemlock-browser',
   'createdAt': '2026-10-01T08:00:00Z',
   'lastSeenAt': '2026-11-20T09:00:00Z',
-  'lastKemlockUseAt': null,
-  'lastBitwardenUseAt': '2026-11-20T09:00:00Z',
   'current': false,
   'trusted': false,
 };
@@ -57,8 +52,6 @@ final Map<String, Object?> _laptop = {
   'kind': 'kemlock-web',
   'createdAt': '2026-10-05T08:00:00Z',
   'lastSeenAt': '2026-11-21T09:00:00Z',
-  'lastKemlockUseAt': '2026-11-21T09:00:00Z',
-  'lastBitwardenUseAt': null,
   'current': false,
   'trusted': false,
 };
@@ -92,22 +85,23 @@ void main() {
     _test = await KmTestAccount.create('00000000-0000-4000-8000-000000000001');
   });
 
-  testWidgets('one row for a phone that uses both APIs, with both dates, and this phone marked', (tester) async {
+  testWidgets('one row for a phone, with its date, and this phone marked', (tester) async {
     await _open(tester, [_phone]);
 
     expect(find.text('Kemlock on Pixel 9'), findsOneWidget);
     expect(find.text(t('kemlock.devices.thisPhone')), findsOneWidget);
-    expect(find.text(t('kemlock.devices.kemlockUse', {'when': _when(tester, '2026-11-22T09:00:00Z')})), findsOneWidget);
-    expect(find.text(t('kemlock.devices.bitwardenUse', {'when': _when(tester, '2026-11-10T12:00:00Z')})), findsOneWidget);
+    expect(find.text(t('kemlock.devices.lastSeen', {'when': _when(tester, '2026-11-22T09:00:00Z')})), findsOneWidget);
     expect(find.text(t('kemlock.devices.signOut')), findsNothing, reason: 'this phone is signed out by turning sync off');
   });
 
-  testWidgets('the Bitwarden extension shows "Kemlock API: never" and its Bitwarden use', (tester) async {
-    await _open(tester, [_phone, _extension]);
+  testWidgets('a device never seen shows "never"', (tester) async {
+    await _open(tester, [
+      _phone,
+      {..._extension, 'lastSeenAt': null},
+    ]);
 
-    expect(find.text('Bitwarden extension'), findsOneWidget);
-    expect(find.text(t('kemlock.devices.kemlockUse', {'when': t('kemlock.devices.never')})), findsOneWidget);
-    expect(find.text(t('kemlock.devices.bitwardenUse', {'when': _when(tester, '2026-11-20T09:00:00Z')})), findsOneWidget);
+    expect(find.text('Kemlock extension'), findsOneWidget);
+    expect(find.text(t('kemlock.devices.lastSeen', {'when': t('kemlock.devices.never')})), findsOneWidget);
   });
 
   testWidgets('signing out a device ends it by its id', (tester) async {

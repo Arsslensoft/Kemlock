@@ -1,5 +1,5 @@
 // Changes to a space made outside Kemlock clients, queued for an Admin's app to sign (docs/plans/add-server-spaces.md,
-// design 2; the owner's decision of 2026-11-22). The server's Bitwarden-compatible routes and its SSO group sync change
+// design 2; the owner's decision of 2026-11-22). The server's SSO group sync changes
 // members, roles and grants with no signing key, which its own chain forbids (the space chain section of docs/crypto.md,
 // S2): so it queues each change as a **pending change**, and an Owner's or Admin's app
 //
@@ -140,13 +140,14 @@ final class PendingChange {
   /// The kind of change, as the server names it (`add-member`, `remove-member`, `role`, `grant-set`, `grant-remove`).
   final String kind;
 
-  /// Where the change came from: `bitwarden` for the Bitwarden API, `sso` for the group sync, anything else another app.
+  /// Where the change came from: `sso` for the group sync, `admin` for a server
+  /// admin's change in the admin console, anything else another app.
   final String source;
 
   /// Unix seconds the server queued it.
   final int queuedAt;
 
-  /// Who asked. The account is null for a request made through the Bitwarden API.
+  /// Who asked. The account is null for a request made without one.
   final String? requestedByAccount;
   final String? requestedByEmail;
   final String? requestedVia;
