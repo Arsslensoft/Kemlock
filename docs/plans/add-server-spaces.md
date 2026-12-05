@@ -70,7 +70,6 @@ Out of scope:
 - Duplicate matching.
 - An admin opening a member's vault through account recovery. This plan only enrols the member; the
   reset itself is the web vault's.
-- Organization items on the Bitwarden API, which stay under Bitwarden's RSA key.
 - Groups from an identity provider, and SCIM, which are server-side work in `kemlock-server`.
 - Sends.
 - The fingerprint's derivation and display. They are `crypto.md`'s and the account crypto plan's
@@ -91,7 +90,7 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
    moved. A personal vault doesn't have that problem, because all its phones belong to one person.
 2. **How many collections can a `kem1` item be in?**
    - Exactly one.
-   - Several, as in Bitwarden.
+   - Several.
 
    Several means wrapping the item key once per collection, and more work on every key replacement.
    Recommended: one, which the tasks assume; an item shared by two teams goes in a collection both are
@@ -173,8 +172,7 @@ The web vault, the server's own pages and Amethystora Vault show the same digits
   so the confirm sheet groups them in three rows of four groups, and the QR code serves people in the
   same room.
 - **Alternatives weighed:**
-  - Bitwarden's five-word phrase over the RSA key and user id. It would be compatible in name only,
-    since Kemlock's keys differ.
+  - A five-word phrase over an RSA key and user id. Kemlock's keys differ, so it would not fit.
   - A pairwise safety number for two accounts. One comparison would check both sides, but a person
     joining can't know which admin will confirm them.
 
@@ -283,7 +281,7 @@ the owner, each with a seam in the code marked `// owner: to decide`:
    The options are a `checkpoint` kind, a new space and a move, or a higher limit with incremental
    verification.
 3. **Changes from outside Kemlock clients** (decided: queued for an Admin to sign). The server's
-   Bitwarden-compatible routes and SSO group sync change members and groups with no signing key, so the
+   SSO group sync changes members and groups with no signing key, so the
    server queues each as a pending change. An Owner's or Admin's app lists a space's pending changes on the
    space's sheet, shows what each would do, and approves one by appending the matching record, made through
    the record builders and signed with its own key, or drops it. Only a role the chain allows may approve:
@@ -336,7 +334,7 @@ state, per item id. So `_withoutPlace` (`sync_merge.dart`), which strips only `u
 it, and a bridged WebDAV file never gains a `collectionId`.
 
 - **Why one collection per item.** With several, an item key is wrapped once per collection and every
-  key replacement multiplies. With one, it stays linear. Bitwarden items are untouched either way.
+  key replacement multiplies. With one, it stays linear.
 - **Roles.** Owner, Admin and Member, with permissions per grant. This follows the design's "Feasible
   with a change" row: Manager becomes the per-collection manage permission. "Hidden passwords" is a
   display rule only: the member holds the key, so it guards against shoulder-surfing and careless
