@@ -25,7 +25,7 @@ next to this repository as `../kemlock-core` and pinned by commit in `mobile/pub
 lockfiles). Each moved file under `mobile/lib` is now one line exporting
 `package:kemlock_core/<same path>`; change the code in Kemlock-core, then move the pin here. Its
 platform halves (`*_io.dart`) and the seams the app fills (unlock keys, biometrics, the attachment
-store, Vaultwarden's client details) are described there.
+store, the old Vaultwarden's client details for the move) are described there.
 
 The browser extension is no longer here. It moved, with its history, to
 [Kemlock-browser](https://github.com/Arsslensoft/Kemlock-browser), checked out next to this

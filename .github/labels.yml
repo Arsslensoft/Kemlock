@@ -76,7 +76,7 @@
   description: AutoFill of codes and logins
 - name: sync
   color: c5def5
-  description: Sync (WebDAV, Vaultwarden, Kemlock Server)
+  description: Sync (WebDAV, Kemlock Server, Move from Vaultwarden)
 - name: i18n
   color: c5def5
   description: Languages and translations

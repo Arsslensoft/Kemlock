@@ -51,7 +51,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Kemlock uses the camera to scan the QR codes of your accounts, transfers, shared space invites and Recovery Kit pieces, and to take photos of backup codes.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Kemlock connects to the sync server you choose when it’s on your own network, such as a Vaultwarden or WebDAV server at home.</string>
+	<string>Kemlock connects to the sync server you choose when it’s on your own network, such as a WebDAV or Kemlock server at home.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Kemlock uses Face ID to unlock your vault without typing the master password.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

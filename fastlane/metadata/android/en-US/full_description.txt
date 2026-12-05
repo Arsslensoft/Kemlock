@@ -6,7 +6,7 @@ Kemlock keeps your one-time codes, backup codes, keys, notes and passkeys in a v
 <li>Backup codes for each service, crossed off as you use them</li>
 <li>SSH and OpenPGP keys, secure notes with attached files, and passkeys</li>
 <li>Encrypted exports, a QR transfer to another phone, and a Recovery Kit you can split between trusted people</li>
-<li>Sync through your own WebDAV folder or your own Vaultwarden, and shared spaces for family or a team</li>
+<li>Sync through your own WebDAV folder or Kemlock Server, and shared spaces for family or a team</li>
 <li>Several vaults, biometric unlock, a security key to unlock, autofill and a passkey provider</li>
 <li>Offline mode, which stops every network request</li>
 </ul>
@@ -23,7 +23,7 @@ Each release can be rebuilt from its tag to the same file; the repo's docs/repro
 <b>What goes over the network, and to whom</b>
 Nothing, unless you turn it on:
 <ul>
-<li>Sync talks only to the WebDAV or Vaultwarden server you name, and sends it your vault encrypted.</li>
+<li>Sync talks only to the WebDAV or Kemlock server you name, and sends it your vault encrypted.</li>
 <li>The breach alerts and the password leak check ask Have I Been Pwned, a service whose software is not free. Both are off until you turn them on; the leak check sends five characters of a hash of the new master password, never the password.</li>
 <li>Finding someone's OpenPGP key by email asks their domain, then keys.openpgp.org after you agree.</li>
 </ul>
