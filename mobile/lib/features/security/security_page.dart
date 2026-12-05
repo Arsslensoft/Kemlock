@@ -283,13 +283,13 @@ class _FindingCard extends ConsumerWidget {
                 children: [
                   TextButton(
                     key: ValueKey('dismiss:${finding.id}'),
-                    onPressed: () => unawaited(dismissFinding(context, ref, finding)),
+                    onPressed: () => unawaited(dismissFinding(context, finding)),
                     child: Text(context.t('security.action.dismiss')),
                   ),
                   if (canSwitch)
                     TextButton(
                       key: ValueKey('https:${finding.id}'),
-                      onPressed: () => unawaited(switchToHttps(context, ref, finding)),
+                      onPressed: () => unawaited(switchToHttps(context, finding)),
                       child: Text(context.t('security.action.https')),
                     ),
                   if (docs != null)

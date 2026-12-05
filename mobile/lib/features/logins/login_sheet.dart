@@ -130,7 +130,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   Future<void> _stopCodeWarning(Login login) async {
     // The dismissal of two-step is the same one the hub writes: `healthIgnore`, and `codeWarning: false` beside it
-    await dismissFinding(context, ref, Finding(kind: FindingKind.noTwoStep, itemIds: [login.id]));
+    await dismissFinding(context, Finding(kind: FindingKind.noTwoStep, itemIds: [login.id]));
   }
 
   Future<void> _link(Login login) async {
@@ -277,7 +277,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                           if (ref.read(hiddenPasswordsProvider).canEdit(login))
                             TextButton(
                               key: const ValueKey('login-https'),
-                              onPressed: () => unawaited(switchToHttps(context, ref, unsecured)),
+                              onPressed: () => unawaited(switchToHttps(context, unsecured)),
                               child: Text(context.t('security.action.https')),
                             ),
                         ],

@@ -83,40 +83,44 @@ Uri? twoStepDocumentation(Finding finding) {
 /// Dismisses [finding] (section 6): on every login it names that the account may edit, in the login itself, so it syncs and every
 /// client honours it; and on this device alone for the ones it may not (a read-only shared item). The toast offers Undo, and says
 /// when some of it stayed on this device. True once it is saved.
-Future<bool> dismissFinding(BuildContext context, WidgetRef ref, Finding finding) async {
-  final controller = ref.read(vaultControllerProvider.notifier);
+///
+/// It works through the app's provider container, not a widget's `ref`: the finding's card leaves the screen as soon as the
+/// dismissal is saved, and the toast's Undo outlives it.
+Future<bool> dismissFinding(BuildContext context, Finding finding) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final controller = container.read(vaultControllerProvider.notifier);
   final named = [
-    for (final login in ref.read(vaultControllerProvider).logins)
+    for (final login in container.read(vaultControllerProvider).logins)
       if (finding.itemIds.contains(login.id)) login,
   ];
-  final split = splitByEditRights(named, ref.read(hiddenPasswordsProvider));
-  final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+  final split = splitByEditRights(named, container.read(hiddenPasswordsProvider));
+  final now = container.read(clockProvider)().millisecondsSinceEpoch;
   final dismissed = context.t('security.dismissed');
   final onDevice = context.t('security.dismissed.device');
   final undo = context.t('app.undo');
   if (split.editable.isNotEmpty && !await controller.replaceLogins(dismissals.dismiss(finding, split.editable, now: now))) return false;
   final entry = dismissals.dismissalOf(finding, now: now);
-  final local = ref.read(localHealthIgnoreProvider.notifier);
+  final local = container.read(localHealthIgnoreProvider.notifier);
   for (final login in split.readOnly) {
     local.dismiss(login.id, finding.kind, entry);
   }
-  ref
+  container
       .read(toastsProvider.notifier)
       .show(
         split.readOnly.isEmpty ? dismissed : onDevice,
         actionLabel: undo,
-        onAction: () => unawaited(restoreFinding(ref, finding, split.readOnly.map((login) => login.id))),
+        onAction: () => unawaited(restoreFinding(container, finding, split.readOnly.map((login) => login.id))),
       );
   return true;
 }
 
 /// Brings a dismissed [finding] back: its entry goes from the logins that held it, and from this device for [deviceIds].
-Future<bool> restoreFinding(WidgetRef ref, Finding finding, Iterable<String> deviceIds) async {
-  final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-  final logins = ref.read(vaultControllerProvider).logins;
+Future<bool> restoreFinding(ProviderContainer container, Finding finding, Iterable<String> deviceIds) async {
+  final now = container.read(clockProvider)().millisecondsSinceEpoch;
+  final logins = container.read(vaultControllerProvider).logins;
   final changed = dismissals.restore(finding, logins, now: now);
-  if (changed.isNotEmpty && !await ref.read(vaultControllerProvider.notifier).replaceLogins(changed)) return false;
-  final local = ref.read(localHealthIgnoreProvider.notifier);
+  if (changed.isNotEmpty && !await container.read(vaultControllerProvider.notifier).replaceLogins(changed)) return false;
+  final local = container.read(localHealthIgnoreProvider.notifier);
   for (final id in deviceIds) {
     local.restore(id, finding.kind);
   }
@@ -125,7 +129,8 @@ Future<bool> restoreFinding(WidgetRef ref, Finding finding, Iterable<String> dev
 
 /// "Switch to https": after the person confirms, edits the `http://` addresses [finding] names on its login, and only those. The
 /// site might not support https, which the confirmation says. True when the login was saved with its new addresses.
-Future<bool> switchToHttps(BuildContext context, WidgetRef ref, Finding finding) async {
+Future<bool> switchToHttps(BuildContext context, Finding finding) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   final addresses = unsecuredUris(finding);
   final confirmed = await showConfirmDialog(
     context,
@@ -138,12 +143,13 @@ Future<bool> switchToHttps(BuildContext context, WidgetRef ref, Finding finding)
   );
   if (!confirmed || !context.mounted) return false;
   final done = context.t('security.https.done');
+  final hidden = container.read(hiddenPasswordsProvider);
   final logins = [
-    for (final login in ref.read(vaultControllerProvider).logins)
-      if (finding.itemIds.contains(login.id) && ref.read(hiddenPasswordsProvider).canEdit(login)) loginSwitchedToHttps(login, addresses),
+    for (final login in container.read(vaultControllerProvider).logins)
+      if (finding.itemIds.contains(login.id) && hidden.canEdit(login)) loginSwitchedToHttps(login, addresses),
   ];
-  if (logins.isEmpty || !await ref.read(vaultControllerProvider.notifier).replaceLogins(logins)) return false;
-  ref.read(toastsProvider.notifier).show(done);
+  if (logins.isEmpty || !await container.read(vaultControllerProvider.notifier).replaceLogins(logins)) return false;
+  container.read(toastsProvider.notifier).show(done);
   return true;
 }
 
