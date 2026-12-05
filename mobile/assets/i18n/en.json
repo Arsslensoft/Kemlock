@@ -2754,7 +2754,7 @@
   "kemlock.failover.unknown": "{server} doesn’t know this phone yet.",
   "kemlock.failover.using": "Using {server}",
   "kemlock.signin.cancelled": "Sign-in cancelled. This phone is still signed out.",
-  "kemlock.signin.downgrade": "Wrong password, or this isn’t the server you set up. {host} answered as if your account had no secure sign-in set up, which it did when this phone last signed in. Kemlock refused the older, weaker sign-in and sent nothing derived from your password. Try the password again, and check that the server’s address is the one you set up.",
+  "kemlock.signin.downgrade": "This isn’t the server you set up, or it was rolled back. {host} answered with a lower sign-in protocol or Secret Key version than this phone saw for your account, or with a different server key. Kemlock stopped and sent nothing derived from your password. Check that the server’s address is the one you set up.",
   "kemlock.signin.kdfBounds": "This server asked for a key-derivation cost outside the limits Kemlock accepts. Nothing derived from your password was sent.",
   "kemlock.signin.noDeviceKey": "This account has no keys yet, and this phone has no hardware key to keep its first ones with. Set the account up from a phone or computer that has one.",
   "kemlock.signin.noWay": "This server offers no way in that this version can use.",

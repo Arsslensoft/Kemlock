@@ -2754,7 +2754,7 @@
   "kemlock.failover.unknown": "{server} ne connaît pas encore ce téléphone.",
   "kemlock.failover.using": "Utilise {server}",
   "kemlock.signin.cancelled": "Connexion annulée. Ce téléphone est toujours déconnecté.",
-  "kemlock.signin.downgrade": "Mot de passe incorrect, ou ce n’est pas le serveur que vous avez configuré. {host} a répondu comme si votre compte n’avait pas de connexion sécurisée, alors qu’il en avait une à la dernière connexion de ce téléphone. Kemlock a refusé la connexion plus ancienne et plus faible et n’a rien envoyé qui dérive de votre mot de passe. Réessayez le mot de passe et vérifiez que l’adresse du serveur est bien celle que vous avez configurée.",
+  "kemlock.signin.downgrade": "Ce n’est pas le serveur que vous avez configuré, ou il a été ramené en arrière. {host} a répondu avec une version du protocole de connexion ou de la clé secrète plus basse que celle que ce téléphone a vue pour votre compte, ou avec une autre clé de serveur. Kemlock s’est arrêté et n’a rien envoyé qui dérive de votre mot de passe. Vérifiez que l’adresse du serveur est bien celle que vous avez configurée.",
   "kemlock.signin.kdfBounds": "Ce serveur a demandé un coût de dérivation de clé hors des limites que Kemlock accepte. Rien de dérivé de votre mot de passe n’a été envoyé.",
   "kemlock.signin.noDeviceKey": "Ce compte n’a pas encore de clés, et ce téléphone n’a pas de clé matérielle pour conserver les premières. Configurez le compte depuis un téléphone ou un ordinateur qui en a une.",
   "kemlock.signin.noWay": "Ce serveur ne propose aucun moyen de connexion que cette version sait utiliser.",
