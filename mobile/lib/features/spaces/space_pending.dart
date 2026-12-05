@@ -140,7 +140,8 @@ final class PendingChange {
   /// The kind of change, as the server names it (`add-member`, `remove-member`, `role`, `grant-set`, `grant-remove`).
   final String kind;
 
-  /// Where the change came from: `sso` for the group sync, anything else another app.
+  /// Where the change came from: `sso` for the group sync, `admin` for a server
+  /// admin's change in the admin console, anything else another app.
   final String source;
 
   /// Unix seconds the server queued it.

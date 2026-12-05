@@ -2877,7 +2877,7 @@
   "space.pending.none": "No changes are waiting.",
   "space.pending.failed": "The changes couldn’t be read. Try again later.",
   "space.pending.sendFailed": "The change couldn’t be sent. The space may have changed, so the list was read again.",
-  "space.pending.source": "{source, select, sso {From group sync} other {From another app}}",
+  "space.pending.source": "{source, select, sso {From group sync} admin {From a server admin} other {From another app}}",
   "space.pending.role": "{role, select, owner {Owner} admin {Admin} custom {Custom} other {Member}}",
   "space.pending.permission": "{permission, select, view {view} viewHidePasswords {view, passwords hidden} edit {edit} editHidePasswords {edit, passwords hidden} manage {manage} other {view}}",
   "space.pending.effect": "{kind, select, invite {Invite {member} as {role}} remove {Remove {member}} role {Make {member} {role}} grant {Give {grantee} {permission} on {collection}} ungrant {Take away the access of {grantee} to {collection}} other {A change this app can’t make}}",

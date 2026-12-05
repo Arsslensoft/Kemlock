@@ -2877,7 +2877,7 @@
   "space.pending.none": "Aucun changement n’attend.",
   "space.pending.failed": "Les changements n’ont pas pu être lus. Réessayez plus tard.",
   "space.pending.sendFailed": "Le changement n’a pas pu être envoyé. L’espace a peut-être changé : la liste a été relue.",
-  "space.pending.source": "{source, select, sso {Depuis la synchronisation des groupes} other {Depuis une autre application}}",
+  "space.pending.source": "{source, select, sso {Depuis la synchronisation des groupes} admin {Depuis un administrateur du serveur} other {Depuis une autre application}}",
   "space.pending.role": "{role, select, owner {Propriétaire} admin {Administrateur} custom {Personnalisé} other {Membre}}",
   "space.pending.permission": "{permission, select, view {lecture} viewHidePasswords {lecture, mots de passe masqués} edit {modification} editHidePasswords {modification, mots de passe masqués} manage {gestion} other {lecture}}",
   "space.pending.effect": "{kind, select, invite {Inviter {member} comme {role}} remove {Retirer {member}} role {Passer {member} au rôle {role}} grant {Donner à {grantee} l’accès {permission} à {collection}} ungrant {Retirer l’accès de {grantee} à {collection}} other {Un changement que cette application ne sait pas faire}}",

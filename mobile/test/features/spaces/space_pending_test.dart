@@ -46,12 +46,13 @@ void main() {
     ..collection(alice, finance, grants: {'user:${alice.id}': CollectionPermission.manage, 'user:${bob.id}': CollectionPermission.manage})
     ..group(alice, team);
 
-  /// One element of the server's list: a change of [kind] with [fields], asked for by an Admin through group sync.
+  /// One element of the server's list: a change of [kind] with [fields], asked for through group sync, or by a server admin
+  /// in the admin console when [source] is `admin`.
   Map<String, Object?> raw(String kind, Map<String, Object?> fields, {int n = 1, String source = 'sso'}) => {
     'id': n,
     'source': source,
     'queuedAt': 1700000000,
-    'requestedBy': {'account': null, 'email': 'boss@example.com', 'via': source},
+    'requestedBy': {'account': null, 'email': 'boss@example.com', 'via': source == 'admin' ? 'server admin' : source},
     'change': {'kind': kind, 'email': 'who@example.com', ...fields},
   };
 
@@ -440,7 +441,12 @@ void main() {
       }
 
       testWidgets('an Admin sees each change with what it would do, and Approve appends the record', (tester) async {
-        final invite = queue('add-member', {'account': theo.id, 'email': 'theo@example.com', 'role': 'member'}, n: 1);
+        final invite = queue(
+          'add-member',
+          {'account': theo.id, 'email': 'theo@example.com', 'role': 'member'},
+          n: 1,
+          source: 'admin',
+        );
         final remove = queue('remove-member', {'account': carol.id, 'email': 'carol@example.com'}, n: 2, source: 'sso');
         await pumpScreen(tester, sheet(bob), locale: locale);
         await tester.pump(const Duration(seconds: 10));
@@ -458,6 +464,7 @@ void main() {
         );
         expect(find.text(messages.t('space.pending.effect', {'kind': 'remove', 'member': 'carol@example.com'})), findsOneWidget);
         expect(find.text(messages.t('space.pending.source', {'source': 'sso'})), findsOneWidget);
+        expect(find.text(messages.t('space.pending.source', {'source': 'admin'})), findsOneWidget);
         expect(find.text(messages.t('space.pending.replaces')), findsOneWidget, reason: 'a removal says the keys are replaced afterwards');
 
         await _tapOn(tester, find.byKey(approveKey(invite.id)));
