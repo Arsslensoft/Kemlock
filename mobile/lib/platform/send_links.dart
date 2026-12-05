@@ -17,12 +17,12 @@ class PendingSendLink extends Notifier<String?> {
     return null;
   }
 
-  /// Keeps [text] when it holds a Send link, a Kemlock one or a Bitwarden one; false for anything else.
+  /// Keeps [text] when it holds a Send link; false for anything else.
   bool offer(String text) {
     final link = SendLink.parse(text);
     if (link == null) return false;
     // A parsed Kemlock link holds its own copy of the key, which isn't needed here
-    if (link is SendLink) link.wipeKey();
+    link.wipeKey();
     state = text;
     return true;
   }

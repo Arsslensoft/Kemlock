@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:pointycastle/export.dart' as pc;
 
-import '../../crypto/bitwarden.dart' show hkdfExpandSha256;
+import '../../crypto/hkdf.dart' show hkdfExpandSha256;
 import '../../crypto/p256.dart';
 
 /// What [PinProtocol.encapsulate] gives: the app's public key for the key

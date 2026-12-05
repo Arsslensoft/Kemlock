@@ -32,15 +32,13 @@ import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpac
 import 'attachment_sync.dart';
 import 'kemlock/km_backend.dart';
 import 'kemlock/km_models.dart';
+import 'kemlock/km_sync.dart' show KmSyncError;
 import 'space_bridge_run.dart';
 import 'sync.dart';
 import 'sync_crypto.dart' show isSpaceId;
 import 'sync_merge.dart';
 import 'sync_personal.dart';
 import 'sync_store.dart';
-import 'vaultwarden/vw_backend.dart';
-import 'vaultwarden/vw_models.dart';
-import 'vaultwarden/vw_sync.dart';
 import 'webdav.dart';
 
 /// Syncs at least this often while the app is open and in front.
@@ -60,7 +58,6 @@ class SyncScheduler {
     required this.session,
     required this.getLists,
     required this.applySynced,
-    this.vaultwarden,
     this.kemlock,
     this.serverSpaces,
     this.files,
@@ -84,9 +81,6 @@ class SyncScheduler {
   /// Stores lists that sync merged, without counting them as a user change.
   final Future<void> Function(Lists lists) applySynced;
 
-  /// Syncs with Vaultwarden, when the settings say so.
-  final VaultwardenBackend? vaultwarden;
-
   /// Syncs with Kemlock Server, when the settings say so.
   final KemlockBackend? kemlock;
 
@@ -103,7 +97,7 @@ class SyncScheduler {
   final void Function(DavAccount dav, List<NoteAttachment> files)? fetchFiles;
 
   /// Whether the vault's own entries wait for a move to Kemlock Server that isn't finished
-  /// (`kmMoveUnfinished`): then neither WebDAV, Vaultwarden nor Kemlock Server syncs them, and edits on this
+  /// (`kmMoveUnfinished`): then neither WebDAV nor Kemlock Server syncs them, and edits on this
   /// phone wait for the first Kemlock sync. WebDAV spaces keep syncing, and server spaces wait too: they share the
   /// account's session and anchors with the move.
   final bool Function()? ownEntriesPaused;
@@ -173,7 +167,6 @@ class SyncScheduler {
   void dispose({bool unload = true}) {
     if (_disposed) return;
     _disposed = true;
-    vaultwarden?.dispose();
     kemlock?.dispose();
     _settle?.cancel();
     _period?.cancel();
@@ -201,7 +194,6 @@ class SyncScheduler {
   Future<void> run() async {
     final settings = store.snapshot.settings;
     if (_disposed || settings == null) return;
-    final vaultwarden = this.vaultwarden;
     final kemlock = this.kemlock;
     // WebDAV and Kemlock Server both holding the vault's own entries: neither syncs until the sheet
     // has asked which keeps them. The vault's spaces go on.
@@ -212,8 +204,6 @@ class SyncScheduler {
     final ownScopes = <({String key, String? scope, _RunScope sync})>[
       if (settings.personal case final personal? when !clash && !moving)
         (key: personalScope, scope: null, sync: _webDavScope(personal, carriesAnchors: true)),
-      if (settings.vaultwarden case final target? when vaultwarden != null && !moving)
-        (key: vaultwardenScope, scope: null, sync: _vaultwardenScope(vaultwarden, target)),
       if (settings.kemlock case final target? when kemlock != null && !clash && !moving)
         (key: kemlockScope, scope: null, sync: _kemlockScope(kemlock, target)),
     ];
@@ -257,14 +247,14 @@ class SyncScheduler {
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
           statuses.add((key, ScopeStatus(lastSyncAt: at, problem: failure == null ? null : problemOf(failure), count: result.count)));
-          if (key == vaultwardenScope || key == kemlockScope) {
+          if (key == kemlockScope) {
             choiceUsed = true;
           }
           return failure == null;
         } catch (e) {
           statuses.add((
             key,
-            ScopeStatus(lastSyncAt: states[key]?.lastSyncAt, problem: problemOf(e), count: e is VwSyncError ? e.count : 0),
+            ScopeStatus(lastSyncAt: states[key]?.lastSyncAt, problem: problemOf(e), count: e is KmSyncError ? e.count : 0),
           ));
           return false;
         }
@@ -476,11 +466,6 @@ class SyncScheduler {
     }
   }
 
-  _RunScope _vaultwardenScope(VaultwardenBackend backend, VaultwardenTarget target) => (local, state, now) async {
-    final result = await backend.sync(target, local, state, now: now, choice: store.removalChoice);
-    return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null);
-  };
-
   _RunScope _kemlockScope(KemlockBackend backend, KemlockTarget target) => (local, state, now) async {
     final result = await backend.sync(target, local, state, now: now, choice: store.removalChoice);
     return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null);
@@ -585,7 +570,7 @@ class SyncScheduler {
 
 /// One scope's sync: this device's entries in it and what it held after the
 /// last sync, to the merged document, the ids it holds, the state to keep
-/// for next time, a count to show (Vaultwarden's skipped items), and the failure of one side of a moved space that synced on
+/// for next time, a count to show (the items left alone), and the failure of one side of a moved space that synced on
 /// the other (null otherwise).
 typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure})> Function(
   Lists local,

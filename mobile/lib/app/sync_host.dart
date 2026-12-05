@@ -5,14 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
 import '../core/public_suffixes.dart';
-import '../features/backup/two_factor_directory.dart';
 import '../features/duplicates/duplicate_sites.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStoreProvider;
 import '../features/spaces/space_policies_provider.dart';
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
-import '../features/sync/kemlock_copy.dart';
 import '../features/sync/kemlock_host_factory.dart';
 import '../features/sync/kemlock_matching.dart';
 import '../features/sync/kemlock_move.dart';
@@ -20,8 +18,6 @@ import '../features/sync/kemlock_push.dart';
 import '../features/sync/kemlock_server_spaces.dart';
 import '../features/sync/sync_scheduler.dart';
 import '../features/sync/sync_store.dart';
-import '../features/sync/vaultwarden/vw_backend.dart';
-import '../features/sync/vaultwarden/vw_file_sync.dart';
 import '../platform/device_keys.dart';
 import '../platform/network.dart';
 import '../vault/attachment_store.dart';
@@ -62,16 +58,13 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     ref.listenManual(vaultControllerProvider.select((s) => s.revision), (previous, revision) {
       if (revision > (previous ?? 0)) _scheduler?.userChanged();
     });
-    // The Bitwarden copy reads the device list at most once a day, after a sync run (task 6.1)
     ref.listenManual(syncProvider.select((s) => s.running), (previous, running) {
       if (previous == true && !running) {
-        unawaited(ref.read(kemlockCopyProvider.notifier).check());
         // A member of a space is told at the next sync when an admin turned server matching on for it
         unawaited(ref.read(kemlockMatchingNoticesProvider.notifier).refresh());
       }
     });
-    // A move that stopped resumes when the vault opens, once its sync settings are loaded (move-off-vaultwarden-sync,
-    // task 3.5)
+    // A move that stopped resumes when the vault opens, once its sync settings are loaded
     ref.listenManual(syncProvider.select((s) => s.settings != null), (_, loaded) {
       if (loaded) unawaited(ref.read(kemlockMoveProvider.notifier).resume());
     }, fireImmediately: true);
@@ -115,18 +108,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       return;
     }
     final controller = ref.read(vaultControllerProvider.notifier);
-    // Loads the 2FA directory, for the websites of new plain Vaultwarden logins
-    ref.read(twoFactorDirectoryProvider);
     final vaultId = ref.read(vaultControllerProvider).vault.id;
-    final vaultwarden = VaultwardenBackend(
-      vault: ref.read(vaultStoreProvider),
-      session: session,
-      clientFor: ref.read(vwClientFactoryProvider),
-      info: ref.read(vwClientInfoProvider),
-      websiteFor: _website,
-      files: VwFiles(store: ref.read(attachmentStoreProvider), vaultId: vaultId),
-      clock: ref.read(clockProvider),
-    );
     // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Kemlock Server
     final anchors = ref.read(spaceAnchorStoreProvider);
     final kemlock = makeKmHost(
@@ -177,7 +159,6 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       session: session,
       getLists: () => ref.read(vaultControllerProvider).lists,
       applySynced: controller.applySynced,
-      vaultwarden: vaultwarden,
       kemlock: kemlock,
       serverSpaces: KmSpacesBackend(
         host: kemlock,
@@ -216,13 +197,6 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     } catch (_) {
       if (mounted && _paused) store.unload();
     }
-  }
-
-  /// A new plain Vaultwarden login's website: the 2FA directory's domain
-  /// for the issuer, once the directory has loaded.
-  String? _website(String issuer) {
-    final domain = ref.read(twoFactorDirectoryProvider).value?.findService(issuer)?.domain;
-    return domain == null || domain.isEmpty ? null : 'https://$domain';
   }
 
   @override

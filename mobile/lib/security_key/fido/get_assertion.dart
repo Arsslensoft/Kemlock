@@ -1,8 +1,7 @@
 /// Asking a key to prove it holds a credential
 /// (`authenticatorGetAssertion`, CTAP 2.1 section 6.2), for a site that
 /// lists the credentials it knows: the request, the key's answer, and how
-/// many credentials a key takes in one request
-/// (openspec: add-vaultwarden-security-key).
+/// many credentials a key takes in one request.
 library;
 
 import 'dart:typed_data';

@@ -166,7 +166,7 @@ Future<Uint8List?> showKeyPinPrompt(BuildContext context, SecurityKeyController 
 
 /// The same prompt for a feature outside the Security key sheet, which
 /// keeps no PIN and has read nothing of the key: [body] says what the PIN
-/// is for (openspec: add-vaultwarden-security-key).
+/// is for.
 Future<Uint8List?> showKeyPinPromptFor(BuildContext context, {required String body, PinWrong? wrong}) => showAppBottomSheet<Uint8List>(
   context,
   label: context.t('securityKeys.pin.prompt.title'),

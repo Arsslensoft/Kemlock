@@ -1,7 +1,5 @@
-/// The screens of the move to Kemlock Server (move-off-vaultwarden-sync, tasks 7.1 and 7.2): the one before
-/// anything is written, which says what moves and what stays; the progress by step with counts; and the result,
-/// which says what moved, what happened to the old store and, for a sealed home, offers "Go back to
-/// Vaultwarden" for 30 days.
+/// The screens of the move to Kemlock Server: the one before anything is written, which says what moves and what
+/// stays; the progress by step with counts; and the result, which says what moved and what happened to the old store.
 ///
 /// The sheet is a view of [kemlockMoveProvider]: closing it never stops the move, which the provider holds, and
 /// opening it again shows where the move stands. Nothing is written by the first screen; Not now closes it.
@@ -12,19 +10,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/providers.dart';
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import 'kemlock/km_models.dart';
-import 'kemlock/km_move_back.dart';
-import 'kemlock/km_move_devices.dart';
 import 'kemlock/km_move_end.dart';
 import 'kemlock/km_move_plan.dart';
 import 'kemlock/km_move_record.dart';
 import 'kemlock/km_move_server.dart';
-import 'kemlock_copy.dart';
 import 'kemlock_move.dart';
 import 'removal_guard.dart';
 import 'sync.dart';
@@ -32,7 +26,8 @@ import 'sync_merge.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
-import 'vaultwarden/vw_sync.dart' show VwSyncError, VwSyncIssue;
+import 'vaultwarden/vw_move_read.dart' show VwSyncError, VwSyncIssue;
+import 'vaultwarden/vaultwarden_sign_in_sheet.dart';
 
 /// What the first screen counts: the vault's own entries by kind, and the files its notes name. The owner only
 /// decides the items' ids, so counting needs none of the account.
@@ -73,25 +68,6 @@ class KemlockMoveSheet extends ConsumerStatefulWidget {
 
 class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
   var _confirmed = false;
-  List<String>? _devices;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_readDevices());
-  }
-
-  /// The devices of the account that still use the Bitwarden API, by name. Not reaching the server says nothing.
-  Future<void> _readDevices() async {
-    try {
-      final devices = await ref.read(kemlockDeviceListProvider)(widget.target);
-      if (mounted) {
-        setState(() => _devices = [for (final device in kmBitwardenDevices(devices, ref.read(clockProvider)())) device.name]);
-      }
-    } on Object {
-      // The screen says what moves and what stays without them
-    }
-  }
 
   void _start() {
     setState(() => _confirmed = true);
@@ -117,15 +93,13 @@ class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
 
   Widget _before(BuildContext context) {
     final settings = ref.watch(syncProvider).settings;
-    final source = settings == null ? null : kmMoveSourceOf(settings, widget.target);
+    final source = settings == null ? null : kmMoveSourceOf(settings);
     final preview = kmMovePreview(scopeLists(ref.watch(vaultControllerProvider.select((s) => s.lists)), null));
-    final fate = switch ((source?.name, source?.mode)) {
-      (vaultwardenSource, 'sealed') => 'kemlock.move.fate.sealed',
-      (vaultwardenSource, _) => 'kemlock.move.fate.plain',
-      (webdavSource, _) => 'kemlock.move.fate.webdav',
+    final fate = switch (source?.name) {
+      vaultwardenSource => 'kemlock.move.fate.vaultwarden',
+      webdavSource => 'kemlock.move.fate.webdav',
       _ => null,
     };
-    final devices = _devices;
     return SyncSheetFrame(
       icon: const Icon(Icons.drive_file_move_outline),
       title: context.t('kemlock.move.title'),
@@ -152,16 +126,6 @@ class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
             ],
           ),
         if (fate != null) SheetText(context.t(fate)),
-        if (devices != null && devices.isNotEmpty)
-          AppAlert(
-            severity: AlertSeverity.warning,
-            child: Text(
-              [
-                context.t('kemlock.move.devices', {'names': devices.join(', ')}),
-                if (source?.mode == 'sealed' && source?.name == vaultwardenSource) context.t('kemlock.move.devices.stop'),
-              ].join(' '),
-            ),
-          ),
       ],
     );
   }
@@ -223,20 +187,21 @@ class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
       spacing: 8,
       children: [
         AppAlert(severity: AlertSeverity.error, child: Text(kmMoveProblemText(context, error))),
+        if (needsVaultwardenSignIn(error)) const VaultwardenSignInButton(),
         if (error is VwSyncError && error.issue == VwSyncIssue.removals) ...[
-          SheetText(context.t('vaultwarden.removals.body', {'count': error.count})),
+          SheetText(context.t('sync.removals.body', {'count': error.count})),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               FilledButton.tonal(
                 onPressed: () => unawaited(move.resume(choice: RemovalChoice.keep)),
-                child: Text(context.t('vaultwarden.removals.keep')),
+                child: Text(context.t('sync.removals.keep')),
               ),
               TextButton(
                 style: TextButton.styleFrom(foregroundColor: context.palette.error),
                 onPressed: () => unawaited(move.resume(choice: RemovalChoice.remove)),
-                child: Text(context.t('vaultwarden.removals.remove')),
+                child: Text(context.t('sync.removals.remove')),
               ),
             ],
           ),
@@ -246,40 +211,13 @@ class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
   }
 }
 
-/// What a finished move left, in words: what moved by kind and files, what happened to the old store, what was
-/// left, and, for a sealed home closed less than 30 days ago, "Go back to Vaultwarden". Shown by the sheet and
-/// by Settings.
-class KemlockMoveResult extends ConsumerStatefulWidget {
+/// What a finished move left, in words: what moved by kind and files, what happened to the old store, and what was
+/// left. Shown by the sheet and by Settings.
+class KemlockMoveResult extends ConsumerWidget {
   const KemlockMoveResult({super.key});
 
   @override
-  ConsumerState<KemlockMoveResult> createState() => _KemlockMoveResultState();
-}
-
-class _KemlockMoveResultState extends ConsumerState<KemlockMoveResult> {
-  var _busy = false;
-  var _failed = false;
-
-  Future<void> _goBack() async {
-    setState(() {
-      _busy = true;
-      _failed = false;
-    });
-    try {
-      await ref.read(kemlockMoveProvider.notifier).goBack();
-    } on Object {
-      if (mounted) {
-        setState(() => _failed = true);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final record = ref.watch(kemlockMoveProvider.select((s) => s.record));
     final result = record?.result;
     if (record == null || !record.isDone || result == null) {
@@ -294,7 +232,6 @@ class _KemlockMoveResultState extends ConsumerState<KemlockMoveResult> {
     ];
     final oldStore = result['oldStore'];
     final skipped = result['skipped'];
-    final goBack = kmGoBackOffered(record, ref.read(clockProvider)());
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -303,14 +240,6 @@ class _KemlockMoveResultState extends ConsumerState<KemlockMoveResult> {
         if (oldStore is String) SheetText(context.t('kemlock.move.result.$oldStore')),
         if (skipped is int && skipped > 0)
           SheetText(context.t('kemlock.move.result.skipped', {'n': skipped == 1 ? 'one' : 'other', 'count': skipped})),
-        if (goBack) ...[
-          SheetText(context.t('kemlock.move.back.body')),
-          if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.move.back.failed'))),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton(onPressed: _busy ? null : _goBack, child: Text(context.t('kemlock.move.back'))),
-          ),
-        ],
       ],
     );
   }

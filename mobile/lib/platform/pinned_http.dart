@@ -1,4 +1,4 @@
-/// The HTTP client Vaultwarden sync talks through: the system's trust for
+/// The HTTP client the servers are talked to through: the system's trust for
 /// certificates, plus, for a server with a self-signed certificate, the one
 /// certificate the user compared and pinned at setup.
 library;
@@ -21,7 +21,7 @@ String normalizeFingerprint(String fingerprint) => fingerprint.replaceAll(RegExp
 /// A client that trusts what the system trusts and, when [pin] is set, a
 /// certificate the system doesn't trust but whose fingerprint is [pin].
 /// Nothing else is accepted: never "any certificate".
-http.Client vwHttpClient({String? pin}) {
+http.Client pinnedHttpClient({String? pin}) {
   final io = HttpClient()..connectionTimeout = const Duration(seconds: 30);
   if (pin != null) {
     final wanted = normalizeFingerprint(pin);

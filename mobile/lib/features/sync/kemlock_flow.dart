@@ -9,14 +9,12 @@
 library;
 
 import 'dart:io' show Platform;
-import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../crypto/account/argon2id.dart';
 import '../../crypto/account/prf_wrap.dart' show prfEvalInput;
-import '../../crypto/bitwarden.dart';
 import '../../platform/device_keys.dart';
 import 'kemlock/km_account.dart';
 import 'kemlock/km_api.dart';
@@ -40,7 +38,6 @@ class KmSetupParts {
     required this.deviceName,
     required this.deviceKind,
     this.argon2 = isolateArgon2id,
-    this.bitwardenKey = bwMasterKey,
   });
 
   final KmOpaque opaque;
@@ -51,7 +48,6 @@ class KmSetupParts {
   /// `kemlock-ios` or `kemlock-android`.
   final String deviceKind;
   final Argon2idRunner argon2;
-  final Future<Uint8List> Function(String password, String email, BwKdf kdf) bitwardenKey;
 }
 
 /// What setup uses beside the vault; tests put cheap key derivations and a fake OPAQUE in its place.
@@ -80,7 +76,6 @@ class KmSetupFlow {
     required this.trust,
     required this.parts,
     required this.browser,
-    this.bitwardenDeviceId,
     this.clock = DateTime.now,
   });
 
@@ -91,10 +86,6 @@ class KmSetupFlow {
   final KmTrust trust;
   final KmSetupParts parts;
   final KmBrowserAuth browser;
-
-  /// The vault's Vaultwarden device identifier, when it syncs or synced with Vaultwarden on this server, so the
-  /// server shows one device for both APIs.
-  final String? bitwardenDeviceId;
 
   final DateTime Function() clock;
 
@@ -132,13 +123,10 @@ class KmSetupFlow {
         clock: clock,
       ),
       server: url,
-      device: KmDeviceInfo(name: parts.deviceName, kind: parts.deviceKind, bitwardenDeviceId: bitwardenDeviceId),
+      device: KmDeviceInfo(name: parts.deviceName, kind: parts.deviceKind),
       opaque: parts.opaque,
       deviceKey: choice.reference,
-      opaqueSeen: await kmOpaqueSeen(values),
-      rememberOpaque: () => kmRememberOpaque(values),
       argon2: parts.argon2,
-      bitwardenKey: parts.bitwardenKey,
       clock: clock,
     );
     return signIn.ways(_email);
@@ -149,10 +137,6 @@ class KmSetupFlow {
 
   /// A code for the second step the server owes: an authenticator code, an emailed code or the recovery code.
   Future<KmSignInStep> secondStep(String method, String code) => signIn.secondStep(method, code);
-
-  /// Whether a Compatible account's first sign-in waits for its second step, which only that step's code answers: the
-  /// server mails nothing and asks no security key before it.
-  bool get enrolling => signIn.enrolling;
 
   /// Has the server mail the code of the email second step; a second request mails a new one.
   Future<void> sendEmailCode() => signIn.sendEmailCode();

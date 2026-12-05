@@ -25,13 +25,17 @@ import '../../i18n/messages.dart';
 import '../../platform/browser_auth.dart';
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
+import '../../platform/pinned_http.dart';
 import '../../platform/platform_passkeys.dart';
 import '../../platform/push.dart';
 import '../../platform/security_keys.dart';
+import '../../security_key/fido/client_pin.dart';
+import '../../security_key/fido/ctap.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../generator/word_list.dart';
+import '../security_keys/key_widgets.dart';
 import '../security_keys/pin_forms.dart';
 import '../settings/auto_lock.dart';
 import '../settings/offline_alert.dart';
@@ -52,10 +56,16 @@ import 'kemlock_move_sheet.dart';
 import 'sync.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
-import 'vaultwarden/vaultwarden_sheet.dart' show vwCertificateProbeProvider, vwProblemText;
-import 'vaultwarden/vw_backend.dart' show keyVaultwardenSession;
-import 'vaultwarden/vw_key_step.dart' show VwKeyStatus, vwCanReachKey;
-import 'vaultwarden/vw_models.dart' show VwCredentials;
+
+/// Finds the fingerprint of a certificate the phone doesn't trust, or null. It passes the network gate first, so it
+/// throws an `OfflineException` while offline mode is on. Tests override it, as they have no TLS server.
+final kemlockCertificateProbeProvider = Provider<Future<String?> Function(Uri server)>((ref) {
+  final gate = ref.watch(networkGateProvider);
+  return (server) async {
+    gate.check(server);
+    return untrustedCertificate(server);
+  };
+});
 
 enum _Step { address, ways, secondStep, certificate, open, approval }
 
@@ -68,19 +78,17 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
   KmError(problem: KmProblem.rateLimited) => context.t('kemlock.problem.rateLimited'),
   KmPlatformPasskeyError(code: 'noCredential') => context.t('kemlock.passkey.noCredential'),
   KmPlatformPasskeyError(:final code, :final message) => context.t('kemlock.passkey.failed', {'reason': message ?? code}),
-  _ => vwProblemText(context, error),
+  KmKeyStepError(:final problem, :final rpId) => context.t('kemlock.key.${problem.name}', {'host': rpId ?? ''}),
+  SecurityKeyError() || PinError() || CtapError() => keyErrorText(context, error) ?? '',
+  _ => problemText(context, problemOf(error)),
 };
 
 /// Turns Kemlock Server sync on. [top] sits above the first step's fields (the sync sheet's choice of backend).
 class KemlockSetup extends ConsumerStatefulWidget {
-  const KemlockSetup({super.key, required this.onClose, this.top, this.address, this.email});
+  const KemlockSetup({super.key, required this.onClose, this.top});
 
   final VoidCallback onClose;
   final Widget? top;
-
-  /// The server and email to start from, when the sign-in is the move from a Vaultwarden on the same server.
-  final String? address;
-  final String? email;
 
   @override
   ConsumerState<KemlockSetup> createState() => _KemlockSetupState();
@@ -122,16 +130,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   String? _phrase;
 
   KmKeyStep? _keyStep;
-  VwKeyStatus? _keyStatus;
+  KmKeyStatus? _keyStatus;
 
-  /// Set once signed in to a server that the vault's old sync can move from: the move's sheet takes this one's place.
+  /// Set once signed in to a server that the vault's old store can move from: the move's sheet takes this one's place.
   KemlockTarget? _moveTarget;
 
   @override
   void initState() {
     super.initState();
-    _server.text = widget.address ?? '';
-    _email.text = widget.email ?? '';
     for (final controller in [_server, _email, _passwordText, _code]) {
       controller.addListener(() => setState(() {}));
     }
@@ -177,15 +183,6 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     }
   }
 
-  /// The Vaultwarden device identifier of this vault, when it syncs with Vaultwarden on the server typed.
-  Future<String?> _vaultwardenDeviceId() async {
-    final target = ref.read(syncProvider).settings?.vaultwarden;
-    final session = ref.read(vaultControllerProvider).session;
-    if (target == null || session == null || kmHost(target.server) != kmHost(_server.text)) return null;
-    final stored = await ref.read(vaultStoreProvider).loadEncryptedValue(keyVaultwardenSession, session);
-    return stored is Map<String, Object?> ? VwCredentials.fromJson(stored).deviceId : null;
-  }
-
   Future<KmSetupFlow> _newFlow() async {
     final session = ref.read(vaultControllerProvider).session!;
     return KmSetupFlow(
@@ -196,7 +193,6 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       trust: ref.read(kemlockTrustProvider),
       parts: ref.read(kemlockSetupPartsProvider),
       browser: ref.read(browserAuthProvider),
-      bitwardenDeviceId: await _vaultwardenDeviceId(),
       clock: ref.read(clockProvider),
     );
   }
@@ -222,7 +218,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       // Only a handshake the phone broke off may be over a self-signed certificate; the probe tells whether
       // the certificate is the cause
       if (e.problem != KmProblem.network || !e.handshakeFailed || pin != null) rethrow;
-      final fingerprint = await ref.read(vwCertificateProbeProvider)(kmServerUrl(_server.text));
+      final fingerprint = await ref.read(kemlockCertificateProbeProvider)(kmServerUrl(_server.text));
       if (fingerprint == null || !mounted) rethrow;
       setState(() {
         _untrusted = fingerprint;
@@ -255,7 +251,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// step, which only needs the key's signature.
   Future<KmKeyStep?> _newKeyStep({required bool withPrf}) async {
     final clock = ref.read(clockProvider);
-    final nfcMessage = context.t('vaultwarden.key.hold.ios');
+    final nfcMessage = context.t('kemlock.key.hold.ios');
     final nfcFailure = context.t('securityKeys.nfc.failed');
     final suffixes = await ref.read(publicSuffixListProvider.future);
     if (!mounted) return null;
@@ -270,7 +266,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       onStatus: (status) {
         if (mounted) setState(() => _keyStatus = status);
       },
-      askPin: (wrong) async => mounted ? showKeyPinPromptFor(context, body: context.t('vaultwarden.key.pin'), wrong: wrong) : null,
+      askPin: (wrong) async => mounted ? showKeyPinPromptFor(context, body: context.t('kemlock.key.pin'), wrong: wrong) : null,
     );
   }
 
@@ -304,9 +300,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   Future<void> _secondStep() => _run(() async => _after(await _flow!.secondStep(_method, _code.text.trim())));
 
-  /// Whether this phone can answer a security key second step: it reaches keys, and the sign-in isn't a Compatible
-  /// account's first, whose enrolment takes one code and asks no key.
-  bool get _canKey => vwCanReachKey(_reach) && !(_flow?.enrolling ?? false);
+  /// Whether this phone can answer a security key second step: it reaches keys.
+  bool get _canKey => kmCanReachKey(_reach);
 
   /// The second-step methods the sheet lets the person choose among, in the server's order. The recovery code is not
   /// among them: it has a choice of its own, always there.
@@ -339,10 +334,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (method == 'email') unawaited(_run(_mailFirst));
   }
 
-  /// Mails the email code when email is the chosen method and this second step hasn't had one asked for yet. A Compatible
-  /// account's enrolment has no route to mail from: the server sends nothing before its code.
+  /// Mails the email code when email is the chosen method and this second step hasn't had one asked for yet.
   Future<void> _mailFirst() async {
-    if (_emailAsked || (_flow?.enrolling ?? false)) return;
+    if (_emailAsked) return;
     _emailAsked = true;
     await _mailCode();
   }
@@ -388,9 +382,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     final store = ref.read(syncProvider.notifier);
     await store.forgetScope(kemlockScope, vaultSession);
     final settings = store.snapshot.settings ?? noSync;
-    // A vault whose own entries sync with a Vaultwarden on this server, or with WebDAV, moves them first: the move's
-    // sheet asks, and nothing is saved or written until the person confirms it (move-off-vaultwarden-sync, task 8)
-    if (kmMoveSourceOf(settings, done.target) != null) {
+    // A vault whose own entries were kept in a Vaultwarden home, or sync with WebDAV, moves them first: the move's
+    // sheet asks, and nothing is saved or written until the person confirms it
+    if (kmMoveSourceOf(settings) != null) {
       if (mounted) {
         setState(() {
           _passwordText.clear();
@@ -500,7 +494,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
           spacing: 8,
           children: [
             const LinearProgressIndicator(),
-            Text(context.t('vaultwarden.deriving'), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
+            Text(context.t('kemlock.deriving'), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
           ],
         )
       : const LinearProgressIndicator();
@@ -519,7 +513,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Widget _back(BuildContext context, _Step to) => TextButton(
     style: inheritButtonStyle(context),
     onPressed: _busy ? null : () => setState(() => _step = to),
-    child: Text(context.t('vaultwarden.back')),
+    child: Text(context.t('kemlock.back')),
   );
 
   Widget _addressStep(BuildContext context) => _frame(
@@ -574,7 +568,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     // only for the email that account signed in with: signing in as someone else isn't held to it.
     final email = _email.text;
     final only = sso && (ref.watch(spacePoliciesProvider.select((policies) => policies.requiresSsoFor(email))) || _ssoOnly);
-    final key = !only && methods.passkey && vwCanReachKey(_reach);
+    final key = !only && methods.passkey && kmCanReachKey(_reach);
     final password = !only && methods.password;
     final platform = !only && _platformPasskey;
     final nothing = !sso && !key && !platform && !password;
@@ -659,11 +653,11 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   /// What the security key step waits on, with the way to cancel the wait.
-  Widget _keyStatusRow(BuildContext context, VwKeyStatus status) => Row(
+  Widget _keyStatusRow(BuildContext context, KmKeyStatus status) => Row(
     children: [
       Expanded(
         child: Text(
-          context.t(status == VwKeyStatus.touch ? 'vaultwarden.key.status.touch' : 'vaultwarden.key.status.waiting'),
+          context.t(status == KmKeyStatus.touch ? 'kemlock.key.status.touch' : 'kemlock.key.status.waiting'),
           style: AppType.body2.copyWith(color: context.bmc.accentText),
         ),
       ),
@@ -687,7 +681,6 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     final status = _keyStatus;
     // What the account has that no choice here answers: the methods the phone can't, and a key it can't reach
     final unanswered = [...second.unsupported, if (second.methods.contains('webauthn') && !choices.contains('webauthn')) 'webauthn'];
-    final enrolling = _flow?.enrolling ?? false;
     return _frame(
       context,
       leading: _back(context, _Step.ways),
@@ -716,15 +709,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             ],
           ),
         if (byKey) ...[
-          SheetText(context.t(_reach.readsOnRequest ? 'vaultwarden.key.hold.ios' : 'vaultwarden.key.hold.android')),
+          SheetText(context.t(_reach.readsOnRequest ? 'kemlock.key.hold.ios' : 'kemlock.key.hold.android')),
           FilledButton.icon(
             onPressed: _busy ? null : _secondStepKey,
             icon: const Icon(Icons.nfc_rounded, size: 20),
-            label: Text(context.t('vaultwarden.key.use')),
+            label: Text(context.t('kemlock.key.use')),
           ),
           if (status != null) _keyStatusRow(context, status),
         ] else ...[
-          if (_method == 'email' && !enrolling)
+          if (_method == 'email')
             Row(
               children: [
                 Expanded(child: SheetText(context.t(_emailSent ? 'kemlock.step.emailSent' : 'kemlock.step.emailNotSent'))),
@@ -775,12 +768,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     leading: _back(context, _Step.address),
     actions: [
       _cancel(context),
-      FilledButton(onPressed: _busy ? null : _trustCertificate, child: Text(context.t('vaultwarden.cert.trust'))),
+      FilledButton(onPressed: _busy ? null : _trustCertificate, child: Text(context.t('kemlock.cert.trust'))),
     ],
     children: [
-      Text(context.t('vaultwarden.cert.title'), style: AppType.h6),
-      SheetText(context.t('vaultwarden.cert.body')),
-      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('vaultwarden.cert.warning'))),
+      Text(context.t('kemlock.cert.title'), style: AppType.h6),
+      SheetText(context.t('kemlock.cert.body')),
+      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.cert.warning'))),
       ?_alert,
       SelectableText(_untrusted ?? '', style: AppType.mono(fontSize: 13, color: context.palette.text)),
       if (_busy) _progress(),
@@ -834,12 +827,3 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     ],
   );
 }
-
-/// Opens Kemlock Server's sign-in over the Vaultwarden sheet, at [address] with [email] filled in, as the move from a
-/// Vaultwarden on the same server starts (the seam of `vw_kemlock_offer.dart`). The move's own sheet follows the
-/// sign-in.
-Future<void> showKemlockSignInForMove(BuildContext context, {required String address, required String email}) => showAppBottomSheet<void>(
-  context,
-  label: context.t('kemlock.move.title'),
-  builder: (context) => KemlockSetup(address: address, email: email, onClose: () => Navigator.of(context).pop()),
-);

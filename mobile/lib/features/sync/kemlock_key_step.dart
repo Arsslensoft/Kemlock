@@ -1,11 +1,10 @@
 /// A security key's answer to a Kemlock Server passkey challenge, with the PRF
-/// (add-kemlock-server-sync, task 7.1): the same step as a Vaultwarden security
-/// key sign-in (`vw_key_step.dart`), over the app's own CTAP stack, NFC or USB,
+/// (add-kemlock-server-sync, task 7.1), over the app's own CTAP stack, NFC or USB,
 /// with the key's `hmac-secret` asked for the secret of WebAuthn's PRF salt.
 ///
-/// - the client data claims the server's web-vault origin, by `vwKeyOrigin`'s
+/// - the client data claims the server's web-vault origin, by `kmPasskeyOrigin`'s
 ///   rule, and the key is asked only about the server's own name
-///   (`vwKeyRpIdAllowed`), as a browser would;
+///   (`kmPasskeyRpIdAllowed`), as a browser would;
 /// - the salt is `SHA-256("WebAuthn PRF" || 0x00 || input)` ([webAuthnPrfSalt]),
 ///   the mapping a browser applies to the relying party's `eval.first`;
 /// - a key without `hmac-secret` still signs in, with no PRF output, and the
@@ -31,8 +30,54 @@ import '../../security_key/fido/get_info.dart';
 import '../../security_key/hmac_secret.dart';
 import 'kemlock/km_auth_api.dart' show KmPasskeyOptions;
 import 'kemlock/km_passkey.dart';
-import 'vaultwarden/vw_key_step.dart' show VwAskPin, VwKeyProblem, VwKeyStatus, VwKeyStepError;
-import 'vaultwarden/vw_webauthn.dart';
+
+/// Why the key step gave no answer. The names are the ends of the `kemlock.key.*` message ids.
+enum KmKeyProblem {
+  /// The challenge names another site than the address signed in to. The key was never asked.
+  otherAddress,
+
+  /// The key holds none of the account's credentials.
+  notRegistered,
+
+  /// The key speaks only the older U2F, or has no FIDO application.
+  notFido2,
+
+  /// A key plugged into an iPhone: iOS gives apps FIDO2 over NFC only.
+  iphoneNfcOnly,
+
+  /// Nobody touched the key in the time it waits.
+  notTouched,
+}
+
+/// The key step failed for a reason of its own. Losing the key, a locked PIN and a cancellation are the connection's
+/// and the PIN's own errors.
+class KmKeyStepError implements Exception {
+  const KmKeyStepError(this.problem, {this.rpId});
+
+  final KmKeyProblem problem;
+
+  /// The name the server's challenge gave.
+  final String? rpId;
+
+  @override
+  String toString() => 'KmKeyStepError(${problem.name}${rpId == null ? '' : ', $rpId'})';
+}
+
+/// What the person is waited on for.
+enum KmKeyStatus {
+  /// The key is to be presented, or is being talked to.
+  waiting,
+
+  /// The key waits for a touch.
+  touch,
+}
+
+/// Asks the person for the key's PIN, UTF-8, after a [wrong] one when there was one. Null when they back out.
+typedef KmAskPin = Future<Uint8List?> Function(PinWrong? wrong);
+
+/// Whether this phone can reach a security key at all: over NFC, or over USB on Android. A smartcard slot alone (an
+/// iPad) cannot, as iOS carries FIDO2 over NFC only.
+bool kmCanReachKey(SecurityKeyCapabilities capabilities) => capabilities.nfc || capabilities.usb;
 
 /// Asks a security key over NFC or USB to sign a passkey challenge and give its PRF output.
 class KmKeyStep implements KmPasskeyAsserter {
@@ -49,14 +94,14 @@ class KmKeyStep implements KmPasskeyAsserter {
   });
 
   final SecurityKeys keys;
-  final VwAskPin askPin;
+  final KmAskPin askPin;
   final PublicSuffixList? suffixes;
 
   /// Takes a hold on "lock when hidden" while a system sheet covers the app; see `SecurityKeyHub.hold`.
   final void Function() Function()? hold;
   final String nfcMessage;
   final String? nfcFailure;
-  final void Function(VwKeyStatus status)? onStatus;
+  final void Function(KmKeyStatus status)? onStatus;
   final DateTime Function() now;
 
   /// Whether the key is also asked for its PRF output. A second step has nothing to open with it.
@@ -66,15 +111,15 @@ class KmKeyStep implements KmPasskeyAsserter {
 
   @override
   Future<KmPasskeyAssertion> assertion(KmPasskeyOptions options, Uint8List prfInput, Uri server) async {
-    if (!vwKeyRpIdAllowed(options.rpId, server, suffixes: suffixes)) throw VwKeyStepError(VwKeyProblem.otherAddress, rpId: options.rpId);
-    final clientData = vwKeyClientData(challenge: b64urlEncode(options.challenge), origin: vwKeyOrigin(server));
-    final hash = vwKeyClientDataHash(clientData);
+    if (!kmPasskeyRpIdAllowed(options.rpId, server, suffixes: suffixes)) throw KmKeyStepError(KmKeyProblem.otherAddress, rpId: options.rpId);
+    final clientData = kmPasskeyClientData(challenge: b64urlEncode(options.challenge), origin: kmPasskeyOrigin(server));
+    final hash = kmPasskeyClientDataHash(clientData);
     final salt = webAuthnPrfSalt(prfInput);
     final hub = _hub = SecurityKeyHub(keys, now: now, hold: hold);
     Uint8List? pin;
     try {
       while (true) {
-        onStatus?.call(VwKeyStatus.waiting);
+        onStatus?.call(KmKeyStatus.waiting);
         try {
           final typed = pin;
           final found = await hub.runOnKey(
@@ -122,12 +167,12 @@ class KmKeyStep implements KmPasskeyAsserter {
     Uint8List salt,
     Uint8List? pin,
   ) async {
-    connection.onTouchNeeded = (needed) => onStatus?.call(needed ? VwKeyStatus.touch : VwKeyStatus.waiting);
+    connection.onTouchNeeded = (needed) => onStatus?.call(needed ? KmKeyStatus.touch : KmKeyStatus.waiting);
     try {
       final session = await connection.openFido();
       final answer = await session.request(CtapCommand.getInfo);
       final info = AuthenticatorInfo.parse(answer);
-      if (!info.fido2) throw const VwKeyStepError(VwKeyProblem.notFido2);
+      if (!info.fido2) throw const KmKeyStepError(KmKeyProblem.notFido2);
       final exchange = HmacSecret(session, info);
       final secret = withPrf && exchange.supported;
       if (pin == null && info.pin == KeyPinState.set && secret) throw const _PinNeeded();
@@ -163,7 +208,7 @@ class KmKeyStep implements KmPasskeyAsserter {
           return (
             credentialId:
                 assertion.credentialId ??
-                (batch.isEmpty ? throw VwKeyStepError(VwKeyProblem.notRegistered, rpId: options.rpId) : batch.first),
+                (batch.isEmpty ? throw KmKeyStepError(KmKeyProblem.notRegistered, rpId: options.rpId) : batch.first),
             authenticatorData: assertion.authenticatorData,
             signature: assertion.signature,
             userHandle: assertion.userHandle,
@@ -175,13 +220,13 @@ class KmKeyStep implements KmPasskeyAsserter {
           continue;
         }
       }
-      throw VwKeyStepError(VwKeyProblem.notRegistered, rpId: options.rpId);
+      throw KmKeyStepError(KmKeyProblem.notRegistered, rpId: options.rpId);
     } on FidoUnavailable catch (error) {
       // A key in an iPhone's port shows as a smartcard, and iOS carries FIDO2 over NFC only.
       final plugged = error.reason == FidoUnavailableReason.noApplication && error.kind == SecurityKeyLinkKind.smartcard;
-      throw VwKeyStepError(plugged ? VwKeyProblem.iphoneNfcOnly : VwKeyProblem.notFido2);
+      throw KmKeyStepError(plugged ? KmKeyProblem.iphoneNfcOnly : KmKeyProblem.notFido2);
     } on AssertionNotTouched {
-      throw const VwKeyStepError(VwKeyProblem.notTouched);
+      throw const KmKeyStepError(KmKeyProblem.notTouched);
     } finally {
       connection.onTouchNeeded = null;
     }
