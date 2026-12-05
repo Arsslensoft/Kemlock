@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/models/item_link.dart';
+import 'package:kemlock_core/models/report_settings.dart';
 import 'package:kemlock_core/vault/item_links.dart';
 
 import '../core/ids.dart';
@@ -53,9 +54,15 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
+import 'report_settings_store.dart';
 import 'vault_providers.dart';
 import 'vault_registry.dart';
 import 'vault_store.dart';
+
+/// The id of the report settings item: the account's, when the vault syncs to a Kemlock Server account ([accountId]), else the
+/// vault's own ([vaultId]).
+String reportSettingsIdFor(String? accountId, String vaultId) =>
+    accountId != null ? settingsItemId(accountId) : localSettingsItemId(vaultId);
 
 /// Where the app is: no vault yet, a locked vault, or an open one.
 enum VaultPhase { setup, locked, unlocked }
@@ -97,6 +104,7 @@ class VaultState {
     this.cards = const [],
     this.identities = const [],
     this.files = const [],
+    this.reportSettings = const [],
     this.generated = const [],
     required this.vault,
     this.revision = 0,
@@ -134,6 +142,9 @@ class VaultState {
 
   /// The vault's File items, each holding one attached file.
   final List<VaultFile> files;
+
+  /// The account's report settings (docs/security-reports.md, section 7): none until the person changes one.
+  final List<ReportSettings> reportSettings;
 
   /// The passwords AutoFill generated that no saved login holds, newest last.
   final List<GeneratedPassword> generated;
@@ -173,6 +184,7 @@ class VaultState {
     cards: cards,
     identities: identities,
     files: files,
+    settings: reportSettings,
   );
 
   VaultState copyWith({
@@ -190,6 +202,7 @@ class VaultState {
     List<PaymentCard>? cards,
     List<Identity>? identities,
     List<VaultFile>? files,
+    List<ReportSettings>? reportSettings,
     List<GeneratedPassword>? generated,
     VaultInfo? vault,
     int? revision,
@@ -211,6 +224,7 @@ class VaultState {
     cards: cards ?? this.cards,
     identities: identities ?? this.identities,
     files: files ?? this.files,
+    reportSettings: reportSettings ?? this.reportSettings,
     generated: generated ?? this.generated,
     vault: vault ?? this.vault,
     revision: revision ?? this.revision,
@@ -300,6 +314,10 @@ class VaultController extends Notifier<VaultState> {
       final cards = await _store.loadCards(session);
       final identities = await _store.loadIdentities(session);
       final files = await _store.loadFiles(session);
+      // A vault written before the settings item has none: the defaults stand until a setting changes
+      final reportSettings = await _store
+          .loadSettings(session)
+          .then<List<ReportSettings>>((list) => list, onError: (Object _) => const <ReportSettings>[]);
       // Generated passwords are kept a month, and until a login holds them; the others go as the vault opens
       final stored = await _store
           .loadGenerated(session)
@@ -327,6 +345,7 @@ class VaultController extends Notifier<VaultState> {
         cards: cards,
         identities: identities,
         files: files,
+        reportSettings: reportSettings,
         generated: generated,
         vault: vault,
         keyExposed: keyInfo?.exposed ?? false,
@@ -943,6 +962,26 @@ class VaultController extends Notifier<VaultState> {
     return _updateItem(_logins, next);
   }
 
+  /// Saves [changed], logins already in the vault, in one save of the list: a security finding's dismissal on every login of a reuse
+  /// group, or the addresses a report switched to https. A failed save puts the list back as it was, with a toast, and false.
+  Future<bool> replaceLogins(Iterable<Login> changed) async {
+    final session = state.session;
+    if (session == null) return false;
+    final replacements = {for (final login in changed) login.id: login};
+    final previous = state.logins;
+    final next = stampChanged([for (final login in previous) replacements[login.id] ?? login], previous, now: _now);
+    state = _logins.write(state, next);
+    try {
+      await _logins.save(next, session);
+      _bump();
+      return true;
+    } catch (_) {
+      state = _logins.write(state, previous);
+      _toast('security.saveFailed', const {}, ToastSeverity.error);
+      return false;
+    }
+  }
+
   /// Deletes one of a login's previous passwords for good.
   Future<bool> deletePreviousPassword(Login login, PreviousPassword previous) {
     final rest = [...?login.previousPasswords]..remove(previous);
@@ -997,6 +1036,51 @@ class VaultController extends Notifier<VaultState> {
 
   /// Removes an identity, with Undo in the toast for a few seconds.
   Future<void> deleteIdentity(Identity identity) => _deleteItem(_identities, identity);
+
+  late final _settings = _ItemList<ReportSettings>(
+    read: (state) => state.reportSettings,
+    write: (state, settings) => state.copyWith(reportSettings: settings),
+    save: (settings, session) => _store.saveSettings(settings, session),
+    name: (settings) => settings.id,
+    messages: const _ItemMessages(
+      added: 'security.saveFailed',
+      addFailed: 'security.saveFailed',
+      updateFailed: 'security.saveFailed',
+      removed: 'security.saveFailed',
+      removeFailed: 'security.saveFailed',
+    ),
+  );
+
+  /// Changes the account's report settings, each one that differs stamped now (docs/security-reports.md, section 7): the one item
+  /// the settings live in is made on the first change, with the id every device of the account computes, so two first writes merge
+  /// instead of making two items. A change to a setting that already has the value does nothing and is true. False, with a toast,
+  /// when the save fails; the list goes back as it was.
+  Future<bool> changeReportSettings({bool? leakCheck, bool? listRefresh, int? oldPasswordDays}) async {
+    final session = state.session;
+    if (session == null) return false;
+    final held = state.reportSettings.isEmpty ? null : state.reportSettings.reduce((merged, item) => merged.merge(item));
+    final id = held?.id ?? reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, state.vault.id);
+    final current = held ?? ReportSettings.defaults(id);
+    final next = current.copyWith(leakCheck: leakCheck, listRefresh: listRefresh, oldPasswordDays: oldPasswordDays, now: _now);
+    if (next == current) return true;
+    final previous = state.reportSettings;
+    // An item the vault holds under another id (a vault that moved to a server account) stays, and the merge reads both
+    final written = [
+      next,
+      for (final item in previous)
+        if (item.id != next.id) item,
+    ];
+    state = _settings.write(state, written);
+    try {
+      await _settings.save(written, session);
+      _bump();
+      return true;
+    } catch (_) {
+      state = _settings.write(state, previous);
+      _toast('security.saveFailed', const {}, ToastSeverity.error);
+      return false;
+    }
+  }
 
   late final _files = _ItemList<VaultFile>(
     read: (state) => state.files,
@@ -1876,6 +1960,13 @@ class VaultController extends Notifier<VaultState> {
       PaymentCard() => _applyMerge(_cards, session, put: put.cast<PaymentCard>(), remove: remove.cast<PaymentCard>(), edits: edits),
       Identity() => _applyMerge(_identities, session, put: put.cast<Identity>(), remove: remove.cast<Identity>(), edits: edits),
       VaultFile() => _applyMerge(_files, session, put: put.cast<VaultFile>(), remove: remove.cast<VaultFile>(), edits: edits),
+      ReportSettings() => _applyMerge(
+        _settings,
+        session,
+        put: put.cast<ReportSettings>(),
+        remove: remove.cast<ReportSettings>(),
+        edits: edits,
+      ),
       _ => throw ArgumentError.value(first, 'put', 'is not an item a merge keeps'),
     };
   }
@@ -2061,6 +2152,7 @@ class VaultController extends Notifier<VaultState> {
     if (changed(lists.cards, state.cards)) await _store.saveCards(lists.cards, session);
     if (changed(lists.identities, state.identities)) await _store.saveIdentities(lists.identities, session);
     if (changed(lists.files, state.files)) await _store.saveFiles(lists.files, session);
+    if (changed(lists.settings, state.reportSettings)) await _store.saveSettings(lists.settings, session);
     state = state.copyWith(
       accounts: lists.accounts,
       backupServices: lists.backupServices,
@@ -2073,6 +2165,7 @@ class VaultController extends Notifier<VaultState> {
       cards: lists.cards,
       identities: lists.identities,
       files: lists.files,
+      reportSettings: lists.settings,
     );
   }
 }

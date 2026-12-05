@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,7 +10,7 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../breaches/leak_check.dart';
-import '../settings/prefs.dart';
+import '../security/report_settings.dart';
 import '../spaces/space_policies_provider.dart';
 import 'gate_widgets.dart';
 import 'key_pin_sheet.dart';
@@ -49,13 +51,13 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
     for (final field in [_current, _next, _confirm]) {
       field.addListener(_rebuild);
     }
-    leakCheckOn = ref.read(prefsProvider).leakCheck;
+    leakCheckOn = leakCheckIsOnHere(ref);
   }
 
   void _rebuild() => setState(() => leakPasswordEdited(_next.text));
 
   void _setLeakCheck(bool on) {
-    ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(leakCheck: on));
+    unawaited(setLeakCheck(ref, on));
     setState(() {
       leakCheckOn = on;
       if (!on) leakFinding = null;

@@ -1,0 +1,131 @@
+// The report settings an account syncs (docs/security-reports.md, section 7), as the screens read and change them: the exposed
+// password check (`leakCheck`) and the online refresh of the report lists (`listRefresh`). They live in the vault's one `settings`
+// item, so every device of the account sees them; the exposed check also needs this device's own agreement before it sends
+// anything (`security_local.dart`).
+//
+// They were device preferences once (`Prefs.leakCheck`, `Prefs.breachRefresh`). A vault that had either on moves them into the
+// synced item the first time it opens here, and a device that had the check on counts as having agreed to it.
+library;
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/models/report_settings.dart';
+
+import '../../platform/network.dart' show offlineProvider;
+import '../../vault/vault_controller.dart';
+import '../settings/prefs.dart';
+import '../sync/sync_store.dart' show syncProvider;
+import 'security_local.dart';
+
+/// The id of the open vault's settings item: the account's, when the vault syncs to a Kemlock Server, else the vault's own.
+String reportSettingsId(Ref ref) =>
+    reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, ref.read(vaultControllerProvider).vault.id);
+
+/// The open vault's report settings: the item or items it holds merged, or the defaults while none is written.
+final reportSettingsProvider = Provider<ReportSettings>((ref) {
+  final held = ref.watch(vaultControllerProvider.select((state) => state.reportSettings));
+  if (held.isEmpty) return ReportSettings.defaults(reportSettingsId(ref));
+  return held.skip(1).fold(held.first, (merged, item) => merged.merge(item));
+});
+
+/// Whether the exposed-password check is on for the account (each device still confirms it for itself).
+final leakCheckProvider = Provider<bool>((ref) => ref.watch(reportSettingsProvider.select((settings) => settings.leakCheck.value)));
+
+/// Whether the report lists are refreshed online.
+final listRefreshProvider = Provider<bool>((ref) => ref.watch(reportSettingsProvider.select((settings) => settings.listRefresh.value)));
+
+/// What the exposed-password check does on this phone right now.
+enum ExposedCheck {
+  /// The synced setting is off.
+  off,
+
+  /// On for the account, and this phone hasn't been asked: it sends nothing until the person agrees.
+  needsConfirmation,
+
+  /// On for the account, and the person chose not to run it on this phone.
+  declined,
+
+  /// On and confirmed, and offline mode holds the requests back.
+  offline,
+
+  /// On and confirmed: Pwned Passwords is asked.
+  on,
+}
+
+final exposedCheckProvider = Provider<ExposedCheck>((ref) {
+  if (!ref.watch(leakCheckProvider)) return ExposedCheck.off;
+  return switch (ref.watch(deviceLeakChoiceProvider)) {
+    DeviceLeakChoice.notAsked => ExposedCheck.needsConfirmation,
+    DeviceLeakChoice.declined => ExposedCheck.declined,
+    DeviceLeakChoice.confirmed => ref.watch(offlineProvider) ? ExposedCheck.offline : ExposedCheck.on,
+  };
+});
+
+/// Turns the exposed-password check [on] or off, for the account. Turning it on is the person's own doing on this device, so this
+/// device counts as having agreed; turning it off clears this device's agreement now and every other device's as the setting
+/// reaches it (`reportSettingsEffectsProvider`).
+///
+/// While no vault is open (the setup screen, and a screen shown over the lock screen) there is no synced item to write: the choice
+/// goes to the vault's device preferences, `Prefs.leakCheck`, and moves into the synced item when the vault opens
+/// ([migrateReportPrefs]).
+Future<bool> setLeakCheck(WidgetRef ref, bool on) async {
+  final prefs = ref.read(prefsProvider.notifier);
+  if (!ref.read(vaultControllerProvider).isUnlocked) {
+    prefs.update((prefs) => prefs.copyWith(leakCheck: on));
+    return true;
+  }
+  final saved = await ref.read(vaultControllerProvider.notifier).changeReportSettings(leakCheck: on);
+  if (!saved) return false;
+  if (!on) prefs.update((prefs) => prefs.copyWith(leakCheck: false));
+  ref.read(deviceLeakChoiceProvider.notifier).set(on ? DeviceLeakChoice.confirmed : DeviceLeakChoice.notAsked);
+  return true;
+}
+
+/// Whether the exposed-password check is on and agreed to on this device, as the screens that take a new master password show it
+/// on their checkbox: the synced setting confirmed here (also while offline mode holds the requests back), or a choice waiting in
+/// the device preferences for a vault to open.
+bool leakCheckIsOnHere(WidgetRef ref) {
+  final prefs = ref.read(prefsProvider);
+  final check = ref.read(exposedCheckProvider);
+  return prefs.leakCheck || check == ExposedCheck.on || check == ExposedCheck.offline;
+}
+
+/// Turns the synced refresh of the report lists [on] or off.
+Future<bool> setListRefresh(WidgetRef ref, bool on) => ref.read(vaultControllerProvider.notifier).changeReportSettings(listRefresh: on);
+
+/// What a vault's device preferences said before the settings were synced, moved into the synced item once: a `leakCheck` and a
+/// `breachRefresh` that were on are written as on, this device counts as having agreed to the check, and the preferences let go
+/// of them. Nothing is written for a vault that had neither on, or whose synced item already says so. True when it wrote.
+Future<bool> migrateReportPrefs(Ref ref) async {
+  final prefs = ref.read(prefsProvider);
+  if (!prefs.leakCheck && !prefs.breachRefresh) return false;
+  final settings = ref.read(reportSettingsProvider);
+  final leak = prefs.leakCheck && !settings.leakCheck.value;
+  final refresh = prefs.breachRefresh && !settings.listRefresh.value;
+  if (leak || refresh) {
+    final saved = await ref
+        .read(vaultControllerProvider.notifier)
+        .changeReportSettings(leakCheck: leak ? true : null, listRefresh: refresh ? true : null);
+    if (!saved) return false;
+  }
+  // A device that had the check on had agreed to it: nothing is asked again here
+  if (prefs.leakCheck) ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.confirmed);
+  ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(leakCheck: false, breachRefresh: false));
+  return true;
+}
+
+/// The two things that follow the synced settings for as long as a vault is open, read once by the app's shell: a vault that
+/// just opened with report preferences of the old kind moves them into the synced item, and a synced `leakCheck` that turned false
+/// takes every device's agreement with it, so this device forgets what it answered and asks again the next time the check is
+/// turned on. A vault locking turns the setting back to its default for a moment: that is not the person turning it off.
+final reportSettingsEffectsProvider = Provider<void>((ref) {
+  ref.listen(vaultControllerProvider.select((state) => state.isUnlocked), (_, unlocked) {
+    if (unlocked) unawaited(migrateReportPrefs(ref));
+  }, fireImmediately: true);
+  ref.listen(leakCheckProvider, (was, now) {
+    if (was == true && !now && ref.read(vaultControllerProvider).isUnlocked) {
+      ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.notAsked);
+    }
+  });
+});

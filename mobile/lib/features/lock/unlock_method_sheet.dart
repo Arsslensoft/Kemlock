@@ -17,6 +17,7 @@ import '../../vault/vault_store.dart';
 import '../autofill/autofill_sheet.dart';
 import '../breaches/leak_check.dart';
 import '../recovery/recovery_kit_sheet.dart';
+import '../security/report_settings.dart';
 import '../security_keys/key_widgets.dart';
 import '../security_keys/security_key_sheet.dart';
 import '../settings/prefs.dart';
@@ -821,7 +822,7 @@ class _NewPasswordSheetState extends ConsumerState<_NewPasswordSheet> with LeakC
     for (final field in [_next, _confirm]) {
       field.addListener(() => setState(() => leakPasswordEdited(_next.text)));
     }
-    leakCheckOn = ref.read(prefsProvider).leakCheck;
+    leakCheckOn = leakCheckIsOnHere(ref);
   }
 
   @override
@@ -896,7 +897,7 @@ class _NewPasswordSheetState extends ConsumerState<_NewPasswordSheet> with LeakC
                   onChanged: leakChecking
                       ? null
                       : (on) {
-                          ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(leakCheck: on));
+                          unawaited(setLeakCheck(ref, on));
                           setState(() {
                             leakCheckOn = on;
                             if (!on) leakFinding = null;
