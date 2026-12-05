@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:kemlock/features/breaches/breach_list.dart';
 import 'package:kemlock/features/breaches/breach_providers.dart';
-import 'package:kemlock/features/breaches/breach_refresh.dart';
-import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/security/report_settings.dart';
+import 'package:kemlock/features/security/security_report.dart';
 import 'package:kemlock/platform/network.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:kemlock_core/features/reports/report_lists.dart';
+import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
@@ -25,7 +26,15 @@ final _withoutTrello = [
     if ((breach! as Map<String, Object?>)['Name'] != 'Trello') breach,
 ];
 final _trello = hibpFixture().firstWhere((breach) => (breach! as Map<String, Object?>)['Name'] == 'Trello');
-final Override _shipped = bundledBreachListProvider.overrideWith((ref) async => BreachList.fromHibp(_withoutTrello, updated: '2026-10-01'));
+final _shippedLists = ReportLists(
+  breaches: BreachesFile.fromHibp(_withoutTrello, generated: '2026-10-01'),
+  twoFactor: testReportLists.twoFactor,
+  passkeys: testReportLists.passkeys,
+);
+final Override _shipped = bundledReportListsProvider.overrideWith((ref) async => _shippedLists);
+
+/// The four requests of a refresh that is due: the newest breach, the breaches, and 2FA Directory's two lists.
+const _allFour = ['haveibeenpwned.com', 'haveibeenpwned.com', 'api.2fa.directory', 'passkeys-api.2fa.directory'];
 
 FakeHibp _service() => FakeHibp([..._withoutTrello, _trello]);
 
@@ -34,16 +43,17 @@ String _sent(http.Request request) => '${request.method} ${request.url} ${reques
 
 Finder _switchOf(String primary) => find.descendant(of: find.widgetWithText(GroupRow, primary), matching: find.byType(Switch));
 
+// The refresh itself (what it keeps, what it refuses) is core's, with its own tests; these are about when the app runs it.
 void main() {
-  testWidgets('makes no request when the open vault has updates off', (tester) async {
+  testWidgets('makes no request when the account has updates off', (tester) async {
     final hibp = _service();
-    await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], breaches: _shipped, overrides: hibp.overrides);
+    final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], breaches: _shipped, overrides: hibp.overrides);
 
     expect(hibp.requests, isEmpty);
-    expect(find.text(t('settings.health.breachesNone')), findsOneWidget);
+    expect(app.container.read(breachFindingsProvider).serviceCount, 0);
   });
 
-  testWidgets('checks once when a vault with updates on opens, and not again that day', (tester) async {
+  testWidgets('moves a vault’s old update preference into the synced settings, checks once, and not again that day', (tester) async {
     final hibp = _service();
     var app = await openVaultWith(
       tester,
@@ -53,40 +63,45 @@ void main() {
       overrides: hibp.overrides,
     );
 
+    expect(app.container.read(listRefreshProvider), isTrue);
+    expect(app.container.read(reportSettingsProvider).listRefresh.changedAt, testNow.millisecondsSinceEpoch);
+    expect(app.store.getItem('backmycodes_prefs'), isNot(contains('breachRefresh')));
+    expect(hibp.hosts, _allFour);
     expect(hibp.asked, ['/api/v3/latestbreach', '/api/v3/breaches']);
-    expect(app.store.getItem(keyBreachList), contains('"Trello"'));
+    expect(app.store.getItem(keyReportBreaches), contains('"Trello"'));
     // The breach is new for the account, without the app starting again
-    expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
+    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
 
-    // The app starts again the same day: the stored list is in use, and nothing is asked
+    // The app starts again the same day: the synced setting is still on, the stored list is in use, and nothing is asked
     hibp.requests.clear();
     app = await app.restart(tester);
     await app.unlock(tester, 'pw');
     await tester.pumpAndSettle();
+    expect(app.container.read(listRefreshProvider), isTrue);
     expect(hibp.requests, isEmpty);
     expect(app.container.read(breachFindingsProvider).serviceCount, 1);
   });
 
-  testWidgets('turning updates on in Settings checks at once, and the health line follows', (tester) async {
+  testWidgets('turning the synced switch on in Settings checks at once, and the breaches follow', (tester) async {
     final hibp = _service();
     final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], breaches: _shipped, overrides: hibp.overrides);
-    expect(find.text(t('settings.breachRefresh.detail')), findsOneWidget);
-    expect(tester.widget<Switch>(_switchOf(t('settings.breachRefresh'))).value, isFalse);
+    expect(find.text(t('settings.listRefresh.detail')), findsOneWidget);
+    expect(tester.widget<Switch>(_switchOf(t('settings.listRefresh'))).value, isFalse);
 
-    await tester.tap(_switchOf(t('settings.breachRefresh')));
+    await tester.tap(_switchOf(t('settings.listRefresh')));
     await tester.pumpAndSettle();
 
-    expect(app.container.read(prefsProvider).breachRefresh, isTrue);
-    expect(hibp.asked, ['/api/v3/latestbreach', '/api/v3/breaches']);
-    expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
+    expect(app.container.read(listRefreshProvider), isTrue);
+    expect(hibp.hosts, _allFour);
+    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
 
     // Off again: the list already on the phone stays in use, and nothing more is asked
     hibp.requests.clear();
-    await tester.tap(_switchOf(t('settings.breachRefresh')));
+    await tester.tap(_switchOf(t('settings.listRefresh')));
     await tester.pumpAndSettle();
-    expect(app.container.read(prefsProvider).breachRefresh, isFalse);
+    expect(app.container.read(listRefreshProvider), isFalse);
     expect(hibp.requests, isEmpty);
-    expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
+    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
   });
 
   testWidgets('sends the same requests whatever the vault holds', (tester) async {
@@ -108,7 +123,7 @@ void main() {
       overrides: second.overrides,
     );
 
-    expect(first.requests, hasLength(2));
+    expect(first.requests, hasLength(4));
     expect([for (final request in second.requests) _sent(request)], [for (final request in first.requests) _sent(request)]);
     final sent = first.requests.map(_sent).join(' ');
     for (final secret in ['Trello', 'Adobe', 'Canva', 'example.com', 'JBSWY3DPEHPK3PXP']) {
@@ -126,9 +141,10 @@ void main() {
       overrides: hibp.overrides,
     );
 
-    expect(hibp.requests, hasLength(1));
-    expect(app.store.getItem(keyBreachList), isNull);
-    expect(find.text(t('settings.health.breachesNone')), findsOneWidget);
+    expect(hibp.requests, isNotEmpty);
+    expect(app.store.getItem(keyReportBreaches), isNull);
+    expect(app.store.getItem(keyReportListsCheck), isNull, reason: 'a failed check is tried again next time');
+    expect(app.container.read(breachFindingsProvider).serviceCount, 0);
     expect(find.byType(AppAlert), findsNothing);
   });
 
@@ -151,10 +167,10 @@ void main() {
       before: (app) {
         app.store
           ..setItem(keyOffline, '{"on":true}')
-          ..setItem(keyBreachCheck, twoDaysAgo);
+          ..setItem(keyReportListsCheck, twoDaysAgo);
         if (stored) {
-          final list = BreachList.fromHibp([..._withoutTrello, _trello], updated: '2026-10-14');
-          app.store.setItem(keyBreachList, jsonEncode(list.toJson()));
+          final file = BreachesFile.fromHibp([..._withoutTrello, _trello], generated: '2026-10-14');
+          app.store.setItem(keyReportBreaches, jsonEncode(file.toJson()));
         }
       },
     );
@@ -165,8 +181,8 @@ void main() {
       await tester.pump(const Duration(hours: 1));
 
       expect(hibp.requests, isEmpty);
-      expect(app.store.getItem(keyBreachCheck), twoDaysAgo);
-      expect(app.store.getItem(keyBreachList), isNull);
+      expect(app.store.getItem(keyReportListsCheck), twoDaysAgo);
+      expect(app.store.getItem(keyReportBreaches), isNull);
     });
 
     testWidgets('alerts still come from the list on the phone', (tester) async {
@@ -175,14 +191,13 @@ void main() {
 
       expect(hibp.requests, isEmpty);
       expect(app.container.read(breachFindingsProvider).serviceCount, 1);
-      expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
     });
 
-    testWidgets('the two settings keep their switches and values, and are tagged paused', (tester) async {
+    testWidgets('the two synced settings keep their switches and values, and are tagged paused', (tester) async {
       final hibp = _service();
       final app = await openOffline(tester, hibp, prefs: {'breachRefresh': true, 'leakCheck': true});
 
-      for (final id in ['settings.breachRefresh', 'settings.leakCheck']) {
+      for (final id in ['settings.listRefresh', 'settings.leakCheck']) {
         final row = find.widgetWithText(GroupRow, t(id));
         expect(tester.widget<Switch>(_switchOf(t(id))).value, isTrue, reason: id);
         expect(
@@ -192,11 +207,11 @@ void main() {
       }
 
       // Turning the update off and on again asks nothing either
-      await tester.tap(_switchOf(t('settings.breachRefresh')));
+      await tester.tap(_switchOf(t('settings.listRefresh')));
       await tester.pumpAndSettle();
-      await tester.tap(_switchOf(t('settings.breachRefresh')));
+      await tester.tap(_switchOf(t('settings.listRefresh')));
       await tester.pumpAndSettle();
-      expect(app.container.read(prefsProvider).breachRefresh, isTrue);
+      expect(app.container.read(listRefreshProvider), isTrue);
       expect(hibp.requests, isEmpty);
     });
 
@@ -207,13 +222,13 @@ void main() {
       app.container.read(offlineProvider.notifier).set(false);
       await tester.pumpAndSettle();
 
-      expect(hibp.asked, ['/api/v3/latestbreach', '/api/v3/breaches']);
-      expect(app.store.getItem(keyBreachCheck), isNot(twoDaysAgo));
-      expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
+      expect(hibp.hosts, _allFour);
+      expect(app.store.getItem(keyReportListsCheck), isNot(twoDaysAgo));
+      expect(app.container.read(breachFindingsProvider).serviceCount, 1);
       expect(find.byType(StatusTag), findsNothing);
     });
 
-    testWidgets('turning offline mode off asks nothing when the vault has updates off', (tester) async {
+    testWidgets('turning offline mode off asks nothing when the account has updates off', (tester) async {
       final hibp = _service();
       final app = await openOffline(tester, hibp, prefs: const {});
 

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/breaches/hibp.dart';
+import 'package:kemlock/features/security/report_settings.dart';
 import 'package:kemlock/features/settings/offline_alert.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
@@ -128,8 +129,9 @@ void main() {
     expect(servers, isEmpty);
     expect(app.state.accounts.map((account) => account.issuer), ['Added offline']);
     expect(app.container.read(syncProvider).status.values.where((status) => status.problem != null), isEmpty);
-    expect(app.container.read(prefsProvider).leakCheck, isTrue);
-    expect(app.container.read(prefsProvider).breachRefresh, isTrue);
+    // The old preferences moved into the synced settings when the vault opened, and offline mode kept both on
+    expect(app.container.read(leakCheckProvider), isTrue);
+    expect(app.container.read(listRefreshProvider), isTrue);
 
     // Off again: one sync, which takes the account to the folder
     await goTo(tester, app, '/settings');

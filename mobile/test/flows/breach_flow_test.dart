@@ -10,29 +10,24 @@ import 'flow_kit.dart';
 /// Pwned's own answer: a vault whose Trello account was added before Trello's breach was
 /// listed.
 void main() {
-  testWidgets('a new breach shows in Settings, is reviewed, dealt with, and comes back with Undo', (tester) async {
+  testWidgets('a new breach is found from Settings on the Security hub, dealt with, and comes back with Undo', (tester) async {
     final app = await openVaultWith(tester, accounts: [breachAccount('a1', 'Trello'), breachAccount('a2', 'GitHub')]);
 
-    // Settings: the vault health card counts the service
-    expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
-
-    // Review opens the sheet, which names the breach and the account
-    await tapOn(tester, find.text(t('settings.health.review')));
-    expect(find.widgetWithText(DialogHeading, t('breaches.title')), findsOneWidget);
+    // Settings: the Security row opens the hub, which names the breach and the account
+    await tapOn(tester, find.widgetWithText(GroupRow, t('security.title')));
+    expect(find.text(t('security.report.services')), findsOneWidget);
     expect(find.text('Jan 16, 2024 · 15,111,945 accounts · trello.com'), findsOneWidget);
     expect(find.text('Trello · a1@example.com'), findsOneWidget);
-    expect(find.byType(BreachCredit), findsOneWidget);
+    expect(find.text(t('security.credit.hibp')), findsOneWidget);
 
-    // Dealt with: the sheet has nothing left, and behind it the line is back in order
+    // Dealt with: the report has nothing left
     await tapOn(tester, find.text(t('breaches.dealtWith')));
-    expect(find.text(t('breaches.empty')), findsOneWidget);
-    expect(find.text(t('settings.health.breachesNone')), findsOneWidget);
+    expect(find.text(t('security.report.services')), findsNothing);
     expect(app.state.accounts.first.breachesDismissed, ['Trello']);
 
     // Undo, from the toast: the breach is new again
     await tapOn(tester, find.text(t('app.undo')));
-    expect(find.text(t('breaches.empty')), findsNothing);
-    expect(find.text(t('settings.health.breachesSome', {'count': 1})), findsOneWidget);
+    expect(find.text(t('security.report.services')), findsOneWidget);
     expect(app.state.accounts.first.breachesDismissed, isNull);
   });
 

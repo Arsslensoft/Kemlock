@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kemlock/features/breaches/pwned_passwords.dart';
 import 'package:kemlock/platform/network.dart';
+
+import 'leak_kit.dart';
 
 // SHA-1("password") is 5BAA6 1E4C9B93F3F0682250B6CF8331B7EE68FD8
 const _prefix = '5BAA6';
@@ -169,5 +172,67 @@ void main() {
 
     offline = false;
     expect(await check.timesLeaked('password'), 3);
+  });
+
+  group('the counts of many passwords', () {
+    const passwords = ['password', 'letmein', 'qwerty123', 'dragon2019', 'hunter2'];
+
+    PwnedPasswords checkOf(FakePwnedPasswords service) => PwnedPasswords(service.client, userAgent: () async => 'Kemlock/1.1.0');
+
+    test('asks once for each distinct five-character prefix, never for a password twice, and always with padding', () async {
+      final service = FakePwnedPasswords(leaked: {'password': 9, 'letmein': 4});
+
+      final answer = await checkOf(service).countsOf([...passwords, 'password', 'letmein', '']);
+
+      expect(answer.counts, {'password': 9, 'letmein': 4});
+      expect(answer.failed, isEmpty);
+      expect(service.requests, hasLength(passwords.length));
+      expect(service.asked.toSet(), {for (final password in passwords) FakePwnedPasswords.prefixOf(password)});
+      for (final request in service.requests) {
+        expect(request.headers['Add-Padding'], 'true');
+        expect(request.url.pathSegments.last, hasLength(5), reason: 'five characters of the SHA-1, never the password');
+        expect(request.url.toString(), isNot(contains('password')));
+      }
+    });
+
+    test('asks in a shuffled order, not the vault’s', () async {
+      final service = FakePwnedPasswords();
+      final prefixes = [for (final password in passwords) FakePwnedPasswords.prefixOf(password)];
+
+      await checkOf(service).countsOf(passwords, random: Random(7));
+
+      expect(service.asked, ([...prefixes]..shuffle(Random(7))));
+      // Different seeds order the same prefixes differently, so no order is the vault's own
+      final other = FakePwnedPasswords();
+      await checkOf(other).countsOf(passwords, random: Random(8));
+      expect(other.asked, isNot(service.asked));
+      expect(other.asked.toSet(), service.asked.toSet());
+    });
+
+    test('leaves the passwords of a prefix the service did not answer in failed, and stops after three misses in a row', () async {
+      final service = FakePwnedPasswords(leaked: {'password': 9}, down: true);
+
+      final answer = await checkOf(service).countsOf(passwords);
+
+      expect(answer.counts, isEmpty);
+      expect(answer.failed, passwords.toSet());
+      expect(service.requests, hasLength(3));
+    });
+
+    test('keeps the counts of the prefixes that answered when another did not', () async {
+      final flaky = PwnedPasswords(
+        MockClient((request) async {
+          final prefix = request.url.pathSegments.last;
+          if (prefix == FakePwnedPasswords.prefixOf('letmein')) return http.Response('no', 503);
+          return http.Response('${FakePwnedPasswords.hashOf('password').substring(5)}:9', 200);
+        }),
+        userAgent: () async => 'Kemlock/1.1.0',
+      );
+
+      final answer = await flaky.countsOf(['password', 'letmein']);
+
+      expect(answer.counts, {'password': 9});
+      expect(answer.failed, {'letmein'});
+    });
   });
 }
