@@ -61,7 +61,7 @@ Future<TestApp> _openSettings(
   Future<void> Function(TestApp app, VaultSession session)? before,
   List<Override> overrides = const [],
 }) async {
-  tester.view.physicalSize = const Size(800, 3200);
+  tester.view.physicalSize = const Size(800, 3800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = TestApp(biometrics: FakeBiometrics(available: biometrics));
@@ -157,7 +157,7 @@ void main() {
       expect(find.text(t('replaceKey.exposed')), findsNothing);
       expect(find.text(t('settings.health.key')), findsOneWidget);
       expect(find.text(t('settings.health.keyExposed')), findsOneWidget);
-      expect(find.text('3/7'), findsOneWidget);
+      expect(find.text('2/6'), findsOneWidget);
       await tester.tap(find.text(t('settings.health.replaceKey')));
       await tester.pumpAndSettle();
       expect(find.text(t('replaceKey.exposed')), findsOneWidget);
@@ -761,7 +761,7 @@ void main() {
 
     /// Settings a week before the key in the vault expires.
     Future<TestApp> open(WidgetTester tester, {bool granted = true, bool hidden = false}) async {
-      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.physicalSize = const Size(800, 3800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final app = TestApp(

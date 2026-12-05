@@ -97,8 +97,8 @@ void main() {
       for (final kind in ['exposed', 'compromisedSite', 'unsecured', 'services']) {
         expect(_report(kind), findsNothing, reason: kind);
       }
-      expect(_in(_report('reused'), t('security.severity.high')), findsOneWidget);
-      expect(_in(_report('noTwoStep'), t('security.severity.medium')), findsOneWidget);
+      expect(_in(_report('reused'), t('security.severity.high').toUpperCase()), findsOneWidget);
+      expect(_in(_report('noTwoStep'), t('security.severity.medium').toUpperCase()), findsOneWidget);
       // One card for the group of two logins that share a password, the others for their one login
       final reused = find.byKey(const ValueKey('finding:reused:l1,l2'));
       expect(_in(reused, 'Larkspur Mail'), findsOneWidget);
@@ -182,7 +182,7 @@ void main() {
         ),
       ]);
       expect(_report('compromisedSite'), findsOneWidget);
-      expect(_in(_report('compromisedSite'), t('security.severity.critical')), findsOneWidget);
+      expect(_in(_report('compromisedSite'), t('security.severity.critical').toUpperCase()), findsOneWidget);
 
       await tapOn(tester, find.text('Adobe ID'));
 
@@ -357,7 +357,7 @@ void main() {
         expect(request.headers['Add-Padding'], 'true');
       }
       expect(_report('exposed'), findsOneWidget);
-      expect(_in(_report('exposed'), t('security.severity.critical')), findsOneWidget);
+      expect(_in(_report('exposed'), t('security.severity.critical').toUpperCase()), findsOneWidget);
       expect(find.byKey(const ValueKey('finding:exposed:l1')), findsOneWidget);
       expect(find.byKey(const ValueKey('finding:exposed:l2')), findsOneWidget);
       expect(find.byKey(const ValueKey('finding:exposed:l4')), findsNothing);

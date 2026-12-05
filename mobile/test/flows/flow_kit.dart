@@ -29,7 +29,7 @@ const rfcCode = '005 924';
 /// every row of Settings is on screen: a browser scrolled to what Playwright
 /// clicked, a test taps only what is laid out.
 void useTallPhone(WidgetTester tester) {
-  tester.view.physicalSize = const Size(393, 3800) * 3;
+  tester.view.physicalSize = const Size(393, 4400) * 3;
   tester.view.devicePixelRatio = 3;
   tester.view.padding = const FakeViewPadding(top: 59 * 3, bottom: 34 * 3);
   tester.view.viewPadding = const FakeViewPadding(top: 59 * 3, bottom: 34 * 3);

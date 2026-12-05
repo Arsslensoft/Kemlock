@@ -87,7 +87,14 @@ void main() {
 
     test('counts the login’s own name and username as guessable', () {
       // strength.json: 'larkspur2024' scores 1 with the name and the site as inputs
-      final login = Login(id: 'l', name: 'Larkspur Mail', username: 'alex@larkspur.example', password: 'larkspur2024', addedAt: 0);
+      final login = Login(
+        id: 'l',
+        name: 'Larkspur Mail',
+        username: 'alex@larkspur.example',
+        password: 'larkspur2024',
+        websites: const ['larkspur.example'],
+        addedAt: 0,
+      );
       expect(_health([login]).of('l'), contains(LoginWarning.weak));
     });
 
@@ -179,7 +186,8 @@ void main() {
           healthIgnoreKey: {'noTwoStep': const HealthIgnoreEntry(at: 1).toJson()},
         },
       );
-      final quiet = _login('b', strong, websites: ['github.com'], codeWarning: false);
+      // Another password, or the two would be one reused finding
+      final quiet = _login('b', 'Zq8!mW3#rT6-vB1?', websites: ['github.com'], codeWarning: false);
 
       expect(_health([dismissed, quiet]).isEmpty, isTrue);
       expect(Login.fromJson(quiet.toJson()).codeWarning, isFalse, reason: 'kept, so it syncs');

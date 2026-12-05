@@ -18,7 +18,7 @@ Future<TestApp> _open(
   ReportSettings Function(String vaultId)? settings,
   String? deviceAnswer,
 }) async {
-  tester.view.physicalSize = const Size(800, 3200);
+  tester.view.physicalSize = const Size(800, 3800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = TestApp();
@@ -123,9 +123,12 @@ void main() {
     });
 
     testWidgets('the setting turning false clears this phone’s answer, and locking does not', (tester) async {
-      final app = await _open(tester, deviceAnswer: 'declined');
-      await app.controller.changeReportSettings(leakCheck: true);
-      await tester.pumpAndSettle();
+      // The check is on for the account and this phone declined it
+      final app = await _open(
+        tester,
+        deviceAnswer: 'declined',
+        settings: (vault) => ReportSettings.defaults(localSettingsItemId(vault)).copyWith(leakCheck: true, now: 1),
+      );
       expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.declined);
 
       app.controller.lock();
