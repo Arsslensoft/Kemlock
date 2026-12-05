@@ -1009,7 +1009,6 @@ This plan owns the `SyncSettings` invariant (task 2.1);
 ### 12. Offline mode
 
 - [x] 12.1 Check that every Kemlock request, the browser sheet, the socket and push registration pass `NetworkGate`. Verify with offline-mode tests for each, and that the sheet shows sync paused. (Checked by reading: every Kemlock request goes through the gated, pinning client (`kemlockClientFactoryProvider`); the SSO sheet through `ChannelBrowserAuth`'s gate check; the live socket through `connectLiveSocket`, which `KemlockLiveHost` does not even try while offline mode is on; and the host, approvals and devices are reset to none while it is on. One gap found: the push token was asked of FCM or APNs with no gate, a request to Google's or Apple's servers; it now isn't asked while offline mode is on. The device registration that carries the token is part of the sign-in, which passes the gate. Tests: `km_gate_test.dart` (requests), `kemlock_offline_test.dart` (the browser sheet and the socket), `kemlock_live_test.dart` (the socket closes), `kemlock_setup_test.dart` and `kemlock_sheet_test.dart` (the sheets say sync is paused), run after merging. The token's own gate has no test: the setup sheet offers no way to connect while offline, so only the sign-in can reach it.)
-- [x] 12.2 Dropped with Bitwarden sync.
 
 ### 13. The real crypto, the server's vectors, and end to end
 

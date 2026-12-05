@@ -94,9 +94,7 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
      document and every document's dates.
 
    The tasks assume (a).
-2. **What does Vaultwarden sync do with cards and identities?** Dropped
-   when Vaultwarden sync was removed.
-3. **Where does "Base domain" fill on a host anyone can open a site under
+2. **Where does "Base domain" fill on a host anyone can open a site under
    (okta.com, slack.com) or on an IP?**
    - (a) On that host only, whatever the rule. **Recommended**: otherwise
      one rule picked in good faith fills a password on every Okta tenant.
@@ -149,9 +147,8 @@ merge are where they were. The new files therefore go in the app, at
 Flutter imports, so task 2.3 of the `add-browser-extension` plan can move
 them with the rest.
 
-**Owner's answers (task 0.2), 2026-11-21.** Question 1 (a) and question 3 (a):
-every recommendation, as the tasks assume. Question 2 was dropped with
-Vaultwarden sync.
+**Owner's answers (task 0.2), 2026-11-21.** Question 1 (a) and question 2 (a):
+every recommendation, as the tasks assume.
 
 ### 1. `Card` and `Identity` models
 
@@ -276,7 +273,7 @@ import:
   and 4, 5 and unknown give nothing. For accounts: Default keeps the host
   and its subdomains, as `autofillDomains` adds websites today, and the
   others map as for logins. On every rule, a host under `sharedHosts` or
-  an IP becomes `=host` (owner question 3). `loginDomains` and
+  an IP becomes `=host` (owner question 2). `loginDomains` and
   `autofillDomains` call it, so the copy keeps version 1 and the native
   readers don't change.
 - `fillsOn(rule, address)` answers for a whole address, for the extension
@@ -340,11 +337,7 @@ O(pattern × address).
   `VaultItemKind`, and the add button lists both. The card and identity
   sheets follow the login sheet's layout.
 
-### 9. Dropped
-
-Dropped when Vaultwarden sync was removed.
-
-### 10. Sequencing with the core package
+### 9. Sequencing with the core package
 
 The `add-browser-extension` plan's tasks 2.3 to 2.5 move `lib/models`,
 `lib/core`'s matching and the sync merge into `packages/kemlock_core`
@@ -355,7 +348,7 @@ move lands first, the new files go straight into the core, and the app
 imports them through the old paths' exports. Task 0.1 checks which case
 applies. The UI stays in the app either way.
 
-### 11. Fixtures, written once
+### 10. Fixtures, written once
 
 - `mobile/test/fixtures/cards/`: a vault storage dump with both keys, an
   encrypted and a plain export, and a sync document with cards and
@@ -367,7 +360,7 @@ applies. The UI stays in the app either way.
 - `mobile/test/fixtures/websites/rules.json` (decision 7).
 - Existing fixtures are only read, never rewritten.
 
-### 12. Free, and the commit scopes
+### 11. Free, and the commit scopes
 
 Cards and identities are free, as logins are, on every backend. Commits use these
 scopes (`sync` is added to `CLAUDE.md` by the main session before building
@@ -565,7 +558,7 @@ rule: the host and its subdomains.
 
 **Shared hosts and IP addresses stay exact.** A website under a host
 anyone can open a site under, or an IP address, fills on itself only,
-whatever its rule (owner question 3).
+whatever its rule (owner question 2).
 - When example-co.okta.com is on Base domain, the login fills there and
   not on other-co.okta.com, and the sheet says why.
 
@@ -628,7 +621,7 @@ website skips Never websites, on both sides.
 ## Tasks
 
 Cards and identities (groups 1 to 4) come before any importer of
-`add-credential-exchange.md`. Website rules (groups 5 to 8) don't depend
+`add-credential-exchange.md`. Website rules (groups 5 to 7) don't depend
 on them and may be built in a worktree of their own. Coding agents don't
 run builds, tests, CI or `pub get`. Each "Verify" names the test that the
 single build-and-test pass after merging runs, from the main session, or a
@@ -636,7 +629,7 @@ check the owner makes on a device.
 
 ### 0. Before starting
 
-- [x] 0.1 Check whether the `add-browser-extension` plan's tasks 2.3 to 2.5 have moved `lib/models`, `lib/core` and the sync merge into `packages/kemlock_core`. Record which paths the new files take under Design decision 10 of this plan. Verify that the note names the commit the check was made at.
+- [x] 0.1 Check whether the `add-browser-extension` plan's tasks 2.3 to 2.5 have moved `lib/models`, `lib/core` and the sync merge into `packages/kemlock_core`. Record which paths the new files take under Design decision 9 of this plan. Verify that the note names the commit the check was made at.
 - [x] 0.2 Get the owner's answers to the three Decisions for the owner. Update this plan to the answers before group 1. Verify that the plan records the answers and the date.
 
 ### 1. Card and identity models
@@ -657,7 +650,6 @@ check the owner makes on a device.
 - [x] 3.3 Write `mobile/test/fixtures/cards/sync-with-cards.json` (own scope and a space) once. Verify that it reads and merges in a test. (Written in 153dec7f; `cards_fixtures_test.dart` reads and merges it, verified 2026-11-22.)
 - [x] 3.4 Add both kinds to the encrypted and plain export payloads and to import, for new ids only. Add the export sheet's chips, the "older versions" line, and the plain export's warning naming card and document numbers. Add both to the QR sheet's "not included" line. Verify with round-trip tests, a frozen copy of today's `_payload` opening the new file for its codes, and widget tests of both sheets.
 - [x] 3.5 Write `mobile/test/fixtures/cards/export-with-cards.json` and `export-with-cards-plain.json` once. Verify that the import test opens both. (Written in 153dec7f; `cards_fixtures_test.dart` opens both, verified 2026-11-22.)
-- [x] 3.6 Dropped with Vaultwarden sync.
 
 ### 4. Card and identity screens
 
@@ -687,16 +679,10 @@ check the owner makes on a device.
 - [x] 7.3 Give the account sheet's own websites rules, keeping the directory's website first and fixed. Verify with a widget test, and that the `add-passwords` account-websites tests still pass.
 - [x] 7.4 Add the `en.json` and `fr.json` copy for groups 5 to 7. Verify with `test/i18n/messages_test.dart`.
 
-### 8. Dropped
+### 8. Integration
 
-- [x] 8.1 Dropped with Vaultwarden sync.
-- [x] 8.2 Dropped with Vaultwarden sync.
-- [x] 8.3 Dropped with Vaultwarden sync.
-
-### 9. Integration
-
-- [x] 9.1 After merging, the main session runs `dart format`, `flutter analyze` and the whole `flutter test` suite once from `mobile/`. Verify that all three pass, and record the counts in this plan. (2026-11-22 at b4674433: `dart format` leaves nothing to change, `flutter analyze` finds no issues, and `flutter test` passes 9,143 with 474 skipped.)
-- [ ] 9.2 The owner, on an Android phone and an iPhone, adds a card and an identity, reveals and copies their secrets, and syncs them through WebDAV to a second phone, then fills a login with a Host website and one with a Never website. Record what passed in this plan. (code done; verify after merge)
+- [x] 8.1 After merging, the main session runs `dart format`, `flutter analyze` and the whole `flutter test` suite once from `mobile/`. Verify that all three pass, and record the counts in this plan. (2026-11-22 at b4674433: `dart format` leaves nothing to change, `flutter analyze` finds no issues, and `flutter test` passes 9,143 with 474 skipped.)
+- [ ] 8.2 The owner, on an Android phone and an iPhone, adds a card and an identity, reveals and copies their secrets, and syncs them through WebDAV to a second phone, then fills a login with a Host website and one with a Never website. Record what passed in this plan. (code done; verify after merge)
 
 ## Dependencies
 
@@ -719,6 +705,6 @@ check the owner makes on a device.
 - `docs/plans/add-account-crypto.md`: no dependency. Nothing here needs
   the account keys.
 - Outside this set: the `add-browser-extension` plan's move into
-  `packages/kemlock_core` (decision 10) and its matching task 7.6 (task
+  `packages/kemlock_core` (decision 9) and its matching task 7.6 (task
   6.5 here). The `add-passwords` plan (git history before 5ba88b42) is
   the base for logins and account websites.

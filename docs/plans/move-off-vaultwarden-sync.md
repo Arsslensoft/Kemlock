@@ -1,4 +1,4 @@
-# Moving off Vaultwarden sync
+# Move from Vaultwarden
 
 At its first sign-in to Kemlock Server's own API, a phone moves the vault's own entries from an old
 Vaultwarden home or a WebDAV file into `kem1` items, and loses none of them on the way. The move is
@@ -7,16 +7,14 @@ leaves the old store as it is.
 
 ## Why
 
-Kemlock no longer syncs with Vaultwarden, and Kemlock Server has no Bitwarden API: it serves only its
-own Kemlock API (`/kem/v1`), which carries every Kemlock kind as a `kem1` item, logins and accounts on
-a security key included. A vault whose entries were kept in a Vaultwarden home, or in a WebDAV file,
+Kemlock Server serves only its own Kemlock API (`/kem/v1`), which carries every Kemlock kind as a
+`kem1` item, logins and accounts on a security key included. A vault whose entries were kept in a Vaultwarden home, or in a WebDAV file,
 still has to reach it without losing any of them. When someone first signs in to the Kemlock API
 (`docs/plans/add-kemlock-server-sync.md`), the phone moves the vault's own entries from the old store
 itself, and the old store is only read.
 
-The server design's section "Moving a Kemlock user off Vaultwarden sync" set the first steps. The
-owner then dropped Vaultwarden and Bitwarden sync, so there is no server-side move, no plain home
-copy to keep in sync, and no closing of the old home.
+The phone does the move alone: there is no server-side move, no copy of the old home to keep in sync,
+and no closing of the old home.
 
 ## What changes
 
@@ -46,11 +44,9 @@ copy to keep in sync, and no closing of the old home.
   - Before anything is written, a screen says what moves and what stays.
   - While the move runs, progress is shown by step; afterwards, the result is shown with counts.
   - A vault whose entries were kept in a Vaultwarden home sees a line in Settings › Sync saying that
-    signing in to a Kemlock Server moves them from it, since Kemlock no longer syncs with
-    Vaultwarden. WebDAV sync stays off until then.
+    signing in to a Kemlock Server moves them from it. WebDAV sync stays off until then.
 - **Staying on WebDAV.** WebDAV sync keeps writing what `mobile/test/fixtures/sync` and
-  `vault-items` pin. The existing fixture tests prove it, run unchanged. Vaultwarden sync no longer
-  exists, so there is nothing to keep writing for it.
+  `vault-items` pin. The existing fixture tests prove it, run unchanged.
 
 Out of scope:
 
@@ -58,8 +54,6 @@ Out of scope:
   (`docs/plans/add-kemlock-server-sync.md`).
 - The `kem1` item and manifest crypto (`docs/plans/add-account-crypto.md`). This plan calls both.
 - Moving WebDAV spaces and `bmc-space:` invites to server spaces (`docs/plans/add-server-spaces.md`).
-- Syncing with Vaultwarden or Bitwarden apps in any way, which was removed. The move only reads an
-  old home.
 - Writing to, closing or deleting anything in the old store, and any way back to it.
 - The `SyncSettings` invariant, owned by `docs/plans/add-kemlock-server-sync.md` (its task 2.1),
   which this plan uses.
@@ -67,8 +61,8 @@ Out of scope:
 
 ## Decisions for the owner
 
-Decided by the owner on 2026-11-21: every recommendation below, as the tasks assume. Decisions 2
-and 3 were then dropped with Vaultwarden and Bitwarden sync: the move never writes to Vaultwarden.
+Decided by the owner on 2026-11-21: every recommendation below, as the tasks assume. The move never
+writes to Vaultwarden.
 
 The tasks assume the recommended answer of each. Another answer changes only the task named.
 
@@ -79,10 +73,6 @@ The tasks assume the recommended answer of each. Another answer changes only the
      (Design 7's mechanism), but the vault then lives in two places.
 
    Recommended: (a). Task 5.3 assumes it.
-2. **Offer "Go back to Vaultwarden"?** Dropped: nothing is trashed or closed, so there is nothing
-   to restore. Task 4.4 was dropped with it.
-3. **Close a sealed home?** Dropped: the move leaves every home as it is. Task 4.2 was dropped with
-   it.
 
 ## Design
 
@@ -194,29 +184,24 @@ phone's vault, and moving several vaults in one step; each vault moves at its ow
 6. **The old store is left as it is.**
    - After the check, the last step (`oldStore`) writes nothing to the old store. A Vaultwarden
      home is `homeLeft`: the `vaultwarden` target is dropped from the settings and its scope
-     forgotten. A WebDAV file is `fileLeft` (Design 10).
+     forgotten. A WebDAV file is `fileLeft` (Design 8).
    - Nothing is trashed, closed or deleted in the home, and no item is unlinked from the person's
      logins. The person deletes the home on the server if they want it gone.
    - An item the phone can't read stays in the home, left out of the merge; it doesn't stop the move.
-7. **No copy stays in sync.** Dropped with Bitwarden sync: after a move, `SyncSettings.kemlock`
+7. **No copy stays in sync.** After a move, `SyncSettings.kemlock`
    alone holds the vault's own entries, which is the Kemlock Server sync plan's `SyncSettings`
    invariant (its design 2 and task 2.1). This plan relies on it and adds nothing to it. An older
    build keeps the Kemlock target among its unknown keys.
-8. **No device list is read.** Dropped with Bitwarden sync: the device list and its 30-day rule
-   only decided whether a plain home's copy was still needed.
-9. **No "Go back to Vaultwarden"** (owner decision 2, dropped). The move never writes to
-   Vaultwarden, so there is nothing to restore.
-10. **A WebDAV file is synced once, then left alone** (owner decision 1).
+8. **A WebDAV file is synced once, then left alone** (owner decision 1).
     - After the check, `SyncSettings.personal` is set to null and the folder is left as it is.
     - Phones that move later merge in by id, and nothing is lost.
     - Weighed: keeping the WebDAV scope running beside the Kemlock API (cheap, but the vault then
       lives in two places).
-11. **A vault kept in a Vaultwarden home points to the move.**
-    - Kemlock no longer syncs with Vaultwarden, so a vault whose settings still hold a
-      `vaultwarden` home shows a line in Settings › Sync: signing in to a Kemlock Server moves the
-      vault from Vaultwarden, nothing is written to Vaultwarden, and WebDAV sync stays off until
-      then.
-    - The line needs no `/api/config` check: it shows for the stored home.
+9. **A vault kept in a Vaultwarden home points to the move.**
+    - A vault whose settings still hold a `vaultwarden` home shows a line in Settings › Sync:
+      signing in to a Kemlock Server moves the vault from Vaultwarden, nothing is written to
+      Vaultwarden, and WebDAV sync stays off until then.
+    - The line needs no check of the old server: it shows for the stored home.
 
 Risks and how the plan meets them:
 
@@ -231,7 +216,7 @@ Risks and how the plan meets them:
 - **A large vault takes long.** The move resumes per batch and per file. Files stream from the
   attachment store, and only counts are held in memory.
 - **Ids from 0.1.0 aren't UUIDs.** They travel as their legacy-id UUIDs, and the entries keep
-  their ids, so nothing on the phone or in the old stores changes. Task 8.2 moves
+  their ids, so nothing on the phone or in the old stores changes. Task 7.2 moves
   `legacy-v0.1.0.json`'s vault. Because the owner is part of the mapping, such an entry moved
   later from the vault into a space gets a new UUID: the server sees a delete and a create, and
   the phone pairs the two by the original id.
@@ -330,9 +315,9 @@ Still open, and safe to settle later:
   - After the move, every file in the folder keeps its bytes and dates, and spaces still sync.
   - Another phone on the same file keeps reading and writing it as before. This phone no longer
     sees its changes until it moves too.
-- **A vault kept in a Vaultwarden home is pointed to the move.** Kemlock no longer syncs with
-  Vaultwarden, so Settings › Sync says that signing in to a Kemlock Server moves the vault from
-  Vaultwarden, that nothing is written to Vaultwarden, and that WebDAV sync stays off until then.
+- **A vault kept in a Vaultwarden home is pointed to the move.** Settings › Sync says that
+  signing in to a Kemlock Server moves the vault from Vaultwarden, that nothing is written to
+  Vaultwarden, and that WebDAV sync stays off until then.
   - A second phone with the same home moves too: its entries merge in by id, and nothing is
     duplicated.
 
@@ -391,8 +376,7 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
     server matches the real one and reports no hash, so nothing is built there either.
 - [x] 1.2 Agree with `docs/plans/add-kemlock-server-sync.md` on the Kemlock target's place in
   `SyncSettings`. Verify by updating Design 7 to that name. (The name is `SyncSettings.kemlock`.
-  The `/api/config` flag and the device registration's identifier were dropped with Bitwarden
-  sync.)
+ )
 
 ### 2. The move's plan and progress
 
@@ -440,9 +424,6 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
 - [x] 4.1 Finish with the old store without writing to it (Design 6): a Vaultwarden home is
   `homeLeft`, a WebDAV file is `fileLeft`. Verify that the Vaultwarden fake sees only reads and that
   the WebDAV fake sees no write.
-- [x] 4.2 Dropped with Bitwarden sync.
-- [x] 4.3 Dropped with Bitwarden sync.
-- [x] 4.4 Dropped with Bitwarden sync.
 
 ### 5. Settings and the other phones
 
@@ -453,31 +434,25 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
   `vaultwarden` and `personal` null beside the Kemlock target. (Checked in the new `km_move_end_test.dart`, which tests the function that
   makes the settings, rather than in `sync_store_test.dart`.)
 - [x] 5.2 The line in Settings › Sync that points a vault kept in a Vaultwarden home to the move
-  (Design 11). Verify with a widget test of the sync sheet and `test/i18n/messages_test.dart`.
+  (Design 9). Verify with a widget test of the sync sheet and `test/i18n/messages_test.dart`.
 - [x] 5.3 After the check, WebDAV's `personal` is set to null and nothing is written to the folder
   (owner decision 1). Verify with `fake_webdav.dart` that the folder's files keep their bytes and
   dates, and that spaces still sync. (The settings and scope states are checked in `km_move_end_test.dart`, and
   spaces syncing without the vault's own entries in `km_move_scheduler_test.dart`. A byte-and-date comparison of the
   WebDAV folder against `fake_webdav.dart` was not written; the WebDAV old store writes nothing by construction.)
 
-### 6. The Bitwarden copy
+### 6. Screens
 
-- [x] 6.1 Dropped with Bitwarden sync.
-- [x] 6.2 Dropped with Bitwarden sync.
-- [x] 6.3 Dropped with Bitwarden sync.
-
-### 7. Screens
-
-- [x] 7.1 The move sheet: what moves by kind, the file count, the old store's fate, and Move and Not now. Verify with widget tests for a sealed home, a plain home
+- [x] 6.1 The move sheet: what moves by kind, the file count, the old store's fate, and Move and Not now. Verify with widget tests for a sealed home, a plain home
   and WebDAV, and that Not now writes nothing.
-- [x] 7.2 Progress by step with counts, and a result that lists what moved and what was left with
+- [x] 6.2 Progress by step with counts, and a result that lists what moved and what was left with
   why, with the move continuing when the sheet closes. Verify with widget tests over a fake runner.
-- [x] 7.3 Translate every new string into each language the app ships. Verify with the i18n
+- [x] 6.3 Translate every new string into each language the app ships. Verify with the i18n
   completeness test.
 
-### 8. Integration
+### 7. Integration
 
-- [x] 8.1 Keep the fixture tests unchanged (nothing under `test/fixtures` or those tests was touched; the pass after merging confirms): `formats_test.dart`, `items_formats_test.dart`,
+- [x] 7.1 Keep the fixture tests unchanged (nothing under `test/fixtures` or those tests was touched; the pass after merging confirms): `formats_test.dart`, `items_formats_test.dart`,
   `sync_fixtures_test.dart`, `sync_every_kind_test.dart` and `sync_contacts_fixture_test.dart`.
   Verify in the single build-and-test pass after merging that they pass, with `git status` clean
   under `test/fixtures`.
@@ -488,9 +463,9 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
   untouched. Two files were added under the paths they use, `vaultwarden/code-websites.json` and `keys/acvp/ml-kem-1024.json`,
   and none of the five names either or lists a directory. `git status` is clean under `test/fixtures`. Their passing is for
   the pass after merging.)
-- [x] 8.2 Move the vault of `legacy-v0.1.0.json` through the fake Kemlock API. Verify that every
+- [x] 7.2 Move the vault of `legacy-v0.1.0.json` through the fake Kemlock API. Verify that every
   entry id, such as `acc-1`, comes back through the check inside its entry, under its legacy-id UUID.
-- [ ] 8.3 Against a running Vaultwarden and a running Kemlock Server:
+- [ ] 7.3 Against a running Vaultwarden and a running Kemlock Server:
   - move a sealed home with files, and check the Vaultwarden account is unchanged afterwards;
   - move a plain home, and check the same.
 
@@ -499,7 +474,7 @@ The commit scope is `sync`, added to `CLAUDE.md` by the main session before buil
 
   Not written: it needs a running Vaultwarden and Kemlock Server, which this pass had no access to.
   The move's wiring is covered by the fake-server tests of the steps and the runner (tasks 3.1 to
-  3.5, 4.1 and 8.2).
+  3.5, 4.1 and 7.2).
 
 ## Dependencies
 
