@@ -232,6 +232,8 @@ void main() {
     await kit.vaultStore.saveEncryptedValue(keyVaultwardenSession, {'userId': 'u'}, kit.session);
 
     final move = kit.container.read(kemlockMoveProvider.notifier);
+    // The move reads its record on a timer, which only runs when the test's clock moves
+    await tester.pump();
     await move.ready;
     await move.resume();
     await tester.pumpAndSettle();
