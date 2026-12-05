@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock/features/breaches/leak_check.dart';
 import 'package:kemlock/features/lock/master_password.dart';
+import 'package:kemlock/features/lock/password_strength.dart' show useStrengthData;
 import 'package:kemlock/features/lock/setup_screen.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/platform/network.dart';
@@ -30,6 +31,8 @@ class _FailingStore extends VaultStore {
 }
 
 void main() {
+  setUpAll(() => useStrengthData(testStrengthData));
+
   Future<LockPhone> open(WidgetTester tester, {Object? failWith, FakePwnedPasswords? pwned}) async {
     usePhone(tester);
     final phone = LockPhone(
@@ -122,16 +125,24 @@ void main() {
     expect(masterPasswordLongEnough('😀😀😀😀😀😀'), isFalse);
   });
 
-  test('the meter never says more than "fair" of a password under twelve characters', () {
-    // Four of the five checks, and guessed in no time
-    expect(passwordStrength('Aa1!'), (level: 2, bars: 2));
-    expect(passwordStrength('Abcdefgh1!x'), (level: 2, bars: 2));
-    expect(passwordStrength('abc'), (level: 1, bars: 1));
+  test('the meter shows the estimator’s score, one more bar than it', () {
+    // The vectors of core's strength.json: 'Aa1!' score 1, 'abcdefghijkl' score 0, 'Abcdefghij1!' score 3, 'kL9#mQ2$vR7!' score 4
     expect(passwordStrength(''), (level: 0, bars: 0));
-    // From twelve on it is rated by its checks, as before
-    expect(passwordStrength('abcdefghijkl'), (level: 2, bars: 2));
-    expect(passwordStrength('Abcdefghijkl'), (level: 3, bars: 3));
-    expect(passwordStrength('Abcdefgh1!xy'), (level: 4, bars: 5));
+    expect(passwordStrength('Aa1!'), (level: 1, bars: 2));
+    expect(passwordStrength('abcdefghijkl'), (level: 0, bars: 1));
+    expect(passwordStrength('Abcdefghij1!'), (level: 3, bars: 4));
+    expect(passwordStrength(r'kL9#mQ2$vR7!'), (level: 4, bars: 5));
+  });
+
+  test('a master password under twelve characters is never more than "fair", whatever the estimator says', () {
+    // Nine characters the estimator scores 3 (strength.json: 'ÄÖÜäöü123'), ten that it scores 3 ('ilovemydog')
+    expect(passwordStrength('ÄÖÜäöü123').level, 3);
+    expect(passwordStrength('ÄÖÜäöü123', master: true), (level: 2, bars: 3));
+    expect(passwordStrength('ilovemydog', master: true).level, 2);
+    expect(passwordStrength('Aa1!', master: true), (level: 1, bars: 2));
+    // From twelve on the score stands
+    expect(passwordStrength('Abcdefghij1!', master: true), (level: 3, bars: 4));
+    expect(passwordStrength(r'kL9#mQ2$vR7!', master: true), (level: 4, bars: 5));
   });
 
   testWidgets('keeps both fields from the phone’s password manager and the keyboard’s learning', (tester) async {
@@ -156,11 +167,15 @@ void main() {
   testWidgets('rates password strength as the user types', (tester) async {
     await open(tester);
 
-    await typeInto(tester, t('setup.field.password'), 'abc');
+    // The estimator's scores for these, from core's strength.json vectors: 'Aa1!' 1, 'abcdefghijkl' 0, 'kL9#mQ2$vR7!' 4
+    await typeInto(tester, t('setup.field.password'), 'Aa1!');
     expect(find.text(t('setup.strength.weak')), findsOneWidget);
 
-    // Passing all five checks is the top level, not an out-of-range index
-    await typeInto(tester, t('setup.field.password'), _strong);
+    await typeInto(tester, t('setup.field.password'), 'abcdefghijkl');
+    expect(find.text(t('setup.strength.veryWeak')), findsOneWidget);
+
+    // The top score is the top level, not an out-of-range index
+    await typeInto(tester, t('setup.field.password'), r'kL9#mQ2$vR7!');
     expect(find.text(t('setup.strength.veryStrong')), findsOneWidget);
   });
 
@@ -183,21 +198,22 @@ void main() {
     expect(isEnabled(tester, t('setup.button')), isFalse);
   });
 
-  testWidgets('refuses a password under twelve characters, whatever else it has, and never calls it strong', (tester) async {
+  testWidgets('refuses a password under twelve characters, whatever the estimator says, and never calls it strong', (tester) async {
     await open(tester);
 
-    // Upper case, lower case, a digit and a symbol: four checks of five, in eleven characters
-    await fill(tester, 'Abcdefgh1!x', 'Abcdefgh1!x');
+    // The estimator scores these nine characters 3 (strength.json); the checks pass only two of five
+    await fill(tester, 'ÄÖÜäöü123', 'ÄÖÜäöü123');
 
     expect(isEnabled(tester, t('setup.button')), isFalse);
     expect(find.text(t('setup.strength.fair')), findsOneWidget);
     expect(find.text(t('setup.strength.strong')), findsNothing);
     expect(find.text(t('setup.strength.veryStrong')), findsNothing);
 
-    await fill(tester, 'Abcdefgh1!xy', 'Abcdefgh1!xy');
+    // Twelve characters, score 3 in strength.json, every check passed
+    await fill(tester, 'Abcdefghij1!', 'Abcdefghij1!');
 
     expect(isEnabled(tester, t('setup.button')), isTrue);
-    expect(find.text(t('setup.strength.veryStrong')), findsOneWidget);
+    expect(find.text(t('setup.strength.strong')), findsOneWidget);
   });
 
   testWidgets('flags mismatched confirmation', (tester) async {

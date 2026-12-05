@@ -11,6 +11,7 @@ import 'app/scratch_sweep.dart';
 import 'core/providers.dart';
 import 'core/storage/key_value_store.dart';
 import 'core/storage/preferences_backend.dart';
+import 'features/lock/password_strength.dart' show loadStrengthData;
 import 'features/mail/mail_service.dart';
 import 'features/pgp/pgp_files.dart';
 import 'i18n/messages.dart';
@@ -50,6 +51,10 @@ Future<void> main() async {
   container.read(scratchSweeperProvider);
   // Answers Android mail apps' OpenPGP requests from launch, locked or not (add-pgp-mail-provider).
   container.read(mailServiceProvider);
+
+  // The strength meters and the weak-password report read the estimator's data, which is a few hundred kilobytes: read it in
+  // the background, ready long before anyone types a password
+  unawaited(loadStrengthData().then((_) {}, onError: (Object error) => debugPrint('Reading the strength data failed: $error')));
 
   runApp(UncontrolledProviderScope(container: container, child: const KemlockApp()));
 }

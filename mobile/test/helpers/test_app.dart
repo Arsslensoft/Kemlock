@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/public_suffixes.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/lock/password_strength.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:kemlock_core/features/reports/strength/strength.dart';
 
 /// The app's copy, read from the asset files once for every test.
 final MessageCatalog testCatalog = MessageCatalog({
@@ -29,7 +32,18 @@ List<Override> testOverrides({KeyValueStore? store, DateTime? now, DateTime Func
   clockProvider.overrideWithValue(clock ?? () => now ?? testNow),
   // The asset bundle can't load it in fake time; the file is read once per test run
   publicSuffixListProvider.overrideWith((ref) => bundledSuffixes),
+  _strengthOverride(),
 ];
+
+/// The strength estimator's bundled data, read from the repository once per test run, as the asset bundle can't load it in fake
+/// time.
+final StrengthData testStrengthData = StrengthData.fromJson(jsonDecode(File(strengthDataAsset).readAsStringSync()) as Map<String, Object?>);
+
+/// Puts [testStrengthData] in use for the meters, and in the provider for what reads it from there.
+Override _strengthOverride() {
+  useStrengthData(testStrengthData);
+  return strengthDataProvider.overrideWith((ref) => testStrengthData);
+}
 
 /// The bundled Public Suffix List, read from the repository once per test run.
 final PublicSuffixList bundledSuffixes = PublicSuffixList.parse(File(publicSuffixListAsset).readAsStringSync());

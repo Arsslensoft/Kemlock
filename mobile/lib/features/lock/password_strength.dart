@@ -1,12 +1,49 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/reports/strength/strength.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import 'master_password.dart';
 
-/// The strength levels; passing every check is the top one.
+/// The estimator's word lists and keyboard graphs, bundled with the app (a copy of core's `data/reports/strength_data.json`).
+const strengthDataAsset = 'assets/data/reports/strength_data.json';
+
+StrengthData? _strengthData;
+Future<StrengthData>? _strengthLoading;
+
+/// The estimator's data once [loadStrengthData] has read it, else null. The meters fall back to the five checks until then.
+StrengthData? get loadedStrengthData => _strengthData;
+
+/// Puts [data] in use, for tests that read the file themselves, as the asset bundle can't load it in fake time.
+void useStrengthData(StrengthData data) => _strengthData = data;
+
+/// Reads the bundled estimator data from [bundle] (the app's own by default), once, and keeps it for the meters.
+Future<StrengthData> loadStrengthData({AssetBundle? bundle}) async {
+  final loaded = _strengthData;
+  if (loaded != null && bundle == null) return loaded;
+  Future<StrengthData> read() async {
+    final json = jsonDecode(await (bundle ?? rootBundle).loadString(strengthDataAsset, cache: false)) as Map<String, Object?>;
+    return _strengthData = StrengthData.fromJson(json);
+  }
+
+  if (bundle != null) return read();
+  try {
+    return await (_strengthLoading ??= read());
+  } catch (_) {
+    _strengthLoading = null;
+    rethrow;
+  }
+}
+
+/// The estimator's data, loaded on first watch. Tests override it with the file read by hand.
+final strengthDataProvider = FutureProvider<StrengthData>((ref) => loadStrengthData());
+
+/// The strength levels, the estimator's score from 0 to 4.
 const strengthIds = [
   'setup.strength.veryWeak',
   'setup.strength.weak',
@@ -28,27 +65,31 @@ const strengthIds = [
   return (score: passed.where((ok) => ok).length, passed: passed);
 }
 
-/// How strong the meter says [password] is, as an index into [strengthIds],
-/// and how many of its five bars are lit. The score runs 0 to 5 over the
-/// five levels, so passing every check is "very strong". A password shorter
-/// than a master password may be ([masterPasswordLongEnough]) is never
-/// called more than "fair", whatever else it has: `Abc1!` passes four checks
-/// and falls to a guesser in no time.
-({int level, int bars}) passwordStrength(String password) {
-  final score = passwordScore(password).score;
-  if (!masterPasswordLongEnough(password)) return (level: math.min(score, 2), bars: math.min(score, 2));
-  return (level: math.min(score, strengthIds.length - 1), bars: score);
+/// How strong the meter says [password] is, as an index into [strengthIds], and how many of its five bars are lit: the
+/// estimator's score (0 to 4, docs/security-reports.md section 5), the one the weak-password report uses, with one more bar
+/// than the score once something is typed. A master password ([master]) shorter than [masterPasswordMinLength] is never called
+/// more than "fair", whatever the estimator says: that rule stays on top of the score (`Abc1!` is guessed in no time).
+/// [userInputs] are words the estimator counts as easy, such as a login's name. Before the data is loaded the five checks
+/// stand in.
+({int level, int bars}) passwordStrength(String password, {bool master = false, List<String> userInputs = const []}) {
+  if (password.isEmpty) return (level: 0, bars: 0);
+  final data = _strengthData;
+  var level = data == null
+      ? math.min(passwordScore(password).score, strengthIds.length - 1)
+      : estimateStrength(password, userInputs: userInputs, data: data).score;
+  if (master && !masterPasswordLongEnough(password)) level = math.min(level, 2);
+  return (level: level, bars: level + 1);
 }
 
 /// [password]'s level in [strengthIds], as [passwordStrength] gives it.
-int strengthLevel(String password) => passwordStrength(password).level;
+int strengthLevel(String password, {bool master = false}) => passwordStrength(password, master: master).level;
 
 /// The colour [password]'s strength is written in: faint when empty, the
 /// error colour when very weak or weak, the warning colour when fair, the
 /// accent above.
-Color strengthColor(BuildContext context, String password) {
+Color strengthColor(BuildContext context, String password, {bool master = false}) {
   if (password.isEmpty) return context.bmc.faint;
-  final level = strengthLevel(password);
+  final level = strengthLevel(password, master: master);
   return level <= 1
       ? context.palette.error
       : level == 2
@@ -60,15 +101,18 @@ Color strengthColor(BuildContext context, String password) {
 /// after the one before, and its strength in words beside them, read out as
 /// it changes.
 class PasswordStrengthBar extends StatelessWidget {
-  const PasswordStrengthBar({super.key, required this.password});
+  const PasswordStrengthBar({super.key, required this.password, this.master = false});
 
   final String password;
+
+  /// A master password: under twelve characters it is never more than "fair".
+  final bool master;
 
   @override
   Widget build(BuildContext context) {
     final b = context.bmc;
-    final score = passwordStrength(password).bars;
-    final color = strengthColor(context, password);
+    final score = passwordStrength(password, master: master).bars;
+    final color = strengthColor(context, password, master: master);
     final reduced = Motion.reduced(context);
     return Row(
       children: [
@@ -95,7 +139,7 @@ class PasswordStrengthBar extends StatelessWidget {
             child: AnimatedDefaultTextStyle(
               duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
               style: TextStyle(fontFamily: fontSans, fontSize: 13, fontWeight: FontWeight.w600, color: color),
-              child: Text(password.isEmpty ? '' : context.t(strengthIds[strengthLevel(password)]), textAlign: TextAlign.right),
+              child: Text(password.isEmpty ? '' : context.t(strengthIds[strengthLevel(password, master: master)]), textAlign: TextAlign.right),
             ),
           ),
         ),

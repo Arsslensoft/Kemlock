@@ -223,7 +223,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
             ),
           ),
           const SizedBox(height: 12),
-          PasswordStrengthBar(password: password),
+          PasswordStrengthBar(password: password, master: true),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,
