@@ -1,0 +1,154 @@
+// What a person can do about a finding of the security reports: dismiss it (docs/security-reports.md, section 6), switch an
+// unsecured website to https (plan 10), or read how to turn on two-step login (plan 11). The pure parts are here, so tests read
+// them without a vault; `security_page.dart` calls them.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/reports/report_dismiss.dart' as dismissals;
+import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/models/json.dart' show unset;
+import 'package:kemlock_core/models/login.dart';
+import 'package:kemlock_core/models/website_rule.dart';
+
+import '../../core/providers.dart';
+import '../../core/toasts.dart';
+import '../../i18n/messages.dart';
+import '../../platform/links.dart';
+import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
+import '../spaces/hidden_passwords.dart';
+import 'security_local.dart';
+
+/// [logins] split by whether the account may edit them: the others get a dismissal on this device only. [hidden]'s verified chain
+/// says, and fails closed.
+({List<Login> editable, List<Login> readOnly}) splitByEditRights(Iterable<Login> logins, HiddenPasswords hidden) {
+  final editable = <Login>[];
+  final readOnly = <Login>[];
+  for (final login in logins) {
+    (hidden.canEdit(login) ? editable : readOnly).add(login);
+  }
+  return (editable: editable, readOnly: readOnly);
+}
+
+/// Whether [uri] is an explicit `http://` address: what "Switch to https" edits, and only that.
+bool isHttpAddress(String uri) => uri.trim().toLowerCase().startsWith('http://');
+
+/// [rules] with each rule whose address is one of [flagged] (the finding's `uris`, compared trimmed and in lower case) moved from
+/// `http://` to `https://`. Every other rule is returned as it was, with its rule number and the keys it holds, and a rule that
+/// isn't an explicit `http://` address is never touched. Null when nothing changes.
+List<WebsiteRule>? switchedToHttps(List<WebsiteRule> rules, Iterable<String> flagged) {
+  final wanted = {for (final uri in flagged) uri.trim().toLowerCase()};
+  var changed = false;
+  final next = [
+    for (final rule in rules)
+      if (isHttpAddress(rule.uri) && wanted.contains(rule.uri.trim().toLowerCase()))
+        () {
+          changed = true;
+          return rule.withMatch(rule.match, uri: 'https://${rule.uri.trim().substring('http://'.length)}');
+        }()
+      else
+        rule,
+  ];
+  return changed ? next : null;
+}
+
+/// [login] with the addresses of [flagged] switched to https, or [login] itself when none is.
+Login loginSwitchedToHttps(Login login, Iterable<String> flagged) {
+  final rules = switchedToHttps(login.rules, flagged);
+  if (rules == null) return login;
+  final sites = websitesOf(rules);
+  return login.copyWith(websites: sites.websites ?? unset, uris: sites.uris ?? unset);
+}
+
+/// The `uris` a finding of the unsecured kind names.
+List<String> unsecuredUris(Finding finding) => [
+  if (finding.detail['uris'] case final List<Object?> uris)
+    for (final uri in uris)
+      if (uri is String) uri,
+];
+
+/// The documentation link of a two-step finding when it is a plain `https://` address, else null: a directory's link is
+/// untrusted data, and anything else (an `http://` address, a `javascript:` or `intent:` URI) is never opened.
+Uri? twoStepDocumentation(Finding finding) {
+  final link = finding.detail['documentation'];
+  if (link is! String) return null;
+  final uri = Uri.tryParse(link.trim());
+  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+  return uri;
+}
+
+/// Dismisses [finding] (section 6): on every login it names that the account may edit, in the login itself, so it syncs and every
+/// client honours it; and on this device alone for the ones it may not (a read-only shared item). The toast offers Undo, and says
+/// when some of it stayed on this device. True once it is saved.
+Future<bool> dismissFinding(BuildContext context, WidgetRef ref, Finding finding) async {
+  final controller = ref.read(vaultControllerProvider.notifier);
+  final named = [
+    for (final login in ref.read(vaultControllerProvider).logins)
+      if (finding.itemIds.contains(login.id)) login,
+  ];
+  final split = splitByEditRights(named, ref.read(hiddenPasswordsProvider));
+  final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+  final dismissed = context.t('security.dismissed');
+  final onDevice = context.t('security.dismissed.device');
+  final undo = context.t('app.undo');
+  if (split.editable.isNotEmpty && !await controller.replaceLogins(dismissals.dismiss(finding, split.editable, now: now))) return false;
+  final entry = dismissals.dismissalOf(finding, now: now);
+  final local = ref.read(localHealthIgnoreProvider.notifier);
+  for (final login in split.readOnly) {
+    local.dismiss(login.id, finding.kind, entry);
+  }
+  ref
+      .read(toastsProvider.notifier)
+      .show(
+        split.readOnly.isEmpty ? dismissed : onDevice,
+        actionLabel: undo,
+        onAction: () => unawaited(restoreFinding(ref, finding, split.readOnly.map((login) => login.id))),
+      );
+  return true;
+}
+
+/// Brings a dismissed [finding] back: its entry goes from the logins that held it, and from this device for [deviceIds].
+Future<bool> restoreFinding(WidgetRef ref, Finding finding, Iterable<String> deviceIds) async {
+  final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+  final logins = ref.read(vaultControllerProvider).logins;
+  final changed = dismissals.restore(finding, logins, now: now);
+  if (changed.isNotEmpty && !await ref.read(vaultControllerProvider.notifier).replaceLogins(changed)) return false;
+  final local = ref.read(localHealthIgnoreProvider.notifier);
+  for (final id in deviceIds) {
+    local.restore(id, finding.kind);
+  }
+  return true;
+}
+
+/// "Switch to https": after the person confirms, edits the `http://` addresses [finding] names on its login, and only those. The
+/// site might not support https, which the confirmation says. True when the login was saved with its new addresses.
+Future<bool> switchToHttps(BuildContext context, WidgetRef ref, Finding finding) async {
+  final addresses = unsecuredUris(finding);
+  final confirmed = await showConfirmDialog(
+    context,
+    icon: const Icon(Icons.https_outlined),
+    title: context.t('security.https.title'),
+    body: Text(context.t('security.https.body', {'count': addresses.length})),
+    confirmLabel: context.t('security.https.confirm'),
+    cancelLabel: context.t('logins.cancel'),
+    danger: false,
+  );
+  if (!confirmed) return false;
+  final done = context.t('security.https.done');
+  final logins = [
+    for (final login in ref.read(vaultControllerProvider).logins)
+      if (finding.itemIds.contains(login.id) && ref.read(hiddenPasswordsProvider).canEdit(login)) loginSwitchedToHttps(login, addresses),
+  ];
+  if (logins.isEmpty || !await ref.read(vaultControllerProvider.notifier).replaceLogins(logins)) return false;
+  ref.read(toastsProvider.notifier).show(done);
+  return true;
+}
+
+/// Opens a two-step finding's documentation, which only an `https://` link can be.
+Future<void> openTwoStepDocumentation(BuildContext context, WidgetRef ref, Finding finding) async {
+  final link = twoStepDocumentation(finding);
+  if (link != null) await ref.read(linkOpenerProvider).open(context, link);
+}

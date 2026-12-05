@@ -10,8 +10,8 @@ import 'login_health.dart';
 const newLoginDays = 3;
 
 /// How the Vault tab lists [login] at [now]: one of its [warnings] first,
-/// a breached password in the danger colour, else a reused or weak one in
-/// the warning colour; else a login AutoFill saved is tagged New for
+/// a breached password or site in the danger colour, else a reused, weak or
+/// unsecured one in the warning colour; else a login AutoFill saved is tagged New for
 /// [newLoginDays] days, its line saying when it was saved; otherwise a login
 /// whose code is linked (to one of [accountIds]) is tagged Code. Both in the
 /// accent colour.
@@ -28,8 +28,10 @@ LoginListing loginListing(
   final line = autofilled ? messages.t('vault.login.savedByAutofill', {'date': DateFormat.MMMMd(locale).format(added)}) : null;
   for (final (warning, id, tone) in const [
     (LoginWarning.breached, 'vault.login.tag.breached', StatusTone.danger),
+    (LoginWarning.siteBreached, 'vault.login.tag.breached', StatusTone.danger),
     (LoginWarning.reused, 'vault.login.tag.reused', StatusTone.warning),
     (LoginWarning.weak, 'vault.login.tag.weak', StatusTone.warning),
+    (LoginWarning.unsecured, 'vault.login.tag.unsecured', StatusTone.warning),
   ]) {
     if (warnings.contains(warning)) return LoginListing(tag: messages.t(id), tone: tone, line: line);
   }

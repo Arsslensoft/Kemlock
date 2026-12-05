@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:kemlock_core/features/reports/report_types.dart';
 
 import '../../core/now.dart';
 import '../../core/public_suffixes.dart';
@@ -23,6 +24,8 @@ import '../fields/custom_fields_view.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
+import '../security/security_actions.dart';
+import '../security/security_report.dart';
 import '../sends/new_send_sheet.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
@@ -125,7 +128,10 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     await ref.read(vaultControllerProvider.notifier).deleteLogin(login);
   }
 
-  Future<void> _stopCodeWarning(Login login) => ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(codeWarning: false));
+  Future<void> _stopCodeWarning(Login login) async {
+    // The dismissal of two-step is the same one the hub writes: `healthIgnore`, and `codeWarning: false` beside it
+    await dismissFinding(context, ref, Finding(kind: FindingKind.noTwoStep, itemIds: [login.id]));
+  }
 
   Future<void> _link(Login login) async {
     final picked = await showCodePicker(context);
@@ -154,6 +160,10 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     final mono = AppType.mono();
     final health = ref.watch(loginHealthProvider);
     final warnings = health.of(login.id);
+    final report = ref.watch(securityReportProvider);
+    Finding? findingOf(String kind) => report?.findings.firstWhereOrNull((f) => f.kind == kind && f.itemIds.contains(login.id));
+    final siteBreach = findingOf(FindingKind.compromisedSite);
+    final unsecured = findingOf(FindingKind.unsecured);
     final names = {for (final other in ref.watch(vaultControllerProvider.select((state) => state.logins))) other.id: other.name};
     final sharing = [for (final id in health.reusedWith(login.id)) ?names[id]];
 
@@ -241,6 +251,38 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: AppAlert(severity: AlertSeverity.error, child: Text(context.t('health.login.breached'))),
+                  ),
+                if (siteBreach != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: AppAlert(
+                      severity: AlertSeverity.error,
+                      child: Text(
+                        context.t('health.login.siteBreached', {
+                          'names': [...?(siteBreach.detail['breaches'] as List<Object?>?)].join(', '),
+                          'date': DateFormat.yMMMd(locale).format(DateTime.tryParse('${siteBreach.context}T00:00:00Z') ?? DateTime.now()),
+                        }),
+                      ),
+                    ),
+                  ),
+                if (unsecured != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: AppAlert(
+                      severity: AlertSeverity.warning,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.t('health.login.unsecured')),
+                          if (ref.read(hiddenPasswordsProvider).canEdit(login))
+                            TextButton(
+                              key: const ValueKey('login-https'),
+                              onPressed: () => unawaited(switchToHttps(context, ref, unsecured)),
+                              child: Text(context.t('security.action.https')),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 if (warnings.contains(LoginWarning.reused))
                   Padding(
