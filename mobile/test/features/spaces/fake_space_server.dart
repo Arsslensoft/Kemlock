@@ -450,8 +450,7 @@ class FakeSpaceServer {
       return _problem(member == null ? 404 : 403, member == null ? 'not-found' : 'forbidden');
     }
     return _json([
-      for (final listed in state.members.values)
-        {..._memberDto(listed.id, listed), ...?memberFacts[listed.id]},
+      for (final listed in state.members.values) {..._memberDto(listed.id, listed), ...?memberFacts[listed.id]},
     ]);
   }
 

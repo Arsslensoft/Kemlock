@@ -62,8 +62,9 @@ VaultState _vault({
   passkeys: passkeys,
 );
 
-List<String> _lines(VaultState vault, {({bool webDav, bool spaces})? sync, RecoveryKitInfo? oldKit, int? lastExportAt}) =>
-    [for (final (_, id) in KeyReplacedSummary.linesFor(vault, sync: sync, oldKit: oldKit, lastExportAt: lastExportAt)) id];
+List<String> _lines(VaultState vault, {({bool webDav, bool spaces})? sync, RecoveryKitInfo? oldKit, int? lastExportAt}) => [
+  for (final (_, id) in KeyReplacedSummary.linesFor(vault, sync: sync, oldKit: oldKit, lastExportAt: lastExportAt)) id,
+];
 
 const _noSync = (webDav: false, spaces: false);
 

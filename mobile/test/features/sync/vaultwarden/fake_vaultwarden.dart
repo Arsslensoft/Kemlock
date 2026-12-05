@@ -211,7 +211,7 @@ class FakeVaultwarden {
   int emailsSent = 0;
 
   // ─── Security keys (provider 7), as Vaultwarden 1.37.5 was seen to do ──
-  
+
   /// The server's own address, Vaultwarden's `DOMAIN`: the name it asks
   /// keys about is its host, and the only origin it accepts is its own.
   /// Null is a server without the setting, which asks about `localhost`.
@@ -374,7 +374,7 @@ class FakeVaultwarden {
   Map<String, Object?> putFolder(String name) {
     _tick();
     final folder = {'id': _newId(), 'name': name, 'revisionDate': _date(), 'object': 'folder'};
-    folders[folder['id']! as String] = folder;
+    folders[folder['id']!] = folder;
     return folder;
   }
 

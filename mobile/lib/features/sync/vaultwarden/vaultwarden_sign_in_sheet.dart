@@ -34,11 +34,8 @@ final vwKeyDerivationProvider = Provider<VwKeyDerivation>((ref) => const VwKeyDe
 bool needsVaultwardenSignIn(Object error) => error is VwError && error.problem == VwProblem.signedOut;
 
 /// Opens the sign-in sheet for the vault's Vaultwarden home; true once a session was stored.
-Future<bool?> showVaultwardenSignIn(BuildContext context) => showAppBottomSheet<bool>(
-  context,
-  label: context.t('kemlock.move.vw.title'),
-  builder: (context) => const VaultwardenSignInSheet(),
-);
+Future<bool?> showVaultwardenSignIn(BuildContext context) =>
+    showAppBottomSheet<bool>(context, label: context.t('kemlock.move.vw.title'), builder: (context) => const VaultwardenSignInSheet());
 
 /// "Sign in again": opens the sheet, and goes on with the move when it signed in.
 class VaultwardenSignInButton extends ConsumerWidget {
@@ -201,7 +198,10 @@ class _VaultwardenSignInSheetState extends ConsumerState<VaultwardenSignInSheet>
   Future<void> _secondStep() => _run(() async {
     final provider = _provider;
     if (provider == null) return;
-    await _signInWith(_signIn!, step: VwSecondStep(provider: provider, code: _code.text, remember: _remember));
+    await _signInWith(
+      _signIn!,
+      step: VwSecondStep(provider: provider, code: _code.text, remember: _remember),
+    );
   });
 
   @override

@@ -48,9 +48,7 @@ class KeyReplacedSummary extends ConsumerWidget {
     final p = context.palette;
     final vault = ref.watch(vaultControllerProvider);
     final settings = ref.watch(syncProvider.select((sync) => sync.settings));
-    final sync = settings == null
-        ? null
-        : (webDav: settings.personal != null, spaces: settings.spaces.isNotEmpty);
+    final sync = settings == null ? null : (webDav: settings.personal != null, spaces: settings.spaces.isNotEmpty);
     final lines = linesFor(vault, sync: sync, oldKit: oldKit, lastExportAt: lastExportAt);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

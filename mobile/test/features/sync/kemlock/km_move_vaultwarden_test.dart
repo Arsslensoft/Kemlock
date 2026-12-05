@@ -54,8 +54,11 @@ class _Phone {
     store: KmMoveStore(values),
     source: VaultwardenMoveSource(
       target: target,
-      run: (local, state, {required now, choice}) =>
-          VaultwardenMoveRead(connection: connection, reader: VwReader(vw.userKey), target: target).read(local, state, now: now, choice: choice),
+      run: (local, state, {required now, choice}) => VaultwardenMoveRead(
+        connection: connection,
+        reader: VwReader(vw.userKey),
+        target: target,
+      ).read(local, state, now: now, choice: choice),
     ),
     server: rig.moveServer,
     files: FakeFileStore(),
@@ -96,18 +99,16 @@ void main() {
       expect(outcome.record.result!['oldStore'], 'homeLeft');
       expect(phone.rig.server.items, hasLength(3));
       expect(jsonEncode(phone.vw.ciphers), before, reason: 'the home is as it was');
-      expect(
-        phone.vw.requests.skip(requests).map((request) => request.method).toSet(),
-        {'GET'},
-        reason: 'the move only reads the home',
-      );
+      expect(phone.vw.requests.skip(requests).map((request) => request.method).toSet(), {'GET'}, reason: 'the move only reads the home');
     });
   }
 
   test('an entry the home holds and this phone lacks comes along, and a login the home never held moves too', () async {
     final phone = await _phone(
       VaultwardenMode.sealed,
-      lists: Lists(logins: [Login(id: uuidN(5), name: 'Site', username: 'me', password: 'pw', addedAt: 1)]),
+      lists: Lists(
+        logins: [Login(id: uuidN(5), name: 'Site', username: 'me', password: 'pw', addedAt: 1)],
+      ),
     );
     await phone.put(account(uuidN(1), issuer: 'GitHub'));
 
@@ -120,7 +121,10 @@ void main() {
   });
 
   test('what another app changed in a plain item is taken in, and moves with it', () async {
-    final phone = await _phone(VaultwardenMode.plain, lists: Lists(accounts: [account(uuidN(1), issuer: 'GitHub')]));
+    final phone = await _phone(
+      VaultwardenMode.plain,
+      lists: Lists(accounts: [account(uuidN(1), issuer: 'GitHub')]),
+    );
     final item = await phone.put(phone.lists.accounts.single);
     await _rename(phone.vw, item['id']! as String, 'GitHub (work)');
 

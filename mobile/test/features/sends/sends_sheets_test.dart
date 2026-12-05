@@ -11,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/send.dart';
 import 'package:kemlock/features/sends/new_send_sheet.dart';
-import 'package:kemlock/features/sends/send_edit_sheet.dart';
 import 'package:kemlock/features/sends/sends_page.dart';
 import 'package:kemlock/features/sends/sends_providers.dart';
 import 'package:kemlock/features/sends/sends_service.dart';
@@ -23,7 +22,6 @@ import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/files.dart';
 import 'package:kemlock/platform/network.dart';
-import 'package:kemlock/ui/ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/test_app.dart';

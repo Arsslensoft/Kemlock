@@ -54,6 +54,7 @@ import 'kemlock_host_factory.dart';
 import 'kemlock_key_step.dart';
 import 'kemlock_move_sheet.dart';
 import 'sync.dart';
+import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
 

@@ -137,10 +137,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          FilledButton.tonal(
-            onPressed: () => store.decideRemovals(RemovalChoice.keep),
-            child: Text(context.t('sync.removals.keep')),
-          ),
+          FilledButton.tonal(onPressed: () => store.decideRemovals(RemovalChoice.keep), child: Text(context.t('sync.removals.keep'))),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: context.palette.error),
             onPressed: () => store.decideRemovals(RemovalChoice.remove),

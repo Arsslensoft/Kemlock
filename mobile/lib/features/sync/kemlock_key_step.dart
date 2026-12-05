@@ -111,7 +111,9 @@ class KmKeyStep implements KmPasskeyAsserter {
 
   @override
   Future<KmPasskeyAssertion> assertion(KmPasskeyOptions options, Uint8List prfInput, Uri server) async {
-    if (!kmPasskeyRpIdAllowed(options.rpId, server, suffixes: suffixes)) throw KmKeyStepError(KmKeyProblem.otherAddress, rpId: options.rpId);
+    if (!kmPasskeyRpIdAllowed(options.rpId, server, suffixes: suffixes)) {
+      throw KmKeyStepError(KmKeyProblem.otherAddress, rpId: options.rpId);
+    }
     final clientData = kmPasskeyClientData(challenge: b64urlEncode(options.challenge), origin: kmPasskeyOrigin(server));
     final hash = kmPasskeyClientDataHash(clientData);
     final salt = webAuthnPrfSalt(prfInput);

@@ -9,6 +9,7 @@ import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_move.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_server.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/features/sync/kemlock_move.dart';
 import 'package:kemlock/features/sync/kemlock_move_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -225,7 +226,9 @@ void main() {
     );
     await KmMoveStore(VaultKmValues(kit.vaultStore, kit.session)).save(record);
     await kit.save(SyncSettings(vaultwarden: _home(VaultwardenMode.sealed), kemlock: _kemlock));
-    await kit.sync.saveScopeStates({vaultwardenScope: const ScopeState(known: ['a1'])}, kit.session);
+    await kit.sync.saveScopeStates({
+      vaultwardenScope: const ScopeState(known: ['a1']),
+    }, kit.session);
     await kit.vaultStore.saveEncryptedValue(keyVaultwardenSession, {'userId': 'u'}, kit.session);
 
     final move = kit.container.read(kemlockMoveProvider.notifier);

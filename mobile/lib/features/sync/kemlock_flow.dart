@@ -33,12 +33,7 @@ import 'kemlock/km_trust.dart';
 /// What setup needs beside the vault: OPAQUE and the key derivations (tests give cheap ones), and how this
 /// phone names itself to the server.
 class KmSetupParts {
-  const KmSetupParts({
-    required this.opaque,
-    required this.deviceName,
-    required this.deviceKind,
-    this.argon2 = isolateArgon2id,
-  });
+  const KmSetupParts({required this.opaque, required this.deviceName, required this.deviceKind, this.argon2 = isolateArgon2id});
 
   final KmOpaque opaque;
 
