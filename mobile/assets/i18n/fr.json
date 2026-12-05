@@ -2916,7 +2916,7 @@
   "kemlock.move.title": "Déplacer ce coffre vers Kemlock Server",
   "kemlock.move.vw.title": "Se connecter à Vaultwarden",
   "kemlock.move.vw.body": "Le déplacement depuis Vaultwarden lit votre ancien coffre sur {host}, avec {email}. Rien n’y est écrit.",
-  "kemlock.move.vw.offer": "Ce coffre était synchronisé avec Vaultwarden, que Kemlock ne synchronise plus. Connectez-vous à un Kemlock Server pour le déplacer depuis Vaultwarden : ses éléments sont copiés, et rien n’est écrit dans votre Vaultwarden.",
+  "kemlock.move.vw.offer": "Ce coffre était synchronisé avec Vaultwarden, que Kemlock ne synchronise plus. Connectez-vous à un Kemlock Server pour le déplacer depuis Vaultwarden : ses éléments sont copiés, et rien n’est écrit dans votre Vaultwarden. La synchronisation WebDAV reste désactivée d’ici là.",
   "kemlock.move.vw.step.emailNotSent": "Demandez l’envoi du code par e-mail.",
   "kemlock.move.body": "Kemlock copie les éléments de ce coffre sur le serveur, puis les relit pour tous les vérifier. Rien n’est écrit dans votre ancien stockage, et rien n’est supprimé.",
   "kemlock.move.moves": "Ce qui est déplacé",

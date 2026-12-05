@@ -2916,7 +2916,7 @@
   "kemlock.move.title": "Move this vault to Kemlock Server",
   "kemlock.move.vw.title": "Sign in to Vaultwarden",
   "kemlock.move.vw.body": "Move from Vaultwarden reads your old vault on {host}, as {email}. Nothing is written there.",
-  "kemlock.move.vw.offer": "This vault was synced with Vaultwarden, which Kemlock no longer syncs with. Sign in to a Kemlock Server to move it from Vaultwarden: its entries are copied, and nothing is written to your Vaultwarden.",
+  "kemlock.move.vw.offer": "This vault was synced with Vaultwarden, which Kemlock no longer syncs with. Sign in to a Kemlock Server to move it from Vaultwarden: its entries are copied, and nothing is written to your Vaultwarden. WebDAV sync stays off until then.",
   "kemlock.move.vw.step.emailNotSent": "Ask for the code to be emailed.",
   "kemlock.move.body": "Kemlock copies this vault’s entries to the server, then reads them back to check every one. Nothing is written to your old store, and nothing is deleted.",
   "kemlock.move.moves": "What moves",

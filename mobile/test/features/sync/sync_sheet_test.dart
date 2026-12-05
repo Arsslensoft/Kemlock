@@ -60,7 +60,12 @@ void main() {
     await kit.pump(tester, showSyncSheet);
     await kit.save(
       const SyncSettings(
-        vaultwarden: VaultwardenTarget(server: 'https://vault.example.com', email: 'me@example.com', home: 'home-1', mode: VaultwardenMode.sealed),
+        vaultwarden: VaultwardenTarget(
+          server: 'https://vault.example.com',
+          email: 'me@example.com',
+          home: 'home-1',
+          mode: VaultwardenMode.sealed,
+        ),
       ),
     );
     await kit.open(tester);
@@ -68,6 +73,30 @@ void main() {
     expect(find.text(t('kemlock.move.vw.offer')), findsOneWidget);
     expect(find.text(t('sync.body')), findsOneWidget, reason: 'sync is off: the sheet is the one that turns it on');
     expect(kit.settings!.syncsOwnEntries, isFalse);
+  });
+
+  testWidgets('WebDAV sync cannot be turned on while the vault’s entries are still in a Vaultwarden home', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    await kit.save(
+      const SyncSettings(
+        vaultwarden: VaultwardenTarget(
+          server: 'https://vault.example.com',
+          email: 'me@example.com',
+          home: 'home-1',
+          mode: VaultwardenMode.sealed,
+        ),
+      ),
+    );
+    await kit.open(tester);
+
+    await kit.fillDav(tester);
+    await tester.enterText(field(t('sync.field.passphrase')), 'shared secret phrase');
+    await tester.pump();
+
+    expect(button(tester, t('sync.connect')).onPressed, isNull);
+    expect(kit.settings!.personal, isNull);
+    expect(kit.server.requests, isEmpty);
   });
 
   testWidgets('keeps the passphrase from the phone’s password manager and the keyboard’s learning', (tester) async {

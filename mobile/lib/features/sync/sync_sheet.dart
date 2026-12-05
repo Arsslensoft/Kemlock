@@ -67,9 +67,15 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     Navigator.of(context).pop();
   }
 
-  // Nothing connects while offline mode is on (openspec: add-offline-mode, "Setting up a server waits")
+  // Nothing connects while offline mode is on (openspec: add-offline-mode, "Setting up a server waits"), nor while the vault's
+  // entries are still kept in a Vaultwarden home: the move from it would end WebDAV sync, so it waits for the move
   bool get _canConnect =>
-      !ref.read(offlineProvider) && !_busy && _dav.url.trim().isNotEmpty && _dav.username.trim().isNotEmpty && _passphrase.text.isNotEmpty;
+      !ref.read(offlineProvider) &&
+      !_busy &&
+      ref.read(syncProvider).settings?.vaultwarden == null &&
+      _dav.url.trim().isNotEmpty &&
+      _dav.username.trim().isNotEmpty &&
+      _passphrase.text.isNotEmpty;
 
   Future<void> _connect() async {
     final session = ref.read(vaultControllerProvider).session;
