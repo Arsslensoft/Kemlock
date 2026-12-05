@@ -1,7 +1,7 @@
 /// Signing in again to the Vaultwarden account of a move, when the session the move kept is gone (a password change,
 /// a removed device, or no session at all). The server and the email are the home's, which the move already knows; the
 /// master password opens the account's key once and is never kept. An account with a second step asks for its code: an
-/// authenticator code, an emailed code or a YubiKey code. The signed-in session is stored for the move to read with, and
+/// authenticator code or an emailed code. The signed-in session is stored for the move to read with, and
 /// nothing is written to the Vaultwarden server.
 library;
 
@@ -71,7 +71,6 @@ String _problemText(BuildContext context, Object error) => switch (error) {
 
 String _providerLabel(BuildContext context, int provider) => context.t(switch (provider) {
   VwTwoFactor.email => 'kemlock.move.vw.step.email',
-  VwTwoFactor.yubikey => 'kemlock.move.vw.step.yubikey',
   _ => 'kemlock.move.vw.step.authenticator',
 });
 
@@ -286,13 +285,10 @@ class _VaultwardenSignInSheetState extends ConsumerState<VaultwardenSignInSheet>
                 enabled: !_busy,
                 autocorrect: false,
                 enableSuggestions: false,
-                keyboardType: _provider == VwTwoFactor.yubikey ? TextInputType.text : TextInputType.number,
+                keyboardType: TextInputType.number,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => canSend ? _secondStep() : null,
-                decoration: InputDecoration(
-                  labelText: context.t('kemlock.move.vw.step.code'),
-                  helperText: _provider == VwTwoFactor.yubikey ? context.t('kemlock.move.vw.step.yubikeyHelper') : null,
-                ),
+                decoration: InputDecoration(labelText: context.t('kemlock.move.vw.step.code')),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
