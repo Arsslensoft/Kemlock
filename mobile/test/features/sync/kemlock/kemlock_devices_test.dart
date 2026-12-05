@@ -95,7 +95,10 @@ void main() {
   });
 
   testWidgets('a device never seen shows "never"', (tester) async {
-    await _open(tester, [_phone, {..._extension, 'lastSeenAt': null}]);
+    await _open(tester, [
+      _phone,
+      {..._extension, 'lastSeenAt': null},
+    ]);
 
     expect(find.text('Kemlock extension'), findsOneWidget);
     expect(find.text(t('kemlock.devices.lastSeen', {'when': t('kemlock.devices.never')})), findsOneWidget);

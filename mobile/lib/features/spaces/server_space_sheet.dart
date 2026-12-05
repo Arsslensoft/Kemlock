@@ -1018,7 +1018,11 @@ class _PendingTile extends StatelessWidget {
               _effect(context),
               style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
             ),
-            Text(context.t('space.pending.source', {'source': const {'sso', 'admin'}.contains(change.source) ? change.source : 'other'})),
+            Text(
+              context.t('space.pending.source', {
+                'source': const {'sso', 'admin'}.contains(change.source) ? change.source : 'other',
+              }),
+            ),
             if (plan.effect?.replaces.isNotEmpty ?? false) Text(context.t('space.pending.replaces')),
             if (block != null)
               AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.pending.block', {'block': block.name}))),

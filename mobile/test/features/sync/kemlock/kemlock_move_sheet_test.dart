@@ -232,10 +232,13 @@ void main() {
     await kit.vaultStore.saveEncryptedValue(keyVaultwardenSession, {'userId': 'u'}, kit.session);
 
     final move = kit.container.read(kemlockMoveProvider.notifier);
-    // The move reads its record on a timer, which only runs when the test's clock moves
-    await tester.pump();
-    await move.ready;
-    await move.resume();
+    // The move reads its record on a timer, and saves on others: they run only while the test's clock moves
+    var resumed = false;
+    unawaited(move.resume().then((_) => resumed = true));
+    for (var i = 0; i < 50 && !resumed; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(resumed, isTrue);
     await tester.pumpAndSettle();
 
     expect(kit.settings!.vaultwarden, isNull);

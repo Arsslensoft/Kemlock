@@ -441,12 +441,7 @@ void main() {
       }
 
       testWidgets('an Admin sees each change with what it would do, and Approve appends the record', (tester) async {
-        final invite = queue(
-          'add-member',
-          {'account': theo.id, 'email': 'theo@example.com', 'role': 'member'},
-          n: 1,
-          source: 'admin',
-        );
+        final invite = queue('add-member', {'account': theo.id, 'email': 'theo@example.com', 'role': 'member'}, n: 1, source: 'admin');
         final remove = queue('remove-member', {'account': carol.id, 'email': 'carol@example.com'}, n: 2, source: 'sso');
         await pumpScreen(tester, sheet(bob), locale: locale);
         await tester.pump(const Duration(seconds: 10));
