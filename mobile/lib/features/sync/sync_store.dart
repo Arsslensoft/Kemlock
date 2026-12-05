@@ -30,8 +30,8 @@ import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
-import 'sync.dart';
 import 'removal_guard.dart';
+import 'sync.dart';
 import 'vaultwarden/vw_api.dart' show VwClientInfo;
 import 'webdav.dart';
 

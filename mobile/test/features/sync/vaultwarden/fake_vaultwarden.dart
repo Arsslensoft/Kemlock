@@ -9,9 +9,9 @@ import 'package:kemlock_core/crypto/bytes.dart';
 import 'package:kemlock_core/crypto/p256.dart';
 import 'package:kemlock_core/crypto/pbkdf2.dart';
 import 'package:kemlock_core/features/sync/vaultwarden/vw_api.dart';
-import 'package:kemlock_core/features/sync/vaultwarden/vw_sign_in.dart';
 import 'package:kemlock_core/features/sync/vaultwarden/vw_items.dart' show versionAtLeast;
 import 'package:kemlock_core/features/sync/vaultwarden/vw_models.dart';
+import 'package:kemlock_core/features/sync/vaultwarden/vw_sign_in.dart';
 
 /// The fake account's KDF, cheap enough for widget tests.
 const fakeKdf = BwKdf(type: BwKdfType.pbkdf2, iterations: 5000);

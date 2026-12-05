@@ -26,9 +26,9 @@ import 'sync_merge.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
-import 'vaultwarden/vw_move_read.dart' show VwSyncError, VwSyncIssue;
 import 'vaultwarden/vaultwarden_sign_in_sheet.dart';
 
+import 'vaultwarden/vw_move_read.dart' show VwSyncError, VwSyncIssue;
 /// What the first screen counts: the vault's own entries by kind, and the files its notes name. The owner only
 /// decides the items' ids, so counting needs none of the account.
 ({Map<String, int> byKind, int files}) kmMovePreview(Lists own) {
