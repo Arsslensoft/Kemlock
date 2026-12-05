@@ -3,7 +3,7 @@
 // commit in SOURCE.json, never edited).
 //
 // - The checker itself (openapi_checker.dart): what it reports on made-up exchanges.
-// - The client's flows through the fakes with the checker on: sign-in, a second step, the Bitwarden enrolment, SSO, passkeys,
+// - The client's flows through the fakes with the checker on: sign-in, a second step, SSO, passkeys,
 //   approvals, devices, the account's keys, sync with files and the manifest, the trusted-device copy, the duplicate cleaner,
 //   Sends, and the space routes. Every request the app sends and every answer a fake gives is checked, and no violation is
 //   left but the known gaps of the spec below (told to the server session).
@@ -22,7 +22,6 @@ import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/send.dart';
 import 'package:kemlock/crypto/account/sig1.dart';
 import 'package:kemlock/crypto/attachment_format.dart';
-import 'package:kemlock/crypto/bitwarden.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart';
 import 'package:kemlock/features/spaces/space_invites.dart';
@@ -64,10 +63,6 @@ const _itemA = '3f2c9a71-e4b0-4856-8a00-0000000000a1';
 const _itemB = '3f2c9a71-e4b0-4856-8a00-0000000000b2';
 final _server = FakeKemlockServer.url;
 
-/// Bitwarden's master key without its cost, as the sign-in's `bitwardenKey` takes.
-Future<Uint8List> _cheapBitwardenKey(String password, String email, BwKdf kdf) async =>
-    Uint8List.fromList(sha256.convert(utf8.encode('$password|$email|${kdf.iterations}')).bytes);
-
 /// A checker over the spec as copied, made the one the fakes report to until the test ends.
 OpenApiChecker _checkerOn(Json? spec) {
   final checker = OpenApiChecker(spec == null ? OpenApiSpec.fixture() : OpenApiSpec(spec));
@@ -91,8 +86,6 @@ void _expectClean(OpenApiChecker checker, List<String> routes) {
     opaque: FakeKmOpaque(),
     deviceKey: const {'protection': 'software'},
     argon2: cheapArgon2,
-    // The real derivation is never reached without the Bitwarden route, so the cheap one stands in for both
-    bitwardenKey: _cheapBitwardenKey,
   );
   return (signIn: signIn, api: api);
 }
@@ -303,23 +296,6 @@ void main() {
       ]);
     });
 
-    test('the first sign-in of a Compatible account enrols OPAQUE through the Bitwarden routes', () async {
-      final checker = _checkerOn(null);
-      final server = FakeKemlockAccountServer(userId: _userId);
-      const kdf = BwKdf(type: BwKdfType.pbkdf2, iterations: 600000);
-      final master = await _cheapBitwardenKey(_password, _email, kdf);
-      server
-        ..bitwarden = kdf.toJson()
-        ..bitwardenHashExpected = await bwMasterPasswordHash(master, _password)
-        ..bitwardenUserKey = (await bwEncrypt(account.root, bwStretch(master))).toString()
-        ..material = {'keyVersion': 1};
-      final (:signIn, api: _) = _signIn(server);
-
-      expect(await signIn.password(_email, _password), isA<KmSignedIn>());
-
-      _expectClean(checker, ['POST /kem/v1/auth/bitwarden/start', 'POST /kem/v1/auth/bitwarden/finish', 'GET /kem/v1/account/keys']);
-    });
-
     test('config with the vaults asked for, as repeated ?vault= the spec lists', () async {
       final checker = _checkerOn(null);
       final server = FakeKemlockAccountServer(userId: _userId);
@@ -408,7 +384,6 @@ void main() {
             'createdAt': '2026-11-20T10:00:00Z',
             'lastSeenAt': '2026-11-22T10:00:00Z',
             'lastKemlockUseAt': '2026-11-22T10:00:00Z',
-            'lastBitwardenUseAt': null,
             'current': true,
             'trusted': true,
           },
@@ -761,8 +736,8 @@ void main() {
         ..pending.add({
           'id': uuid(0x77),
           'queuedAt': 1795000000,
-          'source': 'bitwarden',
-          'requestedBy': {'via': 'bitwarden', 'email': 'sam@example.com'},
+          'source': 'sso',
+          'requestedBy': {'via': 'sso', 'email': 'sam@example.com'},
           'change': {'kind': 'add-member', 'account': theo.id, 'role': 'member'},
         });
       final asAlice = connectionOf(server, alice);
@@ -865,8 +840,6 @@ void main() {
       ('POST', '/auth/two-factor/email/send', 'km_auth_api.dart, KmAuthApi.sendEmailCode'),
       ('POST', '/auth/two-factor/webauthn/options', 'km_auth_api.dart, KmAuthApi.securityKeyOptions'),
       ('POST', '/auth/two-factor/webauthn', 'km_auth_api.dart, KmAuthApi.securityKeyStep'),
-      ('POST', '/auth/bitwarden/start', 'km_auth_api.dart, KmAuthApi.bitwardenStart'),
-      ('POST', '/auth/bitwarden/finish', 'km_auth_api.dart, KmAuthApi.bitwardenFinish'),
       ('GET', '/account/keys', 'km_auth_api.dart, KmAuthApi.accountKeys'),
       ('POST', '/account/keys/enrol', 'km_auth_api.dart, KmAuthApi.enrolKeys'),
       ('POST', '/auth/passkey/options', 'km_auth_api.dart, KmAuthApi.passkeyOptions'),

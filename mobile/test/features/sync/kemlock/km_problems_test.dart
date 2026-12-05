@@ -48,7 +48,7 @@ void main() {
     });
   });
 
-  test('every problem has a message in English and French, none the same as the Vaultwarden one it replaces', () {
+  test('every problem has a message in English and French, none the same as the older one it replaces', () {
     final en = _messages('en');
     final fr = _messages('fr');
     for (final problem in SyncProblem.values) {

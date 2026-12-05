@@ -1,4 +1,4 @@
-// The scheduler while a move is unfinished (move-off-vaultwarden-sync, task 3.5): the vault's own entries
+// The scheduler while a move is unfinished: the vault's own entries
 // wait, the spaces keep syncing, and everything runs again once the move is done.
 import 'dart:async';
 

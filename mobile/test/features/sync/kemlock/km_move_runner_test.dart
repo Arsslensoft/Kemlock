@@ -1,4 +1,4 @@
-// The move's runner (move-off-vaultwarden-sync, task 3.5): the steps in order, nothing sent to the Kemlock API
+// The move's runner: the steps in order, nothing sent to the Kemlock API
 // before the old store's run passed, the old store untouched before the check passed, and a runner killed
 // at any save resumed to the same server state, against the fake Kemlock Server.
 import 'dart:convert';
@@ -14,7 +14,7 @@ import 'package:kemlock/features/sync/kemlock/km_move_server.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_source.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_sync.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_move_read.dart';
 import 'package:kemlock/models/secure_note.dart';
 
 import 'km_move_kit.dart';
@@ -74,7 +74,7 @@ class _OldStore implements KmMoveOldStore {
   Future<KmOldStoreResult> finish(Set<String> confirmed) async {
     calls++;
     this.confirmed = confirmed;
-    return const KmOldStoreResult(KmOldStore.closed, changed: 3);
+    return const KmOldStoreResult(KmOldStore.homeLeft);
   }
 }
 
@@ -151,11 +151,10 @@ void main() {
 
     expect(outcome.record.isDone, isTrue);
     expect(outcome.record.checked, isTrue);
-    expect(outcome.record.closed, isTrue);
     expect(move.source.runs, 1);
     expect(move.old.calls, 1);
     expect(move.old.confirmed, hasLength(4));
-    expect(outcome.oldStore!.outcome, KmOldStore.closed);
+    expect(outcome.oldStore!.outcome, KmOldStore.homeLeft);
     expect(outcome.cache!.items, hasLength(4));
     final events = move.rig.server.events;
     expect(events.where((event) => event == 'manifest'), hasLength(1));
@@ -163,7 +162,7 @@ void main() {
     expect(events.indexOf('file'), lessThan(events.indexOf('manifest')));
     expect(outcome.record.result!['moved'], {'otp': 3, 'note': 1});
     expect(outcome.record.result!['files'], 1);
-    expect(outcome.record.result!['oldStore'], 'closed');
+    expect(outcome.record.result!['oldStore'], 'homeLeft');
   });
 
   test('stops with the old run’s own error before any request reaches the Kemlock API, and resumes at the sync', () async {

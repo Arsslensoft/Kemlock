@@ -81,8 +81,8 @@ void main() {
     kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(problem: SyncProblem.removals, count: 7));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('vaultwarden.removals.body', {'count': 7})), findsOneWidget);
-    await tapButton(tester, t('vaultwarden.removals.keep'));
+    expect(find.text(t('sync.removals.body', {'count': 7})), findsOneWidget);
+    await tapButton(tester, t('sync.removals.keep'));
 
     expect(kit.sync.removalChoice, RemovalChoice.keep);
   });
@@ -152,14 +152,14 @@ void main() {
 
     testWidgets('leaves WebDAV spaces and the other sealed values alone', (tester) async {
       final kit = await _open(tester);
-      await kit.vaultStore.saveEncryptedValue(keyVaultwardenKeep, {'a': 1}, kit.session);
+      await kit.vaultStore.saveEncryptedValue(keyOtherSealed, {'a': 1}, kit.session);
 
       await tapButton(tester, t('sync.off'));
 
-      expect(await kit.vaultStore.loadEncryptedValue(keyVaultwardenKeep, kit.session), {'a': 1});
+      expect(await kit.vaultStore.loadEncryptedValue(keyOtherSealed, kit.session), {'a': 1});
     });
   });
 }
 
 /// A sealed value of another feature, which turning Kemlock Server sync off must not touch.
-const keyVaultwardenKeep = 'backmycodes_vaultwarden';
+const keyOtherSealed = 'backmycodes_another_feature';

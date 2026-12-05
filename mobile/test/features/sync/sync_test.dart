@@ -10,7 +10,7 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_sync.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_move_read.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
@@ -407,7 +407,7 @@ void main() {
       expect(problemOf(null), SyncProblem.server);
     });
 
-    test('names what Vaultwarden sync can run into', () {
+    test('names what the move from Vaultwarden can run into', () {
       expect(
         [for (final problem in VwProblem.values) problemOf(VwError(problem))],
         [
@@ -416,7 +416,6 @@ void main() {
           SyncProblem.auth,
           SyncProblem.auth,
           SyncProblem.signedOut,
-          SyncProblem.conflict,
           SyncProblem.network,
           SyncProblem.unsupported,
           SyncProblem.server,

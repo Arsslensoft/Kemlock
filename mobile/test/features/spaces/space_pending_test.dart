@@ -46,8 +46,8 @@ void main() {
     ..collection(alice, finance, grants: {'user:${alice.id}': CollectionPermission.manage, 'user:${bob.id}': CollectionPermission.manage})
     ..group(alice, team);
 
-  /// One element of the server's list: a change of [kind] with [fields], asked for by an Admin through the Bitwarden API.
-  Map<String, Object?> raw(String kind, Map<String, Object?> fields, {int n = 1, String source = 'bitwarden'}) => {
+  /// One element of the server's list: a change of [kind] with [fields], asked for by an Admin through group sync.
+  Map<String, Object?> raw(String kind, Map<String, Object?> fields, {int n = 1, String source = 'sso'}) => {
     'id': n,
     'source': source,
     'queuedAt': 1700000000,
@@ -55,7 +55,7 @@ void main() {
     'change': {'kind': kind, 'email': 'who@example.com', ...fields},
   };
 
-  PendingChange change(String kind, Map<String, Object?> fields, {int n = 1, String source = 'bitwarden'}) =>
+  PendingChange change(String kind, Map<String, Object?> fields, {int n = 1, String source = 'sso'}) =>
       PendingChange.fromJson(raw(kind, fields, n: n, source: source));
 
   PendingPlan plan(ChainBuilder chain, PendingChange c, Person by) => planPending(state: chain.state, change: c, by: by.id, at: 1700000100);
@@ -244,8 +244,8 @@ void main() {
       expect(read.grants, [(collection: everyone, permission: 'edit')]);
       expect(read.supported, isTrue);
 
-      final bitwarden = PendingChange.fromJson(raw('remove-member', {'account': carol.id}));
-      expect(bitwarden.requestedByAccount, isNull, reason: 'a Bitwarden request has no account');
+      final synced = PendingChange.fromJson(raw('remove-member', {'account': carol.id}));
+      expect(synced.requestedByAccount, isNull, reason: 'a group sync request has no account');
       expect(
         PendingChange.fromJson({
           'id': 1,
@@ -269,7 +269,7 @@ void main() {
     late ChainBuilder chain;
     late FakeSpaceServer server;
 
-    PendingChange queue(String kind, Map<String, Object?> fields, {int n = 1, String source = 'bitwarden'}) {
+    PendingChange queue(String kind, Map<String, Object?> fields, {int n = 1, String source = 'sso'}) {
       server.pending.add(raw(kind, fields, n: n, source: source));
       return change(kind, fields, n: n, source: source);
     }
@@ -409,7 +409,7 @@ void main() {
       late FakeSpaceServer server;
       final messages = testCatalog.of(locale);
 
-      PendingChange queue(String kind, Map<String, Object?> fields, {int n = 1, String source = 'bitwarden'}) {
+      PendingChange queue(String kind, Map<String, Object?> fields, {int n = 1, String source = 'sso'}) {
         server.pending.add(raw(kind, fields, n: n, source: source));
         return change(kind, fields, n: n, source: source);
       }

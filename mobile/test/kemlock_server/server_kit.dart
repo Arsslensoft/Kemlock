@@ -1,5 +1,5 @@
-// A real Kemlock Server for the tests in this folder, which only run when KEMLOCK_URL is set, as the tests of
-// test/vaultwarden_server only run when VAULTWARDEN_URL is (add-kemlock-server-sync, task 13.3), e.g.
+// A real Kemlock Server for the tests in this folder, which only run when KEMLOCK_URL is set
+// (add-kemlock-server-sync, task 13.3), e.g.
 //
 //   KEMLOCK_URL=https://localhost:8443 KEMLOCK_PIN=AB:CD:… \
 //   KEMLOCK_EMAIL=me@example.com KEMLOCK_PASSWORD='correct horse battery' \
@@ -34,8 +34,8 @@ import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_http.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 
 /// The server's address, or null when these tests should be skipped.
 Uri? get serverUrl => switch (Platform.environment['KEMLOCK_URL']) {
@@ -69,7 +69,7 @@ String? get skipReplica =>
 String? get replicaPin => Platform.environment['KEMLOCK_REPLICA_URL'] == null ? serverPin : Platform.environment['KEMLOCK_REPLICA_PIN'];
 
 /// A client for the server that pins its certificate when [pin] is given.
-http.Client clientFor(String? pin) => vwHttpClient(pin: pin);
+http.Client clientFor(String? pin) => pinnedHttpClient(pin: pin);
 
 /// The vault's sealed values, in memory as JSON, as the vault keeps them.
 class MemoryValues implements KmVaultValues {

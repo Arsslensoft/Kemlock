@@ -16,7 +16,7 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_scheduler.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_sync.dart' show RemovalChoice;
+import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/vault/vault_providers.dart';

@@ -42,7 +42,7 @@ void main() {
       hibp.add(request);
       return request.url.host == 'api.pwnedpasswords.com' ? http.Response('${'0' * 35}:0', 200) : http.Response('', 503);
     });
-    final vaultwarden = <http.Request>[];
+    final servers = <http.Request>[];
     final app = TestApp();
     final syncKey = b64(randomBytes(32));
     await tester.runAsync(() async {
@@ -66,9 +66,9 @@ void main() {
         webDavProvider.overrideWithValue(WebDav(dav.client)),
         hibpClientProvider.overrideWithValue(hibpClient),
         hibpUserAgentProvider.overrideWith((ref) async => 'Kemlock/1.1.0'),
-        vwClientFactoryProvider.overrideWithValue(
+        pinnedClientFactoryProvider.overrideWithValue(
           (_) => MockClient((request) async {
-            vaultwarden.add(request);
+            servers.add(request);
             return http.Response('', 503);
           }),
         ),
@@ -125,7 +125,7 @@ void main() {
     // Nothing was sent, by anything
     expect(dav.requests, isEmpty);
     expect(hibp, isEmpty);
-    expect(vaultwarden, isEmpty);
+    expect(servers, isEmpty);
     expect(app.state.accounts.map((account) => account.issuer), ['Added offline']);
     expect(app.container.read(syncProvider).status.values.where((status) => status.problem != null), isEmpty);
     expect(app.container.read(prefsProvider).leakCheck, isTrue);

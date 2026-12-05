@@ -1,22 +1,17 @@
 // What a vault with biometric unlock on sends elsewhere: an encrypted
-// export, a sync file and a Vaultwarden entry. The biometric entries, the
+// export and a sync file. The biometric entries, the
 // old one and the one the hardware key opens, belong to the phone, so none
 // of them may hold either, their names or the seal keys, in the file or
 // once decrypted.
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
-import 'package:kemlock/crypto/bitwarden.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/ml_kem.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_codec.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_formats.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -115,46 +110,4 @@ void main() {
     // Nor anything else the phone sent the server
     expectNoBiometricEntry(server.requests.map((request) => '${request.url} ${request.body}').join('\n'), 'the requests');
   });
-
-  test('a Vaultwarden entry, plain or sealed, holds no biometric entry', () async {
-    final userKey = BwKey.random();
-    final writer = VwWriter(userKey: userKey, userId: '00000000-0000-4000-8000-000000000001');
-    final sealKey = randomBytes(32);
-
-    for (final entry in <Object>[...lists.accounts, ...lists.backupServices]) {
-      for (final form in VaultwardenMode.values) {
-        final item = await writer.create(entry, form: form, home: 'home1', folderId: 'folder1', sealKey: sealKey);
-        final text = jsonEncode(item);
-        // Every encrypted string in the item, decrypted with the account's key
-        final opened = <String>[];
-        Future<void> open(Object? value) async {
-          if (value is Map) {
-            for (final child in value.values) {
-              await open(child);
-            }
-          } else if (value is List) {
-            for (final child in value) {
-              await open(child);
-            }
-          } else if (value is String && value.startsWith('2.')) {
-            final plain = await bwDecryptString(value, userKey);
-            opened.add(plain);
-            if (plain.startsWith('kemlock-sealed:')) opened.add(jsonEncode(await _sealedJson(plain, sealKey)));
-          }
-        }
-
-        await open(item);
-        expect(opened, isNotEmpty);
-        expectNoBiometricEntry(text, 'the $form item');
-        expectNoBiometricEntry(opened.join('\n'), 'the decrypted $form item');
-      }
-    }
-  });
 }
-
-/// What a sealed Vaultwarden value holds, as JSON.
-Future<Object?> _sealedJson(String text, Uint8List key) async => switch (await openSealedEntry(text, key)) {
-  final OtpAccount account => account.toJson(),
-  final BackupService service => service.toJson(),
-  final other => other.toString(),
-};

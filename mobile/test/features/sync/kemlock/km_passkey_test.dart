@@ -12,8 +12,6 @@ import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
 import 'package:kemlock/features/sync/kemlock/km_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/kemlock_key_step.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_key_step.dart';
-import 'package:kemlock/features/sync/vaultwarden/vw_webauthn.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/security_key/hmac_secret.dart';
 
@@ -109,7 +107,7 @@ void main() {
       expect(assertion.credentialId, kit.credentialId);
       final clientData = jsonDecode(utf8.decode(assertion.clientData)) as Map<String, Object?>;
       expect(clientData['type'], 'webauthn.get');
-      expect(clientData['origin'], vwKeyOrigin(_server));
+      expect(clientData['origin'], kmPasskeyOrigin(_server));
       expect(clientData['origin'], 'https://kem.example.com');
       expect(clientData['challenge'], b64urlEncode(kit.options().challenge));
       // The key was asked about the server's name, with the hash of that client data and the mapped salt
@@ -118,7 +116,7 @@ void main() {
       expect(kit.soft.assertRequests, hasLength(2));
       final request = kit.soft.assertRequests.last;
       expect(request[1], 'kem.example.com');
-      expect(request[2], vwKeyClientDataHash(assertion.clientData));
+      expect(request[2], kmPasskeyClientDataHash(assertion.clientData));
       expect(
         assertion.prfOutput,
         _hmac(_bytes(32, 1), webAuthnPrfSalt(prfEvalInput)),
@@ -144,7 +142,7 @@ void main() {
       final kit = _Kit();
       await expectLater(
         kit.step.assertion(kit.options(rpId: 'evil.example.org'), prfEvalInput, _server),
-        throwsA(isA<VwKeyStepError>().having((e) => e.problem, 'problem', VwKeyProblem.otherAddress)),
+        throwsA(isA<KmKeyStepError>().having((e) => e.problem, 'problem', KmKeyProblem.otherAddress)),
       );
       expect(kit.soft.assertRequests, isEmpty);
     });
@@ -153,7 +151,7 @@ void main() {
       final kit = _Kit(rpId: 'another.example.org');
       await expectLater(
         kit.step.assertion(kit.options(), prfEvalInput, _server),
-        throwsA(isA<VwKeyStepError>().having((e) => e.problem, 'problem', VwKeyProblem.notRegistered)),
+        throwsA(isA<KmKeyStepError>().having((e) => e.problem, 'problem', KmKeyProblem.notRegistered)),
       );
     });
 
@@ -174,7 +172,7 @@ void main() {
       final kit = _Kit();
       await expectLater(
         kit.step.assertion(kit.options(discoverable: true), prfEvalInput, _server),
-        throwsA(isA<VwKeyStepError>().having((e) => e.problem, 'problem', VwKeyProblem.notRegistered)),
+        throwsA(isA<KmKeyStepError>().having((e) => e.problem, 'problem', KmKeyProblem.notRegistered)),
       );
     });
   });

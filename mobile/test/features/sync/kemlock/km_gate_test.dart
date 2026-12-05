@@ -22,7 +22,7 @@ final _server = Uri.parse('https://kem.example.com');
   final container = ProviderContainer(
     overrides: [
       keyValueStoreProvider.overrideWithValue(kv),
-      vwPlainClientFactoryProvider.overrideWithValue((pin) {
+      plainPinnedClientFactoryProvider.overrideWithValue((pin) {
         made.add(pin);
         return MockClient((request) async {
           sent.add(request);
@@ -67,7 +67,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(kv),
-        vwPlainClientFactoryProvider.overrideWithValue(
+        plainPinnedClientFactoryProvider.overrideWithValue(
           (pin) => MockClient(
             (_) async => http.Response(
               jsonEncode({
