@@ -35,7 +35,7 @@ files, invites and Recovery Kit pieces. Three parts differ:
 | | Store build | Free build |
 |---|---|---|
 | QR scanning | `mobile_scanner` (Google ML Kit on Android) | Flutter's `camera` plugin and `zxing2`, a Dart port of ZXing |
-| Backup codes from pictures and PDFs | ML Kit's text recognition and PDFium (`pdfrx`) | Not offered: text files, pasting and typing only |
+| Recovery codes from pictures and PDFs | ML Kit's text recognition and PDFium (`pdfrx`) | Not offered: text files, pasting and typing only |
 | System credential transfer and APNs push | The system credential hand-off; APNs push on iOS | Not offered: no Google Play services, no APNs |
 
 The free build sends nothing to Google. The breach check and the
@@ -124,7 +124,7 @@ changed when it does. To move from the store build to the free build, or back:
    and its password.
 2. Uninstall that build. This removes its vault from the phone.
 3. Install the other build, from the releases page, F-Droid or a store.
-4. In Settings › Import, open the file with its password. Every account, backup code, key,
+4. In Settings › Import, open the file with its password. Every account, recovery code, key,
    note and passkey comes back.
 
 A vault that syncs can instead be set up again in the new build and synced down.
