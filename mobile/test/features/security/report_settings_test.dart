@@ -10,6 +10,8 @@ import 'package:kemlock_core/models/report_settings.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../breaches/breach_list_test.dart' show hibpFixture;
+import '../breaches/fake_hibp.dart';
 
 /// A vault whose settings the test sets before the app starts, then open on Settings.
 Future<TestApp> _open(
@@ -28,7 +30,8 @@ Future<TestApp> _open(
   });
   if (prefs != null) app.store.setItem(prefsKey, jsonEncode(prefs));
   if (deviceAnswer != null) app.store.setItem(keyLeakConfirmation, deviceAnswer);
-  await app.pump(tester);
+  // A vault whose list refresh is on asks Have I Been Pwned and 2FA Directory: a fake of them answers, and nothing real is called
+  await app.pump(tester, overrides: FakeHibp(hibpFixture()).overrides);
   await app.unlock(tester, 'pw');
   await tester.pumpAndSettle();
   return app;

@@ -35,6 +35,13 @@ const _allFour = ['haveibeenpwned.com', 'haveibeenpwned.com', 'api.2fa.directory
 
 FakeHibp _service() => FakeHibp([..._withoutTrello, _trello]);
 
+/// How many services have a new breach. Nothing on these screens watches the breach list, so it is read once first: a list that
+/// is still loading counts for none.
+Future<int> _breached(TestApp app) async {
+  await app.container.read(breachListProvider.future);
+  return app.container.read(breachFindingsProvider).serviceCount;
+}
+
 /// What a request holds, to compare two of them.
 String _sent(http.Request request) => '${request.method} ${request.url} ${request.headers} ${request.body}';
 
@@ -51,7 +58,7 @@ void main() {
     final app = await openVaultWith(tester, accounts: [breachAccount('a', 'Trello')], useFixtureList: false, overrides: hibp.overrides);
 
     expect(hibp.requests, isEmpty);
-    expect(app.container.read(breachFindingsProvider).serviceCount, 0);
+    expect(await _breached(app), 0);
   });
 
   testWidgets('moves a vault’s old update preference into the synced settings, checks once, and not again that day', (tester) async {
@@ -71,7 +78,7 @@ void main() {
     expect(hibp.asked, ['/api/v3/latestbreach', '/api/v3/breaches']);
     expect(app.store.getItem(keyReportBreaches), contains('"Trello"'));
     // The breach is new for the account, without the app starting again
-    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
+    expect(await _breached(app), 1);
 
     // The app starts again the same day: the synced setting is still on, the stored list is in use, and nothing is asked
     hibp.requests.clear();
@@ -80,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.container.read(listRefreshProvider), isTrue);
     expect(hibp.requests, isEmpty);
-    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
+    expect(await _breached(app), 1);
   });
 
   testWidgets('turning the synced switch on in Settings checks at once, and the breaches follow', (tester) async {
@@ -94,7 +101,7 @@ void main() {
 
     expect(app.container.read(listRefreshProvider), isTrue);
     expect(hibp.hosts, _allFour);
-    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
+    expect(await _breached(app), 1);
 
     // Off again: the list already on the phone stays in use, and nothing more is asked
     hibp.requests.clear();
@@ -102,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(app.container.read(listRefreshProvider), isFalse);
     expect(hibp.requests, isEmpty);
-    expect(app.container.read(breachFindingsProvider).serviceCount, 1);
+    expect(await _breached(app), 1);
   });
 
   testWidgets('sends the same requests whatever the vault holds', (tester) async {
@@ -145,7 +152,7 @@ void main() {
     expect(hibp.requests, isNotEmpty);
     expect(app.store.getItem(keyReportBreaches), isNull);
     expect(app.store.getItem(keyReportListsCheck), isNull, reason: 'a failed check is tried again next time');
-    expect(app.container.read(breachFindingsProvider).serviceCount, 0);
+    expect(await _breached(app), 0);
     expect(find.byType(AppAlert), findsNothing);
   });
 
@@ -191,7 +198,7 @@ void main() {
       final app = await openOffline(tester, hibp, stored: true);
 
       expect(hibp.requests, isEmpty);
-      expect(app.container.read(breachFindingsProvider).serviceCount, 1);
+      expect(await _breached(app), 1);
     });
 
     testWidgets('the two synced settings keep their switches and values, and are tagged paused', (tester) async {
@@ -225,7 +232,7 @@ void main() {
 
       expect(hibp.hosts, _allFour);
       expect(app.store.getItem(keyReportListsCheck), isNot(twoDaysAgo));
-      expect(app.container.read(breachFindingsProvider).serviceCount, 1);
+      expect(await _breached(app), 1);
       expect(find.byType(StatusTag), findsNothing);
     });
 
