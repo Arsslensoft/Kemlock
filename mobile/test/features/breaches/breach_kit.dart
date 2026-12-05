@@ -68,11 +68,7 @@ Future<TestApp> openVaultWith(
   before?.call(app);
   await app.pump(
     tester,
-    overrides: [
-      appVersionProvider.overrideWith((ref) async => '1.1.0'),
-      if (useFixtureList) breaches ?? fixtureBreachList,
-      ...overrides,
-    ],
+    overrides: [appVersionProvider.overrideWith((ref) async => '1.1.0'), if (useFixtureList) breaches ?? fixtureBreachList, ...overrides],
   );
   await app.unlock(tester, 'pw');
   app.container.read(routerProvider).go(route);
