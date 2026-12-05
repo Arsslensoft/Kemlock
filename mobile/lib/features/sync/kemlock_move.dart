@@ -171,11 +171,30 @@ class KemlockMove extends Notifier<KmMoveState> {
   /// answer to the removal guard's question when the old store's run asked one.
   Future<void> resume({RemovalChoice? choice}) async {
     await _loading;
+    await _forgetFinishedHome();
     final target = ref.read(syncProvider).settings?.kemlock;
     if (!state.loaded || !state.unfinished || state.running || target == null || ref.read(offlineProvider)) {
       return;
     }
     await _run(target, choice: choice);
+  }
+
+  /// A finished move whose Vaultwarden home is still in the settings (the phone stopped before the end of the move saved
+  /// them): the home is no longer used, so its settings, scope and session are dropped.
+  Future<void> _forgetFinishedHome() async {
+    final session = ref.read(vaultControllerProvider).session;
+    final sync = ref.read(syncProvider.notifier);
+    final settings = sync.snapshot.settings;
+    final record = state.record;
+    if (session == null || settings == null || record == null || !record.isDone) {
+      return;
+    }
+    if (settings.kemlock == null || settings.vaultwarden == null) {
+      return;
+    }
+    await sync.saveSettings(settings.copyWith(vaultwarden: null), session);
+    await sync.forgetScope(vaultwardenScope, session);
+    ref.read(vaultStoreProvider).removeEncryptedValue(keyVaultwardenSession);
   }
 
   Future<void> _run(KemlockTarget target, {RemovalChoice? choice}) async {

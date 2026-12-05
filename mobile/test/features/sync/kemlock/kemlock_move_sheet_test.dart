@@ -13,6 +13,7 @@ import 'package:kemlock/features/sync/kemlock_move.dart';
 import 'package:kemlock/features/sync/kemlock_move_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/features/sync/vaultwarden/vw_access.dart' show keyVaultwardenSession;
 import 'package:kemlock/features/sync/vaultwarden/vw_api.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
 import 'package:kemlock/features/sync/webdav.dart';
@@ -183,6 +184,59 @@ void main() {
     expect(find.text(t('kemlock.move.result.moved', {'list': moved})), findsOneWidget);
     expect(find.text(t('kemlock.move.result.homeLeft')), findsOneWidget);
     expect(kit.settings!.vaultwarden, isNotNull, reason: 'the run, not the sheet, drops the home once it is left');
+  });
+
+  testWidgets('a result of an older build, with an old store word this build no longer says, shows no old-store line', (tester) async {
+    late SyncSheetKit kit;
+    Future<KmMoveOutcome> run(KemlockTarget target, {void Function(KmMoveStep, int, int)? onProgress, Object? choice}) async {
+      final record = (await _store(kit).load())!;
+      final done = record.copyWith(
+        step: KmMoveStep.done,
+        finishedAt: testNow.millisecondsSinceEpoch,
+        result: {
+          'moved': {'otp': 2},
+          'oldStore': 'closed',
+        },
+      );
+      await _store(kit).save(done);
+      return KmMoveOutcome(record: done);
+    }
+
+    kit = await _open(tester, SyncSettings(vaultwarden: _home(VaultwardenMode.sealed)), run: run);
+
+    await tapOn(tester, buttonWithText(t('kemlock.move.start')));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(t('kemlock.move.result.title')), findsOneWidget);
+    expect(find.text(t('kemlock.move.result.homeLeft')), findsNothing);
+  });
+
+  testWidgets('a finished move that left its Vaultwarden home in the settings drops it, its scope and its session', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, (context) async {});
+    final record = KmMoveRecord(
+      source: vaultwardenSource,
+      server: 'https://vault.example.com',
+      startedAt: 1,
+      step: KmMoveStep.done,
+      finishedAt: 2,
+    );
+    await KmMoveStore(VaultKmValues(kit.vaultStore, kit.session)).save(record);
+    await kit.save(SyncSettings(vaultwarden: _home(VaultwardenMode.sealed), kemlock: _kemlock));
+    await kit.sync.saveScopeStates({vaultwardenScope: const ScopeState(known: ['a1'])}, kit.session);
+    await kit.vaultStore.saveEncryptedValue(keyVaultwardenSession, {'userId': 'u'}, kit.session);
+
+    final move = kit.container.read(kemlockMoveProvider.notifier);
+    await move.ready;
+    await move.resume();
+    await tester.pumpAndSettle();
+
+    expect(kit.settings!.vaultwarden, isNull);
+    expect(kit.settings!.kemlock, isNotNull);
+    expect((await kit.sync.loadScopeStates(kit.session)).containsKey(vaultwardenScope), isFalse);
+    expect(await kit.vaultStore.loadEncryptedValue(keyVaultwardenSession, kit.session), isNull);
   });
 
   testWidgets('a move that stopped says why, and Try again resumes it', (tester) async {
