@@ -44,7 +44,11 @@ class FakeHibp {
   });
 
   static http.Response _sites(Map<String, SiteInfo> sites) => http.Response.bytes(
-    utf8.encode(jsonEncode([for (final MapEntry(:key, :value) in sites.entries) [key, value.toJson()]])),
+    utf8.encode(
+      jsonEncode([
+        for (final MapEntry(:key, :value) in sites.entries) [key, value.toJson()],
+      ]),
+    ),
     200,
   );
 

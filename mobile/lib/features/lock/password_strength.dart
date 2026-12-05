@@ -139,7 +139,10 @@ class PasswordStrengthBar extends StatelessWidget {
             child: AnimatedDefaultTextStyle(
               duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
               style: TextStyle(fontFamily: fontSans, fontSize: 13, fontWeight: FontWeight.w600, color: color),
-              child: Text(password.isEmpty ? '' : context.t(strengthIds[strengthLevel(password, master: master)]), textAlign: TextAlign.right),
+              child: Text(
+                password.isEmpty ? '' : context.t(strengthIds[strengthLevel(password, master: master)]),
+                textAlign: TextAlign.right,
+              ),
             ),
           ),
         ),

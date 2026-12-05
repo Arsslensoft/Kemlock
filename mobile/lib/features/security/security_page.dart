@@ -29,7 +29,7 @@ import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/hidden_passwords.dart';
-import '../vault/vault_items.dart' show VaultItemKind;
+import '../vault/vault_items.dart' show LoginListing, VaultItemKind;
 import 'report_settings.dart';
 import 'security_actions.dart';
 import 'security_local.dart';
@@ -88,7 +88,12 @@ class SecurityPage extends ConsumerWidget {
 
     final sections = <Widget>[];
     for (final kind in _reportKinds) {
-      final mine = kind == _servicesReport ? const <Finding>[] : [for (final finding in findings) if (finding.kind == kind) finding];
+      final mine = kind == _servicesReport
+          ? const <Finding>[]
+          : [
+              for (final finding in findings)
+                if (finding.kind == kind) finding,
+            ];
       final count = kind == _servicesReport ? alerts.length : mine.length;
       if (count == 0) continue;
       sections.add(_ReportHeader(kind: kind, count: count));
@@ -443,10 +448,7 @@ class _Credits extends ConsumerWidget {
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        credit('security.credit.hibp', hibpSite),
-        credit('security.credit.twoFactor', 'https://2fa.directory'),
-      ],
+      children: [credit('security.credit.hibp', hibpSite), credit('security.credit.twoFactor', 'https://2fa.directory')],
     );
   }
 }
@@ -459,7 +461,8 @@ class SecurityEntryRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(securityReportProvider.select((result) => result?.findings.length ?? 0)) +
+    final count =
+        ref.watch(securityReportProvider.select((result) => result?.findings.length ?? 0)) +
         ref.watch(breachFindingsProvider.select((findings) => findings.alerts.length));
     return GroupRow(
       first: first,

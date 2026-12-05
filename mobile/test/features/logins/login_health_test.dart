@@ -116,8 +116,18 @@ void main() {
       final before = DateTime.utc(2010).millisecondsSinceEpoch;
       final after = DateTime.utc(2020).millisecondsSinceEpoch;
 
-      expect(_health([_login('old', strong, websites: ['adobe.com'], passwordChangedAt: before)]).of('old'), {LoginWarning.siteBreached});
-      expect(_health([_login('new', strong, websites: ['adobe.com'], passwordChangedAt: after)]).isEmpty, isTrue);
+      expect(
+        _health([
+          _login('old', strong, websites: ['adobe.com'], passwordChangedAt: before),
+        ]).of('old'),
+        {LoginWarning.siteBreached},
+      );
+      expect(
+        _health([
+          _login('new', strong, websites: ['adobe.com'], passwordChangedAt: after),
+        ]).isEmpty,
+        isTrue,
+      );
     });
 
     test('is gone once the person dismissed it for that breach', () {

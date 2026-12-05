@@ -34,7 +34,12 @@ void main() {
     test('leaves a rule alone that the finding does not name, and gives null when nothing changes', () {
       const rules = [WebsiteRule('http://a.example/'), WebsiteRule('http://b.example/')];
 
-      expect([for (final rule in switchedToHttps(rules, ['http://a.example/'])!) rule.uri], ['https://a.example/', 'http://b.example/']);
+      expect(
+        [
+          for (final rule in switchedToHttps(rules, ['http://a.example/'])!) rule.uri,
+        ],
+        ['https://a.example/', 'http://b.example/'],
+      );
       expect(switchedToHttps(rules, const []), isNull);
       expect(switchedToHttps(rules, ['https://a.example/']), isNull);
     });
@@ -46,12 +51,7 @@ void main() {
     });
 
     test('edits the login’s rules, and the hosts follow from them', () {
-      const login = Login(
-        id: 'l',
-        name: 'L',
-        uris: [WebsiteRule('http://a.example/login'), WebsiteRule('https://b.example/')],
-        addedAt: 0,
-      );
+      const login = Login(id: 'l', name: 'L', uris: [WebsiteRule('http://a.example/login'), WebsiteRule('https://b.example/')], addedAt: 0);
 
       final next = loginSwitchedToHttps(login, ['http://a.example/login']);
 

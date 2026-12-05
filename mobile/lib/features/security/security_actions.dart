@@ -136,7 +136,7 @@ Future<bool> switchToHttps(BuildContext context, WidgetRef ref, Finding finding)
     cancelLabel: context.t('logins.cancel'),
     danger: false,
   );
-  if (!confirmed) return false;
+  if (!confirmed || !context.mounted) return false;
   final done = context.t('security.https.done');
   final logins = [
     for (final login in ref.read(vaultControllerProvider).logins)

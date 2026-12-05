@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/security/report_settings.dart';
@@ -29,23 +30,9 @@ const _mail = Login(
   websites: ['larkspur.example'],
   addedAt: 0,
 );
-const _forum = Login(
-  id: 'l2',
-  name: 'Riverbank Forum',
-  username: 'ada',
-  password: _shared,
-  websites: ['riverbank.example'],
-  addedAt: 0,
-);
+const _forum = Login(id: 'l2', name: 'Riverbank Forum', username: 'ada', password: _shared, websites: ['riverbank.example'], addedAt: 0);
 const _blog = Login(id: 'l3', name: 'Blog', username: 'ada', password: 'summer2024', websites: ['blog.example'], addedAt: 0);
-const _github = Login(
-  id: 'l4',
-  name: 'GitHub',
-  username: 'octocat',
-  password: 'Zq8!mW3#rT6-vB1?',
-  websites: ['github.com'],
-  addedAt: 0,
-);
+const _github = Login(id: 'l4', name: 'GitHub', username: 'octocat', password: 'Zq8!mW3#rT6-vB1?', websites: ['github.com'], addedAt: 0);
 
 Login _intranet() => Login(
   id: 'u1',
@@ -287,21 +274,19 @@ void main() {
       expect(find.text(t('security.https.title')), findsOneWidget);
       expect(find.text(t('security.https.body', {'count': 1})), findsOneWidget);
       await tapOn(tester, find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('logins.cancel'))));
-      expect([for (final rule in _held(app, 'u1').rules) rule.uri], [
-        'http://intranet.example/login',
-        'https://intranet.example/',
-        'http://intranet.example/never',
-      ]);
+      expect(
+        [for (final rule in _held(app, 'u1').rules) rule.uri],
+        ['http://intranet.example/login', 'https://intranet.example/', 'http://intranet.example/never'],
+      );
 
       await tapOn(tester, find.byKey(const ValueKey('https:unsecured:u1')));
       await tapOn(tester, find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('security.https.confirm'))));
 
       final rules = _held(app, 'u1').rules;
-      expect([for (final rule in rules) rule.uri], [
-        'https://intranet.example/login',
-        'https://intranet.example/',
-        'http://intranet.example/never',
-      ]);
+      expect(
+        [for (final rule in rules) rule.uri],
+        ['https://intranet.example/login', 'https://intranet.example/', 'http://intranet.example/never'],
+      );
       expect(rules[2].match, WebsiteMatch.never, reason: 'a rule that fills nowhere is not switched');
       expect(_report('unsecured'), findsNothing);
       expect(find.text(t('security.https.done')), findsOneWidget);
@@ -319,10 +304,7 @@ void main() {
     testWidgets('the login sheet offers the same switch', (tester) async {
       final app = await _openHub(tester, [_intranet()]);
 
-      await tapOn(
-        tester,
-        find.descendant(of: find.byKey(const ValueKey('finding:unsecured:u1')), matching: find.text('Intranet')),
-      );
+      await tapOn(tester, find.descendant(of: find.byKey(const ValueKey('finding:unsecured:u1')), matching: find.text('Intranet')));
       await tapOn(tester, find.byKey(const ValueKey('login-https')));
       await tapOn(tester, find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('security.https.confirm'))));
 
@@ -442,7 +424,12 @@ void main() {
 
     testWidgets('never sends a password a space hides', (tester) async {
       final pwned = FakePwnedPasswords(leaked: {_shared: 7});
-      await _openHub(tester, [_mail.copyWith(spaceId: 'fam')], overrides: pwned.overrides, after: checkOn(DeviceLeakChoice.confirmed));
+      await _openHub(
+        tester,
+        [_mail.copyWith(spaceId: 'fam')],
+        overrides: pwned.overrides,
+        after: checkOn(DeviceLeakChoice.confirmed),
+      );
 
       expect(pwned.requests, isEmpty);
       expect(_report('exposed'), findsNothing);

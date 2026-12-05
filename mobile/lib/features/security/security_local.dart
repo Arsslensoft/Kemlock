@@ -81,10 +81,7 @@ LocalHealthIgnore parseLocalHealthIgnore(String? raw) {
     return {
       for (final MapEntry(:key, :value) in json.entries)
         if (value is Map<String, Object?>)
-          key: {
-            for (final MapEntry(key: kind, value: entry) in value.entries)
-              if (HealthIgnoreEntry.fromJson(entry) case final parsed?) kind: parsed,
-          },
+          key: {for (final MapEntry(key: kind, value: entry) in value.entries) kind: ?HealthIgnoreEntry.fromJson(entry)},
     };
   } on FormatException {
     return const {};
