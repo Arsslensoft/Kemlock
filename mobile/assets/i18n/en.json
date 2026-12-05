@@ -263,7 +263,7 @@
   "import.cxf.cut.collections": "{count, select, 1 {1 collection is nested deeper than 8 levels and gives no tag.} other {{count} collections are nested deeper than 8 levels and give no tag.}}",
   "import.cxf.cut.values": "{count, select, 1 {1 value over 4,096 characters was left out.} other {{count} values over 4,096 characters were left out.}}",
   "import.transfer.android.title": "From another app on this phone",
-  "import.transfer.android.detail": "Choose an app that can export, such as Google Password Manager, 1Password or Bitwarden. Kemlock asks only for what it keeps.",
+  "import.transfer.android.detail": "Choose an app that can export, such as Google Password Manager or 1Password. Kemlock asks only for what it keeps.",
   "import.transfer.android.button": "Choose an app…",
   "import.transfer.ios.title": "From another app on this iPhone",
   "import.transfer.ios.steps": "The transfer starts in the other app. Open Passwords, go to Settings, tap Export Data to Another App, and choose Kemlock.",

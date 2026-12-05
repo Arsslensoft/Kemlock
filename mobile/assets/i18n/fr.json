@@ -263,7 +263,7 @@
   "import.cxf.cut.collections": "{count, select, 1 {1 collection est imbriquée sur plus de 8 niveaux et ne donne pas d’étiquette.} other {{count} collections sont imbriquées sur plus de 8 niveaux et ne donnent pas d’étiquette.}}",
   "import.cxf.cut.values": "{count, select, 1 {1 valeur de plus de 4 096 caractères a été laissée de côté.} other {{count} valeurs de plus de 4 096 caractères ont été laissées de côté.}}",
   "import.transfer.android.title": "Depuis une autre app de ce téléphone",
-  "import.transfer.android.detail": "Choisissez une app qui sait exporter, comme Google Password Manager, 1Password ou Bitwarden. Kemlock ne demande que ce qu’il garde.",
+  "import.transfer.android.detail": "Choisissez une app qui sait exporter, comme Google Password Manager ou 1Password. Kemlock ne demande que ce qu’il garde.",
   "import.transfer.android.button": "Choisir une app…",
   "import.transfer.ios.title": "Depuis une autre app de cet iPhone",
   "import.transfer.ios.steps": "Le transfert part de l’autre app. Ouvrez Mots de passe, allez dans Réglages, touchez Exporter les données vers une autre app, puis choisissez Kemlock.",
