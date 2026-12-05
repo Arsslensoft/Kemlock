@@ -115,23 +115,26 @@ Future<bool> migrateReportPrefs(Ref ref) async {
   return true;
 }
 
+/// Whether [settings], the items a vault holds merged, say the exposed-password check is on.
+bool leakCheckOf(List<ReportSettings> settings) =>
+    settings.isNotEmpty && settings.reduce((merged, item) => merged.merge(item)).leakCheck.value;
+
 /// The two things that follow the synced settings for as long as a vault is open, read once by the app's shell: a vault that
-/// just opened with report preferences of the old kind moves them into the synced item, and while a vault is open with the synced
-/// `leakCheck` off, this device holds no answer to the check's question, so it asks again the next time the check is turned on.
-/// A locked vault says nothing: its settings are not loaded, and that is not the person turning the check off.
+/// just opened with report preferences of the old kind moves them into the synced item, and a synced `leakCheck` that turns
+/// false while the vault is open takes this device's answer to the check's question with it, so it asks again the next time the
+/// check is turned on.
+///
+/// The second reads the vault's state itself, both sides of the change, and not the derived provider: opening and locking a vault
+/// change the setting from and to its default in one step with whether the vault is open, and that is not the person turning the
+/// check off.
 final reportSettingsEffectsProvider = Provider<void>((ref) {
   ref.listen(vaultControllerProvider.select((state) => state.isUnlocked), (_, unlocked) {
     // After the build: a provider may not change another while it is being made, and the first call comes from its creation
     if (unlocked) unawaited(Future<void>.microtask(() => migrateReportPrefs(ref)));
   }, fireImmediately: true);
-  void forgetAnswerWhenOff() {
-    if (ref.read(vaultControllerProvider).isUnlocked &&
-        !ref.read(leakCheckProvider) &&
-        ref.read(deviceLeakChoiceProvider) != DeviceLeakChoice.notAsked) {
+  ref.listen(vaultControllerProvider.select((state) => (state.isUnlocked, leakCheckOf(state.reportSettings))), (was, now) {
+    if (was != null && was.$1 && was.$2 && now.$1 && !now.$2) {
       ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.notAsked);
     }
-  }
-
-  ref.listen(leakCheckProvider, (_, _) => forgetAnswerWhenOff());
-  ref.listen(vaultControllerProvider.select((state) => state.isUnlocked), (_, _) => forgetAnswerWhenOff());
+  });
 });
