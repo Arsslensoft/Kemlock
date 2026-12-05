@@ -16,6 +16,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_move_end.dart';
+import 'kemlock/km_move_old_store.dart';
 import 'kemlock/km_move_plan.dart';
 import 'kemlock/km_move_record.dart';
 import 'kemlock/km_move_server.dart';
@@ -27,8 +28,8 @@ import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
 import 'vaultwarden/vaultwarden_sign_in_sheet.dart';
-
 import 'vaultwarden/vw_move_read.dart' show VwSyncError, VwSyncIssue;
+
 /// What the first screen counts: the vault's own entries by kind, and the files its notes name. The owner only
 /// decides the items' ids, so counting needs none of the account.
 ({Map<String, int> byKind, int files}) kmMovePreview(Lists own) {
@@ -237,7 +238,7 @@ class KemlockMoveResult extends ConsumerWidget {
       spacing: 12,
       children: [
         if (parts.isNotEmpty) Text(context.t('kemlock.move.result.moved', {'list': parts.join(', ')})),
-        if (oldStore is String) SheetText(context.t('kemlock.move.result.$oldStore')),
+        if (KmOldStore.parse(oldStore) case final old?) SheetText(context.t('kemlock.move.result.${old.name}')),
         if (skipped is int && skipped > 0)
           SheetText(context.t('kemlock.move.result.skipped', {'n': skipped == 1 ? 'one' : 'other', 'count': skipped})),
       ],
