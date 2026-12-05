@@ -2741,7 +2741,7 @@
   "kemlock.approval.title": "{device} is asking to sign in as you",
   "kemlock.approval.waiting": "Waiting for another device of yours to approve. The same five words show there: {words}",
   "kemlock.approval.words": "Check that these five words are the same on the other device: {words}",
-  "kemlock.devices.kemlockUse": "Kemlock API: {when}",
+  "kemlock.devices.lastSeen": "Last seen: {when}",
   "kemlock.devices.never": "never",
   "kemlock.devices.thisPhone": "This phone",
   "kemlock.failover.homeAway": "Home server offline since {time}",
@@ -2807,7 +2807,7 @@
   "kemlock.approval.age": "Asked {minutes} min ago",
   "kemlock.approval.differ": "If the words aren’t the same on both devices, deny the request.",
   "kemlock.devices.title": "Devices",
-  "kemlock.devices.body": "The devices signed in to your account, with the last time each used Kemlock.",
+  "kemlock.devices.body": "The devices signed in to your account, with when each was last seen.",
   "kemlock.devices.open": "Devices",
   "kemlock.devices.failed": "Couldn’t load the devices. Check your connection and try again.",
   "kemlock.devices.signOut": "Sign out",
@@ -2861,7 +2861,8 @@
   "export.cxf.row.button": "Choose what to send…",
   "export.cxf.row.android": "The transfer starts in the other app. Open its import from another app, and choose Kemlock.",
   "export.cxf.lock.waiting": "An export to another app is waiting. Choose the vault you picked there and unlock it to continue.",
-  "export.cxf.lock.notNow": "Cancel it",
+  "export.cxf.lock.notNow": "Cancel it"
+,
   "accountSecurity.title": "Account security",
   "accountSecurity.row.hint": "Your fingerprint, to read out or scan when someone confirms you",
   "accountSecurity.body": "Before an admin shares a space with you, they compare this fingerprint with the one on their screen. Read it out, row by row, or let them scan the code.",

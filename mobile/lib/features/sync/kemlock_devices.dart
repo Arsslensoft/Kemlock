@@ -98,8 +98,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     }, done: done);
   }
 
-  String _when(KmDevice device, DateTime? at) =>
-      at == null ? context.t('kemlock.devices.never') : syncTime(context, at.millisecondsSinceEpoch);
+  String _when(DateTime? at) => at == null ? context.t('kemlock.devices.never') : syncTime(context, at.millisecondsSinceEpoch);
 
   @override
   Widget build(BuildContext context) {
@@ -144,7 +143,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
                       ),
                   ],
                 ),
-                SheetText(context.t('kemlock.devices.kemlockUse', {'when': _when(device, device.lastKemlock)})),
+                SheetText(context.t('kemlock.devices.lastSeen', {'when': _when(device.lastSeen)})),
                 if (!device.current)
                   Align(
                     alignment: AlignmentDirectional.centerStart,

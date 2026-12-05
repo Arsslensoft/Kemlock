@@ -2741,7 +2741,7 @@
   "kemlock.approval.title": "{device} demande à se connecter en votre nom",
   "kemlock.approval.waiting": "En attente de l’approbation d’un autre de vos appareils. Les mêmes cinq mots s’y affichent : {words}",
   "kemlock.approval.words": "Vérifiez que ces cinq mots sont les mêmes sur l’autre appareil : {words}",
-  "kemlock.devices.kemlockUse": "API Kemlock : {when}",
+  "kemlock.devices.lastSeen": "Vu pour la dernière fois : {when}",
   "kemlock.devices.never": "jamais",
   "kemlock.devices.thisPhone": "Ce téléphone",
   "kemlock.failover.homeAway": "Serveur principal hors ligne depuis {time}",
@@ -2807,7 +2807,7 @@
   "kemlock.approval.age": "Demandée il y a {minutes} min",
   "kemlock.approval.differ": "Si les mots ne sont pas les mêmes sur les deux appareils, refusez la demande.",
   "kemlock.devices.title": "Appareils",
-  "kemlock.devices.body": "Les appareils connectés à votre compte, avec la dernière utilisation de chacun.",
+  "kemlock.devices.body": "Les appareils connectés à votre compte, avec la date à laquelle chacun a été vu pour la dernière fois.",
   "kemlock.devices.open": "Appareils",
   "kemlock.devices.failed": "Impossible de charger les appareils. Vérifiez votre connexion et réessayez.",
   "kemlock.devices.signOut": "Déconnecter",
@@ -2861,7 +2861,8 @@
   "export.cxf.row.button": "Choisir ce qui part…",
   "export.cxf.row.android": "Le transfert part de l’autre app. Ouvrez son import depuis une autre app, puis choisissez Kemlock.",
   "export.cxf.lock.waiting": "Un export vers une autre app vous attend. Choisissez le coffre que vous avez choisi là-bas et déverrouillez-le pour continuer.",
-  "export.cxf.lock.notNow": "L’annuler",
+  "export.cxf.lock.notNow": "L’annuler"
+,
   "accountSecurity.title": "Sécurité du compte",
   "accountSecurity.row.hint": "Votre empreinte, à lire ou à scanner quand quelqu’un vous confirme",
   "accountSecurity.body": "Avant qu’un administrateur partage un espace avec vous, il compare cette empreinte avec celle de son écran. Lisez-la ligne par ligne, ou laissez-le scanner le code.",

@@ -32,7 +32,6 @@ final Map<String, Object?> _phone = {
   'kind': 'kemlock-android',
   'createdAt': '2026-11-01T08:00:00Z',
   'lastSeenAt': '2026-11-22T09:00:00Z',
-  'lastKemlockUseAt': '2026-11-22T09:00:00Z',
   'current': true,
   'trusted': false,
 };
@@ -43,7 +42,6 @@ final Map<String, Object?> _extension = {
   'kind': 'kemlock-browser',
   'createdAt': '2026-10-01T08:00:00Z',
   'lastSeenAt': '2026-11-20T09:00:00Z',
-  'lastKemlockUseAt': null,
   'current': false,
   'trusted': false,
 };
@@ -54,7 +52,6 @@ final Map<String, Object?> _laptop = {
   'kind': 'kemlock-web',
   'createdAt': '2026-10-05T08:00:00Z',
   'lastSeenAt': '2026-11-21T09:00:00Z',
-  'lastKemlockUseAt': '2026-11-21T09:00:00Z',
   'current': false,
   'trusted': false,
 };
@@ -93,15 +90,15 @@ void main() {
 
     expect(find.text('Kemlock on Pixel 9'), findsOneWidget);
     expect(find.text(t('kemlock.devices.thisPhone')), findsOneWidget);
-    expect(find.text(t('kemlock.devices.kemlockUse', {'when': _when(tester, '2026-11-22T09:00:00Z')})), findsOneWidget);
+    expect(find.text(t('kemlock.devices.lastSeen', {'when': _when(tester, '2026-11-22T09:00:00Z')})), findsOneWidget);
     expect(find.text(t('kemlock.devices.signOut')), findsNothing, reason: 'this phone is signed out by turning sync off');
   });
 
-  testWidgets('a device that never used Kemlock shows "never"', (tester) async {
-    await _open(tester, [_phone, _extension]);
+  testWidgets('a device never seen shows "never"', (tester) async {
+    await _open(tester, [_phone, {..._extension, 'lastSeenAt': null}]);
 
     expect(find.text('Kemlock extension'), findsOneWidget);
-    expect(find.text(t('kemlock.devices.kemlockUse', {'when': t('kemlock.devices.never')})), findsOneWidget);
+    expect(find.text(t('kemlock.devices.lastSeen', {'when': t('kemlock.devices.never')})), findsOneWidget);
   });
 
   testWidgets('signing out a device ends it by its id', (tester) async {
