@@ -32,9 +32,9 @@ import '../keys/verify_sheet.dart';
 import '../logins/login_health.dart';
 import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
-import '../logins/password_health.dart';
 import '../passkeys/passkey_sheet.dart';
 import '../pgp/pgp_actions.dart';
+import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
 import 'add_to_vault_sheet.dart';
 import 'vault_items.dart';
@@ -232,7 +232,11 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           ),
           if (_filter == VaultFilter.keys) const PgpActionsRow(),
           if (_filter == VaultFilter.keys && !searching) const KeyHealthRow(),
-          if (_filter == VaultFilter.logins && !searching) const PasswordHealthRow(),
+          if (_filter == VaultFilter.logins && !searching)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Group(key: ValueKey('security-entry'), children: [SecurityEntryRow()]),
+            ),
           if (shown == 0)
             EmptyState(
               icon: Icon(searching ? Icons.search_off_rounded : _filterIcon(_filter)),

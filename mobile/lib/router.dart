@@ -9,6 +9,7 @@ import 'features/backup/backup_page.dart';
 import 'features/lock/lock_screen.dart';
 import 'features/lock/setup_screen.dart';
 import 'features/notes/note_page.dart';
+import 'features/security/security_page.dart';
 import 'features/security_keys/spike_page.dart';
 import 'features/sends/sends_page.dart';
 import 'features/settings/about_page.dart';
@@ -75,6 +76,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => _rise(state, const VaultPage()),
             routes: [
               GoRoute(path: 'sends', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const SendsPage())),
+              // The Security hub: every report on the vault's logins and services, over the tab bar like Sends
+              GoRoute(path: 'security', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const SecurityPage())),
               GoRoute(
                 path: 'notes/:id',
                 parentNavigatorKey: root,

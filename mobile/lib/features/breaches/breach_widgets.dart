@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:kemlock_core/features/reports/report_input_builder.dart' show SiteMatcher;
 
+import '../../core/public_suffixes.dart';
 import '../../i18n/messages.dart';
 import '../../models/otp_account.dart';
 import '../../platform/links.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../security/security_report.dart' show reportDataProvider;
 import 'breach_list.dart';
 import 'breach_providers.dart';
+import 'breach_scan.dart';
 import 'hibp.dart';
 
 /// "Breach data from Have I Been Pwned", opening haveibeenpwned.com in the browser. The
@@ -139,6 +143,72 @@ class AccountBreaches extends ConsumerWidget {
             ),
           const BreachCredit(),
         ],
+      ),
+    );
+  }
+}
+
+/// One new breach of a service of the vault's codes or recovery codes, on the Security hub: its facts, the entries of the vault it
+/// concerns, what to do, "Dealt with" for all of them at once and, when the 2FA directory knows the service, a link to its 2FA
+/// settings (an `https://` address from the bundled or refreshed list).
+class BreachAlertCard extends ConsumerWidget {
+  const BreachAlertCard({super.key, required this.alert});
+
+  final BreachAlert alert;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final breach = alert.breach;
+    final sites = ref.watch(reportDataProvider.select((data) => data?.twoFactor));
+    final domain = SiteMatcher(suffixes: ref.watch(publicSuffixListProvider).value).registrable(breach.domain);
+    final page = sites?[domain]?.documentation;
+    final entries = [
+      for (final account in alert.accounts)
+        account.label.isEmpty ? account.issuer : context.t('breaches.entry.account', {'issuer': account.issuer, 'label': account.label}),
+      for (final service in alert.services) context.t('breaches.entry.codes', {'name': service.serviceName}),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: GroupCard(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(breach.title, style: AppType.h6.copyWith(color: p.text)),
+              ),
+              BreachFacts(breach),
+              for (final entry in entries) Text(entry, style: AppType.body2.copyWith(color: p.text)),
+              Text(context.t('breaches.advice'), style: AppType.body2.copyWith(color: p.textSecondary)),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => unawaited(
+                      ref
+                          .read(vaultControllerProvider.notifier)
+                          .dismissBreach(
+                            breach.name,
+                            accountIds: [for (final account in alert.accounts) account.id],
+                            serviceIds: [for (final service in alert.services) service.id],
+                          ),
+                    ),
+                    child: Text(context.t('breaches.dealtWith')),
+                  ),
+                  if (page != null)
+                    TextButton(
+                      onPressed: () => unawaited(ref.read(linkOpenerProvider).open(context, Uri.parse(page))),
+                      child: Text(context.t('breaches.twoFactorPage')),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

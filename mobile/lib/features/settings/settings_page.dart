@@ -23,8 +23,6 @@ import '../../vault/vault_registry.dart';
 import '../../vault/vault_store.dart';
 import '../autofill/autofill_sheet.dart';
 import '../backup/backup_status.dart';
-import '../breaches/breach_providers.dart';
-import '../breaches/breaches_sheet.dart';
 import '../duplicates/duplicates_provider.dart';
 import '../duplicates/duplicates_sheet.dart';
 import '../export/export_sheet.dart';
@@ -39,6 +37,8 @@ import '../lock/unlock_attempts.dart';
 import '../lock/unlock_method_sheet.dart';
 import '../mail/mail_apps_group.dart';
 import '../recovery/recovery_kit_sheet.dart';
+import '../security/report_settings.dart';
+import '../security/security_page.dart';
 import '../security_keys/security_key_sheet.dart';
 import '../security_keys/spike_page.dart';
 import '../spaces/account_security_sheet.dart';
@@ -79,8 +79,6 @@ class SettingsPage extends ConsumerWidget {
     final safeguards = ref.watch(vaultSafeguardsProvider);
     final sync = ref.watch(syncProvider.select((sync) => sync.settings));
     final version = ref.watch(appVersionProvider).value;
-    // Services with a breach listed since their entries were added (openspec: breach-alerts)
-    final breached = ref.watch(breachFindingsProvider.select((findings) => findings.serviceCount));
     // The groups of items the vault holds twice, once a check has finished (the add-duplicate-cleaner plan)
     final duplicates = ref.watch(duplicatesProvider);
     // Offline mode pauses sync and the breach checks, and their rows say so (openspec: add-offline-mode)
@@ -164,13 +162,6 @@ class SettingsPage extends ConsumerWidget {
         detail: backupDetail,
         action: (label: context.t('settings.health.backUp'), onPressed: () => unawaited(showExportSheet(context))),
       ),
-      HealthItem(
-        id: 'breaches',
-        ok: breached == 0,
-        title: context.t('settings.health.breaches'),
-        detail: breached == 0 ? context.t('settings.health.breachesNone') : context.t('settings.health.breachesSome', {'count': breached}),
-        action: (label: context.t('settings.health.review'), onPressed: () => unawaited(showBreachesSheet(context))),
-      ),
       // Only while there is something to review or to undo, as the key's row shows only while it is exposed
       if (duplicates.groups.isNotEmpty || duplicates.merges > 0)
         HealthItem(
@@ -187,6 +178,8 @@ class SettingsPage extends ConsumerWidget {
     ];
 
     final prefsNotifier = ref.read(prefsProvider.notifier);
+    final leakCheck = ref.watch(leakCheckProvider);
+    final listRefresh = ref.watch(listRefreshProvider);
     Text onOff(bool on) => Text(context.t(on ? 'settings.value.on' : 'settings.value.off'));
 
     return ShellPage(
@@ -194,6 +187,8 @@ class SettingsPage extends ConsumerWidget {
         const SizedBox(height: 40),
         PageTitle(title: context.t('app.settings.title')),
         VaultHealthCard(items: health),
+        // This phone's question when the exposed-password check was turned on for the account elsewhere
+        const LeakConfirmBanner(),
         const _SupportCard(),
         const _NetworkGroup(),
         Group(
@@ -288,6 +283,13 @@ class SettingsPage extends ConsumerWidget {
                 },
               ),
             ),
+            // Both are synced with the account, so every device of it follows them (docs/security-reports.md, section 7)
+            GroupRow(
+              icon: const Icon(Icons.shield_outlined),
+              primary: context.t('security.title'),
+              secondary: context.t('security.subtitle'),
+              onTap: () => context.go(securityPath),
+            ),
             GroupRow(
               icon: const Icon(Icons.gpp_maybe_outlined),
               primary: context.t('settings.leakCheck'),
@@ -295,19 +297,20 @@ class SettingsPage extends ConsumerWidget {
               tag: offline ? const _PausedTag() : null,
               control: _LabelledSwitch(
                 label: context.t('settings.leakCheck'),
-                value: prefs.leakCheck,
-                onChanged: (on) => prefsNotifier.update((prefs) => prefs.copyWith(leakCheck: on)),
+                // On for the account, and on here only once this phone agreed to it: the banner above asks
+                value: leakCheck,
+                onChanged: (on) => unawaited(on ? turnOnExposedCheck(context, ref) : setLeakCheck(ref, false)),
               ),
             ),
             GroupRow(
               icon: const Icon(Icons.cloud_sync_outlined),
-              primary: context.t('settings.breachRefresh'),
-              secondary: context.t('settings.breachRefresh.detail'),
+              primary: context.t('settings.listRefresh'),
+              secondary: context.t('settings.listRefresh.detail'),
               tag: offline ? const _PausedTag() : null,
               control: _LabelledSwitch(
-                label: context.t('settings.breachRefresh'),
-                value: prefs.breachRefresh,
-                onChanged: (on) => prefsNotifier.update((prefs) => prefs.copyWith(breachRefresh: on)),
+                label: context.t('settings.listRefresh'),
+                value: listRefresh,
+                onChanged: (on) => unawaited(setListRefresh(ref, on)),
               ),
             ),
             _ClipboardRow(seconds: prefs.clearClipboard ? prefs.clipboardClearSeconds : null),
