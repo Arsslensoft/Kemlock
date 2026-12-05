@@ -6,15 +6,15 @@ import 'package:go_router/go_router.dart';
 
 import '../features/accounts/add_account_sheet.dart';
 import '../features/backup/add_backup_service_sheet.dart';
-import '../features/breaches/breach_providers.dart';
 import '../features/export/android_export.dart';
 import '../features/export/credential_export_sheet.dart';
 import '../features/import/credential_exchange.dart';
 import '../features/import/import_sheet.dart';
 import '../features/lock/enable_biometric_sheet.dart';
 import '../features/lock/replace_key_sheet.dart';
+import '../features/security/report_settings.dart';
+import '../features/security/security_report.dart';
 import '../features/sends/received_send_sheet.dart';
-import '../features/settings/prefs.dart';
 import '../features/share/share_flow.dart';
 import '../features/vault/add_to_vault_sheet.dart';
 import '../i18n/messages.dart';
@@ -47,14 +47,17 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    // Asks Have I Been Pwned for newer breaches, at most once a day, when the vault
-    // just opened has that turned on, and when it is turned on (openspec: breach-alerts).
-    ref.listenManual(prefsProvider.select((prefs) => prefs.breachRefresh), (_, on) {
-      if (on) unawaited(updateBreachList(ref));
+    // Moves the old device preferences of the report checks into the synced settings, and follows those
+    // settings (docs/security-reports.md, section 7)
+    ref.read(reportSettingsEffectsProvider);
+    // Asks Have I Been Pwned and 2FA Directory for newer lists, at most once a day, when the account has that
+    // turned on (the synced listRefresh), and when it is turned on (openspec: breach-alerts)
+    ref.listenManual(listRefreshProvider, (_, on) {
+      if (on) unawaited(updateReportLists(ref));
     }, fireImmediately: true);
-    // The check that offline mode held back runs when offline mode is turned off, if it is on and due
+    // The refresh that offline mode held back runs when offline mode is turned off, if it is on and due
     ref.listenManual(offlineProvider, (_, offline) {
-      if (!offline && ref.read(prefsProvider).breachRefresh) unawaited(updateBreachList(ref));
+      if (!offline) unawaited(updateReportLists(ref));
     });
     ref.listenManual(vaultControllerProvider.select((s) => s.offerBiometric), (_, offer) {
       if (!offer) return;
