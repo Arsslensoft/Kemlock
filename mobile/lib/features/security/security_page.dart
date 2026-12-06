@@ -16,13 +16,20 @@ import 'package:kemlock_core/features/reports/report_types.dart';
 import '../../app/shell_page.dart';
 import '../../core/providers.dart';
 import '../../i18n/messages.dart';
+import '../../models/identity.dart';
 import '../../models/login.dart';
+import '../../models/payment_card.dart';
+import '../../models/vault_entry.dart';
+import '../../models/vault_key.dart';
 import '../../platform/links.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../breaches/breach_providers.dart';
 import '../breaches/breach_widgets.dart';
 import '../breaches/hibp.dart';
+import '../cards/card_sheet.dart';
+import '../identities/identity_sheet.dart';
+import '../keys/key_sheet.dart';
 import '../lock/password_strength.dart';
 import '../logins/login_health.dart';
 import '../logins/login_listing.dart';
@@ -35,8 +42,8 @@ import 'security_actions.dart';
 import 'security_local.dart';
 import 'security_report.dart';
 
-/// The reports the hub lists, in order: the engine's kinds that phase 1 computes, with the breached services after the two
-/// breach reports.
+/// The reports the hub lists, in order: the engine's kinds, with the breached services after the two breach reports. Expired items
+/// come before the ones expiring soon.
 const _reportKinds = [
   FindingKind.exposed,
   FindingKind.compromisedSite,
@@ -45,6 +52,12 @@ const _reportKinds = [
   FindingKind.weak,
   FindingKind.unsecured,
   FindingKind.noTwoStep,
+  FindingKind.old,
+  FindingKind.expired,
+  FindingKind.expiring,
+  FindingKind.historyReused,
+  FindingKind.passkeyAvailable,
+  FindingKind.missingFields,
 ];
 
 /// The report of the services of the vault's codes and recovery codes that had a breach: not an engine kind.
@@ -58,6 +71,12 @@ const _reportIcons = {
   FindingKind.weak: Icons.speed_outlined,
   FindingKind.unsecured: Icons.https_outlined,
   FindingKind.noTwoStep: Icons.phonelink_lock_outlined,
+  FindingKind.old: Icons.history_toggle_off_outlined,
+  FindingKind.expired: Icons.event_busy_outlined,
+  FindingKind.expiring: Icons.event_outlined,
+  FindingKind.historyReused: Icons.history_rounded,
+  FindingKind.passkeyAvailable: Icons.fingerprint_rounded,
+  FindingKind.missingFields: Icons.edit_note_rounded,
 };
 
 /// The route of the hub.
@@ -74,6 +93,12 @@ class SecurityPage extends ConsumerWidget {
     final answers = ref.watch(pwnedCountsProvider);
     final alerts = ref.watch(breachFindingsProvider.select((findings) => findings.alerts));
     final logins = {for (final login in ref.watch(vaultControllerProvider.select((state) => state.logins))) login.id: login};
+    final dated = ref.watch(vaultControllerProvider.select((state) => (state.cards, state.identities, state.keys)));
+    final datedItems = <String, VaultEntry<Object?>>{
+      for (final card in dated.$1) card.id: card,
+      for (final identity in dated.$2) identity.id: identity,
+      for (final key in dated.$3) key.id: key,
+    };
     final findings = result?.findings ?? const <Finding>[];
     final health = ref.watch(loginHealthProvider);
     final accountIds = {for (final account in ref.watch(vaultControllerProvider.select((state) => state.accounts))) account.id};
@@ -102,7 +127,13 @@ class SecurityPage extends ConsumerWidget {
       } else {
         sections.addAll([
           for (final finding in mine)
-            _FindingCard(key: ValueKey('finding:${finding.id}'), finding: finding, logins: logins, listingOf: listingOf),
+            _FindingCard(
+              key: ValueKey('finding:${finding.id}'),
+              finding: finding,
+              logins: logins,
+              datedItems: datedItems,
+              listingOf: listingOf,
+            ),
         ]);
       }
     }
@@ -147,7 +178,7 @@ class SecurityPage extends ConsumerWidget {
               ),
             ],
           ),
-          if (logins.isEmpty && alerts.isEmpty)
+          if (logins.isEmpty && alerts.isEmpty && findings.isEmpty)
             EmptyState(icon: const Icon(Icons.shield_outlined), title: context.t('security.noLogins'))
           else if (!checking && total == 0)
             Padding(
@@ -177,7 +208,11 @@ class _ReportHeader extends StatelessWidget {
     final p = context.palette;
     final b = context.bmc;
     final severity = kind == _servicesReport ? Severity.medium : severityOfKind[kind] ?? Severity.info;
-    final tone = severity == Severity.critical ? StatusTone.danger : StatusTone.warning;
+    final tone = switch (severity) {
+      Severity.critical => StatusTone.danger,
+      Severity.info => StatusTone.accent,
+      _ => StatusTone.warning,
+    };
     return Padding(
       key: ValueKey('report:$kind'),
       padding: const EdgeInsets.fromLTRB(6, 26, 6, 10),
@@ -208,10 +243,13 @@ class _ReportHeader extends StatelessWidget {
 
 /// One finding: the login or logins it names as rows that open them, what is known, and what to do.
 class _FindingCard extends ConsumerWidget {
-  const _FindingCard({super.key, required this.finding, required this.logins, required this.listingOf});
+  const _FindingCard({super.key, required this.finding, required this.logins, required this.datedItems, required this.listingOf});
 
   final Finding finding;
   final Map<String, Login> logins;
+
+  /// The cards, identities and keys of the vault by id, which the `expired` and `expiring` findings name.
+  final Map<String, VaultEntry<Object?>> datedItems;
 
   /// How the Vault tab lists a login: its tag and its line.
   final LoginListing Function(Login login) listingOf;
@@ -238,6 +276,30 @@ class _FindingCard extends ConsumerWidget {
         return unsecuredUris(finding).join(', ');
       case FindingKind.noTwoStep:
         return context.t('security.detail.noTwoStep', {'domain': detail['domain'] ?? ''});
+      case FindingKind.old:
+        return context.t('security.detail.old', {'days': detail['days'] ?? 0});
+      case FindingKind.expired:
+      case FindingKind.expiring:
+        final date = DateTime.tryParse('${finding.context}T00:00:00Z');
+        final type = context.t('security.dated.type.${detail['type']}');
+        final shown = date == null ? finding.context : DateFormat.yMMMd(locale).format(date);
+        return finding.kind == FindingKind.expired
+            ? context.t('security.detail.expired', {'type': type, 'date': shown})
+            : context.t('security.detail.expiring', {'type': type, 'date': shown, 'days': detail['days'] ?? 0});
+      case FindingKind.historyReused:
+        return context.t('security.detail.historyReused', {'count': (detail['with'] as List<Object?>?)?.length ?? 1});
+      case FindingKind.passkeyAvailable:
+        return context.t('security.detail.passkeyAvailable', {'domain': detail['domain'] ?? ''});
+      case FindingKind.missingFields:
+        final noPassword = detail['password'] == true;
+        final noWebsite = detail['website'] == true;
+        return context.t(
+          noPassword && noWebsite
+              ? 'security.detail.missing.both'
+              : noPassword
+              ? 'security.detail.missing.password'
+              : 'security.detail.missing.website',
+        );
       default:
         return '';
     }
@@ -248,8 +310,10 @@ class _FindingCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final members = [for (final id in finding.itemIds) ?logins[id]];
-    if (members.isEmpty) return const SizedBox.shrink();
+    final dated = finding.kind == FindingKind.expired || finding.kind == FindingKind.expiring;
+    final members = [for (final id in finding.itemIds) ?(dated ? null : logins[id])];
+    final items = [for (final id in finding.itemIds) ?(dated ? datedItems[id] : null)];
+    if (members.isEmpty && items.isEmpty) return const SizedBox.shrink();
     final detail = _detail(context);
     final docs = finding.kind == FindingKind.noTwoStep ? twoStepDocumentation(finding) : null;
     final hidden = ref.watch(hiddenPasswordsProvider);
@@ -271,6 +335,15 @@ class _FindingCard extends ConsumerWidget {
                 tag: _tagOf(listingOf(login)),
                 onTap: () => unawaited(showLoginSheet(context, login)),
               ),
+            for (final (i, item) in items.indexed)
+              GroupRow(
+                key: ValueKey('finding-row:${finding.id}:${item.id}'),
+                first: i == 0,
+                icon: Icon(_datedKindOf(item).icon),
+                primary: _nameOf(item),
+                secondary: detail,
+                onTap: () => unawaited(_openDated(context, item)),
+              ),
             if (finding.kind == FindingKind.reused)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -281,11 +354,12 @@ class _FindingCard extends ConsumerWidget {
               child: Wrap(
                 spacing: 4,
                 children: [
-                  TextButton(
-                    key: ValueKey('dismiss:${finding.id}'),
-                    onPressed: () => unawaited(dismissFinding(context, finding)),
-                    child: Text(context.t('security.action.dismiss')),
-                  ),
+                  if (!dated)
+                    TextButton(
+                      key: ValueKey('dismiss:${finding.id}'),
+                      onPressed: () => unawaited(dismissFinding(context, finding)),
+                      child: Text(context.t('security.action.dismiss')),
+                    ),
                   if (canSwitch)
                     TextButton(
                       key: ValueKey('https:${finding.id}'),
@@ -307,6 +381,27 @@ class _FindingCard extends ConsumerWidget {
     );
   }
 }
+
+VaultItemKind _datedKindOf(VaultEntry<Object?> item) => switch (item) {
+  PaymentCard() => VaultItemKind.card,
+  Identity() => VaultItemKind.identity,
+  _ => VaultItemKind.key,
+};
+
+String _nameOf(VaultEntry<Object?> item) => switch (item) {
+  PaymentCard(:final name) => name,
+  Identity(:final name) => name,
+  VaultKey(:final name) => name,
+  _ => '',
+};
+
+/// Opens the sheet of a card, identity or key a finding names.
+Future<void> _openDated(BuildContext context, VaultEntry<Object?> item) => switch (item) {
+  PaymentCard() => showCardSheet(context, item),
+  Identity() => showIdentitySheet(context, item),
+  VaultKey() => showKeySheet(context, item),
+  _ => Future.value(),
+};
 
 /// What the page says about the exposed-password check when it isn't running: off, held back by offline mode, declined on this
 /// phone, or running with some passwords it couldn't ask about.
