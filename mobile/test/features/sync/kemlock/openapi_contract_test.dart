@@ -891,6 +891,11 @@ void main() {
       ('POST', '/spaces/{}/members/me/accept', 'space_invites.dart, SpaceInviteClient.answer'),
       ('DELETE', '/spaces/{}/members/me', 'space_invites.dart, SpaceInviteClient.answer'),
       ('GET', '/spaces/{}/members', 'space_members.dart, SpaceMembersClient.read'),
+      ('GET', '/spaces/{}/change-password-requests', 'km_space_reports_api.dart, KmSpaceReportsApi.changePasswordRequests'),
+      ('POST', '/spaces/{}/items/{}/change-password-request', 'km_space_reports_api.dart, KmSpaceReportsApi.requestPasswordChange'),
+      ('DELETE', '/spaces/{}/items/{}/change-password-request', 'km_space_reports_api.dart, KmSpaceReportsApi.clearPasswordChangeRequest'),
+      ('GET', '/spaces/{}/report-meta', 'km_space_reports_api.dart, KmSpaceReportsApi.getReportMeta'),
+      ('PUT', '/spaces/{}/report-meta', 'km_space_reports_api.dart, KmSpaceReportsApi.putReportMeta'),
     ];
     const notLiteral = {'/live'};
 
