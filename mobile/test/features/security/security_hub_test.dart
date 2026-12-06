@@ -138,7 +138,9 @@ void main() {
     });
 
     testWidgets('says nothing needs attention when no login has a finding, and invites a first login with none', (tester) async {
-      await _openHub(tester, [_github.copyWith(codeWarning: false, websites: const ['github.example'])]);
+      await _openHub(tester, [
+        _github.copyWith(codeWarning: false, websites: const ['github.example']),
+      ]);
       expect(find.text(t('security.summary.good')), findsOneWidget);
       expect(find.text(t('security.empty')), findsOneWidget);
     });
@@ -207,7 +209,12 @@ void main() {
       expect(_report('compromisedSite'), findsOneWidget);
       expect(_in(_report('compromisedSite'), t('security.severity.critical').toUpperCase()), findsOneWidget);
 
-      await tapOn(tester, find.text('Adobe ID'));
+      // The login is also an old password and a site that offers passkeys: its row of the breach finding opens it
+      final breached = find.byWidgetPredicate((widget) {
+        final key = widget.key;
+        return key is ValueKey<String> && key.value.startsWith('finding:compromisedSite:');
+      });
+      await tapOn(tester, find.descendant(of: breached, matching: find.text('Adobe ID')));
 
       expect(inSheet(find.textContaining('was breached on')), findsOneWidget);
     });

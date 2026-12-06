@@ -65,7 +65,7 @@ Future<TestApp> _open(
 
 /// What the vault's last report is recorded to have found, opened.
 Future<Object?> _recorded(WidgetTester tester, TestApp app) async =>
-    await tester.runAsync(() => app.vaultStore.loadEncryptedValue(keyListHits, app.state.session!));
+    await tester.runAsync<Object?>(() => app.vaultStore.loadEncryptedValue(keyListHits, app.state.session!));
 
 // docs/security-reports.md, section 4, "Notifications for a refreshed list"
 void main() {

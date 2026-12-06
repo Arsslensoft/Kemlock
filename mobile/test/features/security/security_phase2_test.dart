@@ -116,7 +116,7 @@ void main() {
             addedAt: _fresh,
           ),
           const Login(id: 'm1', name: 'No site', username: 'x', password: 'Zq8!mW3#rT6-vB1?', addedAt: _fresh),
-          const Login(id: 'm2', name: 'No password', username: 'x', websites: ['nopassword.example'], addedAt: _fresh),
+          const Login(id: 'm2', name: 'Blank', username: 'x', websites: ['blank.example'], addedAt: _fresh),
           const Login(
             id: 'h1',
             name: 'Reborn',
@@ -229,7 +229,12 @@ void main() {
     });
 
     testWidgets('is 100 when nothing is wrong', (tester) async {
-      await _open(tester, logins: const [Login(id: 'g', name: 'Good', password: _strong, websites: ['good.example'], addedAt: _fresh)]);
+      await _open(
+        tester,
+        logins: const [
+          Login(id: 'g', name: 'Good', password: _strong, websites: ['good.example'], addedAt: _fresh),
+        ],
+      );
 
       expect(find.descendant(of: find.byKey(const ValueKey('security-score')), matching: find.text('100')), findsOneWidget);
     });
@@ -320,7 +325,9 @@ void main() {
     testWidgets('are not offered on a finding that is not about the password', (tester) async {
       await _open(
         tester,
-        logins: const [Login(id: 'p1', name: 'Octo', password: _other, websites: ['github.com'], codeWarning: false, addedAt: _fresh)],
+        logins: const [
+          Login(id: 'p1', name: 'Octo', password: _other, websites: ['github.com'], codeWarning: false, addedAt: _fresh),
+        ],
       );
 
       expect(_finding('passkeyAvailable:p1'), findsOneWidget);
@@ -336,9 +343,7 @@ void main() {
 
       expect(_report('expired'), findsNothing);
       final card = app.state.cards.single;
-      expect(readHealthIgnore(card.extra), {
-        'expired': HealthIgnoreEntry(at: testNow.millisecondsSinceEpoch, context: '2026-01-31'),
-      });
+      expect(readHealthIgnore(card.extra), {'expired': HealthIgnoreEntry(at: testNow.millisecondsSinceEpoch, context: '2026-01-31')});
       expect(find.text(t('security.dismissed')), findsOneWidget);
 
       await tapOn(tester, find.text(t('app.undo')));
@@ -372,7 +377,11 @@ void main() {
     });
 
     testWidgets('on a shared card the member can’t edit, it stays on this phone and the card is not touched', (tester) async {
-      final app = await _open(tester, logins: [_weak], cards: [_expiredCard.copyWith(spaceId: 'fam')]);
+      final app = await _open(
+        tester,
+        logins: [_weak],
+        cards: [_expiredCard.copyWith(spaceId: 'fam')],
+      );
 
       await tapOn(tester, find.byKey(const ValueKey('dismiss:expired:c1@2026-01-31')));
 

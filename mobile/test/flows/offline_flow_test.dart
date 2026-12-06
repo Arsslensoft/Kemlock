@@ -135,6 +135,8 @@ void main() {
 
     // Off again: one sync, which takes the account to the folder
     await goTo(tester, app, '/settings');
+    // Settings is a lazy list that keeps where it was scrolled to, and the switch is at its top
+    await tester.scrollUntilVisible(_switchOf(t('settings.offline')), -300, scrollable: find.byType(Scrollable).first);
     await tapOn(tester, _switchOf(t('settings.offline')));
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
