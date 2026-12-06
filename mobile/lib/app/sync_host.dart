@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers.dart';
 import '../core/public_suffixes.dart';
 import '../features/duplicates/duplicate_sites.dart';
+import '../features/security/change_password_requests.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStoreProvider;
 import '../features/spaces/space_policies_provider.dart';
@@ -62,6 +63,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       if (previous == true && !running) {
         // A member of a space is told at the next sync when an admin turned server matching on for it
         unawaited(ref.read(kemlockMatchingNoticesProvider.notifier).refresh());
+        // And the editors of a login are shown the requests to change its password that managers made since
+        unawaited(ref.read(changePasswordRequestsProvider.notifier).refreshAll());
       }
     });
     // A move that stopped resumes when the vault opens, once its sync settings are loaded

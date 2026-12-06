@@ -2162,6 +2162,38 @@
       [{"count":1234567,"days":1234567},"1,234,567 items expire in 1234567 days"],
       [{"count":1.5,"days":1.5},"1.5 items expire in 1.5 days"],
       [{"count":-1,"days":-1},"-1 item expires in -1 days"]
+    ],
+    "security.space.hidden": [
+      [{"count":0},"The passwords of 0 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":1},"The password of 1 login is hidden from you, so it takes no part in the password checks."],
+      [{"count":2},"The passwords of 2 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":3},"The passwords of 3 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":5},"The passwords of 5 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":21},"The passwords of 21 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":100},"The passwords of 100 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":1000},"The passwords of 1,000 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":1001},"The passwords of 1,001 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":12345},"The passwords of 12,345 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":1000000},"The passwords of 1,000,000 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":1234567},"The passwords of 1,234,567 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":1.5},"The passwords of 1.5 logins are hidden from you, so they take no part in the password checks."],
+      [{"count":-1},"The password of -1 login is hidden from you, so it takes no part in the password checks."]
+    ],
+    "security.space.summary": [
+      [{"count":0},"0 websites need a look"],
+      [{"count":1},"1 website needs a look"],
+      [{"count":2},"2 websites need a look"],
+      [{"count":3},"3 websites need a look"],
+      [{"count":5},"5 websites need a look"],
+      [{"count":21},"21 websites need a look"],
+      [{"count":100},"100 websites need a look"],
+      [{"count":1000},"1,000 websites need a look"],
+      [{"count":1001},"1,001 websites need a look"],
+      [{"count":12345},"12,345 websites need a look"],
+      [{"count":1000000},"1,000,000 websites need a look"],
+      [{"count":1234567},"1,234,567 websites need a look"],
+      [{"count":1.5},"1.5 websites need a look"],
+      [{"count":-1},"-1 website needs a look"]
     ]
   },
   "fr": {
@@ -4360,6 +4392,38 @@
       [{"count":1234567,"days":1234567},"1 234 567 éléments expirent dans 1234567 jours"],
       [{"count":1.5,"days":1.5},"1,5 élément expire dans 1.5 jours"],
       [{"count":-1,"days":-1},"-1 élément expire dans -1 jours"]
+    ],
+    "security.space.hidden": [
+      [{"count":0},"Le mot de passe de 0 identifiant vous est caché, il ne compte donc pas dans les vérifications de mots de passe."],
+      [{"count":1},"Le mot de passe de 1 identifiant vous est caché, il ne compte donc pas dans les vérifications de mots de passe."],
+      [{"count":2},"Les mots de passe de 2 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":3},"Les mots de passe de 3 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":5},"Les mots de passe de 5 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":21},"Les mots de passe de 21 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":100},"Les mots de passe de 100 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":1000},"Les mots de passe de 1 000 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":1001},"Les mots de passe de 1 001 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":12345},"Les mots de passe de 12 345 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":1000000},"Les mots de passe de 1 000 000 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":1234567},"Les mots de passe de 1 234 567 identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe."],
+      [{"count":1.5},"Le mot de passe de 1,5 identifiant vous est caché, il ne compte donc pas dans les vérifications de mots de passe."],
+      [{"count":-1},"Le mot de passe de -1 identifiant vous est caché, il ne compte donc pas dans les vérifications de mots de passe."]
+    ],
+    "security.space.summary": [
+      [{"count":0},"0 site demande votre attention"],
+      [{"count":1},"1 site demande votre attention"],
+      [{"count":2},"2 sites demandent votre attention"],
+      [{"count":3},"3 sites demandent votre attention"],
+      [{"count":5},"5 sites demandent votre attention"],
+      [{"count":21},"21 sites demandent votre attention"],
+      [{"count":100},"100 sites demandent votre attention"],
+      [{"count":1000},"1 000 sites demandent votre attention"],
+      [{"count":1001},"1 001 sites demandent votre attention"],
+      [{"count":12345},"12 345 sites demandent votre attention"],
+      [{"count":1000000},"1 000 000 sites demandent votre attention"],
+      [{"count":1234567},"1 234 567 sites demandent votre attention"],
+      [{"count":1.5},"1,5 site demande votre attention"],
+      [{"count":-1},"-1 site demande votre attention"]
     ]
   }
 }

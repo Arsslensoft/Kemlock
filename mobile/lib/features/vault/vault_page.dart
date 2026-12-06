@@ -34,8 +34,11 @@ import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
 import '../passkeys/passkey_sheet.dart';
 import '../pgp/pgp_actions.dart';
+import '../security/change_password_requests.dart' show changePasswordRequestsProvider, mayEditRequestedLogin;
 import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
+import '../spaces/hidden_passwords.dart';
+import '../spaces/space_policies_provider.dart';
 import 'add_to_vault_sheet.dart';
 import 'vault_items.dart';
 
@@ -163,9 +166,25 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final accountIds = {for (final account in state.accounts) account.id};
     final locale = Localizations.localeOf(context).toLanguageTag();
     final health = ref.watch(loginHealthProvider);
+    // A login a space's manager asked to change is tagged for the members who can change it
+    final requests = ref.watch(changePasswordRequestsProvider);
+    final hidden = ref.watch(hiddenPasswordsProvider);
+    final policies = ref.watch(spacePoliciesProvider);
+    final requested = requests.requestedIds([
+      for (final login in state.logins)
+        if (login.spaceId != null && mayEditRequestedLogin(policies, hidden, login)) login,
+    ]);
     final loginListings = {
       for (final login in state.logins)
-        login.id: loginListing(messages, login, now: now, accountIds: accountIds, locale: locale, warnings: health.of(login.id)),
+        login.id: loginListing(
+          messages,
+          login,
+          now: now,
+          accountIds: accountIds,
+          locale: locale,
+          warnings: health.of(login.id),
+          changeRequested: requested.contains(login.id),
+        ),
     };
     // A card past its expiry month carries a tag saying so
     final cardTags = {

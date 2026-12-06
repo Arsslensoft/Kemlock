@@ -31,6 +31,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/features/spaces/space_report_store.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
+import 'package:kemlock_core/models/space_report_meta.dart';
 
 import '../../core/ids.dart';
 import '../../crypto/account/bundle.dart';
@@ -60,6 +64,7 @@ import 'space_chain_client.dart';
 import 'space_contact.dart';
 import 'space_head_store.dart';
 import 'space_invites.dart';
+import 'space_keys.dart' show SpaceKeyring;
 import 'space_listing.dart';
 import 'space_manifest.dart';
 import 'space_members.dart';
@@ -68,6 +73,7 @@ import 'space_notices.dart' show matchingSeenKey;
 import 'space_overview.dart';
 import 'space_pending.dart';
 import 'space_policies.dart' show LeaveFirst, SingleSpaceRefused;
+import 'space_reports_source.dart';
 import 'space_scope.dart';
 import 'space_state.dart';
 import 'space_verify.dart' show ChainAnchor;
@@ -83,7 +89,7 @@ String kmSpaceCacheKey(String space) => 'backmycodes_kemlock_space_$space';
 const everyoneName = 'Everyone';
 
 /// The spaces of one signed-in account on its Kemlock Server.
-class KmServerSpaces implements ServerSpacesSource, SpaceMover {
+class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSource {
   KmServerSpaces({
     required this.accountId,
     required this.run,
@@ -490,6 +496,77 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover {
   /// Accepts or declines the invitation to [space] (`SpaceInviteClient.answer`).
   Future<void> answerInvitation(String space, {required bool accept}) =>
       run((connection, account) => _invites(space, connection).answer(accept: accept));
+
+  /// Runs [action] with the account's space key for [space], opened through the chain's commitment and wiped when it returns.
+  Future<T> _withSpaceKey<T>(String space, Future<T> Function(KmConnection connection, KmSpaceSync sync, SpaceKeyring keyring) action) =>
+      run((connection, account) async {
+        final sync = _sync(space, connection, account);
+        final keyring = await sync.actions().openKeyring(await sync.chainState());
+        try {
+          return await action(connection, sync, keyring);
+        } finally {
+          keyring.dispose();
+        }
+      });
+
+  @override
+  Future<SpaceReportMetaRead> readReportMeta(String space) => _withSpaceKey(
+    space,
+    (connection, sync, keyring) => readSpaceReportMeta(
+      connection: connection,
+      space: space,
+      spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+      // Says whether a list under an older key can only be reset (`SpaceReportKeyMissing.canReset`)
+      currentKeyVersion: keyring.spaceKeyVersion,
+    ),
+  );
+
+  // The report data is kept at the space's home: a replica refuses each of these calls with `KmSpaceHomeOnly`, which a screen shows
+  // as it is, so none of them checks the home first
+
+  @override
+  Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change) => _withSpaceKey(
+    space,
+    (connection, sync, keyring) => editSpaceReportMeta(
+      connection: connection,
+      space: space,
+      keyVersion: keyring.spaceKeyVersion,
+      spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+      change: change,
+    ),
+  );
+
+  @override
+  Future<SpaceReportMetaOutcome> resetReportMeta(String space) => _withSpaceKey(space, (connection, sync, keyring) {
+    final key = keyring.spaceKey;
+    if (key == null) throw SpaceReportKeyMissing(keyring.spaceKeyVersion);
+    return resetSpaceReportMeta(
+      connection: connection,
+      space: space,
+      key: key,
+      keyVersion: keyring.spaceKeyVersion,
+      spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+      now: _millis,
+    );
+  });
+
+  @override
+  Future<List<KmChangePasswordRequest>> changePasswordRequests(String space) => run(
+    (connection, account) =>
+        connection.call((token) => KmSpaceReportsApi(connection.api).changePasswordRequests(connection.server, token, space)),
+  );
+
+  @override
+  Future<KmChangePasswordRequest> requestPasswordChange(String space, String itemId) => run(
+    (connection, account) =>
+        connection.call((token) => KmSpaceReportsApi(connection.api).requestPasswordChange(connection.server, token, space, itemId)),
+  );
+
+  @override
+  Future<void> clearPasswordChange(String space, String itemId) => run(
+    (connection, account) =>
+        connection.call((token) => KmSpaceReportsApi(connection.api).clearPasswordChangeRequest(connection.server, token, space, itemId)),
+  );
 }
 
 class _SpaceView extends ConsumerStatefulWidget {
@@ -596,6 +673,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
         setState(() => _failed = true);
       }
     }
+  }
+
+  /// Closes the sheet and opens the space's security report.
+  void _openReport(BuildContext context, String space) {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.go(spaceReportPath(space));
   }
 
   /// Answers the invitation, and leaves the sheet when it was declined.
@@ -720,6 +804,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           ? null
           : () => source.markNoticeSeen!(matchingSeenKey(space), since + 1),
       onLeft: () => Navigator.of(context).maybePop(),
+      // A manager's report of the space is a page of its own: the sheet closes, and the page opens
+      openReport: offersSpaceReport(state, source.accountId, compared: _compared) ? () => _openReport(context, space) : null,
     );
   }
 }
