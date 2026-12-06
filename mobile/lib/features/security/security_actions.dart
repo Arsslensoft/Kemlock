@@ -10,8 +10,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/features/reports/report_dismiss.dart' as dismissals;
 import 'package:kemlock_core/features/reports/report_links.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/models/identity.dart';
 import 'package:kemlock_core/models/json.dart' show unset;
 import 'package:kemlock_core/models/login.dart';
+import 'package:kemlock_core/models/payment_card.dart';
+import 'package:kemlock_core/models/vault_entry.dart';
+import 'package:kemlock_core/models/vault_key.dart';
 import 'package:kemlock_core/models/website_rule.dart';
 
 import '../../core/providers.dart';
@@ -23,16 +27,42 @@ import '../../vault/vault_controller.dart';
 import '../spaces/hidden_passwords.dart';
 import 'security_local.dart';
 
-/// [logins] split by whether the account may edit them: the others get a dismissal on this device only. [hidden]'s verified chain
-/// says, and fails closed.
-({List<Login> editable, List<Login> readOnly}) splitByEditRights(Iterable<Login> logins, HiddenPasswords hidden) {
-  final editable = <Login>[];
-  final readOnly = <Login>[];
-  for (final login in logins) {
-    (hidden.canEdit(login) ? editable : readOnly).add(login);
+/// [items] (logins, or cards, identities and keys) split by whether the account may edit them: the others get a dismissal on this
+/// device only. [hidden]'s verified chain says, and fails closed.
+({List<T> editable, List<T> readOnly}) splitByEditRights<T extends VaultEntry<Object?>>(Iterable<T> items, HiddenPasswords hidden) {
+  final editable = <T>[];
+  final readOnly = <T>[];
+  for (final item in items) {
+    (hidden.canEdit(item) ? editable : readOnly).add(item);
   }
   return (editable: editable, readOnly: readOnly);
 }
+
+/// Whether [finding] names cards, identities and keys (an expiry), not logins.
+bool isDatedFinding(Finding finding) => finding.kind == FindingKind.expired || finding.kind == FindingKind.expiring;
+
+/// The cards, identities and keys of the vault that [finding] names, with the ones among [ids] when it is given.
+dismissals.DatedItems _datedNamed(VaultState state, Finding finding, {Set<String>? ids}) {
+  bool wanted(VaultEntry<Object?> item) => finding.itemIds.contains(item.id) && (ids == null || ids.contains(item.id));
+  return (
+    cards: [for (final card in state.cards) if (wanted(card)) card],
+    identities: [for (final identity in state.identities) if (wanted(identity)) identity],
+    keys: [for (final key in state.keys) if (wanted(key)) key],
+  );
+}
+
+dismissals.DatedItems _dismissedDated(Finding finding, Iterable<VaultEntry<Object?>> items, int now) {
+  final held = _datedOf(items);
+  return dismissals.dismissDated(finding, cards: held.cards, identities: held.identities, keys: held.keys, now: now);
+}
+
+List<VaultEntry<Object?>> _allOf(dismissals.DatedItems items) => [...items.cards, ...items.identities, ...items.keys];
+
+dismissals.DatedItems _datedOf(Iterable<VaultEntry<Object?>> items) => (
+  cards: items.whereType<PaymentCard>().toList(),
+  identities: items.whereType<Identity>().toList(),
+  keys: items.whereType<VaultKey>().toList(),
+);
 
 /// Whether [uri] is an explicit `http://` address: what "Switch to https" edits, and only that.
 bool isHttpAddress(String uri) => uri.trim().toLowerCase().startsWith('http://');
@@ -90,20 +120,30 @@ Uri? twoStepDocumentation(Finding finding) {
 Future<bool> dismissFinding(BuildContext context, Finding finding) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final controller = container.read(vaultControllerProvider.notifier);
-  final named = [
-    for (final login in container.read(vaultControllerProvider).logins)
-      if (finding.itemIds.contains(login.id)) login,
-  ];
+  final state = container.read(vaultControllerProvider);
+  // An expiry names a card, an identity or a key, and its dismissal goes in that item as a login's goes in the login
+  final dated = isDatedFinding(finding);
+  final named = dated
+      ? _allOf(_datedNamed(state, finding))
+      : <VaultEntry<Object?>>[
+          for (final login in state.logins)
+            if (finding.itemIds.contains(login.id)) login,
+        ];
   final split = splitByEditRights(named, container.read(hiddenPasswordsProvider));
   final now = container.read(clockProvider)().millisecondsSinceEpoch;
   final dismissed = context.t('security.dismissed');
   final onDevice = context.t('security.dismissed.device');
   final undo = context.t('app.undo');
-  if (split.editable.isNotEmpty && !await controller.replaceLogins(dismissals.dismiss(finding, split.editable, now: now))) return false;
+  if (split.editable.isNotEmpty) {
+    final saved = dated
+        ? await controller.saveEntries(_allOf(_dismissedDated(finding, split.editable, now)))
+        : await controller.replaceLogins(dismissals.dismiss(finding, split.editable.whereType<Login>(), now: now));
+    if (!saved) return false;
+  }
   final entry = dismissals.dismissalOf(finding, now: now);
   final local = container.read(localHealthIgnoreProvider.notifier);
-  for (final login in split.readOnly) {
-    await local.dismiss(login.id, finding.kind, entry);
+  for (final item in split.readOnly) {
+    await local.dismiss(item.id, finding.kind, entry);
   }
   container
       .read(toastsProvider.notifier)
@@ -114,17 +154,17 @@ Future<bool> dismissFinding(BuildContext context, Finding finding) async {
           restoreFinding(
             container,
             finding,
-            editableIds: split.editable.map((login) => login.id),
-            deviceIds: split.readOnly.map((login) => login.id),
+            editableIds: split.editable.map((item) => item.id),
+            deviceIds: split.readOnly.map((item) => item.id),
           ),
         ),
       );
   return true;
 }
 
-/// Brings a dismissed [finding] back: its entry goes from the logins in [editableIds], the ones [dismissFinding] wrote it to and the
-/// account may still edit, and from this device for [deviceIds]. A login the finding names that is in neither is not touched: a
-/// read-only shared login is never saved, whatever it holds.
+/// Brings a dismissed [finding] back: its entry goes from the items in [editableIds] (logins, or cards, identities and keys for an
+/// expiry), the ones [dismissFinding] wrote it to and the account may still edit, and from this device for [deviceIds]. An item the
+/// finding names that is in neither is not touched: a read-only shared item is never saved, whatever it holds.
 Future<bool> restoreFinding(
   ProviderContainer container,
   Finding finding, {
@@ -134,12 +174,23 @@ Future<bool> restoreFinding(
   final now = container.read(clockProvider)().millisecondsSinceEpoch;
   final hidden = container.read(hiddenPasswordsProvider);
   final editable = editableIds.toSet();
-  final logins = [
-    for (final login in container.read(vaultControllerProvider).logins)
-      if (editable.contains(login.id) && hidden.canEdit(login)) login,
-  ];
-  final changed = dismissals.restore(finding, logins, now: now);
-  if (changed.isNotEmpty && !await container.read(vaultControllerProvider.notifier).replaceLogins(changed)) return false;
+  final state = container.read(vaultControllerProvider);
+  final controller = container.read(vaultControllerProvider.notifier);
+  if (isDatedFinding(finding)) {
+    final held = _datedNamed(state, finding, ids: editable);
+    final kept = _datedOf(_allOf(held).where(hidden.canEdit));
+    final changed = _allOf(
+      dismissals.restoreDated(finding, cards: kept.cards, identities: kept.identities, keys: kept.keys, now: now),
+    );
+    if (changed.isNotEmpty && !await controller.saveEntries(changed)) return false;
+  } else {
+    final logins = [
+      for (final login in state.logins)
+        if (editable.contains(login.id) && hidden.canEdit(login)) login,
+    ];
+    final changed = dismissals.restore(finding, logins, now: now);
+    if (changed.isNotEmpty && !await controller.replaceLogins(changed)) return false;
+  }
   final local = container.read(localHealthIgnoreProvider.notifier);
   for (final id in deviceIds) {
     await local.restore(id, finding.kind);

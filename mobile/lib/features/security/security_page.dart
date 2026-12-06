@@ -318,7 +318,7 @@ class _FindingCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dated = finding.kind == FindingKind.expired || finding.kind == FindingKind.expiring;
+    final dated = isDatedFinding(finding);
     final members = [for (final id in finding.itemIds) ?(dated ? null : logins[id])];
     final items = [for (final id in finding.itemIds) ?(dated ? datedItems[id] : null)];
     if (members.isEmpty && items.isEmpty) return const SizedBox.shrink();
@@ -401,12 +401,11 @@ class _FindingCard extends ConsumerWidget {
               child: Wrap(
                 spacing: 4,
                 children: [
-                  if (!dated)
-                    TextButton(
-                      key: ValueKey('dismiss:${finding.id}'),
-                      onPressed: () => unawaited(dismissFinding(context, finding)),
-                      child: Text(context.t('security.action.dismiss')),
-                    ),
+                  TextButton(
+                    key: ValueKey('dismiss:${finding.id}'),
+                    onPressed: () => unawaited(dismissFinding(context, finding)),
+                    child: Text(context.t('security.action.dismiss')),
+                  ),
                   if (canSwitch)
                     TextButton(
                       key: ValueKey('https:${finding.id}'),
