@@ -400,6 +400,11 @@ void main() {
       expect(pwned.requests, isEmpty);
       expect(find.byKey(const ValueKey('exposed-declined')), findsOneWidget);
       expect(app.container.read(leakCheckProvider), isTrue);
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('exposed-declined')), matching: find.text(t('leakCheck.option.hint'))),
+        findsOneWidget,
+        reason: 'what is sent, and to whom, shows before "Turn on here"',
+      );
 
       // "Turn on here" changes its mind
       await tapOn(

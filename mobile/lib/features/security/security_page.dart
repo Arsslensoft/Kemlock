@@ -338,6 +338,8 @@ class _ExposedNotice extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(context.t('security.exposed.declined')),
+            // What is sent, and to whom, is said before "Turn on here", as the banner and the turn-on dialog do
+            Text(context.t('leakCheck.option.hint')),
             TextButton(
               onPressed: () => ref.read(deviceLeakAnswerProvider).confirm(),
               child: Text(context.t('security.confirm.turnOn')),
