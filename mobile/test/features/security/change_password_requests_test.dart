@@ -159,6 +159,47 @@ void main() {
     });
   });
 
+  group('a chain this phone did not compare', () {
+    testWidgets('gives no banner, no tag and no ask button, and no request is taken back', (tester) async {
+      final reports = FakeSpaceReports(requests: [_request('l1')]);
+      final app = await openSpaceApp(
+        tester,
+        chain: editor,
+        logins: logins,
+        collections: inEveryone,
+        reports: reports,
+        route: '/vault',
+        compared: false,
+      );
+      await tester.runAsync(() => app.container.read(changePasswordRequestsProvider.notifier).refresh(space));
+      await tester.pumpAndSettle();
+
+      await _openLogin(tester, 'Login l1');
+      expect(find.byKey(const ValueKey('login-change-requested')), findsNothing);
+      expect(find.text(t('vault.login.tag.requested').toUpperCase()), findsNothing);
+
+      await tester.runAsync(() => app.controller.updateLogin(_read(app).login('l1').copyWith(password: 'Vw7-nK2#qLp9!xT4')));
+      await tester.pumpAndSettle();
+      expect(reports.calls, ['list'], reason: 'no DELETE');
+    });
+
+    testWidgets('gives an Admin no ask button', (tester) async {
+      await openSpaceApp(
+        tester,
+        chain: chainOf(role: SpaceRole.admin),
+        logins: logins,
+        collections: inEveryone,
+        reports: FakeSpaceReports(),
+        route: '/vault',
+        compared: false,
+      );
+
+      await _openLogin(tester, 'Login l1');
+
+      expect(find.byKey(const ValueKey('login-ask-change')), findsNothing);
+    });
+  });
+
   group('a manager', () {
     testWidgets('asks the editors from the login, then sees that they were asked', (tester) async {
       final reports = FakeSpaceReports();

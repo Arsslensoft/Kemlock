@@ -14,6 +14,7 @@ import '../../models/login.dart';
 import '../../platform/network.dart' show offlineProvider;
 import '../../ui/ui.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_policies_provider.dart';
 import 'change_password_requests.dart';
 import 'space_reports.dart';
 
@@ -42,8 +43,11 @@ class ChangePasswordRequestNotice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (spaceUuidOf(login) == null) return const SizedBox.shrink();
     final request = ref.watch(changePasswordRequestsProvider.select((requests) => requests.of(login)));
-    final canEdit = ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.canEdit(login)));
-    final mayAsk = ref.watch(hiddenPasswordsProvider.select((hidden) => mayAskPasswordChange(hidden, login)));
+    // Only for a space whose chain this phone compared: a hold of hidden passwords gives no right to a request
+    final policies = ref.watch(spacePoliciesProvider);
+    final hidden = ref.watch(hiddenPasswordsProvider);
+    final canEdit = mayEditRequestedLogin(policies, hidden, login);
+    final mayAsk = mayAskPasswordChange(policies, hidden, login);
     final offline = ref.watch(offlineProvider);
     if (request != null && canEdit) {
       return Padding(

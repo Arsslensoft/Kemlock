@@ -34,10 +34,11 @@ import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
 import '../passkeys/passkey_sheet.dart';
 import '../pgp/pgp_actions.dart';
-import '../security/change_password_requests.dart' show changePasswordRequestsProvider;
+import '../security/change_password_requests.dart' show changePasswordRequestsProvider, mayEditRequestedLogin;
 import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_policies_provider.dart';
 import 'add_to_vault_sheet.dart';
 import 'vault_items.dart';
 
@@ -168,9 +169,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     // A login a space's manager asked to change is tagged for the members who can change it
     final requests = ref.watch(changePasswordRequestsProvider);
     final hidden = ref.watch(hiddenPasswordsProvider);
+    final policies = ref.watch(spacePoliciesProvider);
     final requested = requests.requestedIds([
       for (final login in state.logins)
-        if (login.spaceId != null && hidden.canEdit(login)) login,
+        if (login.spaceId != null && mayEditRequestedLogin(policies, hidden, login)) login,
     ]);
     final loginListings = {
       for (final login in state.logins)

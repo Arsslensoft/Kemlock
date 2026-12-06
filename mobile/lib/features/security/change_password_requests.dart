@@ -24,6 +24,7 @@ import '../../models/login.dart';
 import '../../platform/network.dart' show offlineProvider;
 import '../../vault/vault_controller.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_policies.dart' show SpacePolicies, SpacePolicyHold;
 import '../spaces/space_policies_provider.dart';
 import '../spaces/space_reports_source.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
@@ -40,15 +41,29 @@ SpaceHold? spaceHoldOf(HiddenPasswords hidden, Login login) {
   return uuid == null ? null : hidden.spaces[uuid];
 }
 
-/// Whether the account may ask the editors of [login] to change its password: it manages the login's collection, or is an Owner or
-/// Admin of its space. The server decides again.
-bool mayAskPasswordChange(HiddenPasswords hidden, Login login) {
-  final hold = spaceHoldOf(hidden, login);
-  return hold != null && canManageCollection(hold.chain, hold.account, hold.collections[login.id]);
+/// The account's place in the space [login] belongs to, as this phone verified and compared its chain, or null: a space whose chain
+/// wasn't compared, or that doesn't show the account a confirmed member, gives no right here. Unlike the holds of hidden passwords,
+/// which fail closed, these are the chains that give rights, and they go when the vault locks or another one opens.
+SpacePolicyHold? comparedHoldOf(SpacePolicies policies, Login login) {
+  final space = spaceUuidOf(login);
+  final held = space == null ? null : policies.spaces[space];
+  return held != null && held.applies ? held : null;
 }
 
+/// Whether the account may ask the editors of [login] to change its password: it manages the login's collection, or is an Owner or
+/// Admin of its space. The server decides again.
+bool mayAskPasswordChange(SpacePolicies policies, HiddenPasswords hidden, Login login) {
+  final held = comparedHoldOf(policies, login);
+  return held != null && canManageCollection(held.chain, held.account, spaceHoldOf(hidden, login)?.collections[login.id]);
+}
+
+/// Whether the account edits [login], a login of a space it is a confirmed member of: the members a request is shown to.
+bool mayEditRequestedLogin(SpacePolicies policies, HiddenPasswords hidden, Login login) =>
+    comparedHoldOf(policies, login) != null && hidden.canEdit(login);
+
 /// Whether the account may take a request on [login] back: it may ask for one, or edit the login.
-bool mayClearPasswordRequest(HiddenPasswords hidden, Login login) => hidden.canEdit(login) || mayAskPasswordChange(hidden, login);
+bool mayClearPasswordRequest(SpacePolicies policies, HiddenPasswords hidden, Login login) =>
+    mayEditRequestedLogin(policies, hidden, login) || mayAskPasswordChange(policies, hidden, login);
 
 /// Whether the account may hold requests in [chain] at all: an Owner or Admin, or a member with edit on a collection. A member who can
 /// only view has no use for them.
@@ -141,10 +156,11 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
     }
     if (!ref.mounted) return;
     state = state.withSpace(space, requests);
+    final policies = ref.read(spacePoliciesProvider);
     final hidden = ref.read(hiddenPasswordsProvider);
     final logins = [
       for (final login in ref.read(vaultControllerProvider).logins)
-        if (spaceUuidOf(login) == space && mayClearPasswordRequest(hidden, login)) login,
+        if (spaceUuidOf(login) == space && mayClearPasswordRequest(policies, hidden, login)) login,
     ];
     for (final request in requestsClearedByDate(requests: requests, logins: logins, space: space)) {
       await _clear(source, space, request.itemId);
@@ -185,11 +201,12 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
     final source = _source;
     if (source == null) return;
     final earlier = {for (final login in before) login.id: login};
+    final policies = ref.read(spacePoliciesProvider);
     final hidden = ref.read(hiddenPasswordsProvider);
     for (final login in after) {
       final space = spaceUuidOf(login);
       final requests = space == null ? null : state.bySpace[space];
-      if (space == null || requests == null || requests.isEmpty || !mayClearPasswordRequest(hidden, login)) continue;
+      if (space == null || requests == null || requests.isEmpty || !mayClearPasswordRequest(policies, hidden, login)) continue;
       for (final request in requestsClearedByEdit(requests: requests, before: earlier[login.id], after: login, space: space)) {
         await _clear(source, space, request.itemId);
       }

@@ -153,6 +153,9 @@ Future<TestApp> openSpaceApp(
   FakeSpaceReports? reports,
   String route = '/vault/security',
   bool offline = false,
+
+  /// Whether this phone compared the space's chain, which is what gives the account its rights over requests and reports.
+  bool compared = true,
   List<Override> overrides = const [],
 }) async {
   tester.view.physicalSize = const Size(800, 3600);
@@ -167,9 +170,11 @@ Future<TestApp> openSpaceApp(
   await app.unlock(tester, 'pw');
   // What a run of the space reports once it verified and compared the chain
   final state = chain.state;
-  app.container.read(spacePoliciesProvider.notifier)
-    ..report(space, bob.id, state)
-    ..name(space, 'Example Co');
+  if (compared) {
+    app.container.read(spacePoliciesProvider.notifier)
+      ..report(space, bob.id, state)
+      ..name(space, 'Example Co');
+  }
   app.container.read(hiddenPasswordsProvider.notifier).remember(space, SpaceHold(chain: state, account: bob.id, collections: collections));
   if (offline) app.container.read(offlineProvider.notifier).set(true);
   app.container.read(routerProvider).go(route);
