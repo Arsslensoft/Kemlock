@@ -274,7 +274,7 @@ class VaultController extends Notifier<VaultState> {
           identical(previous.cards, next.cards) &&
           identical(previous.identities, next.identities) &&
           previous.vault == next.vault;
-      if (!same) unawaited(ref.read(keyRemindersProvider).sync(next.vault, next.keys, cards: next.cards, identities: next.identities));
+      if (!same) unawaited(ref.read(keyRemindersProvider).syncOpenVault());
     });
     return VaultState(phase: setUp ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
   }

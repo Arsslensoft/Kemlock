@@ -10,6 +10,7 @@ import '../features/export/android_export.dart';
 import '../features/export/credential_export_sheet.dart';
 import '../features/import/credential_exchange.dart';
 import '../features/import/import_sheet.dart';
+import '../features/keys/key_reminders.dart';
 import '../features/lock/enable_biometric_sheet.dart';
 import '../features/lock/replace_key_sheet.dart';
 import '../features/security/list_hits.dart';
@@ -54,6 +55,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listenManual(reportSettingsEffectsProvider, (_, _) {});
     // Says, without a name, how many logins a refreshed breach list newly hits
     ref.listenManual(listHitEffectsProvider, (_, _) {});
+    // Schedules the expiry reminders again when this phone's dismissals of shared items are read or change
+    ref.listenManual(keyReminderEffectsProvider, (_, _) {});
     // Asks Have I Been Pwned and 2FA Directory for newer lists, at most once a day, when the account has that
     // turned on (the synced listRefresh), and when it is turned on (openspec: breach-alerts)
     ref.listenManual(listRefreshProvider, (_, on) {

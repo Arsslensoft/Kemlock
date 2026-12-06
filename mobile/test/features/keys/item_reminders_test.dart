@@ -138,6 +138,19 @@ void main() {
       ], reason: 'a PGP key has its own reminders, from its key material');
     });
 
+    test('leave out one whose expiry was dismissed on this phone alone, for a shared item, until the date changes', () {
+      const card = PaymentCard(id: 'c', name: 'Visa', expMonth: 12, expYear: 2026, addedAt: 0);
+      Map<String, Map<String, HealthIgnoreEntry>> ignores(String kind, String date) => {
+        'c': {kind: HealthIgnoreEntry(at: 1, context: date)},
+      };
+
+      expect(itemExpiries(const [card], const [], const [], deviceIgnores: ignores('expiring', '2026-12-31')), isEmpty);
+      expect(itemExpiries(const [card], const [], const [], deviceIgnores: ignores('expired', '2026-12-31')), isEmpty);
+      expect(itemExpiries(const [card], const [], const [], deviceIgnores: ignores('expiring', '2026-11-30')), hasLength(1));
+      final another = {'other': ignores('expiring', '2026-12-31')['c']!};
+      expect(itemExpiries(const [card], const [], const [], deviceIgnores: another), hasLength(1), reason: 'by the item’s own id');
+    });
+
     test('leave out one whose expiry was dismissed in the hub, until the date changes', () {
       PaymentCard card(int month, {String? dismissedFor}) => PaymentCard(
         id: 'c',
@@ -215,6 +228,19 @@ void main() {
       final morning = DateTime.utc(2095, 1, 31, 9);
       expect(ids, contains(itemReminderId(mainVault, morning)));
       expect(itemReminderId(mainVault, morning), isNot(reminderId(mainVault, morning)));
+    });
+
+    test('are not made for a shared card whose expiry this phone dismissed', () async {
+      await reminders().sync(
+        main,
+        const [],
+        cards: const [card],
+        deviceIgnores: {
+          'c': {'expiring': const HealthIgnoreEntry(at: 1, context: '2095-01-31')},
+        },
+      );
+
+      expect(fake.scheduled, isEmpty);
     });
 
     test('are taken back when the card goes, and none is made while the switch is off', () async {

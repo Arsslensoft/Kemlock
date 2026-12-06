@@ -32,6 +32,7 @@ import '../../platform/reminders.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_registry.dart';
+import '../security/security_local.dart';
 import '../settings/prefs.dart';
 import 'key_standing.dart';
 
@@ -159,26 +160,33 @@ String reminderBody(Messages messages, WantedReminder reminder) => messages.t(
 
 /// The expiry of each card, identity document and non-PGP key that has one, as the security reports read it (core's `cardExpiresAt`,
 /// `identityExpiry` and `keyExpiry`, UTC), with the lead time of its type. An item whose expiry the person dismissed in the hub is
-/// left out, as long as it expires on the day the dismissal was made for.
-List<ItemExpiry> itemExpiries(Iterable<PaymentCard> cards, Iterable<Identity> identities, Iterable<VaultKey> keys) {
-  bool dismissed(Map<String, Object?> extra, int expiresAt) {
-    final held = readHealthIgnore(extra);
+/// left out, as long as it expires on the day the dismissal was made for: in the item itself, or on this phone alone ([deviceIgnores], by
+/// item id, for a shared item the account may not edit).
+List<ItemExpiry> itemExpiries(
+  Iterable<PaymentCard> cards,
+  Iterable<Identity> identities,
+  Iterable<VaultKey> keys, {
+  Map<String, Map<String, HealthIgnoreEntry>> deviceIgnores = const {},
+}) {
+  bool dismissed(String id, Map<String, Object?> extra, int expiresAt) {
     final date = utcDateOf(expiresAt);
-    return held[FindingKind.expiring]?.context == date || held[FindingKind.expired]?.context == date;
+    bool on(Map<String, HealthIgnoreEntry>? held) =>
+        held != null && (held[FindingKind.expiring]?.context == date || held[FindingKind.expired]?.context == date);
+    return on(readHealthIgnore(extra)) || on(deviceIgnores[id]);
   }
 
-  ItemExpiry? make(Map<String, Object?> extra, String type, int? expiresAt) {
-    if (expiresAt == null || dismissed(extra, expiresAt)) return null;
+  ItemExpiry? make(String id, Map<String, Object?> extra, String type, int? expiresAt) {
+    if (expiresAt == null || dismissed(id, extra, expiresAt)) return null;
     return (expires: DateTime.fromMillisecondsSinceEpoch(expiresAt, isUtc: true), lead: DatedType.leadDays[type]!);
   }
 
   return [
-    for (final card in cards) ?make(card.extra, DatedType.card, cardExpiresAt(card)),
+    for (final card in cards) ?make(card.id, card.extra, DatedType.card, cardExpiresAt(card)),
     for (final identity in identities)
-      if (identityExpiry(identity) case final expiry?) ?make(identity.extra, expiry.type, expiry.expiresAt),
+      if (identityExpiry(identity) case final expiry?) ?make(identity.id, identity.extra, expiry.type, expiry.expiresAt),
     for (final key in keys)
       if (key.kind != KeyKind.pgp)
-        if (keyExpiry(key) case final expiry?) ?make(key.extra, expiry.type, expiry.expiresAt),
+        if (keyExpiry(key) case final expiry?) ?make(key.id, key.extra, expiry.type, expiry.expiresAt),
   ];
 }
 
@@ -276,11 +284,22 @@ class KeyReminders {
   /// whatever it had scheduled while it was listed is taken back.
   ///
   /// [cards] and [identities] are the vault's other items with an expiry, which get reminders of their own, and so does a [keys]
-  /// entry that is not a PGP key and has an `expiresOn`.
-  Future<void> sync(VaultInfo vault, List<VaultKey> keys, {List<PaymentCard> cards = const [], List<Identity> identities = const []}) =>
-      _queued(() => _sync(vault, keys, cards, identities));
+  /// entry that is not a PGP key and has an `expiresOn`. [deviceIgnores] are this phone's own dismissals of expiries, by item id.
+  Future<void> sync(
+    VaultInfo vault,
+    List<VaultKey> keys, {
+    List<PaymentCard> cards = const [],
+    List<Identity> identities = const [],
+    LocalHealthIgnore deviceIgnores = const {},
+  }) => _queued(() => _sync(vault, keys, cards, identities, deviceIgnores));
 
-  Future<void> _sync(VaultInfo vault, List<VaultKey> keys, List<PaymentCard> cards, List<Identity> identities) async {
+  Future<void> _sync(
+    VaultInfo vault,
+    List<VaultKey> keys,
+    List<PaymentCard> cards,
+    List<Identity> identities,
+    LocalHealthIgnore deviceIgnores,
+  ) async {
     if (vault.hidden || !_vaults.isListed(vault.id)) return _cancelVault(vault.id);
     final prefs = Prefs.parse(_store.getItem(_vaults.vaultKey(prefsKey, vault.id)));
     if (!prefs.keyReminders) return _cancelVault(vault.id);
@@ -297,7 +316,7 @@ class KeyReminders {
     final calls = <({int id, WantedReminder reminder, bool item})>[
       for (final reminder in wantedReminders([for (final key in keys) ?_standingOf(key, now)], now, limit: limit))
         (id: reminderId(vault.id, reminder.when), reminder: reminder, item: false),
-      for (final reminder in wantedItemReminders(itemExpiries(cards, identities, keys), now, limit: limit))
+      for (final reminder in wantedItemReminders(itemExpiries(cards, identities, keys, deviceIgnores: deviceIgnores), now, limit: limit))
         (id: itemReminderId(vault.id, reminder.when), reminder: reminder, item: true),
     ]..sort((a, b) => a.reminder.when.compareTo(b.reminder.when));
 
@@ -322,9 +341,16 @@ class KeyReminders {
   }
 
   /// The same for the vault that is open now; nothing while none is.
-  Future<void> syncOpenVault() {
+  ///
+  /// It waits for the dismissals this phone keeps for shared items, which are read when the vault opens, and is asked again when they
+  /// change ([keyReminderEffectsProvider]).
+  Future<void> syncOpenVault() async {
+    if (!_ref.read(vaultControllerProvider).isUnlocked) return;
+    final ignores = await _ref.read(localHealthIgnoreProvider.notifier).current();
+    // The vault may have locked while they were read
     final state = _ref.read(vaultControllerProvider);
-    return state.isUnlocked ? sync(state.vault, state.keys, cards: state.cards, identities: state.identities) : Future.value();
+    if (!state.isUnlocked) return;
+    await sync(state.vault, state.keys, cards: state.cards, identities: state.identities, deviceIgnores: ignores);
   }
 
   KeyStanding? _standingOf(VaultKey key, DateTime now) {
@@ -371,6 +397,13 @@ class KeyReminders {
 }
 
 final keyRemindersProvider = Provider<KeyReminders>(KeyReminders.new);
+
+/// What keeps the reminders right while a vault is open, listened to by the app's shell: the dismissals this phone keeps for shared
+/// cards, identities and keys are read after the vault opens and change when one is dismissed or brought back, and an expiry
+/// dismissed there is not announced.
+final keyReminderEffectsProvider = Provider<void>((ref) {
+  ref.listen(localHealthIgnoreProvider, (_, _) => unawaited(ref.read(keyRemindersProvider).syncOpenVault()));
+});
 
 /// Turns the open vault's key reminders on, after asking the phone for
 /// permission to notify: false, with nothing changed, when it is refused.
