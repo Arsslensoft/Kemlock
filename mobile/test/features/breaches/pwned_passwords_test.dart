@@ -266,10 +266,13 @@ void main() {
       final answers = await Future.wait([first, second]);
 
       expect(requests, 1);
-      expect([for (final answer in answers) answer.counts], [
-        {'password': 9},
-        {'password': 9},
-      ]);
+      expect(
+        [for (final answer in answers) answer.counts],
+        [
+          {'password': 9},
+          {'password': 9},
+        ],
+      );
       expect(inFlight, isEmpty);
 
       // One that failed is not held on to

@@ -278,11 +278,9 @@ void main() {
           'noTwoStep': {'at': 1, 'context': ''},
         },
       };
-      final app = await _openHub(
-        tester,
-        [_github.copyWith(spaceId: 'fam')],
-        before: (app) => app.store.setItem(app.vaults.vaultKey(keyLocalHealthIgnore), jsonEncode(key)),
-      );
+      final app = await _openHub(tester, [
+        _github.copyWith(spaceId: 'fam'),
+      ], before: (app) => app.store.setItem(app.vaults.vaultKey(keyLocalHealthIgnore), jsonEncode(key)));
       await tester.pumpAndSettle();
 
       expect(_report('noTwoStep'), findsNothing);
@@ -324,9 +322,7 @@ void main() {
       await tester.runAsync(() => app.container.read(localHealthIgnoreProvider.notifier).dismiss('l4', 'noTwoStep', entry));
       final finding = Finding(kind: FindingKind.noTwoStep, itemIds: const ['l1', 'l4'], detail: const {'domain': 'github.com'});
 
-      final done = await tester.runAsync(
-        () => restoreFinding(app.container, finding, editableIds: const ['l1'], deviceIds: const ['l4']),
-      );
+      final done = await tester.runAsync(() => restoreFinding(app.container, finding, editableIds: const ['l1'], deviceIds: const ['l4']));
 
       expect(done, isTrue);
       expect(readHealthIgnore(_held(app, 'l1').extra), isEmpty);
@@ -488,12 +484,15 @@ void main() {
       final pwned = FakePwnedPasswords(leaked: {_shared: 7});
       final app = await _openHub(tester, const [_mail, _forum], overrides: pwned.overrides, after: checkOn(DeviceLeakChoice.confirmed));
       expect(_report('exposed'), findsOneWidget);
+      // ignore: deprecated_member_use
       expect(app.container.exists(pwnedCountsProvider), isTrue);
 
       app.controller.lock();
       await tester.pumpAndSettle();
 
+      // ignore: deprecated_member_use
       expect(app.container.exists(pwnedCountsProvider), isFalse);
+      // ignore: deprecated_member_use
       expect(app.container.exists(pwnedSessionProvider), isFalse);
     });
 
