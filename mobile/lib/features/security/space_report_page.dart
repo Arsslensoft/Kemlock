@@ -63,18 +63,23 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_read());
+    unawaited(_read(first: true));
     // The settings and the requests wait while offline mode is on, and are read once it is turned off
     ref.listenManual(offlineProvider, (_, offline) {
       if (!offline) unawaited(_read());
     });
   }
 
-  Future<void> _read() async {
+  Future<void> _read({bool first = false}) async {
     final source = ref.read(spaceReportsSourceProvider);
     if (source == null || ref.read(offlineProvider)) return;
     unawaited(ref.read(changePasswordRequestsProvider.notifier).refresh(widget.space));
-    setState(() => _reading = true);
+    // The first read starts in initState, where the state can't be set
+    if (first) {
+      _reading = true;
+    } else {
+      setState(() => _reading = true);
+    }
     String? problem;
     SpaceReportMeta? meta;
     try {
