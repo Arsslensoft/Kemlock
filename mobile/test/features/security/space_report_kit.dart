@@ -1,6 +1,8 @@
 // What the tests of the space report and of the change-password requests share (docs/security-reports.md, section 13): a fake of the
 // server's report routes, the chain of a space whose member holds a role and grants, and the app opened on a vault with that space's
 // logins.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +88,9 @@ class FakeSpaceReports implements SpaceReportsSource {
   /// The status of a `DELETE`: 403 throws.
   int deleteStatus = 204;
 
+  /// When set, the list of requests is answered once it completes: a read that is on its way.
+  Completer<void>? holdList;
+
   @override
   Future<SpaceReportMetaRead> readReportMeta(String space) async {
     calls.add('read');
@@ -121,7 +126,9 @@ class FakeSpaceReports implements SpaceReportsSource {
   @override
   Future<List<KmChangePasswordRequest>> changePasswordRequests(String space) async {
     calls.add('list');
-    return [...requests];
+    final answer = [...requests];
+    await holdList?.future;
+    return answer;
   }
 
   @override

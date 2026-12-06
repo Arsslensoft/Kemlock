@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
@@ -156,6 +158,24 @@ void main() {
 
       expect(reports.calls, isEmpty);
       expect(_read(app).requests.isEmpty, isTrue);
+    });
+  });
+
+  group('a response that comes late', () {
+    testWidgets('is dropped when the vault locked and opened again before it came', (tester) async {
+      final reports = FakeSpaceReports(requests: [_request('l1')])..holdList = Completer<void>();
+      final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');
+
+      unawaited(app.container.read(changePasswordRequestsProvider.notifier).refresh(space));
+      await tester.pump();
+      expect(reports.calls, ['list']);
+      app.controller.lock();
+      await tester.pumpAndSettle();
+      await app.unlock(tester, 'pw');
+      reports.holdList!.complete();
+      await tester.pumpAndSettle();
+
+      expect(_read(app).requests.isEmpty, isTrue, reason: 'the answer was for the session that is gone');
     });
   });
 

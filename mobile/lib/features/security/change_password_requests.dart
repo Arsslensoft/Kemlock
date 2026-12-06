@@ -121,13 +121,18 @@ enum PasswordRequestResult { sent, offline, forbidden, failed }
 class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
   @override
   ChangeRequests build() {
-    // Another vault, or the same one opened again, starts with none
-    ref.watch(vaultControllerProvider.select((state) => state.session));
+    // Another vault, or the same one opened again, starts with none. A password change or a key replacement installs a new session of
+    // the open vault, and keeps what was read: a response that was on its way meanwhile is dropped (`_current`)
+    ref.watch(vaultControllerProvider.select((state) => (open: state.isUnlocked, vault: state.vault.id)));
     ref.listen(vaultControllerProvider.select((state) => state.logins), (previous, next) {
       if (previous != null) unawaited(_clearedByEdit(previous, next));
     });
     return const ChangeRequests();
   }
+
+  /// Whether [session], the one that was open when a call began, is the open one still. A notifier survives a rebuild, so `ref.mounted`
+  /// says nothing about it: a response that comes after the vault locked, or another one opened, belongs to a session that is gone.
+  bool _current(Object? session) => ref.mounted && session != null && identical(ref.read(vaultControllerProvider).session, session);
 
   /// The server, unless offline mode is on or the vault has no Kemlock Server.
   SpaceReportsSource? get _source => ref.read(offlineProvider) ? null : ref.read(spaceReportsSourceProvider);
@@ -147,6 +152,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
   /// server that can't be reached leaves what was read before.
   Future<void> refresh(String space) async {
     final source = _source;
+    final session = ref.read(vaultControllerProvider).session;
     if (source == null) return;
     final List<KmChangePasswordRequest> requests;
     try {
@@ -154,7 +160,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
     } catch (_) {
       return;
     }
-    if (!ref.mounted) return;
+    if (!_current(session)) return;
     state = state.withSpace(space, requests);
     final policies = ref.read(spacePoliciesProvider);
     final hidden = ref.read(hiddenPasswordsProvider);
@@ -163,7 +169,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
         if (spaceUuidOf(login) == space && mayClearPasswordRequest(policies, hidden, login)) login,
     ];
     for (final request in requestsClearedByDate(requests: requests, logins: logins, space: space)) {
-      await _clear(source, space, request.itemId);
+      await _clear(source, space, request.itemId, session);
     }
   }
 
@@ -172,10 +178,11 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
     if (ref.read(offlineProvider)) return PasswordRequestResult.offline;
     final space = spaceUuidOf(login);
     final source = _source;
+    final session = ref.read(vaultControllerProvider).session;
     if (space == null || source == null) return PasswordRequestResult.failed;
     try {
       final made = await source.requestPasswordChange(space, requestItemId(login.id, space));
-      if (ref.mounted) state = state.withRequest(space, made);
+      if (_current(session)) state = state.withRequest(space, made);
       return PasswordRequestResult.sent;
     } on KmError catch (e) {
       return e.status == 403 ? PasswordRequestResult.forbidden : PasswordRequestResult.failed;
@@ -186,19 +193,20 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
 
   /// Sends the `DELETE` of the request on [itemId], and forgets it once the server took it. A phone that may not (a `403`), or can't
   /// reach the server, leaves it for the next read.
-  Future<void> _clear(SpaceReportsSource source, String space, String itemId) async {
+  Future<void> _clear(SpaceReportsSource source, String space, String itemId, Object? session) async {
     try {
       await source.clearPasswordChange(space, itemId);
     } catch (_) {
       return;
     }
-    if (ref.mounted) state = state.without(space, itemId);
+    if (_current(session)) state = state.without(space, itemId);
   }
 
   /// The edits that changed a password of a login a request stands on: each takes its request back (`requestsClearedByEdit`).
   Future<void> _clearedByEdit(List<Login> before, List<Login> after) async {
     if (state.isEmpty) return;
     final source = _source;
+    final session = ref.read(vaultControllerProvider).session;
     if (source == null) return;
     final earlier = {for (final login in before) login.id: login};
     final policies = ref.read(spacePoliciesProvider);
@@ -208,7 +216,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
       final requests = space == null ? null : state.bySpace[space];
       if (space == null || requests == null || requests.isEmpty || !mayClearPasswordRequest(policies, hidden, login)) continue;
       for (final request in requestsClearedByEdit(requests: requests, before: earlier[login.id], after: login, space: space)) {
-        await _clear(source, space, request.itemId);
+        await _clear(source, space, request.itemId, session);
       }
     }
   }
