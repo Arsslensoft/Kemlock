@@ -7,7 +7,6 @@ import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock_core/models/health_ignore.dart';
 
 import '../../helpers/app_harness.dart';
-import '../../helpers/test_app.dart';
 
 // A card of a shared space the account may not edit: its expiry is dismissed on this phone alone, which the reminders must follow
 const _shared = PaymentCard(id: 'c1', name: 'Shared Visa', expMonth: 11, expYear: 2026, spaceId: 'fam', addedAt: 0);
@@ -36,11 +35,12 @@ void main() {
     final app = await _open(tester);
     expect(app.reminders.scheduled, isNotEmpty);
 
-    await tester.runAsync(() => app.container.read(localHealthIgnoreProvider.notifier).dismiss('c1', 'expiring', _dismissed));
+    // In the test's own time, as the hub's Dismiss runs: the resync it starts is pumped with the rest
+    await app.container.read(localHealthIgnoreProvider.notifier).dismiss('c1', 'expiring', _dismissed);
     await tester.pumpAndSettle();
     expect(app.reminders.scheduled, isEmpty);
 
-    await tester.runAsync(() => app.container.read(localHealthIgnoreProvider.notifier).restore('c1', 'expiring'));
+    await app.container.read(localHealthIgnoreProvider.notifier).restore('c1', 'expiring');
     await tester.pumpAndSettle();
     expect(app.reminders.scheduled, isNotEmpty);
   });
