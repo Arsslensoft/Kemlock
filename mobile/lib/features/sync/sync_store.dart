@@ -173,7 +173,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   SyncSnapshot build() => const SyncSnapshot();
 
   /// The current snapshot, for code outside the widget tree.
-  SyncSnapshot get snapshot => state;
+  SyncSnapshot get snapshot => ref.mounted ? state : const SyncSnapshot();
 
   // Reads and writes the active vault, as the encrypted values in crypto.ts do.
   VaultStore get _vault => ref.read(vaultStoreProvider);
@@ -221,6 +221,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// Stores new settings, then asks for a sync with them.
   Future<void> saveSettings(SyncSettings next, VaultSession session) async {
     await _vault.saveEncryptedValue(_keySettings, next.toJson(), session);
+    if (!ref.mounted) return;
     _update(state._with(settings: next));
     requestSync();
   }
@@ -230,13 +231,18 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     final states = await loadScopeStates(session)
       ..remove(scope);
     await saveScopeStates(states, session);
+    if (!ref.mounted) return;
     _update(state._with(status: {...state.status}..remove(scope)));
   }
 
-  void setScopeStatus(String scope, ScopeStatus status) => _update(state._with(status: {...state.status, scope: status}));
+  /// A scheduler may report after the tree is gone (it is stopped a moment after the screens), so nothing here touches the state of a
+  /// notifier that was disposed.
+  void setScopeStatus(String scope, ScopeStatus status) {
+    if (ref.mounted) _update(state._with(status: {...state.status, scope: status}));
+  }
 
   void setRunning(bool running) {
-    if (state.running != running) _update(state._with(running: running));
+    if (ref.mounted && state.running != running) _update(state._with(running: running));
   }
 
   /// What the user decided about a run that stopped before
@@ -294,7 +300,9 @@ class KemlockAway extends Notifier<KmAway?> {
     return null;
   }
 
-  void set(KmAway? away) => state = away;
+  void set(KmAway? away) {
+    if (ref.mounted) state = away;
+  }
 }
 
 /// The open vault's Kemlock Server host, the one the scheduler runs, so approvals and the devices list use the
@@ -310,5 +318,7 @@ class KemlockHostHolder extends Notifier<KmHost?> {
     return null;
   }
 
-  void set(KmHost? host) => state = host;
+  void set(KmHost? host) {
+    if (ref.mounted) state = host;
+  }
 }
