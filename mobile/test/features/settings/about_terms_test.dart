@@ -132,6 +132,20 @@ void main() {
       expect(find.text(t('app.terms.contact', {'name': developerName})), findsOneWidget);
     });
 
+    test('the privacy policy says what each report check sends, in both languages', () {
+      final english = t('app.privacy.s2.body');
+      expect(english, contains('each password in your vault'));
+      expect(english, contains('2FA Directory'));
+      expect(english, contains('email address'));
+      expect(english, contains('Kemlock Server'));
+
+      final french = testCatalog.of(AppLocale.fr).t('app.privacy.s2.body');
+      expect(french, contains('chaque mot de passe de votre coffre'));
+      expect(french, contains('2FA Directory'));
+      expect(french, contains('adresse e-mail'));
+      expect(french, contains('Kemlock Server'));
+    });
+
     testWidgets('dates the terms in the app language', (tester) async {
       final app = await _open(tester, '/terms');
 
