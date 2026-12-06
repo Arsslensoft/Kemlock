@@ -6,12 +6,19 @@
 // other call of the Spaces sheet does. A screen reads it through `spaceReportsSourceProvider`, and a test gives a fake.
 library;
 
+import 'package:kemlock_core/features/reports/space_report_access.dart' show canRunSpaceReport;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
 import 'package:kemlock_core/models/space_report_meta.dart';
 
+import 'space_state.dart' show SpaceState;
+
 /// The route of a space's report.
 String spaceReportPath(String space) => '/vault/security/space/$space';
+
+/// Whether the space's sheet offers its report to [account]: its chain was compared on this phone (an uncompared chain proves nothing
+/// about people, and the page would find no report to run), and the account manages the space or one of its collections.
+bool offersSpaceReport(SpaceState chain, String account, {required bool compared}) => compared && canRunSpaceReport(chain, account);
 
 /// The space report's calls on one server, for any space of the account.
 abstract interface class SpaceReportsSource {

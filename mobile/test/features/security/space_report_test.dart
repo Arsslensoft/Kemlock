@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/space_reports.dart' show spaceReportKey, spaceReportProvider;
-import 'package:kemlock/features/spaces/space_reports_source.dart' show spaceReportPath;
+import 'package:kemlock/features/spaces/space_policies_provider.dart';
+import 'package:kemlock/features/spaces/space_reports_source.dart' show offersSpaceReport, spaceReportPath;
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/website_rule.dart';
@@ -51,6 +52,38 @@ void main() {
       expect(find.byKey(const ValueKey('space-report-unavailable')), findsOneWidget);
       expect(_said('security.space.unavailable'), findsOneWidget);
       expect(_site('larkspur.example'), findsNothing);
+    });
+
+    testWidgets('a space whose chain this phone did not compare is asked nothing, and is read once it is compared', (tester) async {
+      final reports = FakeSpaceReports();
+      final chain = chainOf(role: SpaceRole.admin);
+      final app = await openSpaceApp(
+        tester,
+        chain: chain,
+        logins: reused,
+        collections: inEveryone,
+        reports: reports,
+        route: spaceReportPath(space),
+        compared: false,
+      );
+
+      expect(find.byKey(const ValueKey('space-report-unavailable')), findsOneWidget);
+      expect(reports.calls, isEmpty, reason: 'no request, and no space key opened for the settings');
+
+      app.container.read(spacePoliciesProvider.notifier).report(space, bob.id, chain.state);
+      await tester.pumpAndSettle();
+
+      expect(reports.calls, contains('read'));
+      expect(find.byKey(const ValueKey('space-report-score')), findsOneWidget);
+    });
+
+    test('the space sheet offers its report to a manager of a compared chain only', () {
+      final admin = chainOf(role: SpaceRole.admin).state;
+      final editor = chainOf(grants: {everyone: CollectionPermission.edit}).state;
+
+      expect(offersSpaceReport(admin, bob.id, compared: true), isTrue);
+      expect(offersSpaceReport(admin, bob.id, compared: false), isFalse);
+      expect(offersSpaceReport(editor, bob.id, compared: true), isFalse);
     });
 
     testWidgets('a member who only views the space has none either', (tester) async {

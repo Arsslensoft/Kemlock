@@ -72,11 +72,19 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
     ref.listenManual(offlineProvider, (_, offline) {
       if (!offline) unawaited(_read());
     });
+    // A space this phone hasn't read and compared yet is read once it has: until then the page asks the server nothing
+    ref.listenManual(reportableSpacesProvider, (_, _) {
+      if (_meta == null && !_reading) unawaited(_read());
+    });
   }
+
+  /// Whether the account runs a report for this space, by a chain this phone verified and compared.
+  bool get _reportable => ref.read(reportableSpacesProvider).any((space) => space.id == widget.space);
 
   Future<void> _read({bool first = false}) async {
     final source = ref.read(spaceReportsSourceProvider);
-    if (source == null || ref.read(offlineProvider)) return;
+    // Reading the settings opens the space key, which only a manager of a space this phone compared has any use for
+    if (source == null || ref.read(offlineProvider) || !_reportable) return;
     unawaited(ref.read(changePasswordRequestsProvider.notifier).refresh(widget.space));
     // The first read starts in initState, where the state can't be set
     if (first) {
