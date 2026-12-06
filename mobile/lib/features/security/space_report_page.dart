@@ -212,6 +212,9 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
           problem = 'security.space.critical.pending';
         case SpaceReportMetaContended():
           problem = 'security.space.critical.contended';
+        // Only a reset answers this; an edit never does
+        case SpaceReportMetaNotResettable():
+          problem = 'security.space.critical.failed';
       }
     } catch (e) {
       problem = _problemOf(e, failed: 'security.space.critical.failed');
