@@ -19,3 +19,9 @@ paths = [
   '''mobile/env\.example\.json''',
   '''mobile/ios/Signing\.example\.xcconfig''',
 ]
+
+[[allowlists]]
+description = "zxcvbn's frequency lists of common passwords and words, which the strength estimator ranks guesses against: no secrets"
+paths = [
+  '''mobile/assets/data/reports/strength_data\.json$''',
+]
