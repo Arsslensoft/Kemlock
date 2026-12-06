@@ -16,8 +16,8 @@ import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
-import '../../vault/vault_store.dart' show VaultSession;
 import '../../vault/vault_registry.dart' show VaultRegistry;
+import '../../vault/vault_store.dart' show VaultSession;
 import 'report_settings.dart' show reportSettingsProvider;
 
 /// Where this device keeps its answer to the exposed-password check: core's key (`LeakCheckConfirmation`), with the vault's

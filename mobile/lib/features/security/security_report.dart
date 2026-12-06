@@ -91,9 +91,7 @@ Future<Set<ReportList>> updateReportLists(WidgetRef ref, {bool force = false}) a
 /// about. It holds no password: the counts are by a keyed digest of the session ([PwnedSession.digest]) and are read back with
 /// [countOf], so locking the vault leaves nothing to find in what the provider held.
 class PwnedAnswers {
-  const PwnedAnswers({Map<String, int> byDigest = const {}, this.failed = 0, String Function(String password)? digest})
-    : _byDigest = byDigest,
-      _digest = digest;
+  const PwnedAnswers({this._byDigest = const {}, this.failed = 0, this._digest});
 
   static const none = PwnedAnswers();
 
