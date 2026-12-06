@@ -3458,7 +3458,6 @@
   "security.space.critical.pending": "L’espace attend de nouvelles clés, la liste ne peut donc pas encore être enregistrée.",
   "security.space.critical.contended": "D’autres gestionnaires ont modifié la liste en même temps. Réessayez.",
   "security.space.critical.keyMissing": "Ce téléphone ne détient pas encore la clé d’espace qui a scellé la liste. Synchronisez, puis réessayez.",
-  "security.space.critical.homeAway": "La liste n’est enregistrée que sur le serveur d’origine de l’espace, qui est injoignable pour le moment.",
   "security.space.critical.forbidden": "Seul un Propriétaire ou un Administrateur de l’espace peut modifier les sites critiques.",
   "security.space.critical.failed": "Les sites critiques n’ont pas pu être enregistrés.",
   "security.space.critical.loadFailed": "Les sites critiques n’ont pas pu être lus.",
@@ -3470,5 +3469,14 @@
   "security.space.request.requested": "Demandé",
   "security.space.request.banner": "Un gestionnaire de cet espace a demandé que ce mot de passe soit changé. La demande disparaît dès que vous en enregistrez un nouveau.",
   "security.space.request.asked": "Les éditeurs ont été invités à changer ce mot de passe. La demande disparaît dès qu’il est changé.",
-  "vault.login.tag.requested": "Changement demandé"
+  "vault.login.tag.requested": "Changement demandé",
+  "security.space.homeOnly": "Les données du rapport de cet espace sont conservées sur son serveur d’origine.",
+  "security.space.homeOnly.named": "Les données du rapport de cet espace sont conservées sur son serveur d’origine, {server}.",
+  "security.space.critical.reset": "Réinitialiser les sites critiques",
+  "security.space.critical.reset.about": "La liste des sites critiques a été scellée avec une clé d’espace qui a été remplacée depuis, elle ne peut donc plus être lue.",
+  "security.space.critical.reset.askAdmin": "La liste des sites critiques ne peut plus être lue. Un Propriétaire ou un Administrateur de l’espace peut la réinitialiser.",
+  "security.space.critical.reset.title": "Réinitialiser les sites critiques ?",
+  "security.space.critical.reset.body": "L’ancienne liste ne peut plus être lue après un remplacement de clés. La réinitialisation repart d’une liste vide, et les gestionnaires marquent à nouveau leurs sites critiques. Cette action est irréversible.",
+  "security.space.critical.reset.confirm": "Réinitialiser",
+  "security.space.critical.reset.notResettable": "La liste peut être lue, ou n’a pas été scellée avec une clé remplacée : elle a été laissée telle quelle."
 }

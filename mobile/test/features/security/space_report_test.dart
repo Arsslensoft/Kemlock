@@ -10,6 +10,7 @@ import 'package:kemlock/platform/network.dart' show offlineProvider;
 import 'package:kemlock/router.dart';
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
+import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmSpaceHomeOnly;
 import 'package:kemlock_core/models/space_report_meta.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
@@ -318,6 +319,139 @@ void main() {
       expect(_said('security.space.critical.keyMissing'), findsOneWidget);
       expect(_star('zeta.example'), findsNothing);
       expect(_site('zeta.example'), findsOneWidget, reason: 'the report itself is worked out here');
+    });
+  });
+
+  group('a list under a key that was replaced', () {
+    FakeSpaceReports unreadable() => FakeSpaceReports()
+      ..readError = const SpaceReportKeyMissing(1, currentKeyVersion: 2)
+      ..resettable = true;
+
+    Future<FakeSpaceReports> open(WidgetTester tester, {SpaceRole role = SpaceRole.admin, FakeSpaceReports? reports}) async {
+      final held = reports ?? unreadable();
+      await openSpaceApp(
+        tester,
+        chain: chainOf(role: role, grants: role == SpaceRole.admin ? const {} : {everyone: CollectionPermission.manage}),
+        logins: weak,
+        collections: inEveryone,
+        reports: held,
+        route: spaceReportPath(space),
+      );
+      return held;
+    }
+
+    testWidgets('offers an Owner or Admin to reset it, after telling the old one can’t be read, and then lets them star', (tester) async {
+      final reports = await open(tester);
+
+      expect(_said('security.space.critical.reset.about'), findsOneWidget);
+      expect(_star('zeta.example'), findsNothing);
+      await tapOn(tester, find.byKey(const ValueKey('space-report-reset')));
+      expect(find.text(t('security.space.critical.reset.title')), findsOneWidget);
+      expect(find.text(t('security.space.critical.reset.body')), findsOneWidget);
+      expect(reports.calls, isNot(contains('reset')), reason: 'nothing is written before the person confirms');
+
+      await tapOn(tester, find.text(t('security.space.critical.reset.confirm')));
+
+      expect(reports.calls, contains('reset'));
+      expect(find.byKey(const ValueKey('space-report-problem')), findsNothing);
+      expect(find.byKey(const ValueKey('space-report-reset')), findsNothing);
+      expect(_star('zeta.example'), findsOneWidget);
+    });
+
+    testWidgets('resets nothing when the person cancels', (tester) async {
+      final reports = await open(tester);
+
+      await tapOn(tester, find.byKey(const ValueKey('space-report-reset')));
+      await tapOn(tester, find.text(t('logins.cancel')));
+
+      expect(reports.calls, isNot(contains('reset')));
+      expect(find.byKey(const ValueKey('space-report-reset')), findsOneWidget);
+    });
+
+    testWidgets('tells another manager to ask an Owner or Admin, and offers them no reset', (tester) async {
+      await open(tester, role: SpaceRole.member);
+
+      expect(_said('security.space.critical.reset.askAdmin'), findsOneWidget);
+      expect(find.byKey(const ValueKey('space-report-reset')), findsNothing);
+    });
+
+    testWidgets('says the list was left as it is when it can be read after all, and reads it again', (tester) async {
+      final reports = unreadable()..resettable = false;
+      await open(tester, reports: reports);
+      reports.readError = null;
+
+      await tapOn(tester, find.byKey(const ValueKey('space-report-reset')));
+      await tapOn(tester, find.text(t('security.space.critical.reset.confirm')));
+
+      expect(_said('security.space.critical.reset.notResettable'), findsOneWidget);
+      expect(reports.calls.where((call) => call == 'read'), hasLength(2));
+      expect(_star('zeta.example'), findsOneWidget);
+    });
+
+    final refusals = <(String, void Function(FakeSpaceReports), String)>[
+      ('the keys moved', (reports) => reports.outcome = const SpaceReportMetaKeysMoved(3), 'security.space.critical.moved'),
+      ('the space waits for keys', (reports) => reports.outcome = const SpaceReportMetaKeysPending(), 'security.space.critical.pending'),
+      ('every attempt lost the race', (reports) => reports.outcome = const SpaceReportMetaContended(), 'security.space.critical.contended'),
+      (
+        'the server refuses the member',
+        (reports) => reports.writeError = const KmError(KmProblem.server, status: 403),
+        'security.space.critical.forbidden',
+      ),
+      (
+        'the server fails',
+        (reports) => reports.writeError = const KmError(KmProblem.server, status: 500),
+        'security.space.critical.failed',
+      ),
+    ];
+    for (final (name, arrange, message) in refusals) {
+      testWidgets('says so in plain words when $name, and the list stays unreadable', (tester) async {
+        final reports = unreadable();
+        await open(tester, reports: reports);
+        arrange(reports);
+
+        await tapOn(tester, find.byKey(const ValueKey('space-report-reset')));
+        await tapOn(tester, find.text(t('security.space.critical.reset.confirm')));
+
+        expect(_said(message), findsOneWidget);
+        expect(_star('zeta.example'), findsNothing);
+      });
+    }
+  });
+
+  group('a space whose report data is kept on its home server', () {
+    final named = const KmSpaceHomeOnly(homeServer: 'home.example');
+
+    testWidgets('says so, naming the server, in place of a failure, when the list is read from a replica', (tester) async {
+      await openSpaceApp(
+        tester,
+        chain: chainOf(role: SpaceRole.admin),
+        logins: weak,
+        collections: inEveryone,
+        reports: FakeSpaceReports()..readError = named,
+        route: spaceReportPath(space),
+      );
+
+      expect(find.text(t('security.space.homeOnly.named', {'server': 'home.example'})), findsOneWidget);
+      expect(_said('security.space.critical.loadFailed'), findsNothing);
+      expect(_site('zeta.example'), findsOneWidget, reason: 'the report itself is worked out here');
+    });
+
+    testWidgets('says so without a name when the replica gave none, and when a star is saved on a replica', (tester) async {
+      final reports = FakeSpaceReports();
+      await openSpaceApp(
+        tester,
+        chain: chainOf(role: SpaceRole.admin),
+        logins: weak,
+        collections: inEveryone,
+        reports: reports,
+        route: spaceReportPath(space),
+      );
+      reports.writeError = const KmSpaceHomeOnly();
+
+      await tapOn(tester, _star('zeta.example'));
+
+      expect(_said('security.space.homeOnly'), findsOneWidget);
+      expect(_said('security.space.critical.failed'), findsNothing);
     });
   });
 

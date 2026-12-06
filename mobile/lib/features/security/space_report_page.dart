@@ -16,6 +16,7 @@ import 'package:kemlock_core/features/reports/report_types.dart';
 import 'package:kemlock_core/features/reports/space_report.dart' show SiteReport;
 import 'package:kemlock_core/features/reports/space_report_access.dart' show isSpaceAdmin;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
+import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmSpaceHomeOnly;
 import 'package:kemlock_core/models/space_report_meta.dart';
 
 import '../../app/shell_page.dart';
@@ -28,7 +29,6 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
-import '../spaces/space_actions.dart' show SpaceActionError;
 import '../spaces/space_overview.dart' show shortId;
 import '../sync/kemlock/km_api.dart' show KmError;
 import '../vault/vault_items.dart' show VaultItemKind;
@@ -61,6 +61,13 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
   /// The id of the message about the last read or save that didn't work, or null.
   String? _problem;
 
+  /// The name of the space's home server, when the server said this space's report data is kept there.
+  String? _homeServer;
+
+  /// Whether the list is under a key that was replaced and nobody can open it any more, so only a reset brings it back.
+  var _resettable = false;
+  var _resetting = false;
+
   /// The websites whose star is being saved.
   final _saving = <String>{};
 
@@ -81,7 +88,7 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
   /// Whether the account runs a report for this space, by a chain this phone verified and compared.
   bool get _reportable => ref.read(reportableSpacesProvider).any((space) => space.id == widget.space);
 
-  Future<void> _read({bool first = false}) async {
+  Future<void> _read({bool first = false, String? note}) async {
     final source = ref.read(spaceReportsSourceProvider);
     // Reading the settings opens the space key, which only a manager of a space this phone compared has any use for
     if (source == null || ref.read(offlineProvider) || !_reportable) return;
@@ -96,17 +103,85 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
     SpaceReportMeta? meta;
     try {
       meta = (await source.readReportMeta(widget.space)).meta;
-    } on SpaceReportKeyMissing {
-      problem = 'security.space.critical.keyMissing';
-    } catch (_) {
-      problem = 'security.space.critical.loadFailed';
+    } catch (e) {
+      problem = _problemOf(e, failed: 'security.space.critical.loadFailed');
     }
     if (!mounted) return;
     setState(() {
       _reading = false;
       _meta = meta ?? _meta;
+      _problem = problem ?? note;
+    });
+  }
+
+  /// The message that says why a call to the server didn't work. It also takes down what the page must know of it: that the list can
+  /// only be reset, and which server keeps the data.
+  String _problemOf(Object error, {required String failed}) {
+    _homeServer = null;
+    _resettable = false;
+    if (error is SpaceReportKeyMissing) {
+      _resettable = error.canReset;
+      return error.canReset ? 'security.space.critical.reset.about' : 'security.space.critical.keyMissing';
+    }
+    if (error is KmSpaceHomeOnly) {
+      _homeServer = error.homeServer;
+      return error.homeServer == null ? 'security.space.homeOnly' : 'security.space.homeOnly.named';
+    }
+    if (error is KmError && error.status == 403) return 'security.space.critical.forbidden';
+    return failed;
+  }
+
+  /// Empties the list of critical websites, after the person is told that the old one can't be read, when it is under a key that was
+  /// replaced (`resetSpaceReportMeta`).
+  Future<void> _reset() async {
+    final source = ref.read(spaceReportsSourceProvider);
+    if (source == null || ref.read(offlineProvider)) return;
+    final confirmed = await showConfirmDialog(
+      context,
+      icon: const Icon(Icons.restart_alt_rounded),
+      title: context.t('security.space.critical.reset.title'),
+      body: Text(context.t('security.space.critical.reset.body')),
+      confirmLabel: context.t('security.space.critical.reset.confirm'),
+      cancelLabel: context.t('logins.cancel'),
+    );
+    if (!confirmed || !mounted) return;
+    setState(() {
+      _resetting = true;
+      _problem = null;
+    });
+    String? problem;
+    SpaceReportMeta? meta;
+    var again = false;
+    try {
+      switch (await source.resetReportMeta(widget.space)) {
+        case SpaceReportMetaWritten(meta: final written):
+          meta = written;
+          _resettable = false;
+        case SpaceReportMetaUnchanged(meta: final kept):
+          meta = kept;
+          _resettable = false;
+        case SpaceReportMetaNotResettable():
+          // Another manager reset or resealed it meanwhile, or it can be read after all: what the server holds is read again
+          problem = 'security.space.critical.reset.notResettable';
+          _resettable = false;
+          again = true;
+        case SpaceReportMetaKeysMoved():
+          problem = 'security.space.critical.moved';
+        case SpaceReportMetaKeysPending():
+          problem = 'security.space.critical.pending';
+        case SpaceReportMetaContended():
+          problem = 'security.space.critical.contended';
+      }
+    } catch (e) {
+      problem = _problemOf(e, failed: 'security.space.critical.failed');
+    }
+    if (!mounted) return;
+    setState(() {
+      _resetting = false;
+      _meta = meta ?? _meta;
       _problem = problem;
     });
+    if (again) unawaited(_read(note: problem));
   }
 
   /// Marks or unmarks [domain] as critical. The change is a function of the list as the server has it, so two managers who change
@@ -138,14 +213,8 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
         case SpaceReportMetaContended():
           problem = 'security.space.critical.contended';
       }
-    } on SpaceReportKeyMissing {
-      problem = 'security.space.critical.keyMissing';
-    } on SpaceActionError {
-      problem = 'security.space.critical.homeAway';
-    } on KmError catch (e) {
-      problem = e.status == 403 ? 'security.space.critical.forbidden' : 'security.space.critical.failed';
-    } catch (_) {
-      problem = 'security.space.critical.failed';
+    } catch (e) {
+      problem = _problemOf(e, failed: 'security.space.critical.failed');
     }
     if (!mounted) return;
     setState(() {
@@ -304,6 +373,24 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
     );
   }
 
+  /// The notice for a list that can't be opened any more, with the last refusal of a reset when there was one: an Owner or Admin may
+  /// reset the list, the other managers ask one to.
+  Widget _resetNotice(BuildContext context, {required bool mayReset}) {
+    final about = _problem == 'security.space.critical.reset.about';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.t(about && !mayReset ? 'security.space.critical.reset.askAdmin' : _problem!)),
+        if (mayReset)
+          TextButton(
+            key: const ValueKey('space-report-reset'),
+            onPressed: _resetting ? null : () => unawaited(_reset()),
+            child: Text(context.t('security.space.critical.reset')),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -330,7 +417,9 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
     final requests = ref.watch(changePasswordRequestsProvider);
     final report = view?.report;
     // Only an Owner or Admin may write the list; the other managers read it
-    final mayMark = target != null && isSpaceAdmin(target.chain, target.account) && !offline && source != null && _meta != null;
+    final isAdmin = target != null && isSpaceAdmin(target.chain, target.account);
+    final mayMark = isAdmin && !offline && source != null && _meta != null;
+    final mayReset = isAdmin && !offline && source != null;
 
     // The sites with findings, and the critical ones that have none (they are in the list, and could be taken off it)
     final sites = <SiteReport>[];
@@ -376,8 +465,10 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: AppAlert(
                   key: const ValueKey('space-report-problem'),
-                  severity: AlertSeverity.error,
-                  child: Text(context.t(_problem!)),
+                  severity: _problem!.startsWith('security.space.homeOnly') ? AlertSeverity.info : AlertSeverity.error,
+                  child: _resettable
+                      ? _resetNotice(context, mayReset: mayReset)
+                      : Text(context.t(_problem!, {'server': _homeServer ?? ''})),
                 ),
               ),
             if (view != null && view.hiddenLogins > 0)
