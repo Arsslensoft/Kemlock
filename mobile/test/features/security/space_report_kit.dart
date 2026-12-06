@@ -42,13 +42,7 @@ ChainBuilder chainOf({SpaceRole role = SpaceRole.member, Map<String, CollectionP
   ..confirm(alice, bob);
 
 /// A login of the space with [id], on [site], whose password is [password].
-Login spaceLogin(
-  String id,
-  String site, {
-  String password = 'summer2024',
-  int? passwordChangedAt,
-  List<WebsiteRule>? uris,
-}) => Login(
+Login spaceLogin(String id, String site, {String password = 'summer2024', int? passwordChangedAt, List<WebsiteRule>? uris}) => Login(
   id: id,
   name: 'Login $id',
   username: 'ada',

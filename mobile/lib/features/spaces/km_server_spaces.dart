@@ -521,26 +521,23 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   );
 
   @override
-  Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change) => _withSpaceKey(
-    space,
-    (connection, sync, keyring) {
-      // The report data is written at the home, like a chain record
-      sync.requireHome();
-      return editSpaceReportMeta(
-        connection: connection,
-        space: space,
-        keyVersion: keyring.spaceKeyVersion,
-        spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
-        change: change,
-      );
-    },
-  );
+  Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change) =>
+      _withSpaceKey(space, (connection, sync, keyring) {
+        // The report data is written at the home, like a chain record
+        sync.requireHome();
+        return editSpaceReportMeta(
+          connection: connection,
+          space: space,
+          keyVersion: keyring.spaceKeyVersion,
+          spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+          change: change,
+        );
+      });
 
   @override
   Future<List<KmChangePasswordRequest>> changePasswordRequests(String space) => run(
-    (connection, account) => connection.call(
-      (token) => KmSpaceReportsApi(connection.api).changePasswordRequests(connection.server, token, space),
-    ),
+    (connection, account) =>
+        connection.call((token) => KmSpaceReportsApi(connection.api).changePasswordRequests(connection.server, token, space)),
   );
 
   @override

@@ -83,10 +83,8 @@ void main() {
       // The finding of the two logins is in the group of each site, and each lists its own login
       expect(_site('larkspur.example'), findsOneWidget);
       expect(_site('riverbank.example'), findsOneWidget);
-      Finder row(String site, String login) => find.descendant(
-        of: _site(site),
-        matching: find.byKey(ValueKey('space-finding-row:reused:l1,l2:$login')),
-      );
+      Finder row(String site, String login) =>
+          find.descendant(of: _site(site), matching: find.byKey(ValueKey('space-finding-row:reused:l1,l2:$login')));
       expect(row('larkspur.example', 'l1'), findsOneWidget);
       expect(row('larkspur.example', 'l2'), findsNothing);
       expect(row('riverbank.example', 'l2'), findsOneWidget);
