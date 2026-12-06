@@ -18,7 +18,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/features/reports/change_password_requests.dart';
 import 'package:kemlock_core/features/reports/space_report_access.dart' show canManageCollection, isSpaceAdmin;
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
+import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
 
 import '../../models/login.dart';
 import '../../platform/network.dart' show offlineProvider;
@@ -115,7 +115,10 @@ class ChangeRequests {
 }
 
 /// How asking for a change ended.
-enum PasswordRequestResult { sent, offline, forbidden, failed }
+enum PasswordRequestResult { sent, offline, forbidden, failed, homeOnly }
+
+/// How a request ended, and, when the space's report data is kept on its home server, the server's name if the replica said it.
+typedef PasswordRequestOutcome = ({PasswordRequestResult result, String? homeServer});
 
 /// Keeps the requests, reads them after a sync and takes the ones that are done back.
 class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
@@ -174,20 +177,23 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
   }
 
   /// Asks the editors of [login] to change its password.
-  Future<PasswordRequestResult> request(Login login) async {
-    if (ref.read(offlineProvider)) return PasswordRequestResult.offline;
+  Future<PasswordRequestOutcome> request(Login login) async {
+    PasswordRequestOutcome ended(PasswordRequestResult result, [String? homeServer]) => (result: result, homeServer: homeServer);
+    if (ref.read(offlineProvider)) return ended(PasswordRequestResult.offline);
     final space = spaceUuidOf(login);
     final source = _source;
     final session = ref.read(vaultControllerProvider).session;
-    if (space == null || source == null) return PasswordRequestResult.failed;
+    if (space == null || source == null) return ended(PasswordRequestResult.failed);
     try {
       final made = await source.requestPasswordChange(space, requestItemId(login.id, space));
       if (_current(session)) state = state.withRequest(space, made);
-      return PasswordRequestResult.sent;
+      return ended(PasswordRequestResult.sent);
+    } on KmSpaceHomeOnly catch (e) {
+      return ended(PasswordRequestResult.homeOnly, e.homeServer);
     } on KmError catch (e) {
-      return e.status == 403 ? PasswordRequestResult.forbidden : PasswordRequestResult.failed;
+      return ended(e.status == 403 ? PasswordRequestResult.forbidden : PasswordRequestResult.failed);
     } catch (_) {
-      return PasswordRequestResult.failed;
+      return ended(PasswordRequestResult.failed);
     }
   }
 

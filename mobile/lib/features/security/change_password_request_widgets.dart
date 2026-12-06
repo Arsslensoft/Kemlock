@@ -28,8 +28,14 @@ Future<void> askPasswordChange(BuildContext context, Login login) async {
     PasswordRequestResult.forbidden: context.t('security.space.request.forbidden'),
     PasswordRequestResult.failed: context.t('security.space.request.failed'),
   };
-  final result = await container.read(changePasswordRequestsProvider.notifier).request(login);
-  container.read(toastsProvider.notifier).show(messages[result]!);
+  final outcome = await container.read(changePasswordRequestsProvider.notifier).request(login);
+  final server = outcome.homeServer;
+  // The home server is only known now, and the sheet that asked may be gone: the app's messages, not the widget's context
+  final homeOnly = server == null ? 'security.space.homeOnly' : 'security.space.homeOnly.named';
+  final text = outcome.result == PasswordRequestResult.homeOnly
+      ? container.read(messagesProvider).t(homeOnly, {'server': ?server})
+      : messages[outcome.result]!;
+  container.read(toastsProvider.notifier).show(text);
 }
 
 /// The request to change [login]'s password, on its sheet: nothing for a login of the vault's own, or that nobody asked about and the

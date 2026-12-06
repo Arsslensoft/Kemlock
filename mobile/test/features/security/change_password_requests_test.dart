@@ -8,7 +8,7 @@ import 'package:kemlock/features/spaces/space_reports_source.dart' show spaceRep
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/platform/network.dart' show offlineProvider;
-import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
+import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/app_harness.dart';
@@ -242,6 +242,31 @@ void main() {
       expect(find.text(t('security.space.request.done')), findsOneWidget);
     });
 
+    for (final (server, message) in [
+      ('home.example', t('security.space.homeOnly.named', {'server': 'home.example'})),
+      (null, t('security.space.homeOnly')),
+    ]) {
+      testWidgets('is told the report data is kept on the home server, ${server ?? 'unnamed'}, when asking on a replica', (tester) async {
+        final reports = FakeSpaceReports()..requestError = KmSpaceHomeOnly(homeServer: server);
+        final app = await openSpaceApp(
+          tester,
+          chain: chainOf(role: SpaceRole.admin),
+          logins: logins,
+          collections: inEveryone,
+          reports: reports,
+          route: '/vault',
+        );
+        await _openLogin(tester, 'Login l1');
+
+        await tapOn(tester, find.byKey(const ValueKey('login-ask-change')));
+
+        expect(find.text(message), findsOneWidget);
+        expect(find.text(t('security.space.request.failed')), findsNothing);
+        expect(_read(app).requests.isEmpty, isTrue);
+        expect(find.byKey(const ValueKey('login-ask-change')), findsOneWidget, reason: 'nothing was asked, so it can be tried again');
+      });
+    }
+
     testWidgets('who manages one collection may ask about its logins and no other', (tester) async {
       final reports = FakeSpaceReports();
       await openSpaceApp(
@@ -300,7 +325,7 @@ void main() {
       final result = await tester.runAsync(() => requests.request(_read(app).login('l2')));
 
       expect(reports.calls, isEmpty);
-      expect(result, PasswordRequestResult.offline);
+      expect(result?.result, PasswordRequestResult.offline);
       await _openLogin(tester, 'Login l2');
       final button = tester.widget<TextButton>(find.byKey(const ValueKey('login-ask-change')));
       expect(button.onPressed, isNull);
