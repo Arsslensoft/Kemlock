@@ -48,6 +48,10 @@ abstract interface class Reminders {
   /// closed. One already scheduled under [id] is replaced.
   Future<void> schedule({required int id, required DateTime when, required String title, required String body});
 
+  /// Shows a notification with [title] and [body] now, in the channel of security alerts. One already shown under [id] is
+  /// replaced. Nothing is shown without the phone's permission.
+  Future<void> show({required int id, required String title, required String body});
+
   /// Takes back the notification scheduled under [id], if there is one.
   Future<void> cancel(int id);
 
@@ -62,13 +66,20 @@ abstract interface class Reminders {
 /// handed over as its instant in UTC, which needs no time zone database:
 /// whoever schedules has already worked out the local time it means.
 class PluginReminders implements Reminders {
-  PluginReminders({required this.channelName});
+  PluginReminders({required this.channelName, String Function()? alertChannelName}) : alertChannelName = alertChannelName ?? channelName;
 
   /// The Android channel's id, which the phone's settings keep the person's choices under.
   static const channelId = 'key_reminders';
 
+  /// The Android channel of what is shown at once (a refreshed breach list that hits a login), apart from the scheduled reminders so the
+  /// person can silence one and keep the other.
+  static const alertChannelId = 'security_alerts';
+
   /// The name the phone's settings show for the channel, in the app's language now.
   final String Function() channelName;
+
+  /// The name of the channel of [alertChannelId].
+  final String Function() alertChannelName;
 
   FlutterLocalNotificationsPlugin get _plugin => _notifications.plugin;
 
@@ -108,6 +119,20 @@ class PluginReminders implements Reminders {
   }
 
   @override
+  Future<void> show({required int id, required String title, required String body}) async {
+    await _init();
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(alertChannelId, alertChannelName(), visibility: NotificationVisibility.private),
+        iOS: const DarwinNotificationDetails(),
+      ),
+    );
+  }
+
+  @override
   Future<void> cancel(int id) async {
     await _init();
     await _plugin.cancel(id: id);
@@ -122,7 +147,10 @@ class PluginReminders implements Reminders {
 
 /// The phone's scheduled notifications. Tests override it with a fake.
 final remindersProvider = Provider<Reminders>(
-  (ref) => PluginReminders(channelName: () => ref.read(messagesProvider).t('reminders.channel')),
+  (ref) => PluginReminders(
+    channelName: () => ref.read(messagesProvider).t('reminders.channel'),
+    alertChannelName: () => ref.read(messagesProvider).t('reminders.alerts.channel'),
+  ),
 );
 
 /// The notification a sign-in request raises while the vault is locked or the app is behind

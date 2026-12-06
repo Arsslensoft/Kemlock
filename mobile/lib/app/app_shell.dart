@@ -12,6 +12,7 @@ import '../features/import/credential_exchange.dart';
 import '../features/import/import_sheet.dart';
 import '../features/lock/enable_biometric_sheet.dart';
 import '../features/lock/replace_key_sheet.dart';
+import '../features/security/list_hits.dart';
 import '../features/security/report_settings.dart';
 import '../features/security/security_report.dart';
 import '../features/sends/received_send_sheet.dart';
@@ -50,6 +51,8 @@ class _AppShellState extends ConsumerState<AppShell> {
     // Moves the old device preferences of the report checks into the synced settings, and follows those
     // settings (docs/security-reports.md, section 7)
     ref.read(reportSettingsEffectsProvider);
+    // Says, without a name, how many logins a refreshed breach list newly hits
+    ref.read(listHitEffectsProvider);
     // Asks Have I Been Pwned and 2FA Directory for newer lists, at most once a day, when the account has that
     // turned on (the synced listRefresh), and when it is turned on (openspec: breach-alerts)
     ref.listenManual(listRefreshProvider, (_, on) {

@@ -98,9 +98,12 @@ String reminderBody(Messages messages, WantedReminder reminder) => messages.t(
 /// The id of a vault's notification on the morning of [when]: a stable
 /// 31-bit hash (FNV-1a) of the vault's id and the date. It says which vault
 /// and which day, never which key.
-int reminderId(String vaultId, DateTime when) {
+int reminderId(String vaultId, DateTime when) => notificationId('$vaultId|${_date(when)}');
+
+/// A stable 31-bit hash (FNV-1a) of [seed], for the id of a notification that names no more than what the seed does.
+int notificationId(String seed) {
   var hash = 0x811c9dc5;
-  for (final unit in utf8.encode('$vaultId|${_date(when)}')) {
+  for (final unit in utf8.encode(seed)) {
     hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
   }
   return hash & 0x7fffffff;

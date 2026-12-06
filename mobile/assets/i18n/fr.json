@@ -3427,5 +3427,8 @@
   "settings.oldPasswords.after365": "1 an",
   "settings.oldPasswords.after730": "2 ans",
   "settings.oldPasswords.afterDays": "{days} jours",
-  "settings.oldPasswords.off": "Désactivé"
+  "settings.oldPasswords.off": "Désactivé",
+  "reminders.alerts.channel": "Alertes de sécurité",
+  "reminders.hits.title": "Alerte de sécurité",
+  "reminders.hits.body": "{count, plural, one {# de vos identifiants figure dans une nouvelle fuite} other {# de vos identifiants figurent dans une nouvelle fuite}}"
 }

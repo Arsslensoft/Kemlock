@@ -3427,5 +3427,8 @@
   "settings.oldPasswords.after365": "1 year",
   "settings.oldPasswords.after730": "2 years",
   "settings.oldPasswords.afterDays": "{days} days",
-  "settings.oldPasswords.off": "Off"
+  "settings.oldPasswords.off": "Off",
+  "reminders.alerts.channel": "Security alerts",
+  "reminders.hits.title": "Security alert",
+  "reminders.hits.body": "{count, plural, one {# of your logins appears in a new breach} other {# of your logins appear in a new breach}}"
 }

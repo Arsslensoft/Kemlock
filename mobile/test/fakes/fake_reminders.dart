@@ -4,6 +4,9 @@ import 'package:kemlock/platform/reminders.dart';
 /// One notification the app scheduled.
 typedef ScheduledReminder = ({int id, DateTime when, String title, String body});
 
+/// One notification the app showed at once.
+typedef ShownNotice = ({int id, String title, String body});
+
 /// The phone's scheduled notifications, kept in memory: what is pending,
 /// and every call the app made, in order.
 class FakeReminders implements Reminders {
@@ -18,7 +21,10 @@ class FakeReminders implements Reminders {
   /// The notifications scheduled and not cancelled, by id.
   final Map<int, ScheduledReminder> scheduled = {};
 
-  /// Every `schedule` and `cancel` the app made, as `schedule <id>` and `cancel <id>`.
+  /// The notifications shown at once, in order.
+  final List<ShownNotice> shown = [];
+
+  /// Every `schedule`, `show` and `cancel` the app made, as `schedule <id>`, `show <id>` and `cancel <id>`.
   final List<String> calls = [];
 
   @override
@@ -31,6 +37,12 @@ class FakeReminders implements Reminders {
   Future<void> schedule({required int id, required DateTime when, required String title, required String body}) async {
     calls.add('schedule $id');
     scheduled[id] = (id: id, when: when, title: title, body: body);
+  }
+
+  @override
+  Future<void> show({required int id, required String title, required String body}) async {
+    calls.add('show $id');
+    shown.add((id: id, title: title, body: body));
   }
 
   @override
