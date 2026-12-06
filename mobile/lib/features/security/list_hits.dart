@@ -45,35 +45,41 @@ int listHitNotificationId(String vaultId) => notificationId('$vaultId|list-hits'
 
 /// Tells whether the report just made is the first after a refresh of the lists, and notifies of the logins it newly hits.
 class ListHitTracker {
-  ListHitTracker(this._ref);
+  ListHitTracker(this._ref) {
+    reset();
+  }
 
   final Ref _ref;
   Future<void> _tail = Future.value();
-  Object? _session;
   ReportLists? _lists;
+  var _refreshed = false;
 
-  /// Forgets what was seen of the lists: the vault changed.
+  /// Takes the lists in use now as the ones the vault's reports are made with: a vault opened, or another one.
   void reset() {
-    _session = null;
-    _lists = null;
+    _lists = _ref.read(reportListsProvider).value;
+    _refreshed = false;
+  }
+
+  /// Notes the lists in use. They are another object once a refresh stored a newer one, which the next report is the first to use.
+  void listsInUse(ReportLists lists) {
+    if (_lists != null && !identical(_lists, lists)) _refreshed = true;
+    _lists = lists;
   }
 
   /// One report at a time, in the order they were made.
   Future<void> seen(ReportResult result) {
-    final run = _tail.then((_) => _seen(result));
+    // The lists this report was made with, in case the listener of the lists has not been told yet
+    if (_ref.read(reportListsProvider).value case final current?) listsInUse(current);
+    final refreshed = _refreshed;
+    _refreshed = false;
+    final run = _tail.then((_) => _seen(result, refreshed: refreshed));
     _tail = run.catchError((Object _) {});
     return _tail;
   }
 
-  Future<void> _seen(ReportResult result) async {
-    final state = _ref.read(vaultControllerProvider);
-    final session = state.session;
+  Future<void> _seen(ReportResult result, {required bool refreshed}) async {
+    final session = _ref.read(vaultControllerProvider).session;
     if (session == null) return;
-    final lists = _ref.read(reportListsProvider).value;
-    // The lists in use are another object once a refresh stored a newer one
-    final refreshed = identical(_session, session) && _lists != null && lists != null && !identical(_lists, lists);
-    _session = session;
-    _lists = lists;
 
     final store = _ref.read(vaultStoreProvider);
     final List<Finding>? before;
@@ -116,6 +122,9 @@ class ListHitTracker {
 final listHitEffectsProvider = Provider<void>((ref) {
   final tracker = ListHitTracker(ref);
   ref.listen(vaultControllerProvider.select((state) => state.session), (_, _) => tracker.reset());
+  ref.listen(reportListsProvider, (_, lists) {
+    if (lists.value case final value?) tracker.listsInUse(value);
+  });
   ref.listen(securityReportProvider, (_, result) {
     if (result != null) unawaited(tracker.seen(result));
   }, fireImmediately: true);
