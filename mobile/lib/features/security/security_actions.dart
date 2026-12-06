@@ -45,9 +45,18 @@ bool isDatedFinding(Finding finding) => finding.kind == FindingKind.expired || f
 dismissals.DatedItems _datedNamed(VaultState state, Finding finding, {Set<String>? ids}) {
   bool wanted(VaultEntry<Object?> item) => finding.itemIds.contains(item.id) && (ids == null || ids.contains(item.id));
   return (
-    cards: [for (final card in state.cards) if (wanted(card)) card],
-    identities: [for (final identity in state.identities) if (wanted(identity)) identity],
-    keys: [for (final key in state.keys) if (wanted(key)) key],
+    cards: [
+      for (final card in state.cards)
+        if (wanted(card)) card,
+    ],
+    identities: [
+      for (final identity in state.identities)
+        if (wanted(identity)) identity,
+    ],
+    keys: [
+      for (final key in state.keys)
+        if (wanted(key)) key,
+    ],
   );
 }
 
@@ -179,9 +188,7 @@ Future<bool> restoreFinding(
   if (isDatedFinding(finding)) {
     final held = _datedNamed(state, finding, ids: editable);
     final kept = _datedOf(_allOf(held).where(hidden.canEdit));
-    final changed = _allOf(
-      dismissals.restoreDated(finding, cards: kept.cards, identities: kept.identities, keys: kept.keys, now: now),
-    );
+    final changed = _allOf(dismissals.restoreDated(finding, cards: kept.cards, identities: kept.identities, keys: kept.keys, now: now));
     if (changed.isNotEmpty && !await controller.saveEntries(changed)) return false;
   } else {
     final logins = [
@@ -225,13 +232,7 @@ Future<bool> switchToHttps(BuildContext context, Finding finding) async {
 }
 
 /// The findings about a password, which offer "Change on site" and "Open site".
-const passwordFindingKinds = {
-  FindingKind.exposed,
-  FindingKind.reused,
-  FindingKind.weak,
-  FindingKind.old,
-  FindingKind.compromisedSite,
-};
+const passwordFindingKinds = {FindingKind.exposed, FindingKind.reused, FindingKind.weak, FindingKind.old, FindingKind.compromisedSite};
 
 /// Where "Change on site" and "Open site" go for a login (docs/security-reports.md, section 4, "Change-password links"): its first site
 /// with a public hostname, as core's `publicHostname` reads it, and the two addresses built on that host. Null when no site of the

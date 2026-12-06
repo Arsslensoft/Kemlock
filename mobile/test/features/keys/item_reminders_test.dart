@@ -160,13 +160,16 @@ void main() {
     test('schedules a card’s, and says how many items and when, with no name', () async {
       await reminders().sync(main, const [], cards: const [card]);
 
-      expect([for (final reminder in fake.inOrder) reminder.body], [
-        '1 item expires in 61 days',
-        '1 item expires in 30 days',
-        '1 item expires in 7 days',
-        '1 item expires tomorrow',
-        '1 item expires today',
-      ]);
+      expect(
+        [for (final reminder in fake.inOrder) reminder.body],
+        [
+          '1 item expires in 61 days',
+          '1 item expires in 30 days',
+          '1 item expires in 7 days',
+          '1 item expires tomorrow',
+          '1 item expires today',
+        ],
+      );
       for (final reminder in fake.inOrder) {
         expect(reminder.title, 'Something in Kemlock expires soon');
         expect(reminder.when.hour, 9);
@@ -223,13 +226,16 @@ void main() {
       await reminders().sync(main, const [key], identities: const [identity]);
 
       // The key's window opens first, 60 days before; the passport's, 274 days before, opened long ago. Both end on one day
-      expect([for (final reminder in fake.inOrder) reminder.body], [
-        '1 item expires in 60 days',
-        '2 items expire in 30 days',
-        '2 items expire in 7 days',
-        '2 items expire tomorrow',
-        '2 items expire today',
-      ]);
+      expect(
+        [for (final reminder in fake.inOrder) reminder.body],
+        [
+          '1 item expires in 60 days',
+          '2 items expire in 30 days',
+          '2 items expire in 7 days',
+          '2 items expire tomorrow',
+          '2 items expire today',
+        ],
+      );
     });
   });
 }

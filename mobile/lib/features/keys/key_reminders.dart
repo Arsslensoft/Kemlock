@@ -60,10 +60,14 @@ typedef WantedReminder = ({DateTime when, int daysLeft, int count});
 /// When keys with different days left fall on one morning (one a week from
 /// its expiry, another a day from it), the notification speaks for those
 /// nearest their expiry; the others have their own later mornings.
-List<WantedReminder> wantedReminders(Iterable<KeyStanding> standings, DateTime now, {int limit = maxPendingReminders}) => _wanted([
-  for (final standing in standings)
-    if (standing.expires case final expires? when !standing.standing.isOver) (expires: expires, daysBefore: reminderDaysBefore),
-], now, limit);
+List<WantedReminder> wantedReminders(Iterable<KeyStanding> standings, DateTime now, {int limit = maxPendingReminders}) => _wanted(
+  [
+    for (final standing in standings)
+      if (standing.expires case final expires? when !standing.standing.isOver) (expires: expires, daysBefore: reminderDaysBefore),
+  ],
+  now,
+  limit,
+);
 
 /// What a card, an identity document or a key with an expiry date calls for: it expires at [expires], and its alert window opens
 /// [lead] days before (docs/security-reports.md, section 4: 2 months for a card, 6 months for a document, 9 for a passport, 60 days for a
@@ -73,10 +77,13 @@ typedef ItemExpiry = ({DateTime expires, int lead});
 /// The reminders the cards, identity documents and other keys of [items] call for after [now], as [wantedReminders] works them out:
 /// when the alert window opens, then 30, 7 and 1 days before the last day and on it, at 09:00. Items due on one morning share a
 /// notification, which counts them.
-List<WantedReminder> wantedItemReminders(Iterable<ItemExpiry> items, DateTime now, {int limit = maxPendingReminders}) => _wanted([
-  for (final item in items)
-    (expires: item.expires, daysBefore: [item.lead, ...reminderDaysBefore.where((days) => days < item.lead)]),
-], now, limit);
+List<WantedReminder> wantedItemReminders(Iterable<ItemExpiry> items, DateTime now, {int limit = maxPendingReminders}) => _wanted(
+  [
+    for (final item in items) (expires: item.expires, daysBefore: [item.lead, ...reminderDaysBefore.where((days) => days < item.lead)]),
+  ],
+  now,
+  limit,
+);
 
 List<WantedReminder> _wanted(Iterable<({DateTime expires, List<int> daysBefore})> entries, DateTime now, int limit) {
   DateTime morning(DateTime day, int daysBefore) => now.isUtc
@@ -149,11 +156,14 @@ List<ItemExpiry> itemExpiries(Iterable<PaymentCard> cards, Iterable<Identity> id
 String itemReminderTitle(Messages messages) => messages.t('reminders.item.title');
 
 /// What a reminder of items says: how many expire, and when. Nothing else.
-String itemReminderBody(Messages messages, WantedReminder reminder) => messages.t(switch (reminder.daysLeft) {
-  0 => 'reminders.item.today',
-  1 => 'reminders.item.tomorrow',
-  _ => 'reminders.item.inDays',
-}, {'count': reminder.count, 'days': reminder.daysLeft});
+String itemReminderBody(Messages messages, WantedReminder reminder) => messages.t(
+  switch (reminder.daysLeft) {
+    0 => 'reminders.item.today',
+    1 => 'reminders.item.tomorrow',
+    _ => 'reminders.item.inDays',
+  },
+  {'count': reminder.count, 'days': reminder.daysLeft},
+);
 
 /// The id of a vault's notification of items on the morning of [when]: apart from the key reminders' of that morning.
 int itemReminderId(String vaultId, DateTime when) => notificationId('$vaultId|items|${_date(when)}');
