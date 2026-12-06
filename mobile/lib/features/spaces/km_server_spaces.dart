@@ -525,17 +525,16 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   // as it is, so none of them checks the home first
 
   @override
-  Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change) =>
-      _withSpaceKey(
-        space,
-        (connection, sync, keyring) => editSpaceReportMeta(
-          connection: connection,
-          space: space,
-          keyVersion: keyring.spaceKeyVersion,
-          spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
-          change: change,
-        ),
-      );
+  Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change) => _withSpaceKey(
+    space,
+    (connection, sync, keyring) => editSpaceReportMeta(
+      connection: connection,
+      space: space,
+      keyVersion: keyring.spaceKeyVersion,
+      spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+      change: change,
+    ),
+  );
 
   @override
   Future<SpaceReportMetaOutcome> resetReportMeta(String space) => _withSpaceKey(space, (connection, sync, keyring) {
@@ -559,16 +558,14 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   @override
   Future<KmChangePasswordRequest> requestPasswordChange(String space, String itemId) => run(
-    (connection, account) => connection.call(
-      (token) => KmSpaceReportsApi(connection.api).requestPasswordChange(connection.server, token, space, itemId),
-    ),
+    (connection, account) =>
+        connection.call((token) => KmSpaceReportsApi(connection.api).requestPasswordChange(connection.server, token, space, itemId)),
   );
 
   @override
   Future<void> clearPasswordChange(String space, String itemId) => run(
-    (connection, account) => connection.call(
-      (token) => KmSpaceReportsApi(connection.api).clearPasswordChangeRequest(connection.server, token, space, itemId),
-    ),
+    (connection, account) =>
+        connection.call((token) => KmSpaceReportsApi(connection.api).clearPasswordChangeRequest(connection.server, token, space, itemId)),
   );
 }
 

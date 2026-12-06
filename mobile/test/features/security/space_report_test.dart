@@ -504,11 +504,13 @@ void main() {
       route: spaceReportPath(space),
     );
     final key = spaceReportKey(space, const []);
+    // ignore: deprecated_member_use
     expect(app.container.exists(spaceReportProvider(key)), isTrue);
 
     app.container.read(routerProvider).go('/vault');
     await tester.pumpAndSettle();
 
+    // ignore: deprecated_member_use
     expect(app.container.exists(spaceReportProvider(key)), isFalse);
   });
 
