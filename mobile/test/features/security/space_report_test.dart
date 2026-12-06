@@ -190,7 +190,10 @@ void main() {
       final card = PaymentCard(id: 'c1', name: 'Old Visa', expMonth: 1, expYear: 2026, addedAt: 1792141200000, spaceId: space);
       await openSpaceApp(
         tester,
-        chain: chainOf(role: SpaceRole.admin, grants: {everyone: CollectionPermission.viewHidePasswords}),
+        chain: chainOf(
+          role: SpaceRole.admin,
+          grants: {everyone: CollectionPermission.viewHidePasswords, finance: CollectionPermission.edit},
+        ),
         logins: [spaceLogin('l3', 'blog.example')],
         cards: [card],
         collections: {'c1': everyone, 'l3': finance},

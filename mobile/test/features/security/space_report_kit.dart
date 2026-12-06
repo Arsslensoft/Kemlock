@@ -41,7 +41,9 @@ String itemOf(String id) => requestItemId(id, space);
 ChainBuilder chainOf({SpaceRole role = SpaceRole.member, Map<String, CollectionPermission> grants = const {}}) => ChainBuilder(space)
   ..create(alice, collection: everyone)
   ..collection(alice, finance)
-  ..invite(alice, bob, role: role, grants: grants)
+  // Grants decide hidden passwords and the role never exempts (core's contract §13.1): an Owner or Admin with no grant would have
+  // every password hidden, so one invited here with none named reads the everyone collection
+  ..invite(alice, bob, role: role, grants: grants.isEmpty && role != SpaceRole.member ? {everyone: CollectionPermission.edit} : grants)
   ..confirm(alice, bob);
 
 /// A login of the space with [id], on [site], whose password is [password].

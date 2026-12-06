@@ -225,7 +225,8 @@ void main() {
       final reports = FakeSpaceReports();
       final app = await openSpaceApp(
         tester,
-        chain: chainOf(role: SpaceRole.admin),
+        // An Admin who may read but not edit the login: one who could edit it would see the editors' banner instead
+        chain: chainOf(role: SpaceRole.admin, grants: {everyone: CollectionPermission.view}),
         logins: logins,
         collections: inEveryone,
         reports: reports,
