@@ -12,6 +12,7 @@ import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
+import 'package:kemlock_core/features/reports/leak_check_confirmation.dart' show LeakCheckChoice;
 import 'package:kemlock_core/models/health_ignore.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
@@ -328,7 +329,7 @@ void main() {
     /// Turns the synced check on, and answers this phone's question as [choice] says.
     Future<void> Function(TestApp app) checkOn(DeviceLeakChoice choice) => (app) async {
       await app.controller.changeReportSettings(leakCheck: true);
-      app.container.read(deviceLeakChoiceProvider.notifier).set(choice);
+      app.container.read(deviceLeakAnswerProvider).set(choice);
     };
 
     testWidgets('is off until it is turned on, and says so with a way to turn it on', (tester) async {
@@ -444,10 +445,9 @@ void main() {
     });
   });
 
-  test('this phone’s answer is read from its stored word, and anything else is not asked', () {
-    expect(DeviceLeakChoice.parse('confirmed'), DeviceLeakChoice.confirmed);
-    expect(DeviceLeakChoice.parse('declined'), DeviceLeakChoice.declined);
-    expect(DeviceLeakChoice.parse(null), DeviceLeakChoice.notAsked);
-    expect(DeviceLeakChoice.parse('maybe'), DeviceLeakChoice.notAsked);
+  test('this phone’s answer is core’s choice, and no choice is not asked', () {
+    expect(DeviceLeakChoice.of(LeakCheckChoice.confirmed), DeviceLeakChoice.confirmed);
+    expect(DeviceLeakChoice.of(LeakCheckChoice.declined), DeviceLeakChoice.declined);
+    expect(DeviceLeakChoice.of(null), DeviceLeakChoice.notAsked);
   });
 }

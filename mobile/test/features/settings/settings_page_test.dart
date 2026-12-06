@@ -641,7 +641,7 @@ void main() {
       expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.declined);
       expect(app.container.read(exposedCheckProvider), ExposedCheck.declined);
       expect(app.container.read(leakCheckProvider), isTrue, reason: 'the synced setting is not turned off');
-      expect(app.store.getItem(keyLeakConfirmation), 'declined');
+      expect(jsonDecode(app.store.getItem(keyLeakConfirmation)!), {'choice': 'declined', 'stamp': 1});
     });
 
     testWidgets('forgets what it answered when the synced setting turns false, and asks again when it is on again', (tester) async {

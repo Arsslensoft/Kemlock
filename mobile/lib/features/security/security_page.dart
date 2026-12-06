@@ -339,7 +339,7 @@ class _ExposedNotice extends ConsumerWidget {
           children: [
             Text(context.t('security.exposed.declined')),
             TextButton(
-              onPressed: () => ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.confirmed),
+              onPressed: () => ref.read(deviceLeakAnswerProvider).confirm(),
               child: Text(context.t('security.confirm.turnOn')),
             ),
           ],
@@ -361,7 +361,7 @@ class LeakConfirmBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (ref.watch(exposedCheckProvider) != ExposedCheck.needsConfirmation) return const SizedBox.shrink();
-    final choice = ref.read(deviceLeakChoiceProvider.notifier);
+    final answer = ref.read(deviceLeakAnswerProvider);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppAlert(
@@ -382,12 +382,12 @@ class LeakConfirmBanner extends ConsumerWidget {
               children: [
                 TextButton(
                   key: const ValueKey('leak-confirm-on'),
-                  onPressed: () => choice.set(DeviceLeakChoice.confirmed),
+                  onPressed: () => answer.confirm(),
                   child: Text(context.t('security.confirm.turnOn')),
                 ),
                 TextButton(
                   key: const ValueKey('leak-confirm-off'),
-                  onPressed: () => choice.set(DeviceLeakChoice.declined),
+                  onPressed: () => answer.decline(),
                   child: Text(context.t('security.confirm.decline')),
                 ),
               ],

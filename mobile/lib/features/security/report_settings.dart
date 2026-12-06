@@ -78,7 +78,13 @@ Future<bool> setLeakCheck(WidgetRef ref, bool on) async {
   final saved = await ref.read(vaultControllerProvider.notifier).changeReportSettings(leakCheck: on);
   if (!saved) return false;
   if (!on) prefs.update((prefs) => prefs.copyWith(leakCheck: false));
-  ref.read(deviceLeakChoiceProvider.notifier).set(on ? DeviceLeakChoice.confirmed : DeviceLeakChoice.notAsked);
+  // The new synced value is written first, so the answer carries the stamp it has now
+  final answer = ref.read(deviceLeakAnswerProvider);
+  if (on) {
+    answer.confirm();
+  } else {
+    answer.clear();
+  }
   return true;
 }
 
@@ -110,7 +116,7 @@ Future<bool> migrateReportPrefs(Ref ref) async {
     if (!saved) return false;
   }
   // A device that had the check on had agreed to it: nothing is asked again here
-  if (prefs.leakCheck) ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.confirmed);
+  if (prefs.leakCheck) ref.read(deviceLeakAnswerProvider).confirm();
   ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(leakCheck: false, breachRefresh: false));
   return true;
 }
@@ -134,7 +140,7 @@ final reportSettingsEffectsProvider = Provider<void>((ref) {
   }, fireImmediately: true);
   ref.listen(vaultControllerProvider.select((state) => (state.isUnlocked, leakCheckOf(state.reportSettings))), (was, now) {
     if (was != null && was.$1 && was.$2 && now.$1 && !now.$2) {
-      ref.read(deviceLeakChoiceProvider.notifier).set(DeviceLeakChoice.notAsked);
+      ref.read(deviceLeakAnswerProvider).clear();
     }
   });
 });

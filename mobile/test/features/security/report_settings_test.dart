@@ -19,6 +19,7 @@ Future<TestApp> _open(
   Map<String, Object?>? prefs,
   ReportSettings Function(String vaultId)? settings,
   String? deviceAnswer,
+  int answerStamp = 1,
 }) async {
   tester.view.physicalSize = const Size(800, 3800);
   tester.view.devicePixelRatio = 1;
@@ -29,7 +30,9 @@ Future<TestApp> _open(
     if (settings != null) await app.vaultStore.saveSettings([settings(app.vaults.active)], session);
   });
   if (prefs != null) app.store.setItem(prefsKey, jsonEncode(prefs));
-  if (deviceAnswer != null) app.store.setItem(keyLeakConfirmation, deviceAnswer);
+  if (deviceAnswer != null) {
+    app.store.setItem(keyLeakConfirmation, jsonEncode({'choice': deviceAnswer, 'stamp': answerStamp}));
+  }
   // A vault whose list refresh is on asks Have I Been Pwned and 2FA Directory: a fake of them answers, and nothing real is called
   await app.pump(tester, overrides: FakeHibp(hibpFixture()).overrides);
   await app.unlock(tester, 'pw');
@@ -90,6 +93,31 @@ void main() {
 
       expect(app.container.read(leakCheckProvider), isTrue);
       expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.confirmed);
+    });
+  });
+
+  group('this phone’s answer', () {
+    ReportSettings Function(String) onAt(int at) =>
+        (vault) => ReportSettings.defaults(localSettingsItemId(vault)).copyWith(leakCheck: true, now: at);
+
+    testWidgets('counts only while it carries the stamp the synced setting has now', (tester) async {
+      final app = await _open(tester, deviceAnswer: 'confirmed', answerStamp: 5, settings: onAt(5));
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.confirmed);
+      expect(app.container.read(exposedCheckProvider), ExposedCheck.on);
+    });
+
+    testWidgets('given before the setting was turned off and on again elsewhere counts as not asked', (tester) async {
+      final app = await _open(tester, deviceAnswer: 'confirmed', answerStamp: 1, settings: onAt(5));
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.notAsked);
+      expect(app.container.read(exposedCheckProvider), ExposedCheck.needsConfirmation);
+    });
+
+    testWidgets('written by this phone carries the stamp the synced setting has, whichever way it was answered', (tester) async {
+      final app = await _open(tester, settings: onAt(5));
+      app.container.read(deviceLeakAnswerProvider).decline();
+      expect(jsonDecode(app.store.getItem(keyLeakConfirmation)!), {'choice': 'declined', 'stamp': 5});
+      app.container.read(deviceLeakAnswerProvider).confirm();
+      expect(jsonDecode(app.store.getItem(keyLeakConfirmation)!), {'choice': 'confirmed', 'stamp': 5});
     });
   });
 

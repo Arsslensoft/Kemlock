@@ -7,14 +7,18 @@ library;
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/leak_check_confirmation.dart' show keyReportLeakCheckConfirm;
+import 'package:kemlock_core/features/reports/leak_check_confirmation.dart';
 import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:kemlock_core/models/report_settings.dart';
 
 import '../../core/providers.dart';
+import '../../core/storage/key_value_store.dart';
 import '../../vault/vault_providers.dart';
+import '../../vault/vault_registry.dart' show VaultRegistry;
+import 'report_settings.dart' show reportSettingsProvider;
 
-/// Where this device keeps its answer to the exposed-password check, `confirmed` or `declined`: core's key (`LeakCheckConfirmation`),
-/// with the vault's suffix, so a vault of another account asks for itself.
+/// Where this device keeps its answer to the exposed-password check: core's key (`LeakCheckConfirmation`), with the vault's
+/// suffix, so a vault of another account asks for itself.
 const keyLeakConfirmation = keyReportLeakCheckConfirm;
 
 /// Where this device keeps the dismissals of findings on items it may not edit:
@@ -23,7 +27,8 @@ const keyLocalHealthIgnore = 'backmycodes_health_ignore_local';
 
 /// What this device answered when the synced exposed-password check came on.
 enum DeviceLeakChoice {
-  /// Not asked yet: nothing is sent from this device while the synced setting is on.
+  /// Not asked yet: nothing is sent from this device while the synced setting is on. Also an answer given before the synced setting
+  /// was last turned on, which core's `choiceFor` doesn't count.
   notAsked,
 
   /// "Turn on here": this device sends requests while the synced setting is on.
@@ -32,43 +37,81 @@ enum DeviceLeakChoice {
   /// "Not on this device": a decline that leaves the synced setting alone for the other devices.
   declined;
 
-  /// The stored word, or null for [notAsked], which is stored as nothing.
-  String? get word => switch (this) {
-    DeviceLeakChoice.notAsked => null,
-    DeviceLeakChoice.confirmed => 'confirmed',
-    DeviceLeakChoice.declined => 'declined',
-  };
-
-  static DeviceLeakChoice parse(String? raw) => switch (raw) {
-    'confirmed' => DeviceLeakChoice.confirmed,
-    'declined' => DeviceLeakChoice.declined,
-    _ => DeviceLeakChoice.notAsked,
+  static DeviceLeakChoice of(LeakCheckChoice? choice) => switch (choice) {
+    null => DeviceLeakChoice.notAsked,
+    LeakCheckChoice.confirmed => DeviceLeakChoice.confirmed,
+    LeakCheckChoice.declined => DeviceLeakChoice.declined,
   };
 }
 
-/// This device's answer for the open vault; it follows the storage key, so a sign-out or a switch of vault reads another.
-class DeviceLeakChoiceNotifier extends Notifier<DeviceLeakChoice> {
+/// The storage core's [LeakCheckConfirmation] writes to: the one key it uses, with the open vault's suffix put on it at each call.
+class _VaultScopedStore implements KeyValueStore {
+  const _VaultScopedStore(this._store, this._vaults);
+
+  final KeyValueStore _store;
+  final VaultRegistry _vaults;
+
   @override
-  DeviceLeakChoice build() {
-    final key = watchActiveVault(ref).vaultKey(keyLeakConfirmation);
-    watchKeys(ref, [key]);
-    return DeviceLeakChoice.parse(ref.watch(keyValueStoreProvider).getItem(key));
-  }
+  String? getItem(String key) => _store.getItem(_vaults.vaultKey(key));
 
-  /// Records [choice]; [DeviceLeakChoice.notAsked] clears it, as a synced setting turning false does on every device.
-  void set(DeviceLeakChoice choice) {
-    final store = ref.read(keyValueStoreProvider);
-    final key = ref.read(vaultRegistryProvider).vaultKey(keyLeakConfirmation);
-    final word = choice.word;
-    if (word == null) {
-      store.removeItem(key);
-    } else {
-      store.setItem(key, word);
-    }
-  }
+  @override
+  void setItem(String key, String value) => _store.setItem(_vaults.vaultKey(key), value);
+
+  @override
+  void removeItem(String key) => _store.removeItem(_vaults.vaultKey(key));
+
+  @override
+  List<String> storedKeys() => _store.storedKeys();
+
+  @override
+  Future<void> flush() => _store.flush();
+
+  @override
+  void Function() listen(String key, void Function() onChange) => _store.listen(_vaults.vaultKey(key), onChange);
 }
 
-final deviceLeakChoiceProvider = NotifierProvider<DeviceLeakChoiceNotifier, DeviceLeakChoice>(DeviceLeakChoiceNotifier.new);
+/// This device's answer to the exposed-password check, for the open vault, in core's class: stamped with when the synced setting
+/// was last changed, so an answer given before it was turned off and on again elsewhere counts as not asked.
+final leakConfirmationProvider = Provider<LeakCheckConfirmation>(
+  (ref) => LeakCheckConfirmation(_VaultScopedStore(ref.watch(keyValueStoreProvider), ref.watch(vaultRegistryProvider))),
+);
+
+/// This device's answer for the open vault, as the screens read it. It follows the storage key and the synced setting, so a
+/// sign-out, a switch of vault, or the setting turning off and on again elsewhere reads another.
+final deviceLeakChoiceProvider = Provider<DeviceLeakChoice>((ref) {
+  watchKeys(ref, [watchActiveVault(ref).vaultKey(keyLeakConfirmation)]);
+  return DeviceLeakChoice.of(ref.watch(leakConfirmationProvider).choiceFor(ref.watch(reportSettingsProvider)));
+});
+
+/// Records this device's answer, against the synced setting as it is when it is called: when this device turns the check on, write
+/// the new synced value first.
+class DeviceLeakAnswer {
+  DeviceLeakAnswer(this._ref);
+
+  final Ref _ref;
+
+  LeakCheckConfirmation get _confirmation => _ref.read(leakConfirmationProvider);
+
+  ReportSettings get _settings => _ref.read(reportSettingsProvider);
+
+  /// "Turn on here".
+  void confirm() => _confirmation.confirm(_settings);
+
+  /// "Not on this device".
+  void decline() => _confirmation.decline(_settings);
+
+  /// Forgets the answer, as a synced setting turning false does on every device.
+  void clear() => _confirmation.clear();
+
+  /// Records [choice]; [DeviceLeakChoice.notAsked] clears it.
+  void set(DeviceLeakChoice choice) => switch (choice) {
+    DeviceLeakChoice.notAsked => clear(),
+    DeviceLeakChoice.confirmed => confirm(),
+    DeviceLeakChoice.declined => decline(),
+  };
+}
+
+final deviceLeakAnswerProvider = Provider<DeviceLeakAnswer>(DeviceLeakAnswer.new);
 
 /// The dismissals this device holds for items it may not edit, by item id and then finding kind.
 typedef LocalHealthIgnore = Map<String, Map<String, HealthIgnoreEntry>>;
