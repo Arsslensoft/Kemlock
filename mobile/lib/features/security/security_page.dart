@@ -41,6 +41,7 @@ import 'report_settings.dart';
 import 'security_actions.dart';
 import 'security_local.dart';
 import 'security_report.dart';
+import 'security_score.dart';
 
 /// The reports the hub lists, in order: the engine's kinds, with the breached services after the two breach reports. Expired items
 /// come before the ones expiring soon.
@@ -155,6 +156,13 @@ class SecurityPage extends ConsumerWidget {
           const SizedBox(height: 16),
           const LeakConfirmBanner(),
           _ExposedNotice(check: check, failed: answers.value?.failed ?? 0),
+          if (result != null) ...[
+            Padding(
+              key: const ValueKey('security-score'),
+              padding: const EdgeInsets.only(bottom: 16),
+              child: SecurityScoreRing(score: result.score),
+            ),
+          ],
           Row(
             children: [
               Expanded(

@@ -3411,5 +3411,9 @@
   "security.dated.type.identity": "Pièce d’identité",
   "security.dated.type.passport": "Passeport",
   "security.dated.type.pgpKey": "Clé PGP",
-  "security.dated.type.sshKey": "Clé"
+  "security.dated.type.sshKey": "Clé",
+  "security.score.title": "Score de sécurité",
+  "security.score.none": "Pas encore de score",
+  "security.score.value": "{score} sur 100",
+  "security.score.hint": "Calculé d’après vos constats, selon leur gravité et le nombre d’éléments que vous avez."
 }
