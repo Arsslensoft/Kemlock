@@ -3434,5 +3434,7 @@
   "reminders.item.title": "Something in Kemlock expires soon",
   "reminders.item.today": "{count, plural, one {# item expires today} other {# items expire today}}",
   "reminders.item.tomorrow": "{count, plural, one {# item expires tomorrow} other {# items expire tomorrow}}",
-  "reminders.item.inDays": "{count, plural, one {# item expires in {days} days} other {# items expire in {days} days}}"
+  "reminders.item.inDays": "{count, plural, one {# item expires in {days} days} other {# items expire in {days} days}}",
+  "keys.field.expiresOn": "Expires on",
+  "keys.field.expiresOn.hint": "Optional. Kemlock warns before this day, and the Security page lists the key once it has passed."
 }
