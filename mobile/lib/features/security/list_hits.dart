@@ -27,8 +27,7 @@ const keyListHits = 'backmycodes_report_list_hits';
 
 List<Map<String, Object?>> listHitsToJson(Iterable<Finding> findings) => [
   for (final finding in findings)
-    if (finding.kind == FindingKind.compromisedSite)
-      {'kind': finding.kind, 'itemIds': finding.itemIds, 'context': finding.context},
+    if (finding.kind == FindingKind.compromisedSite) {'kind': finding.kind, 'itemIds': finding.itemIds, 'context': finding.context},
 ];
 
 /// The findings [json] holds, or null when it is not a list of them.
@@ -78,8 +77,11 @@ class ListHitTracker {
   }
 
   Future<void> _seen(ReportResult result, {required bool refreshed}) async {
-    final session = _ref.read(vaultControllerProvider).session;
+    final state = _ref.read(vaultControllerProvider);
+    final session = state.session;
     if (session == null) return;
+    // A hidden vault leaves no trace on the phone, not even a sealed record of its findings
+    if (state.vault.hidden || !_ref.read(vaultRegistryProvider).isListed(state.vault.id)) return;
 
     final store = _ref.read(vaultStoreProvider);
     final List<Finding>? before;
@@ -104,7 +106,6 @@ class ListHitTracker {
   /// asked the phone for permission).
   Future<void> _notify(int count) async {
     final vault = _ref.read(vaultControllerProvider).vault;
-    if (vault.hidden || !_ref.read(vaultRegistryProvider).isListed(vault.id)) return;
     if (!_ref.read(prefsProvider).keyReminders) return;
     final messages = _ref.read(messagesProvider);
     await _ref
