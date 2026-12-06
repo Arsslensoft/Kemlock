@@ -48,7 +48,7 @@ Future<void> _openLogin(WidgetTester tester, String name) async {
   await tapOn(tester, find.text(name));
 }
 
-// docs/security-reports.md, section 12.5 and plan 21: asking editors to change a password, and the request's life
+// docs/security-reports.md, section 13.5 and plan 21: asking editors to change a password, and the request's life
 void main() {
   final logins = [spaceLogin('l1', 'larkspur.example', password: _first), spaceLogin('l2', 'riverbank.example', password: _second)];
   final inEveryone = {'l1': everyone, 'l2': everyone};

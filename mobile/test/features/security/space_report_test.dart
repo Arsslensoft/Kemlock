@@ -22,7 +22,7 @@ Finder _star(String domain) => find.byKey(ValueKey('critical:$domain'));
 /// The page's text of the message [id], which is an alert on the page.
 Finder _said(String id) => find.text(t(id));
 
-// docs/security-reports.md, section 12.1 to 12.4 and plan 20: the report of a space, for its managers
+// docs/security-reports.md, section 13.1 to 12.4 and plan 20: the report of a space, for its managers
 void main() {
   /// Two logins of the space that share a strong password, on two sites.
   final reused = [spaceLogin('l1', 'larkspur.example', password: _shared), spaceLogin('l2', 'riverbank.example', password: _shared)];

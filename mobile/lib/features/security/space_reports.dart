@@ -1,4 +1,4 @@
-// The reports of the spaces the account manages (docs/security-reports.md, section 12): which spaces those are, and the report of one,
+// The reports of the spaces the account manages (docs/security-reports.md, section 13): which spaces those are, and the report of one,
 // worked out on the phone with core's engine over the items the person manages. Nothing about it is stored or sent: the critical
 // sites are the only part the server holds (sealed), and the page reads them (`SpaceReportsSource`).
 //

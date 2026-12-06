@@ -1,4 +1,4 @@
-// The report of one space (docs/security-reports.md, section 12): the engine's findings over the items the person manages, grouped by
+// The report of one space (docs/security-reports.md, section 13): the engine's findings over the items the person manages, grouped by
 // website with the critical ones first. A space's Owner or Admin marks a website critical with a star; the list is kept sealed under
 // the space key (`SpaceReportsSource.editReportMeta`), so every manager sees the same one and the server reads none of it. A finding on a
 // login offers "Ask editors to change the password", which the editors see as a banner on the login while the request stands.

@@ -1,4 +1,4 @@
-// What a login's sheet says about a request to change its password (docs/security-reports.md, section 12.5): a banner for the members
+// What a login's sheet says about a request to change its password (docs/security-reports.md, section 13.5): a banner for the members
 // who edit it while the request stands, a note for the manager who asked, and the button that asks the editors. The space report asks
 // through [askPasswordChange] too.
 library;

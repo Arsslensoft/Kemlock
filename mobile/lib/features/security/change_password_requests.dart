@@ -1,4 +1,4 @@
-// The change-password requests of the spaces the account is in (docs/security-reports.md, section 12.5): a manager asks the editors of
+// The change-password requests of the spaces the account is in (docs/security-reports.md, section 13.5): a manager asks the editors of
 // a login to change its password, the server keeps `{itemId, requestedAt, requestedBy}` and nothing else, and the editors' phones show
 // a banner on the login while the request stands.
 //

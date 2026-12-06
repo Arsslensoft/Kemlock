@@ -1,4 +1,4 @@
-// What the space report asks of Kemlock Server for a space (docs/security-reports.md, section 12): the report settings the space's
+// What the space report asks of Kemlock Server for a space (docs/security-reports.md, section 13): the report settings the space's
 // managers keep sealed under its space key (the critical sites), and the change-password requests. The report itself is worked out
 // on the phone from the space's items and needs none of this.
 //

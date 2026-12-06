@@ -247,7 +247,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                       style: AppType.caption.copyWith(color: strengthColor(context, password)),
                     ),
                   ),
-                // A manager of the space asked for this password to be changed, or can ask (docs/security-reports.md, section 12.5)
+                // A manager of the space asked for this password to be changed, or can ask (docs/security-reports.md, section 13.5)
                 ChangePasswordRequestNotice(login: login),
                 // What password health says of it (openspec: add-passwords, the password-health spec)
                 if (warnings.contains(LoginWarning.breached))

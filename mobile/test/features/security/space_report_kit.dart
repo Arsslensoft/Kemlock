@@ -1,4 +1,4 @@
-// What the tests of the space report and of the change-password requests share (docs/security-reports.md, section 12): a fake of the
+// What the tests of the space report and of the change-password requests share (docs/security-reports.md, section 13): a fake of the
 // server's report routes, the chain of a space whose member holds a role and grants, and the app opened on a vault with that space's
 // logins.
 import 'package:flutter/material.dart';

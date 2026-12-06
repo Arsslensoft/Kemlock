@@ -207,7 +207,7 @@ class SecurityPage extends ConsumerWidget {
   }
 }
 
-/// The spaces whose report the account may run (docs/security-reports.md, section 12), each opening its page. Nothing for an account
+/// The spaces whose report the account may run (docs/security-reports.md, section 13), each opening its page. Nothing for an account
 /// that manages none.
 class _SpaceReportsSection extends ConsumerWidget {
   const _SpaceReportsSection();
