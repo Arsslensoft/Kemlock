@@ -69,17 +69,21 @@ final exposedCheckProvider = Provider<ExposedCheck>((ref) {
 /// While no vault is open (the setup screen, and a screen shown over the lock screen) there is no synced item to write: the choice
 /// goes to the vault's device preferences, `Prefs.leakCheck`, and moves into the synced item when the vault opens
 /// ([migrateReportPrefs]).
+///
+/// It is called without waiting from sheets that close, so everything it needs is taken from [ref] before the first await: the
+/// widget may be gone by the time the vault has saved.
 Future<bool> setLeakCheck(WidgetRef ref, bool on) async {
   final prefs = ref.read(prefsProvider.notifier);
+  final controller = ref.read(vaultControllerProvider.notifier);
+  final answer = ref.read(deviceLeakAnswerProvider);
   if (!ref.read(vaultControllerProvider).isUnlocked) {
     prefs.update((prefs) => prefs.copyWith(leakCheck: on));
     return true;
   }
-  final saved = await ref.read(vaultControllerProvider.notifier).changeReportSettings(leakCheck: on);
+  final saved = await controller.changeReportSettings(leakCheck: on);
   if (!saved) return false;
   if (!on) prefs.update((prefs) => prefs.copyWith(leakCheck: false));
   // The new synced value is written first, so the answer carries the stamp it has now
-  final answer = ref.read(deviceLeakAnswerProvider);
   if (on) {
     answer.confirm();
   } else {

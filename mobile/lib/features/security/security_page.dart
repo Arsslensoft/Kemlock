@@ -410,7 +410,8 @@ Future<void> turnOnExposedCheck(BuildContext context, WidgetRef ref) async {
     cancelLabel: context.t('logins.cancel'),
     danger: false,
   );
-  if (confirmed) await setLeakCheck(ref, true);
+  // The dialog may have outlived the screen that asked: its `ref` is gone with it
+  if (confirmed && context.mounted) await setLeakCheck(ref, true);
 }
 
 /// The attributions the data's licences ask for, each a link.

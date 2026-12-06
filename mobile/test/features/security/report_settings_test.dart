@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/report_settings.dart';
 import 'package:kemlock/features/security/security_local.dart';
@@ -170,6 +171,29 @@ void main() {
 
       expect(app.container.read(leakCheckProvider), isTrue);
       expect(app.store.getItem(prefsKey) ?? '', isNot(contains('leakCheck')));
+    });
+
+    testWidgets('finishes, and this phone agrees, when the widget that asked is gone before the vault has saved', (tester) async {
+      final app = await _open(tester);
+      late WidgetRef ref;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: app.container,
+          child: Consumer(
+            builder: (context, r, child) {
+              ref = r;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      final done = setLeakCheck(ref, true);
+      await tester.pumpWidget(const SizedBox());
+
+      expect(await tester.runAsync(() => done), isTrue);
+      expect(app.container.read(leakCheckProvider), isTrue);
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.confirmed);
     });
 
     testWidgets('the setting turning false clears this phone’s answer, and locking does not', (tester) async {
