@@ -13,30 +13,30 @@ import '../../helpers/test_app.dart';
 import '../breaches/breach_list_test.dart' show hibpFixture;
 import '../breaches/fake_hibp.dart';
 
-// The phone ships with the fixture's breaches but Trello's, which Have I Been Pwned listed on 2024-01-16.
-final _withoutTrello = [
+// The phone ships with the fixture's breaches but Canva's, a breach of passwords on 2019-05-24 (Canva's has none, so it is no finding).
+final _withoutCanva = [
   for (final breach in hibpFixture())
-    if ((breach! as Map<String, Object?>)['Name'] != 'Trello') breach,
+    if ((breach! as Map<String, Object?>)['Name'] != 'Canva') breach,
 ];
-final _trello = hibpFixture().firstWhere((breach) => (breach! as Map<String, Object?>)['Name'] == 'Trello');
+final _canva = hibpFixture().firstWhere((breach) => (breach! as Map<String, Object?>)['Name'] == 'Canva');
 final _shippedLists = ReportLists(
-  breaches: BreachesFile.fromHibp(_withoutTrello, generated: '2026-10-01'),
+  breaches: BreachesFile.fromHibp(_withoutCanva, generated: '2026-10-01'),
   twoFactor: testReportLists.twoFactor,
   passkeys: testReportLists.passkeys,
 );
 
-/// A login whose password dates from before the Trello breach, with names no notification may carry.
+/// A login whose password dates from before the Canva breach, with names no notification may carry.
 final _login = Login(
-  id: 'trello-login',
-  name: 'Secret Trello Login',
+  id: 'canva-login',
+  name: 'Secret Canva Login',
   username: 'ada@example.org',
   password: 'Hq4#wZ9-rLm2!vT8x',
-  websites: const ['trello.com'],
-  passwordChangedAt: DateTime.utc(2023).millisecondsSinceEpoch,
-  addedAt: DateTime.utc(2023).millisecondsSinceEpoch,
+  websites: const ['canva.com'],
+  passwordChangedAt: DateTime.utc(2019).millisecondsSinceEpoch,
+  addedAt: DateTime.utc(2019).millisecondsSinceEpoch,
 );
 
-/// The vault, open. With [stored] the breach list on the phone already has Trello's breach, as one an earlier refresh took;
+/// The vault, open. With [stored] the breach list on the phone already has Canva's breach, as one an earlier refresh took;
 /// otherwise a refresh (when [refresh] is on) brings it. [lastReport] is what the vault's last report is recorded to have found.
 Future<TestApp> _open(
   WidgetTester tester, {
@@ -53,10 +53,10 @@ Future<TestApp> _open(
   });
   app.store.setItem(prefsKey, jsonEncode({if (notifications) 'keyReminders': true, if (refresh) 'breachRefresh': true}));
   if (stored) {
-    final file = BreachesFile.fromHibp([..._withoutTrello, _trello], generated: '2026-10-14');
+    final file = BreachesFile.fromHibp([..._withoutCanva, _canva], generated: '2026-10-14');
     app.store.setItem(keyReportBreaches, jsonEncode(file.toJson()));
   }
-  await app.pump(tester, overrides: FakeHibp([..._withoutTrello, _trello]).overrides);
+  await app.pump(tester, overrides: FakeHibp([..._withoutCanva, _canva]).overrides);
   await app.unlock(tester, 'pw');
   await tester.pumpAndSettle();
   await tester.pump(const Duration(seconds: 1));
@@ -83,36 +83,38 @@ void main() {
       expect(notice.body, '1 of your logins appears in a new breach');
       // Content-free: nothing of the login, its site or the breach
       final said = '${notice.title} ${notice.body}'.toLowerCase();
-      for (final secret in ['secret', 'trello', 'ada@', 'example.org', 'breach of', '2024']) {
+      for (final secret in ['secret', 'canva', 'ada@', 'example.org', 'breach of', '2019']) {
         expect(said, isNot(contains(secret)), reason: secret);
       }
       // The report is remembered, so the next one doesn't say it again
-      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('itemIds', ['trello-login']));
+      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('itemIds', ['canva-login']));
     });
 
     testWidgets('says nothing the first time a vault has a report, and stores what it found', (tester) async {
       final app = await _open(tester, stored: true);
 
       expect(app.reminders.shown, isEmpty);
-      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('context', '2024-01-16'));
+      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('context', '2019-05-24'));
     });
 
     testWidgets('says nothing while the notifications are off, and still remembers the hit', (tester) async {
       final app = await _open(tester, refresh: true, notifications: false, lastReport: const []);
 
       expect(app.reminders.shown, isEmpty);
-      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('itemIds', ['trello-login']));
+      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('itemIds', ['canva-login']));
     });
 
     testWidgets('says nothing about a hit the vault’s last report already had', (tester) async {
+      // The phone has had Canva's breach since an earlier refresh, as the last report's hit says
       final app = await _open(
         tester,
+        stored: true,
         refresh: true,
         lastReport: const [
           {
             'kind': 'compromisedSite',
-            'itemIds': ['trello-login'],
-            'context': '2024-01-16',
+            'itemIds': ['canva-login'],
+            'context': '2019-05-24',
           },
         ],
       );
@@ -125,7 +127,7 @@ void main() {
 
       final raw = app.store.getItem(app.vaults.vaultKey(keyListHits))!;
       expect((jsonDecode(raw) as Map<String, Object?>).keys.toSet(), {'kemCT', 'nonce', 'ct'});
-      expect(raw, isNot(contains('trello-login')));
+      expect(raw, isNot(contains('canva-login')));
     });
   });
 

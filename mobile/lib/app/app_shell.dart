@@ -48,11 +48,12 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
+    // Both effects are listened to, not read: a provider no one listens to is paused, and its listeners with it.
     // Moves the old device preferences of the report checks into the synced settings, and follows those
     // settings (docs/security-reports.md, section 7)
-    ref.read(reportSettingsEffectsProvider);
+    ref.listenManual(reportSettingsEffectsProvider, (_, _) {});
     // Says, without a name, how many logins a refreshed breach list newly hits
-    ref.read(listHitEffectsProvider);
+    ref.listenManual(listHitEffectsProvider, (_, _) {});
     // Asks Have I Been Pwned and 2FA Directory for newer lists, at most once a day, when the account has that
     // turned on (the synced listRefresh), and when it is turned on (openspec: breach-alerts)
     ref.listenManual(listRefreshProvider, (_, on) {
