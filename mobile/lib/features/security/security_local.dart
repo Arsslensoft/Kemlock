@@ -1,7 +1,8 @@
 // What the security reports keep on this phone and never sync (docs/security-reports.md, sections 6 and 7): whether this
 // device agreed to send Pwned Passwords requests while the synced `leakCheck` is on, and the dismissals of findings on shared
-// items the member may not edit. Both are in the vault's own storage keys, in the clear like `Prefs`: they hold a choice and
-// random item ids, nothing of an item. A vault's removal deletes them with the rest of its keys.
+// items the member may not edit. Both are in the vault's own storage keys, and a vault's removal deletes them with the rest of
+// them. The answer is a choice and a stamp, in the clear like `Prefs`; the dismissals name items, so they are sealed to the
+// vault's key pair like the sync settings.
 library;
 
 import 'dart:convert';
@@ -13,17 +14,15 @@ import 'package:kemlock_core/models/report_settings.dart';
 
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';
+import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
+import '../../vault/vault_store.dart' show VaultSession;
 import '../../vault/vault_registry.dart' show VaultRegistry;
 import 'report_settings.dart' show reportSettingsProvider;
 
 /// Where this device keeps its answer to the exposed-password check: core's key (`LeakCheckConfirmation`), with the vault's
 /// suffix, so a vault of another account asks for itself.
 const keyLeakConfirmation = keyReportLeakCheckConfirm;
-
-/// Where this device keeps the dismissals of findings on items it may not edit:
-/// `{"<item id>": {"<kind>": {"at": 1764000000000, "context": ""}}}`.
-const keyLocalHealthIgnore = 'backmycodes_health_ignore_local';
 
 /// What this device answered when the synced exposed-password check came on.
 enum DeviceLeakChoice {
@@ -113,66 +112,129 @@ class DeviceLeakAnswer {
 
 final deviceLeakAnswerProvider = Provider<DeviceLeakAnswer>(DeviceLeakAnswer.new);
 
+/// Where this device keeps the dismissals of findings on items it may not edit:
+/// `{"<item id>": {"<kind>": {"at": 1764000000000, "context": ""}}}`.
+const keyLocalHealthIgnore = 'backmycodes_health_ignore_local';
+
 /// The dismissals this device holds for items it may not edit, by item id and then finding kind.
 typedef LocalHealthIgnore = Map<String, Map<String, HealthIgnoreEntry>>;
 
 LocalHealthIgnore parseLocalHealthIgnore(String? raw) {
   if (raw == null || raw.isEmpty) return const {};
   try {
-    final json = jsonDecode(raw);
-    if (json is! Map<String, Object?>) return const {};
-    return {
-      for (final MapEntry(:key, :value) in json.entries)
-        if (value is Map<String, Object?>)
-          key: {for (final MapEntry(key: kind, value: entry) in value.entries) kind: ?HealthIgnoreEntry.fromJson(entry)},
-    };
+    return parseLocalHealthIgnoreJson(jsonDecode(raw));
   } on FormatException {
     return const {};
   }
 }
 
-String encodeLocalHealthIgnore(LocalHealthIgnore ignores) => jsonEncode({
+LocalHealthIgnore parseLocalHealthIgnoreJson(Object? json) {
+  if (json is! Map<String, Object?>) return const {};
+  return {
+    for (final MapEntry(:key, :value) in json.entries)
+      if (value is Map<String, Object?>)
+        key: {for (final MapEntry(key: kind, value: entry) in value.entries) kind: ?HealthIgnoreEntry.fromJson(entry)},
+  };
+}
+
+Map<String, Object?> localHealthIgnoreToJson(LocalHealthIgnore ignores) => {
   for (final MapEntry(:key, :value) in ignores.entries)
     if (value.isNotEmpty) key: {for (final MapEntry(key: kind, value: entry) in value.entries) kind: entry.toJson()},
-});
+};
 
+/// Whether [raw] is a value sealed to the vault's key pair (`saveEncryptedValue`): a JSON object of exactly `kemCT`, `nonce` and
+/// `ct` as strings, as core's `sealedValueKeys` finds them. The dismissals' own plain form is keyed by item ids and never has that
+/// shape.
+bool _looksSealed(String raw) {
+  try {
+    final value = jsonDecode(raw);
+    return value is Map && value.length == 3 && value['kemCT'] is String && value['nonce'] is String && value['ct'] is String;
+  } on FormatException {
+    return false;
+  }
+}
+
+/// The open vault's dismissals on this device, sealed to its key pair like the sync settings: they name items, so they are read
+/// when the vault opens and forgotten when it locks, and empty until then. A plain value an older version wrote is sealed the first
+/// time it is read.
 class LocalHealthIgnoreNotifier extends Notifier<LocalHealthIgnore> {
+  Future<LocalHealthIgnore>? _loading;
+  VaultSession? _loadedFor;
+
   @override
   LocalHealthIgnore build() {
-    final key = watchActiveVault(ref).vaultKey(keyLocalHealthIgnore);
-    watchKeys(ref, [key]);
-    return parseLocalHealthIgnore(ref.watch(keyValueStoreProvider).getItem(key));
+    _loading = null;
+    _loadedFor = null;
+    final session = ref.watch(vaultControllerProvider.select((state) => state.session));
+    if (session != null) Future.microtask(current);
+    return const {};
+  }
+
+  /// The dismissals, once read for the open vault; empty while it is locked.
+  Future<LocalHealthIgnore> current() {
+    final session = ref.read(vaultControllerProvider).session;
+    if (session == null) return Future.value(const {});
+    if (identical(_loadedFor, session) && _loading != null) return _loading!;
+    _loadedFor = session;
+    return _loading = _read(session).then((ignores) {
+      if (identical(_loadedFor, session) && ref.mounted) state = ignores;
+      return ignores;
+    });
+  }
+
+  Future<LocalHealthIgnore> _read(VaultSession session) async {
+    final store = ref.read(keyValueStoreProvider);
+    final vault = ref.read(vaultStoreProvider);
+    final raw = store.getItem(ref.read(vaultRegistryProvider).vaultKey(keyLocalHealthIgnore));
+    if (raw == null) return const {};
+    try {
+      if (_looksSealed(raw)) return parseLocalHealthIgnoreJson(await vault.loadEncryptedValue(keyLocalHealthIgnore, session));
+      // An older version kept them in the clear under the same key: sealing overwrites it
+      final plain = parseLocalHealthIgnore(raw);
+      await _write(plain, session);
+      return plain;
+    } on Object {
+      // What can't be opened is left as it is and read as nothing, rather than written over
+      return const {};
+    }
+  }
+
+  Future<void> _write(LocalHealthIgnore ignores, VaultSession session) async {
+    final json = localHealthIgnoreToJson(ignores);
+    if (json.isEmpty) {
+      ref.read(vaultStoreProvider).removeEncryptedValue(keyLocalHealthIgnore);
+    } else {
+      await ref.read(vaultStoreProvider).saveEncryptedValue(keyLocalHealthIgnore, json, session);
+    }
+  }
+
+  Future<void> _change(LocalHealthIgnore Function(LocalHealthIgnore current) change) async {
+    final session = ref.read(vaultControllerProvider).session;
+    if (session == null) return;
+    final next = change(await current());
+    await _write(next, session);
+    _loading = Future.value(next);
+    _loadedFor = session;
+    if (ref.mounted) state = next;
   }
 
   /// Dismisses a finding of [kind] on the item [itemId] on this device only.
-  void dismiss(String itemId, String kind, HealthIgnoreEntry entry) {
-    final store = ref.read(keyValueStoreProvider);
-    final key = ref.read(vaultRegistryProvider).vaultKey(keyLocalHealthIgnore);
-    final current = parseLocalHealthIgnore(store.getItem(key));
-    store.setItem(
-      key,
-      encodeLocalHealthIgnore({
-        ...current,
-        itemId: {...?current[itemId], kind: entry},
-      }),
-    );
-  }
+  Future<void> dismiss(String itemId, String kind, HealthIgnoreEntry entry) => _change(
+    (current) => {
+      ...current,
+      itemId: {...?current[itemId], kind: entry},
+    },
+  );
 
   /// Takes the dismissal of [kind] on the item [itemId] back.
-  void restore(String itemId, String kind) {
-    final store = ref.read(keyValueStoreProvider);
-    final key = ref.read(vaultRegistryProvider).vaultKey(keyLocalHealthIgnore);
-    final current = parseLocalHealthIgnore(store.getItem(key));
+  Future<void> restore(String itemId, String kind) => _change((current) {
     final held = current[itemId];
-    if (held == null) return;
-    store.setItem(
-      key,
-      encodeLocalHealthIgnore({
-        ...current,
-        itemId: {...held}..remove(kind),
-      }),
-    );
-  }
+    if (held == null) return current;
+    final rest = {...held}..remove(kind);
+    return {...current}
+      ..remove(itemId)
+      ..addAll(rest.isEmpty ? const {} : {itemId: rest});
+  });
 }
 
 final localHealthIgnoreProvider = NotifierProvider<LocalHealthIgnoreNotifier, LocalHealthIgnore>(LocalHealthIgnoreNotifier.new);

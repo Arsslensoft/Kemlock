@@ -102,7 +102,7 @@ Future<bool> dismissFinding(BuildContext context, Finding finding) async {
   final entry = dismissals.dismissalOf(finding, now: now);
   final local = container.read(localHealthIgnoreProvider.notifier);
   for (final login in split.readOnly) {
-    local.dismiss(login.id, finding.kind, entry);
+    await local.dismiss(login.id, finding.kind, entry);
   }
   container
       .read(toastsProvider.notifier)
@@ -141,7 +141,7 @@ Future<bool> restoreFinding(
   if (changed.isNotEmpty && !await container.read(vaultControllerProvider.notifier).replaceLogins(changed)) return false;
   final local = container.read(localHealthIgnoreProvider.notifier);
   for (final id in deviceIds) {
-    local.restore(id, finding.kind);
+    await local.restore(id, finding.kind);
   }
   return true;
 }

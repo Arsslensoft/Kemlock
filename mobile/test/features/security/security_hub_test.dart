@@ -256,14 +256,59 @@ void main() {
       expect(find.text(t('security.dismissed.device')), findsOneWidget);
       expect(_held(app, 'l4').extra, isNot(contains(healthIgnoreKey)));
       expect(_held(app, 'l4').codeWarning, isNull);
-      final local = jsonDecode(app.store.getItem(keyLocalHealthIgnore)!) as Map<String, Object?>;
-      expect(local['l4'], {
+      // Sealed to the vault's key pair, not in the clear
+      expect(app.store.getItem(app.vaults.vaultKey(keyLocalHealthIgnore)), isNot(contains('noTwoStep')));
+      final local = await tester.runAsync(() => app.vaultStore.loadEncryptedValue(keyLocalHealthIgnore, app.state.session!));
+      expect((local! as Map<String, Object?>)['l4'], {
         'noTwoStep': {'at': testNow.millisecondsSinceEpoch, 'context': ''},
       });
 
       // Undo takes the device's dismissal back
       await tapOn(tester, find.text(t('app.undo')));
       expect(_report('noTwoStep'), findsOneWidget);
+    });
+  });
+
+  group('the dismissals kept on this phone', () {
+    testWidgets('are sealed when an older version left them in the clear, and still count', (tester) async {
+      final key = {
+        'l4': {
+          'noTwoStep': {'at': 1, 'context': ''},
+        },
+      };
+      final app = await _openHub(
+        tester,
+        [_github.copyWith(spaceId: 'fam')],
+        before: (app) => app.store.setItem(app.vaults.vaultKey(keyLocalHealthIgnore), jsonEncode(key)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_report('noTwoStep'), findsNothing);
+      final stored = jsonDecode(app.store.getItem(app.vaults.vaultKey(keyLocalHealthIgnore))!) as Map<String, Object?>;
+      expect(stored.keys.toSet(), {'kemCT', 'nonce', 'ct'}, reason: 'the plain value is gone');
+      expect(await tester.runAsync(() => app.vaultStore.loadEncryptedValue(keyLocalHealthIgnore, app.state.session!)), key);
+    });
+
+    testWidgets('are forgotten in memory when the vault locks', (tester) async {
+      final app = await _openHub(
+        tester,
+        [_github.copyWith(spaceId: 'fam')],
+        before: (app) => app.store.setItem(
+          app.vaults.vaultKey(keyLocalHealthIgnore),
+          jsonEncode({
+            'l4': {
+              'noTwoStep': {'at': 1, 'context': ''},
+            },
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(app.container.read(localHealthIgnoreProvider), contains('l4'));
+
+      app.controller.lock();
+      await tester.pumpAndSettle();
+
+      expect(app.container.read(localHealthIgnoreProvider), isEmpty);
     });
   });
 
@@ -274,7 +319,7 @@ void main() {
       // A space whose chain has not reported is not one the account may write
       final shared = _github.copyWith(spaceId: 'fam', extra: withHealthIgnore(_github.extra, 'noTwoStep', entry));
       final app = await _openHub(tester, [mine, shared]);
-      app.container.read(localHealthIgnoreProvider.notifier).dismiss('l4', 'noTwoStep', entry);
+      await tester.runAsync(() => app.container.read(localHealthIgnoreProvider.notifier).dismiss('l4', 'noTwoStep', entry));
       final finding = Finding(kind: FindingKind.noTwoStep, itemIds: const ['l1', 'l4'], detail: const {'domain': 'github.com'});
 
       final done = await tester.runAsync(
