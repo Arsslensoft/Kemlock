@@ -89,9 +89,10 @@ void main() {
       final app = await _open(
         tester,
         prefs: {'leakCheck': true, 'breachRefresh': true},
-        settings: (vault) => ReportSettings.defaults(localSettingsItemId(vault))
-            .copyWith(leakCheck: true, listRefresh: true, now: 3)
-            .copyWith(leakCheck: false, listRefresh: false, now: 5),
+        settings: (vault) =>
+            ReportSettings.defaults(localSettingsItemId(vault))
+                .copyWith(leakCheck: true, listRefresh: true, now: 3)
+                .copyWith(leakCheck: false, listRefresh: false, now: 5),
       );
 
       final settings = app.container.read(reportSettingsProvider);
@@ -175,21 +176,22 @@ void main() {
 
     testWidgets('finishes, and this phone agrees, when the widget that asked is gone before the vault has saved', (tester) async {
       final app = await _open(tester);
+      // A widget inside the app's own scope: pumping another tree would take the scope away, and the container with it
       late WidgetRef ref;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: app.container,
-          child: Consumer(
-            builder: (context, r, child) {
-              ref = r;
-              return const SizedBox();
-            },
-          ),
+      final entry = OverlayEntry(
+        builder: (context) => Consumer(
+          builder: (context, r, child) {
+            ref = r;
+            return const SizedBox();
+          },
         ),
       );
+      tester.state<OverlayState>(find.byType(Overlay).first).insert(entry);
+      await tester.pump();
 
       final done = setLeakCheck(ref, true);
-      await tester.pumpWidget(const SizedBox());
+      entry.remove();
+      await tester.pump();
 
       expect(await tester.runAsync(() => done), isTrue);
       expect(app.container.read(leakCheckProvider), isTrue);
