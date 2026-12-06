@@ -124,9 +124,7 @@ List<WantedReminder> _wanted(
     final expires = entry.expires;
     if (!now.isBefore(expires)) continue;
     final utc = expires.toUtc();
-    final lastDay = entry.utcDay
-        ? (now.isUtc ? utc : DateTime(utc.year, utc.month, utc.day))
-        : (now.isUtc ? utc : localOf(expires));
+    final lastDay = entry.utcDay ? (now.isUtc ? utc : DateTime(utc.year, utc.month, utc.day)) : (now.isUtc ? utc : localOf(expires));
     for (final daysBefore in entry.daysBefore) {
       final when = morning(lastDay, daysBefore);
       if (!when.isAfter(now)) continue;

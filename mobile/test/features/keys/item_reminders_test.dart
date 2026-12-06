@@ -70,11 +70,18 @@ void main() {
     test('count a key’s last day, a real instant, on the phone’s own calendar', () {
       final now = DateTime(2095, 1, 20, 12);
 
-      expect(wantedReminders([KeyStanding(standing: Standing.ok, expires: end)], now, localOf: east), [
-        (when: DateTime(2095, 1, 25, 9), daysLeft: 7, count: 1),
-        (when: DateTime(2095, 1, 31, 9), daysLeft: 1, count: 1),
-        (when: DateTime(2095, 2, 1, 9), daysLeft: 0, count: 1),
-      ]);
+      expect(
+        wantedReminders(
+          [KeyStanding(standing: Standing.ok, expires: end)],
+          now,
+          localOf: east,
+        ),
+        [
+          (when: DateTime(2095, 1, 25, 9), daysLeft: 7, count: 1),
+          (when: DateTime(2095, 1, 31, 9), daysLeft: 1, count: 1),
+          (when: DateTime(2095, 2, 1, 9), daysLeft: 0, count: 1),
+        ],
+      );
     });
 
     test('more than 60 are cut to the 60 soonest', () {

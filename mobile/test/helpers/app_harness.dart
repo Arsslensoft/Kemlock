@@ -107,6 +107,7 @@ class TestApp {
   DateTime Function()? now;
 
   late final VaultRegistry vaults = VaultRegistry(store);
+
   /// Makes the vault store the app uses, for a test that needs one of its own (a subclass that holds a call back); the plain one by
   /// default. It is given this app, to take its key-value store, registry and unlock keys.
   final VaultStore Function(TestApp app)? vaultStoreFactory;
