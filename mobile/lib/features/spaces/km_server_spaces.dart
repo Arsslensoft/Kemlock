@@ -31,6 +31,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/features/reports/space_report_access.dart' show canRunSpaceReport;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
 import 'package:kemlock_core/models/space_report_meta.dart';
@@ -662,6 +664,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     }
   }
 
+  /// Closes the sheet and opens the space's security report.
+  void _openReport(BuildContext context, String space) {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    router.go(spaceReportPath(space));
+  }
+
   /// Answers the invitation, and leaves the sheet when it was declined.
   Future<void> _answer({required bool accept}) async {
     await widget.source.answerInvitation(widget.entry.id, accept: accept);
@@ -784,6 +793,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           ? null
           : () => source.markNoticeSeen!(matchingSeenKey(space), since + 1),
       onLeft: () => Navigator.of(context).maybePop(),
+      // A manager's report of the space is a page of its own: the sheet closes, and the page opens
+      openReport: canRunSpaceReport(state, source.accountId) ? () => _openReport(context, space) : null,
     );
   }
 }

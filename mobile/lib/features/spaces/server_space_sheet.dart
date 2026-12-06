@@ -91,6 +91,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.markMatchingSeen,
     this.onChanged,
     this.onLeft,
+    this.openReport,
     this.copyOpen = false,
   });
 
@@ -170,6 +171,9 @@ class ServerSpaceSheet extends StatefulWidget {
   /// Told with the chain's new state after a change, and when this account left the space.
   final void Function(SpaceState state)? onChanged;
   final VoidCallback? onLeft;
+
+  /// Opens the space's security report, for a manager of the space (`canRunSpaceReport`). Left out, the sheet has no such button.
+  final VoidCallback? openReport;
 
   /// Whether this phone still syncs the space's WebDAV copy (a moved or joined space whose copy isn't closed): a second collection
   /// or a grant that hides passwords closes it on every phone, so the sheet says so before it makes one.
@@ -695,6 +699,16 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (_resent) AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.member.resent'))),
       if (_working) const LinearProgressIndicator(),
       if (!waiting) ...[
+        if (widget.openReport != null && _confirmed)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const ValueKey('space-open-report'),
+              onPressed: widget.openReport,
+              icon: const Icon(Icons.health_and_safety_outlined),
+              label: Text(context.t('security.space.open')),
+            ),
+          ),
         MembersSection(
           state: _state,
           account: widget.account,
