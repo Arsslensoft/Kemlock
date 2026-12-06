@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
-import 'package:kemlock_core/features/reports/space_report.dart';
+import 'package:kemlock_core/features/reports/space_report.dart' show SiteReport;
 import 'package:kemlock_core/features/reports/space_report_access.dart' show isSpaceAdmin;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/models/space_report_meta.dart';
@@ -22,8 +22,10 @@ import '../../app/shell_page.dart';
 import '../../core/providers.dart';
 import '../../i18n/messages.dart';
 import '../../models/login.dart';
+import '../../models/vault_entry.dart';
 import '../../platform/network.dart' show offlineProvider;
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
 import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/space_actions.dart' show SpaceActionError;
@@ -36,6 +38,9 @@ import 'security_actions.dart' show passwordFindingKinds;
 import 'security_page.dart' show datedKindOf, entryNameOf, findingDetail, openDatedItem, securityPath;
 import 'security_score.dart';
 import 'space_reports.dart';
+
+/// The logins, cards, identities and keys of the report, by id, as the open vault holds them.
+typedef _Items = ({Map<String, Login> logins, Map<String, VaultEntry<Object?>> dated});
 
 /// The space's report page, opened from the Security hub and from the space's sheet.
 class SpaceReportPage extends ConsumerStatefulWidget {
@@ -146,7 +151,7 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
     BuildContext context,
     Finding finding,
     SiteReport site,
-    SpaceReportBase base, {
+    _Items base, {
     required ChangeRequests requests,
     required bool offline,
   }) {
@@ -226,7 +231,7 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
   Widget _site(
     BuildContext context,
     SiteReport site,
-    SpaceReportBase base, {
+    _Items base, {
     required bool mayMark,
     required ChangeRequests requests,
     required bool offline,
@@ -296,12 +301,26 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
     final p = context.palette;
     final space = widget.space;
     final target = ref.watch(reportableSpacesProvider.select((spaces) => spaces.where((entry) => entry.id == space).firstOrNull));
-    final base = ref.watch(spaceReportBaseProvider(space));
+    final critical = _meta?.criticalSites ?? const <String>[];
+    final view = ref.watch(spaceReportProvider(spaceReportKey(space, critical)));
+    // The report names items by id: they are taken from the open vault here, for as long as the page is
+    final held = ref.watch(vaultControllerProvider.select((state) => (state.logins, state.cards, state.identities, state.keys)));
+    final base = view == null
+        ? null
+        : (
+            logins: {
+              for (final login in held.$1)
+                if (view.loginIds.contains(login.id)) login.id: login,
+            },
+            dated: {
+              for (final item in <VaultEntry<Object?>>[...held.$2, ...held.$3, ...held.$4])
+                if (view.datedIds.contains(item.id)) item.id: item,
+            },
+          );
     final offline = ref.watch(offlineProvider);
     final source = ref.watch(spaceReportsSourceProvider);
     final requests = ref.watch(changePasswordRequestsProvider);
-    final critical = _meta?.criticalSites ?? const <String>[];
-    final report = base == null ? null : groupSpaceReport(input: base.input, result: base.result, criticalSites: critical);
+    final report = view?.report;
     // Only an Owner or Admin may write the list; the other managers read it
     final mayMark = target != null && isSpaceAdmin(target.chain, target.account) && !offline && source != null && _meta != null;
 
@@ -353,13 +372,13 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
                   child: Text(context.t(_problem!)),
                 ),
               ),
-            if (base != null && base.scope.hiddenPasswordIds.isNotEmpty)
+            if (view != null && view.hiddenLogins > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: AppAlert(
                   key: const ValueKey('space-report-hidden'),
                   severity: AlertSeverity.info,
-                  child: Text(context.t('security.space.hidden')),
+                  child: Text(context.t('security.space.hidden', {'count': view.hiddenLogins})),
                 ),
               ),
             if (report == null)
@@ -384,7 +403,7 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(context.t('security.space.critical.about'), style: AppType.caption.copyWith(color: context.bmc.faint)),
               ),
-              if (sites.isEmpty && base!.logins.isEmpty && base.dated.isEmpty)
+              if (sites.isEmpty && view!.loginIds.isEmpty && view.datedIds.isEmpty)
                 EmptyState(icon: const Icon(Icons.shield_outlined), title: context.t('security.space.noItems'))
               else if (sites.isEmpty)
                 Padding(

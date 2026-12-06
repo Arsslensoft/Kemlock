@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/security/space_reports.dart' show spaceReportKey, spaceReportProvider;
 import 'package:kemlock/features/spaces/space_reports_source.dart' show spaceReportPath;
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/models/website_rule.dart';
@@ -292,6 +293,24 @@ void main() {
       expect(reports.calls, contains('read'));
       expect(_star('zeta.example'), findsOneWidget);
     });
+  });
+
+  testWidgets('keeps no report once the page is left: the engine’s input and its leaked-password counts go with it', (tester) async {
+    final app = await openSpaceApp(
+      tester,
+      chain: chainOf(role: SpaceRole.admin),
+      logins: reused,
+      collections: inEveryone,
+      reports: FakeSpaceReports(),
+      route: spaceReportPath(space),
+    );
+    final key = spaceReportKey(space, const []);
+    expect(app.container.exists(spaceReportProvider(key)), isTrue);
+
+    app.container.read(routerProvider).go('/vault');
+    await tester.pumpAndSettle();
+
+    expect(app.container.exists(spaceReportProvider(key)), isFalse);
   });
 
   testWidgets('the page goes back to the hub, which lists the space', (tester) async {

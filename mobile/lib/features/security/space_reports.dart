@@ -11,11 +11,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/features/reports/report_engine.dart';
 import 'package:kemlock_core/features/reports/report_input_builder.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/features/reports/space_report.dart' show SpaceReport, groupSpaceReport;
 import 'package:kemlock_core/features/reports/space_report_access.dart';
 
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';
-import '../../models/login.dart';
 import '../../models/vault_entry.dart';
 import '../../vault/vault_controller.dart';
 import '../links/link_account.dart';
@@ -59,19 +59,30 @@ final reportableSpacesProvider = Provider<List<ReportableSpace>>((ref) {
   ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 });
 
-/// What the space report is made of before its sites are marked critical: the engine's answer over the items the person manages, and
-/// those items to list.
-typedef SpaceReportBase = ({
-  ReportInput input,
-  ReportResult result,
-  SpaceReportScope scope,
-  Map<String, Login> logins,
-  Map<String, VaultEntry<Object?>> dated,
+/// What the space report page reads: the report grouped by site, which names items by id and holds no password, and which items it
+/// covers. The page takes each item from the open vault by its id.
+typedef SpaceReportView = ({
+  SpaceReport report,
+  Set<String> loginIds,
+  Set<String> datedIds,
+
+  /// How many of the logins in the report have a password the person's grants hide from them.
+  int hiddenLogins,
 });
 
-/// The report of the space [space] over the items its managers cover, or null while the vault is locked, the data and the estimator
-/// load, or when the account doesn't run a report for the space.
-final spaceReportBaseProvider = Provider.family<SpaceReportBase?, String>((ref, space) {
+/// Which space's report, with the critical websites that mark it, as the page has them: their domains joined by a line feed, which
+/// no domain holds. A record of strings is the key, so the same list is the same report.
+typedef SpaceReportKey = ({String space, String critical});
+
+SpaceReportKey spaceReportKey(String space, Iterable<String> criticalSites) => (space: space, critical: criticalSites.join('\n'));
+
+/// The report of a space over the items its managers cover, with the critical websites of [SpaceReportKey], or null while the vault is
+/// locked, the data and the estimator load, or when the account doesn't run a report for the space.
+///
+/// It is made for the page that reads it and goes with that page: the engine's input holds every covered login's password, and the
+/// leaked-password counts are by password, so neither is kept past the report. What it returns names items by id.
+final spaceReportProvider = Provider.autoDispose.family<SpaceReportView?, SpaceReportKey>((ref, key) {
+  final space = key.space;
   ReportableSpace? target;
   for (final candidate in ref.watch(reportableSpacesProvider)) {
     if (candidate.id == space) target = candidate;
@@ -124,13 +135,17 @@ final spaceReportBaseProvider = Provider.family<SpaceReportBase?, String>((ref, 
     account: ref.watch(linkAccountProvider),
   );
   final empty = spaceLogins.isEmpty && spaceCards.isEmpty && spaceIdentities.isEmpty && spaceKeys.isEmpty;
+  final result = empty ? const ReportResult() : report(input, strength: strength);
   return (
-    input: input,
-    result: empty ? const ReportResult() : report(input, strength: strength),
-    scope: scope,
-    logins: {for (final login in spaceLogins) login.id: login},
-    dated: {
-      for (final item in <VaultEntry<Object?>>[...spaceCards, ...spaceIdentities, ...spaceKeys]) item.id: item,
+    report: groupSpaceReport(
+      input: input,
+      result: result,
+      criticalSites: key.critical.isEmpty ? const <String>[] : key.critical.split('\n'),
+    ),
+    loginIds: {for (final login in spaceLogins) login.id},
+    datedIds: {
+      for (final item in <VaultEntry<Object?>>[...spaceCards, ...spaceIdentities, ...spaceKeys]) item.id,
     },
+    hiddenLogins: spaceLogins.where((login) => scope.hiddenPasswordIds.contains(login.id)).length,
   );
 });
