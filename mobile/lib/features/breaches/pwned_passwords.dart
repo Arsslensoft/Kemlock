@@ -63,11 +63,16 @@ class PwnedPasswords {
   /// [allowed] says whether asking is still permitted (the vault still open, the check still on and confirmed): it is read before
   /// each prefix and after each answer, and once it is false nothing more is asked and nothing is returned (no counts, none failed),
   /// as what was found belongs to a question nobody is asking any more.
+  ///
+  /// [inFlight] holds the requests under way, by prefix: runs that share one (a second run starting while the first still waits,
+  /// as when the vault's logins change) join the request already out instead of sending it again. A request leaves it when it ends,
+  /// answered or not, so a prefix that failed is asked again by the next run.
   Future<({Map<String, int> counts, Set<String> failed})> countsOf(
     Iterable<String> passwords, {
     Random? random,
     int giveUpAfter = 3,
     bool Function()? allowed,
+    Map<String, Future<Map<String, int>>>? inFlight,
   }) async {
     const dropped = (counts: <String, int>{}, failed: <String>{});
     bool stopped() => allowed != null && !allowed();
@@ -89,7 +94,7 @@ class PwnedPasswords {
         continue;
       }
       try {
-        final suffixes = await _range(prefix);
+        final suffixes = await _asked(prefix, inFlight);
         if (stopped()) return dropped;
         misses = 0;
         for (final MapEntry(key: suffix, value: matching) in wanted.entries) {
@@ -107,6 +112,25 @@ class PwnedPasswords {
       }
     }
     return stopped() ? dropped : (counts: counts, failed: failed);
+  }
+
+  /// [_range] of [prefix], or the request for it that [inFlight] already holds.
+  Future<Map<String, int>> _asked(String prefix, Map<String, Future<Map<String, int>>>? inFlight) {
+    if (inFlight == null) return _range(prefix);
+    final held = inFlight[prefix];
+    if (held != null) return held;
+    final asking = inFlight[prefix] = _range(prefix);
+    unawaited(
+      asking.then<void>(
+        (_) {
+          inFlight.remove(prefix);
+        },
+        onError: (Object _) {
+          inFlight.remove(prefix);
+        },
+      ),
+    );
+    return asking;
   }
 
   static String _hash(String password) => sha1.convert(utf8.encode(password)).toString().toUpperCase();

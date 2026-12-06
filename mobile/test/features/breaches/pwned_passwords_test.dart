@@ -246,6 +246,40 @@ void main() {
       expect(answer.failed, isEmpty);
     });
 
+    test('joins the request for a prefix that another run has out, and asks again after one that failed', () async {
+      final gate = Completer<void>();
+      var requests = 0;
+      var down = false;
+      final client = MockClient((request) async {
+        requests++;
+        await gate.future;
+        if (down) return http.Response('no', 503);
+        return http.Response('${FakePwnedPasswords.hashOf('password').substring(5)}:9', 200);
+      });
+      final check = PwnedPasswords(client, userAgent: () async => 'Kemlock/1.1.0');
+      final inFlight = <String, Future<Map<String, int>>>{};
+
+      final first = check.countsOf(['password'], inFlight: inFlight);
+      final second = check.countsOf(['password'], inFlight: inFlight);
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+      final answers = await Future.wait([first, second]);
+
+      expect(requests, 1);
+      expect([for (final answer in answers) answer.counts], [
+        {'password': 9},
+        {'password': 9},
+      ]);
+      expect(inFlight, isEmpty);
+
+      // One that failed is not held on to
+      down = true;
+      expect((await check.countsOf(['password'], inFlight: inFlight)).failed, {'password'});
+      down = false;
+      expect((await check.countsOf(['password'], inFlight: inFlight)).counts, {'password': 9});
+      expect(requests, 3);
+    });
+
     test('keeps the counts of the prefixes that answered when another did not', () async {
       final flaky = PwnedPasswords(
         MockClient((request) async {

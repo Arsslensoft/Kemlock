@@ -105,6 +105,13 @@ final pwnedAnswerCacheProvider = Provider<Map<String, int>>((ref) {
   return {};
 });
 
+/// The requests to Pwned Passwords under way this session, by prefix, so a run that starts while another waits (the logins changed,
+/// as when sync merges right after the vault opens) joins them instead of asking again.
+final pwnedInFlightProvider = Provider<Map<String, Future<Map<String, int>>>>((ref) {
+  ref.watch(vaultControllerProvider.select((state) => state.session));
+  return {};
+});
+
 String _digest(String password) => sha256.convert(utf8.encode(password)).toString();
 
 /// The leaked passwords of the open vault, asked while the exposed-password check is on and confirmed on this phone and offline
@@ -133,7 +140,7 @@ final pwnedCountsProvider = FutureProvider<PwnedAnswers>((ref) async {
     final session = ref.read(vaultControllerProvider).session;
     bool allowed() =>
         ref.mounted && identical(ref.read(vaultControllerProvider).session, session) && ref.read(exposedCheckProvider) == ExposedCheck.on;
-    final answer = await ref.read(pwnedPasswordsProvider).countsOf(missing, allowed: allowed);
+    final answer = await ref.read(pwnedPasswordsProvider).countsOf(missing, allowed: allowed, inFlight: ref.read(pwnedInFlightProvider));
     if (!allowed()) return PwnedAnswers.none;
     for (final password in missing) {
       if (!answer.failed.contains(password)) cache[_digest(password)] = answer.counts[password] ?? 0;
