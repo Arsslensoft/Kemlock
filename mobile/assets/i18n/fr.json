@@ -3415,5 +3415,9 @@
   "security.score.title": "Score de sécurité",
   "security.score.none": "Pas encore de score",
   "security.score.value": "{score} sur 100",
-  "security.score.hint": "Calculé d’après vos constats, selon leur gravité et le nombre d’éléments que vous avez."
+  "security.score.hint": "Calculé d’après vos constats, selon leur gravité et le nombre d’éléments que vous avez.",
+  "security.action.changeOnSite": "Changer sur le site",
+  "security.action.openSite": "Ouvrir le site",
+  "security.action.changeOn": "Changer sur {host}",
+  "security.action.openOn": "Ouvrir {host}"
 }

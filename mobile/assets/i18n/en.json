@@ -3415,5 +3415,9 @@
   "security.score.title": "Security score",
   "security.score.none": "No score yet",
   "security.score.value": "{score} out of 100",
-  "security.score.hint": "Worked out from your findings, by how serious they are and how many items you have."
+  "security.score.hint": "Worked out from your findings, by how serious they are and how many items you have.",
+  "security.action.changeOnSite": "Change on site",
+  "security.action.openSite": "Open site",
+  "security.action.changeOn": "Change on {host}",
+  "security.action.openOn": "Open {host}"
 }

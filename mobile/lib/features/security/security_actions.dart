@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/features/reports/report_dismiss.dart' as dismissals;
+import 'package:kemlock_core/features/reports/report_links.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
 import 'package:kemlock_core/models/json.dart' show unset;
 import 'package:kemlock_core/models/login.dart';
@@ -170,6 +171,38 @@ Future<bool> switchToHttps(BuildContext context, Finding finding) async {
   if (logins.isEmpty || !await container.read(vaultControllerProvider.notifier).replaceLogins(logins)) return false;
   container.read(toastsProvider.notifier).show(done);
   return true;
+}
+
+/// The findings about a password, which offer "Change on site" and "Open site".
+const passwordFindingKinds = {
+  FindingKind.exposed,
+  FindingKind.reused,
+  FindingKind.weak,
+  FindingKind.old,
+  FindingKind.compromisedSite,
+};
+
+/// Where "Change on site" and "Open site" go for a login (docs/security-reports.md, section 4, "Change-password links"): its first site
+/// with a public hostname, as core's `publicHostname` reads it, and the two addresses built on that host. Null when no site of the
+/// login has one: an address with a port or a path, an IP address, a name on a private network or no site at all. The addresses are
+/// never fetched or checked first.
+typedef PasswordLinks = ({String host, Uri change, Uri site});
+
+PasswordLinks? passwordLinksOf(Login login) {
+  for (final rule in login.rules) {
+    final host = rule.host;
+    if (host == null) continue;
+    final name = publicHostname(host);
+    final change = changePasswordUrl(host);
+    final site = siteUrl(host);
+    if (name != null && change != null && site != null) return (host: name, change: Uri.parse(change), site: Uri.parse(site));
+  }
+  return null;
+}
+
+/// Opens [link] in the phone's browser, outside the app and with no referrer, as every external link of the app opens.
+Future<void> openPasswordLink(BuildContext context, WidgetRef ref, Uri link) async {
+  await ref.read(linkOpenerProvider).open(context, link);
 }
 
 /// Opens a two-step finding's documentation, which only an `https://` link can be.

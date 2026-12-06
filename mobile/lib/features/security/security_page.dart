@@ -324,6 +324,14 @@ class _FindingCard extends ConsumerWidget {
     if (members.isEmpty && items.isEmpty) return const SizedBox.shrink();
     final detail = _detail(context);
     final docs = finding.kind == FindingKind.noTwoStep ? twoStepDocumentation(finding) : null;
+    // One pair for each login of the finding that has a public host, once each: logins of a group often share a site
+    final links = <PasswordLinks>[];
+    if (passwordFindingKinds.contains(finding.kind)) {
+      for (final login in members) {
+        final found = passwordLinksOf(login);
+        if (found != null && !links.any((link) => link.host == found.host)) links.add(found);
+      }
+    }
     final hidden = ref.watch(hiddenPasswordsProvider);
     final canSwitch = finding.kind == FindingKind.unsecured && members.any(hidden.canEdit);
     return Padding(
@@ -356,6 +364,37 @@ class _FindingCard extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(detail, style: AppType.body2.copyWith(color: context.palette.textSecondary)),
+              ),
+            if (links.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                child: Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final link in links) ...[
+                      TextButton.icon(
+                        key: ValueKey('change-password:${finding.id}:${link.host}'),
+                        onPressed: () => unawaited(openPasswordLink(context, ref, link.change)),
+                        icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                        label: Text(
+                          links.length == 1
+                              ? context.t('security.action.changeOnSite')
+                              : context.t('security.action.changeOn', {'host': link.host}),
+                        ),
+                      ),
+                      TextButton.icon(
+                        key: ValueKey('open-site:${finding.id}:${link.host}'),
+                        onPressed: () => unawaited(openPasswordLink(context, ref, link.site)),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                        label: Text(
+                          links.length == 1
+                              ? context.t('security.action.openSite')
+                              : context.t('security.action.openOn', {'host': link.host}),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
