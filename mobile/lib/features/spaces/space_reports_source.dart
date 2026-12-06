@@ -10,6 +10,9 @@ import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
 import 'package:kemlock_core/models/space_report_meta.dart';
 
+/// The route of a space's report.
+String spaceReportPath(String space) => '/vault/security/space/$space';
+
 /// The space report's calls on one server, for any space of the account.
 abstract interface class SpaceReportsSource {
   /// The report settings of [space]: none yet reads as an empty [SpaceReportMeta] at revision 0. Throws [SpaceReportKeyMissing] when

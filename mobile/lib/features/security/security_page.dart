@@ -36,12 +36,14 @@ import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_reports_source.dart' show spaceReportPath;
 import '../vault/vault_items.dart' show LoginListing, VaultItemKind;
 import 'report_settings.dart';
 import 'security_actions.dart';
 import 'security_local.dart';
 import 'security_report.dart';
 import 'security_score.dart';
+import 'space_reports.dart';
 
 /// The reports the hub lists, in order: the engine's kinds, with the breached services after the two breach reports. Expired items
 /// come before the ones expiring soon.
@@ -194,12 +196,67 @@ class SecurityPage extends ConsumerWidget {
               child: AppAlert(severity: AlertSeverity.success, child: Text(context.t('security.empty'))),
             ),
           ...sections,
+          const _SpaceReportsSection(),
           const SizedBox(height: 24),
           Text(context.t('security.note'), style: AppType.caption.copyWith(color: context.bmc.faint)),
           const SizedBox(height: 8),
           const _Credits(),
         ],
       ),
+    );
+  }
+}
+
+/// The spaces whose report the account may run (docs/security-reports.md, section 12), each opening its page. Nothing for an account
+/// that manages none.
+class _SpaceReportsSection extends ConsumerWidget {
+  const _SpaceReportsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spaces = ref.watch(reportableSpacesProvider);
+    if (spaces.isEmpty) return const SizedBox.shrink();
+    final p = context.palette;
+    return Column(
+      key: const ValueKey('space-reports'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 26, 6, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Row(
+                spacing: 10,
+                children: [
+                  ExcludeSemantics(child: Icon(Icons.groups_outlined, size: 20, color: p.textSecondary)),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(context.t('security.space.section'), style: AppType.h6.copyWith(color: p.text)),
+                    ),
+                  ),
+                ],
+              ),
+              Text(context.t('security.space.section.body'), style: AppType.body2.copyWith(color: p.textSecondary)),
+            ],
+          ),
+        ),
+        Group(
+          children: [
+            for (final (i, space) in spaces.indexed)
+              GroupRow(
+                key: ValueKey('space-report:${space.id}'),
+                first: i == 0,
+                icon: const Icon(Icons.groups_outlined),
+                primary: space.name,
+                secondary: context.t('security.space.row'),
+                onTap: () => context.go(spaceReportPath(space.id)),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

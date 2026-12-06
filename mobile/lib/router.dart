@@ -10,6 +10,7 @@ import 'features/lock/lock_screen.dart';
 import 'features/lock/setup_screen.dart';
 import 'features/notes/note_page.dart';
 import 'features/security/security_page.dart';
+import 'features/security/space_report_page.dart';
 import 'features/security_keys/spike_page.dart';
 import 'features/sends/sends_page.dart';
 import 'features/settings/about_page.dart';
@@ -77,7 +78,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(path: 'sends', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const SendsPage())),
               // The Security hub: every report on the vault's logins and services, over the tab bar like Sends
-              GoRoute(path: 'security', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const SecurityPage())),
+              GoRoute(
+                path: 'security',
+                parentNavigatorKey: root,
+                pageBuilder: (_, state) => _rise(state, const SecurityPage()),
+                routes: [
+                  // The report of a space the account manages
+                  GoRoute(
+                    path: 'space/:id',
+                    parentNavigatorKey: root,
+                    pageBuilder: (_, state) {
+                      final id = state.pathParameters['id']!;
+                      return _rise(state, SpaceReportPage(key: ValueKey(id), space: id));
+                    },
+                  ),
+                ],
+              ),
               GoRoute(
                 path: 'notes/:id',
                 parentNavigatorKey: root,

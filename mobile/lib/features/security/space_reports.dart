@@ -31,9 +31,6 @@ import 'report_settings.dart';
 import 'security_local.dart';
 import 'security_report.dart';
 
-/// The route of a space's report.
-String spaceReportPath(String space) => '/vault/security/space/$space';
-
 /// The source of the open vault's space reports, or null when it has none: no Kemlock Server, none open (locked, or offline mode).
 /// A test overrides it.
 final spaceReportsSourceProvider = Provider<SpaceReportsSource?>((ref) {
