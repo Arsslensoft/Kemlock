@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/space_reports.dart' show spaceReportKey, spaceReportProvider;
 import 'package:kemlock/features/spaces/space_reports_source.dart' show spaceReportPath;
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/network.dart' show offlineProvider;
 import 'package:kemlock/router.dart';
@@ -134,6 +135,37 @@ void main() {
       // An http:// address is no secret
       expect(find.text(t('security.report.unsecured')), findsOneWidget);
       expect(_site('intranet.example'), findsOneWidget);
+    });
+
+    for (final (held, count) in [(reused, 2), (reused.take(1).toList(), 1)]) {
+      testWidgets('are counted in the notice, in the words of the count: $count', (tester) async {
+        await openSpaceApp(
+          tester,
+          chain: chainOf(role: SpaceRole.admin, grants: {everyone: CollectionPermission.viewHidePasswords}),
+          logins: held,
+          collections: inEveryone,
+          reports: FakeSpaceReports(),
+          route: spaceReportPath(space),
+        );
+
+        expect(find.text(t('security.space.hidden', {'count': count})), findsOneWidget);
+      });
+    }
+
+    testWidgets('are not claimed when the collection that hides them holds a card and no login', (tester) async {
+      final card = PaymentCard(id: 'c1', name: 'Old Visa', expMonth: 1, expYear: 2026, addedAt: 1792141200000, spaceId: space);
+      await openSpaceApp(
+        tester,
+        chain: chainOf(role: SpaceRole.admin, grants: {everyone: CollectionPermission.viewHidePasswords}),
+        logins: [spaceLogin('l3', 'blog.example')],
+        cards: [card],
+        collections: {'c1': everyone, 'l3': finance},
+        reports: FakeSpaceReports(),
+        route: spaceReportPath(space),
+      );
+
+      expect(_site(''), findsOneWidget, reason: 'the expired card is in the report, with no website');
+      expect(find.byKey(const ValueKey('space-report-hidden')), findsNothing);
     });
 
     testWidgets('are checked when no grant hides them, and no notice says otherwise', (tester) async {

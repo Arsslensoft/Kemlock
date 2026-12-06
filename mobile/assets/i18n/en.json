@@ -3445,7 +3445,7 @@
   "security.space.subtitle": "The findings on the logins you manage in this space, by website. They are worked out on this phone.",
   "security.space.unavailable": "Only the managers of a space can see its report.",
   "security.space.offline": "Offline mode is on. The critical websites and the requests to change a password need a connection.",
-  "security.space.hidden": "Logins whose password is hidden from you take no part in the password checks.",
+  "security.space.hidden": "{count, plural, one {The password of # login is hidden from you, so it takes no part in the password checks.} other {The passwords of # logins are hidden from you, so they take no part in the password checks.}}",
   "security.space.summary": "{count, plural, one {# website needs a look} other {# websites need a look}}",
   "security.space.critical.about": "Critical websites come first, and every manager of the space sees the same list. Only an Owner or Admin can change it.",
   "security.space.noItems": "This space has no logins you manage yet.",

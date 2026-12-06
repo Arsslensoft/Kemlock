@@ -3445,7 +3445,7 @@
   "security.space.subtitle": "Les résultats sur les identifiants que vous gérez dans cet espace, par site. Ils sont calculés sur ce téléphone.",
   "security.space.unavailable": "Seuls les gestionnaires d’un espace peuvent voir son rapport.",
   "security.space.offline": "Le mode hors ligne est activé. Les sites critiques et les demandes de changement de mot de passe ont besoin d’une connexion.",
-  "security.space.hidden": "Les identifiants dont le mot de passe vous est caché ne comptent pas dans les vérifications de mots de passe.",
+  "security.space.hidden": "{count, plural, one {Le mot de passe de # identifiant vous est caché, il ne compte donc pas dans les vérifications de mots de passe.} other {Les mots de passe de # identifiants vous sont cachés, ils ne comptent donc pas dans les vérifications de mots de passe.}}",
   "security.space.summary": "{count, plural, one {# site demande votre attention} other {# sites demandent votre attention}}",
   "security.space.critical.about": "Les sites critiques passent en premier, et tous les gestionnaires de l’espace voient la même liste. Seul un Propriétaire ou un Administrateur peut la modifier.",
   "security.space.noItems": "Cet espace ne contient encore aucun identifiant que vous gérez.",

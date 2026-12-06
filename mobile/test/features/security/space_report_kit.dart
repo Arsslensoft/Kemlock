@@ -12,6 +12,7 @@ import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_reports_source.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/network.dart' show offlineProvider;
 import 'package:kemlock/router.dart';
@@ -157,6 +158,7 @@ Future<TestApp> openSpaceApp(
   required ChainBuilder chain,
   required List<Login> logins,
   required Map<String, String> collections,
+  List<PaymentCard> cards = const [],
   FakeSpaceReports? reports,
   String route = '/vault/security',
   bool offline = false,
@@ -172,6 +174,7 @@ Future<TestApp> openSpaceApp(
   await tester.runAsync(() async {
     final session = await app.createVault('pw');
     await app.vaultStore.saveLogins(logins, session);
+    await app.vaultStore.saveCards(cards, session);
   });
   await app.pump(tester, overrides: [spaceReportsSourceProvider.overrideWithValue(reports), ...overrides]);
   await app.unlock(tester, 'pw');
