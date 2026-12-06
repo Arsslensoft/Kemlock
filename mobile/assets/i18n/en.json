@@ -3419,5 +3419,13 @@
   "security.action.changeOnSite": "Change on site",
   "security.action.openSite": "Open site",
   "security.action.changeOn": "Change on {host}",
-  "security.action.openOn": "Open {host}"
+  "security.action.openOn": "Open {host}",
+  "settings.oldPasswords": "Old passwords",
+  "settings.oldPasswords.detail": "Flags a password you haven’t changed for this long. Synced to your other devices",
+  "settings.oldPasswords.after90": "90 days",
+  "settings.oldPasswords.after180": "180 days",
+  "settings.oldPasswords.after365": "1 year",
+  "settings.oldPasswords.after730": "2 years",
+  "settings.oldPasswords.afterDays": "{days} days",
+  "settings.oldPasswords.off": "Off"
 }

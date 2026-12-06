@@ -3419,5 +3419,13 @@
   "security.action.changeOnSite": "Changer sur le site",
   "security.action.openSite": "Ouvrir le site",
   "security.action.changeOn": "Changer sur {host}",
-  "security.action.openOn": "Ouvrir {host}"
+  "security.action.openOn": "Ouvrir {host}",
+  "settings.oldPasswords": "Mots de passe anciens",
+  "settings.oldPasswords.detail": "Signale un mot de passe inchangé depuis cette durée. Synchronisé avec vos autres appareils",
+  "settings.oldPasswords.after90": "90 jours",
+  "settings.oldPasswords.after180": "180 jours",
+  "settings.oldPasswords.after365": "1 an",
+  "settings.oldPasswords.after730": "2 ans",
+  "settings.oldPasswords.afterDays": "{days} jours",
+  "settings.oldPasswords.off": "Désactivé"
 }

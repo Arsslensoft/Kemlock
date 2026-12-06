@@ -313,6 +313,7 @@ class SettingsPage extends ConsumerWidget {
                 onChanged: (on) => unawaited(setListRefresh(ref, on)),
               ),
             ),
+            const _OldPasswordsRow(),
             _ClipboardRow(seconds: prefs.clearClipboard ? prefs.clipboardClearSeconds : null),
             _UnlockEraseRow(backupDetail: backupDetail),
           ],
@@ -629,6 +630,71 @@ class _AutoLockRow extends ConsumerWidget {
     value: Text(context.t('settings.autoLock.value', {'minutes': minutes})),
     onTap: () => unawaited(_choose(context, ref)),
   );
+}
+
+/// The name of a choice of the old-passwords row: [days] as a period, or off for 0.
+String _oldPasswordOption(BuildContext context, int days) => switch (days) {
+  0 => context.t('settings.oldPasswords.off'),
+  90 || 180 || 365 || 730 => context.t('settings.oldPasswords.after$days'),
+  _ => context.t('settings.oldPasswords.afterDays', {'days': days}),
+};
+
+/// After how long a password counts as old, a menu under the row's right end like the clipboard's. It is a report setting the
+/// account syncs, so every device follows it (docs/security-reports.md, section 7).
+class _OldPasswordsRow extends ConsumerWidget {
+  const _OldPasswordsRow();
+
+  Future<void> _choose(BuildContext context, WidgetRef ref, int current) async {
+    final row = context.findRenderObject()! as RenderBox;
+    final overlay = Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
+    final corner = row.localToGlobal(row.size.bottomRight(Offset.zero), ancestor: overlay);
+    final p = context.palette;
+    final chosen = await showMenu<int>(
+      context: context,
+      useRootNavigator: true,
+      position: RelativeRect.fromLTRB(corner.dx, corner.dy, overlay.size.width - corner.dx, overlay.size.height - corner.dy),
+      constraints: const BoxConstraints(minWidth: 160),
+      items: [
+        // A value another device wrote that is not one of the choices is listed too, ticked
+        for (final option in {...oldPasswordChoices, if (current > 0) current}.toList()..sort(_byDays))
+          PopupMenuItem(
+            key: ValueKey('old-passwords:$option'),
+            value: option,
+            child: Semantics(
+              inMutuallyExclusiveGroup: true,
+              checked: option == current,
+              child: Row(
+                children: [
+                  Opacity(
+                    opacity: option == current ? 1 : 0,
+                    child: Icon(Icons.check_rounded, size: 20, color: p.text),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(_oldPasswordOption(context, option), style: AppType.body1.copyWith(color: p.text)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+    if (chosen != null && chosen != current) await setOldPasswordDays(ref, chosen);
+  }
+
+  /// Days ascending, with off (0) last.
+  static int _byDays(int a, int b) => a == 0 ? 1 : (b == 0 ? -1 : a.compareTo(b));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final days = ref.watch(oldPasswordDaysProvider);
+    return GroupRow(
+      key: const ValueKey('old-passwords'),
+      icon: const Icon(Icons.history_toggle_off_outlined),
+      primary: context.t('settings.oldPasswords'),
+      secondary: context.t('settings.oldPasswords.detail'),
+      value: Text(_oldPasswordOption(context, days)),
+      onTap: () => unawaited(_choose(context, ref, days)),
+    );
+  }
 }
 
 /// The name of a clipboard delay in Settings: [seconds], or never when null.

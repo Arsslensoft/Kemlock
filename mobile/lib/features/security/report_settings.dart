@@ -35,6 +35,18 @@ final leakCheckProvider = Provider<bool>((ref) => ref.watch(reportSettingsProvid
 /// Whether the report lists are refreshed online.
 final listRefreshProvider = Provider<bool>((ref) => ref.watch(reportSettingsProvider.select((settings) => settings.listRefresh.value)));
 
+/// After how many days a password counts as old (the synced `oldPasswordDays`); 0 turns the report off.
+final oldPasswordDaysProvider = Provider<int>(
+  (ref) => ref.watch(reportSettingsProvider.select((settings) => settings.oldPasswordDays.value)),
+);
+
+/// The choices Settings offers for [oldPasswordDaysProvider], the last of them off.
+const oldPasswordChoices = [90, 180, 365, 730, 0];
+
+/// Sets after how many days a password counts as old, for the account; 0 is off.
+Future<bool> setOldPasswordDays(WidgetRef ref, int days) =>
+    ref.read(vaultControllerProvider.notifier).changeReportSettings(oldPasswordDays: days);
+
 /// What the exposed-password check does on this phone right now.
 enum ExposedCheck {
   /// The synced setting is off.

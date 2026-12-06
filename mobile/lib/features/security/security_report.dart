@@ -228,7 +228,7 @@ final securityReportProvider = Provider<ReportResult?>((ref) {
     keys: keys,
     sites: SiteMatcher(suffixes: ref.watch(publicSuffixListProvider).value),
     now: ref.watch(clockProvider)().millisecondsSinceEpoch,
-    oldPasswordDays: ref.watch(reportSettingsProvider.select((settings) => settings.oldPasswordDays.value)),
+    oldPasswordDays: ref.watch(oldPasswordDaysProvider),
     hiddenPasswordIds: hidden.hiddenIds(logins),
     pwned: pwned,
     data: data,
