@@ -201,7 +201,10 @@ class _SyncHostState extends ConsumerState<SyncHost> {
 
   @override
   void dispose() {
-    _scheduler?.dispose();
+    // After the tree is unlocked: the sync status the scheduler clears is followed by providers (the hidden passwords, then the
+    // security report the list-hit tracker listens to), and none may ask a rebuild while the tree is being taken down
+    final scheduler = _scheduler;
+    if (scheduler != null) scheduleMicrotask(scheduler.dispose);
     _lifecycle.dispose();
     super.dispose();
   }
