@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:kemlock/features/security/report_settings.dart';
 import 'package:kemlock/features/security/security_actions.dart' show restoreFinding;
 import 'package:kemlock/features/security/security_local.dart';
 import 'package:kemlock/features/security/security_page.dart';
+import 'package:kemlock/features/security/security_report.dart' show PwnedAnswers, PwnedSession, pwnedCountsProvider, pwnedSessionProvider;
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/router.dart';
@@ -480,6 +482,34 @@ void main() {
         find.descendant(of: find.byKey(const ValueKey('exposed-declined')), matching: find.text(t('security.confirm.turnOn'))),
       );
       expect(pwned.requests, hasLength(1));
+    });
+
+    testWidgets('holds nothing of the answers once the vault locks', (tester) async {
+      final pwned = FakePwnedPasswords(leaked: {_shared: 7});
+      final app = await _openHub(tester, const [_mail, _forum], overrides: pwned.overrides, after: checkOn(DeviceLeakChoice.confirmed));
+      expect(_report('exposed'), findsOneWidget);
+      expect(app.container.exists(pwnedCountsProvider), isTrue);
+
+      app.controller.lock();
+      await tester.pumpAndSettle();
+
+      expect(app.container.exists(pwnedCountsProvider), isFalse);
+      expect(app.container.exists(pwnedSessionProvider), isFalse);
+    });
+
+    test('keeps the answers by a digest that only its session can make, never by the password', () {
+      final session = PwnedSession();
+      session.answers[session.digest(_shared)] = 7;
+      final answers = PwnedAnswers(byDigest: {session.digest(_shared): 7}, digest: session.digest);
+
+      expect(answers.countOf(_shared), 7);
+      expect(answers.countOf('another password'), 0);
+      expect(PwnedAnswers.none.countOf(_shared), 0);
+      for (final key in session.answers.keys) {
+        expect(key, isNot(contains(_shared)));
+        expect(key, isNot(sha256.convert(utf8.encode(_shared)).toString()), reason: 'not the unsalted SHA-256 of it');
+      }
+      expect(PwnedSession().digest(_shared), isNot(session.digest(_shared)), reason: 'each session has a key of its own');
     });
 
     testWidgets('sends nothing in offline mode, and says so', (tester) async {

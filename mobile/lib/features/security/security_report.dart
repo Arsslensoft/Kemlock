@@ -7,6 +7,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -87,78 +88,103 @@ Future<Set<ReportList>> updateReportLists(WidgetRef ref, {bool force = false}) a
 }
 
 /// What Pwned Passwords said of the vault's passwords: how many times each leaked one was seen, and how many couldn't be asked
-/// about.
+/// about. It holds no password: the counts are by a keyed digest of the session ([PwnedSession.digest]) and are read back with
+/// [countOf], so locking the vault leaves nothing to find in what the provider held.
 class PwnedAnswers {
-  const PwnedAnswers({this.counts = const {}, this.failed = 0});
+  const PwnedAnswers({Map<String, int> byDigest = const {}, this.failed = 0, String Function(String password)? digest})
+    : _byDigest = byDigest,
+      _digest = digest;
 
   static const none = PwnedAnswers();
 
-  /// By password; only the passwords seen at least once.
-  final Map<String, int> counts;
+  final Map<String, int> _byDigest;
+  final String Function(String password)? _digest;
+
+  /// How many passwords couldn't be asked about.
   final int failed;
+
+  /// How many times Pwned Passwords saw [password], 0 when it wasn't seen or wasn't asked about.
+  int countOf(String password) {
+    final digest = _digest;
+    return digest == null || _byDigest.isEmpty ? 0 : _byDigest[digest(password)] ?? 0;
+  }
 }
 
-/// What Pwned Passwords answered this session, by the SHA-256 of each password asked about, so each is asked once; never stored.
-/// A vault opened again asks afresh, and "Check now" asks again.
-final pwnedAnswerCacheProvider = Provider<Map<String, int>>((ref) {
-  ref.watch(vaultControllerProvider.select((state) => state.session));
-  return {};
-});
+/// What the exposed-password check keeps for one vault session, in memory only: the answers, so each password is asked once, by a
+/// digest keyed with a random key made for the session and gone with it (an unsalted hash of a password would let a copy of the
+/// memory be tested against a list of guesses), and the requests under way, by prefix, so a run that starts while another waits (the
+/// logins changed, as when sync merges right after the vault opens) joins them instead of asking again.
+class PwnedSession {
+  PwnedSession() : _key = List<int>.generate(32, (_) => Random.secure().nextInt(256));
 
-/// The requests to Pwned Passwords under way this session, by prefix, so a run that starts while another waits (the logins changed,
-/// as when sync merges right after the vault opens) joins them instead of asking again.
-final pwnedInFlightProvider = Provider<Map<String, Future<Map<String, int>>>>((ref) {
-  ref.watch(vaultControllerProvider.select((state) => state.session));
-  return {};
-});
+  final List<int> _key;
 
-String _digest(String password) => sha256.convert(utf8.encode(password)).toString();
+  /// The count of each password asked about, by [digest].
+  final answers = <String, int>{};
+
+  /// The requests to Pwned Passwords under way, by prefix.
+  final inFlight = <String, Future<Map<String, int>>>{};
+
+  String digest(String password) => Hmac(sha256, _key).convert(utf8.encode(password)).toString();
+}
+
+/// The open vault session's [PwnedSession]. A vault opened again asks afresh, and "Check now" asks again. It goes with the last
+/// thing that reads it, so nothing of it outlives the report that needed it.
+final pwnedSessionProvider = Provider.autoDispose<PwnedSession>((ref) {
+  ref.watch(vaultControllerProvider.select((state) => state.session));
+  return PwnedSession();
+});
 
 /// The leaked passwords of the open vault, asked while the exposed-password check is on and confirmed on this phone and offline
 /// mode is off: one request for each distinct five-character prefix of the passwords' SHA-1, in a shuffled order and with
 /// padding, never a password. Off, unconfirmed or offline, none, and nothing is sent. A password the service couldn't tell of is
 /// asked again next time.
-final pwnedCountsProvider = FutureProvider<PwnedAnswers>((ref) async {
+///
+/// It lives only while something reads it, and the report stops reading it when the vault locks, so its answers don't outlast the
+/// session.
+final pwnedCountsProvider = FutureProvider.autoDispose<PwnedAnswers>((ref) async {
   if (ref.watch(exposedCheckProvider) != ExposedCheck.on) return PwnedAnswers.none;
+  final session = ref.watch(vaultControllerProvider.select((state) => state.session));
+  if (session == null) return PwnedAnswers.none;
   final logins = ref.watch(vaultControllerProvider.select((state) => state.logins));
   // A hidden password is never sent, not even as the five characters of its hash, and whether it was breached would tell something
   // about it
   final hidden = ref.watch(hiddenPasswordsProvider);
-  final cache = ref.watch(pwnedAnswerCacheProvider);
+  final held = ref.watch(pwnedSessionProvider);
   final passwords = {
     for (final login in logins)
       if (!hidden.hides(login) && (login.password?.isNotEmpty ?? false)) login.password!,
   };
   final missing = [
     for (final password in passwords)
-      if (!cache.containsKey(_digest(password))) password,
+      if (!held.answers.containsKey(held.digest(password))) password,
   ];
   var failed = 0;
   if (missing.isNotEmpty) {
     // Asking stops, and what was found is dropped, once the vault locked or another one opened, the check was turned off or this
     // phone said "Not on this device", or this provider ran again
-    final session = ref.read(vaultControllerProvider).session;
     bool allowed() =>
         ref.mounted && identical(ref.read(vaultControllerProvider).session, session) && ref.read(exposedCheckProvider) == ExposedCheck.on;
-    final answer = await ref.read(pwnedPasswordsProvider).countsOf(missing, allowed: allowed, inFlight: ref.read(pwnedInFlightProvider));
+    final answer = await ref.read(pwnedPasswordsProvider).countsOf(missing, allowed: allowed, inFlight: held.inFlight);
     if (!allowed()) return PwnedAnswers.none;
     for (final password in missing) {
-      if (!answer.failed.contains(password)) cache[_digest(password)] = answer.counts[password] ?? 0;
+      if (!answer.failed.contains(password)) held.answers[held.digest(password)] = answer.counts[password] ?? 0;
     }
     failed = answer.failed.length;
   }
   return PwnedAnswers(
-    counts: {
+    byDigest: {
       for (final password in passwords)
-        if ((cache[_digest(password)] ?? 0) > 0) password: cache[_digest(password)]!,
+        if ((held.answers[held.digest(password)] ?? 0) > 0) held.digest(password): held.answers[held.digest(password)]!,
     },
     failed: failed,
+    digest: held.digest,
   );
 });
 
 /// Asks Pwned Passwords again about every password, and refreshes the lists when that is on, for "Check now".
 Future<void> checkNow(WidgetRef ref) async {
-  ref.read(pwnedAnswerCacheProvider).clear();
+  ref.invalidate(pwnedSessionProvider);
   ref.invalidate(pwnedCountsProvider);
   await Future.wait([
     ref.read(pwnedCountsProvider.future).then<void>((_) {}, onError: (Object _) {}),
@@ -185,6 +211,13 @@ final securityReportProvider = Provider<ReportResult?>((ref) {
   // A hidden password takes no part in "reused", "weak" or "exposed": that a login shares its password with one the member can
   // read, or how strong it is, would tell what it is
   final hidden = ref.watch(hiddenPasswordsProvider);
+  // The password-to-count map the engine reads is made here, for this run, and kept nowhere
+  final answers = ref.watch(pwnedCountsProvider).value ?? PwnedAnswers.none;
+  final pwned = {
+    for (final login in logins)
+      if (!hidden.hides(login) && (login.password?.isNotEmpty ?? false) && answers.countOf(login.password!) > 0)
+        login.password!: answers.countOf(login.password!),
+  };
   final input = reportInputFromVault(
     logins: logins,
     passkeys: passkeys,
@@ -193,7 +226,7 @@ final securityReportProvider = Provider<ReportResult?>((ref) {
     now: ref.watch(clockProvider)().millisecondsSinceEpoch,
     oldPasswordDays: ref.watch(reportSettingsProvider.select((settings) => settings.oldPasswordDays.value)),
     hiddenPasswordIds: hidden.hiddenIds(logins),
-    pwned: ref.watch(pwnedCountsProvider).value?.counts ?? const {},
+    pwned: pwned,
     data: data,
     deviceIgnores: ref.watch(localHealthIgnoreProvider),
     account: ref.watch(linkAccountProvider),
