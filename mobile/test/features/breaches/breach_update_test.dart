@@ -151,7 +151,10 @@ void main() {
 
     expect(hibp.requests, isNotEmpty);
     expect(app.store.getItem(keyReportBreaches), isNull);
-    expect(app.store.getItem(keyReportListsCheck), isNull, reason: 'a failed check is tried again next time');
+    // A failed check counts as an attempt, so the lists are asked for again a day later, not at every start (contract section 8)
+    final check = jsonDecode(app.store.getItem(keyReportListsCheck)!) as Map<String, Object?>;
+    expect(check['at'], isNull, reason: 'no list came');
+    expect(check['attemptedAt'], isNotNull);
     expect(await _breached(app), 0);
     expect(find.byType(AppAlert), findsNothing);
   });
