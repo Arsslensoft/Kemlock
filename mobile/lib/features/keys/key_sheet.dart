@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:kemlock_core/features/reports/report_expiry.dart' show expiresAtOfDate;
 
 import '../../core/providers.dart';
 import '../../core/toasts.dart';
@@ -79,6 +80,9 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   late final VaultKey? _initial = ref.read(vaultControllerProvider).keys.firstWhereOrNull((key) => key.id == widget.keyId);
   late final _name = TextEditingController(text: _initial?.name ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
+
+  /// The day a key that isn't a PGP key stops being valid, `yyyy-mm-dd`, or empty. A PGP key's expiry is in its key material.
+  late final _expiresOn = TextEditingController(text: _initial?.expiresOn ?? '');
   late var _tags = <String>[...?_initial?.tags];
 
   /// The custom fields, as the editor last gave them.
@@ -96,19 +100,26 @@ class _KeySheetState extends ConsumerState<KeySheet> {
     super.initState();
     _name.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
+    _expiresOn.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _name.dispose();
     _note.dispose();
+    _expiresOn.dispose();
     super.dispose();
   }
+
+  /// Whether the expiry typed is empty or a real day, `yyyy-mm-dd`, as the security reports read it.
+  bool get _expiresOnOk => _expiresOn.text.trim().isEmpty || expiresAtOfDate(_expiresOn.text.trim()) != null;
 
   VaultKey _edited(VaultKey key) {
     final name = _name.text.trim();
     final note = _note.text.trim();
+    final expiresOn = _expiresOn.text.trim();
     return key.copyWith(
+      expiresOn: key.kind == KeyKind.pgp ? keep : (expiresOn.isEmpty ? unset : expiresOn),
       name: name.isEmpty ? key.name : name,
       note: note.isEmpty ? unset : note,
       tags: _tags.isEmpty ? unset : [..._tags],
@@ -412,6 +423,13 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   cardSerial: key.isOnCard ? cardKeySerial(key) ?? '' : null,
                   cardGone: key.isOnCard && cardNoLongerHolds(key, ref.watch(cardsSeenProvider)),
                   extra: [
+                    if (key.kind != KeyKind.pgp && key.expiresOn != null)
+                      GroupRow(
+                        key: const ValueKey('key-expires-on'),
+                        icon: const Icon(Icons.event_busy_outlined),
+                        primary: context.t('keys.field.expiry'),
+                        value: Text(_expiryShown(key.expiresOn!, locale)),
+                      ),
                     GroupRow(
                       icon: const Icon(Icons.event_outlined),
                       primary: context.t('keys.field.added'),
@@ -483,6 +501,24 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   controller: _name,
                   decoration: InputDecoration(labelText: context.t('keys.field.name')),
                 ),
+                // A PGP key's expiry is in the key itself and changes in the section above
+                if (key.kind != KeyKind.pgp) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    key: const ValueKey('key-expires-on-field'),
+                    enableIMEPersonalizedLearning: false,
+                    controller: _expiresOn,
+                    keyboardType: TextInputType.datetime,
+                    decoration: InputDecoration(
+                      labelText: context.t('keys.field.expiresOn'),
+                      hintText: context.t('keys.field.expiresOn.format'),
+                      helperText: context.t('keys.field.expiresOn.hint'),
+                      helperMaxLines: 2,
+                      errorText: _expiresOnOk ? null : context.t('identities.date.invalid'),
+                      errorMaxLines: 2,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 TextField(
                   enableIMEPersonalizedLearning: false,
@@ -522,7 +558,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 const SizedBox(height: 16),
                 FilledButton(
                   style: largeButtonStyle,
-                  onPressed: changed ? () => unawaited(_save(key)) : null,
+                  onPressed: changed && _expiresOnOk ? () => unawaited(_save(key)) : null,
                   child: Text(context.t('passkeys.save')),
                 ),
               ],
@@ -532,6 +568,12 @@ class _KeySheetState extends ConsumerState<KeySheet> {
       ],
     );
   }
+}
+
+/// [day], a key's `expiresOn`, as a date in the language of the screen; the text as it is when it isn't a real day.
+String _expiryShown(String day, String locale) {
+  final at = expiresAtOfDate(day);
+  return at == null ? day : DateFormat.yMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(at, isUtc: true));
 }
 
 /// Asks for the passphrase an exported key is protected with, typed twice,

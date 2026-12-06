@@ -49,13 +49,13 @@
 	<key>NFCReaderUsageDescription</key>
 	<string>Kemlock reads a security key you hold to the phone, to manage its PIN, passkeys and fingerprints.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Kemlock uses the camera to scan the QR codes of your accounts, transfers, shared space invites and Recovery Kit pieces, and to take photos of backup codes.</string>
+	<string>Kemlock uses the camera to scan the QR codes of your accounts, transfers, shared space invites and Recovery Kit pieces, and to take photos of recovery codes.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Kemlock connects to the sync server you choose when it’s on your own network, such as a WebDAV or Kemlock server at home.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Kemlock uses Face ID to unlock your vault without typing the master password.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Kemlock opens the pictures you pick, such as a QR code or a screenshot of backup codes, to read them on this device.</string>
+	<string>Kemlock opens the pictures you pick, such as a QR code or a screenshot of recovery codes, to read them on this device.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>ASCredentialExchangeActivity</string>

@@ -233,6 +233,70 @@ void main() {
     expect(find.textContaining(RegExp(r'^ssh-ed25519 \S+ work laptop$')), findsOneWidget);
   });
 
+  // docs/security-reports.md, section 11: `expiresOn`, the expiry of a key that is not a PGP key
+  group('an expiry date', () {
+    final field = find.byKey(const ValueKey('key-expires-on-field'));
+    final save = find.widgetWithText(FilledButton, t('passkeys.save'));
+
+    testWidgets('can be set on an SSH key, is saved as yyyy-mm-dd, and shows on the key’s page', (tester) async {
+      final keys = await openKey(tester);
+      expect(keys.keys.single.expiresOn, isNull);
+      expect(find.byKey(const ValueKey('key-expires-on')), findsNothing);
+
+      await tester.enterText(field, '2027-02-03');
+      await keys.tap(save);
+
+      expect(keys.keys.single.expiresOn, '2027-02-03');
+      await keys.tap(find.text('laptop'));
+      final row = find.byKey(const ValueKey('key-expires-on'));
+      expect(find.descendant(of: row, matching: find.text(DateFormat.yMMMd('en').format(DateTime.utc(2027, 2, 3)))), findsOneWidget);
+      expect(tester.widget<TextField>(field).controller!.text, '2027-02-03');
+    });
+
+    testWidgets('shows the format in the language of the screen, not a fixed text', (tester) async {
+      await openKey(tester);
+
+      expect(tester.widget<TextField>(field).decoration!.hintText, t('keys.field.expiresOn.format'));
+      expect(t('keys.field.expiresOn.format'), 'yyyy-mm-dd');
+    });
+
+    testWidgets('is refused when it is not a real day, and the key is not saved', (tester) async {
+      final keys = await openKey(tester);
+
+      for (final text in ['2027-02-30', '2027-2-3', 'tomorrow', '03/02/2027']) {
+        await tester.enterText(field, text);
+        await tester.pumpAndSettle();
+        expect(find.text(t('identities.date.invalid')), findsOneWidget, reason: text);
+        expect(tester.widget<FilledButton>(save).onPressed, isNull, reason: text);
+      }
+      expect(keys.keys.single.expiresOn, isNull);
+
+      await tester.enterText(field, '2028-02-29');
+      await tester.pumpAndSettle();
+      expect(find.text(t('identities.date.invalid')), findsNothing, reason: '2028 is a leap year');
+      expect(tester.widget<FilledButton>(save).onPressed, isNotNull);
+    });
+
+    testWidgets('is cleared by emptying the field', (tester) async {
+      final keys = await openKey(tester);
+      await tester.enterText(field, '2027-02-03');
+      await keys.tap(save);
+      await keys.tap(find.text('laptop'));
+
+      await tester.enterText(field, '');
+      await keys.tap(save);
+
+      expect(keys.keys.single.expiresOn, isNull);
+      expect(keys.keys.single.toJson(), isNot(contains('expiresOn')));
+    });
+
+    testWidgets('is not on a PGP key, whose expiry is in the key itself', (tester) async {
+      await openKey(tester, path: 'gnupg/ed25519.secret.asc', name: 'mine');
+
+      expect(field, findsNothing);
+    });
+  });
+
   testWidgets('a deleted key comes back with Undo, unchanged', (tester) async {
     final keys = await openKey(tester);
     final before = keys.keys.single;

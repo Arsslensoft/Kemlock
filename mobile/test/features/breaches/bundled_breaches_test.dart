@@ -1,11 +1,9 @@
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/service_names.dart';
 import 'package:kemlock/features/backup/two_factor_directory.dart';
 import 'package:kemlock/features/breaches/breach_list.dart';
-import 'package:kemlock/features/breaches/breach_providers.dart';
+import 'package:kemlock/features/security/security_report.dart';
+import 'package:kemlock_core/features/reports/report_lists.dart';
 
 /// Breaches that share a name with a different service of the 2FA directory, each looked
 /// at by hand: `'<directory domain> <breach name>': why it stays`. A pair that isn't here
@@ -19,25 +17,26 @@ const _knownCollisions = {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Map<String, Object?> data;
+  late ReportLists lists;
   late BreachList list;
 
   setUpAll(() async {
-    data = jsonDecode(await rootBundle.loadString(BreachList.asset)) as Map<String, Object?>;
-    list = await loadBundledBreaches();
+    lists = await loadBundledReportLists();
+    list = lists.breaches.toBreachList();
   });
 
   group('the bundled breach list', () {
     test('carries its source and the notice its licence asks for', () {
-      expect(data['source'], 'https://haveibeenpwned.com');
-      expect(data['updated'], matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
+      expect(lists.breaches.source, 'haveibeenpwned.com/api/v3/breaches');
+      expect(lists.breaches.licence, 'CC BY 4.0, Have I Been Pwned');
+      expect(lists.breaches.generated, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
       expect(list.license, allOf(isNotEmpty, contains('Have I Been Pwned'), contains('Creative Commons Attribution 4.0')));
       expect(list.license, breachLicense);
     });
 
     test('holds several hundred breaches, every row readable', () {
       expect(list.entries.length, greaterThan(500));
-      expect(list.entries, hasLength((data['entries']! as List<Object?>).length));
+      expect(list.entries, hasLength(lists.breaches.rows.length));
     });
 
     test('holds only breaches of a service with a domain', () {
@@ -61,7 +60,7 @@ void main() {
     }
 
     test('is the same list on a second load', () async {
-      expect(await loadBundledBreaches(), same(list));
+      expect(await loadBundledReportLists(), same(lists));
     });
   });
 

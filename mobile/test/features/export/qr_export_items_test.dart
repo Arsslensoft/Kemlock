@@ -82,6 +82,6 @@ void main() {
   testWidgets('says nothing of the kind for a vault of codes alone', (tester) async {
     await openSheet(tester, showQrExportSheet, vault: RecordingVault(accounts: const [_account]));
 
-    expect(find.textContaining('QR codes carry the codes and backup codes alone'), findsNothing);
+    expect(find.textContaining('QR codes carry the codes and recovery codes alone'), findsNothing);
   });
 }

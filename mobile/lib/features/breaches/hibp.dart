@@ -1,5 +1,5 @@
 /// Have I Been Pwned, the one outside service the breach checks talk to: its
-/// list of breaches (`breach_refresh.dart`) and Pwned Passwords
+/// list of breaches, refreshed with the other report lists (core's `report_lists_refresh.dart`), and Pwned Passwords
 /// (`pwned_passwords.dart`). Neither takes a key, and both are off until the
 /// person turns them on.
 library;

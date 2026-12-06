@@ -9,13 +9,14 @@ import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/core/project_links.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
-import 'package:kemlock/features/breaches/breach_list.dart';
-import 'package:kemlock/features/breaches/breach_providers.dart';
 import 'package:kemlock/features/keys/key_bridge.dart';
 import 'package:kemlock/features/lock/lock_screen.dart';
 import 'package:kemlock/features/lock/unlock_attempts.dart';
 import 'package:kemlock/features/lock/unlock_method_sheet.dart';
 import 'package:kemlock/features/mail/mail_apps.dart';
+import 'package:kemlock/features/security/report_settings.dart';
+import 'package:kemlock/features/security/security_local.dart';
+import 'package:kemlock/features/security/security_page.dart';
 import 'package:kemlock/features/security_keys/security_key_sheet.dart';
 import 'package:kemlock/features/settings/about_page.dart';
 import 'package:kemlock/features/settings/app_version.dart';
@@ -26,16 +27,17 @@ import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/features/settings/vaults_sheet.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/key_unlock.dart';
+import 'package:kemlock/vault/report_settings_store.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/report_settings.dart';
 
 import '../../fakes/fake_fido_key.dart';
 import '../../fakes/fake_owner_check.dart';
@@ -46,7 +48,6 @@ import '../../helpers/old_biometric_entry.dart';
 import '../../helpers/test_app.dart';
 import '../../vault/rotation_helpers.dart' show newKit;
 import '../backup/backup_test_kit.dart' show FakeLinks;
-import '../breaches/breach_list_test.dart' show hibpFixture;
 import '../keys/expiry_kit.dart';
 import '../pgp/pgp_kit.dart' show fixtureBytes, fixtureKeys;
 
@@ -60,7 +61,7 @@ Future<TestApp> _openSettings(
   Future<void> Function(TestApp app, VaultSession session)? before,
   List<Override> overrides = const [],
 }) async {
-  tester.view.physicalSize = const Size(800, 3200);
+  tester.view.physicalSize = const Size(800, 3800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = TestApp(biometrics: FakeBiometrics(available: biometrics));
@@ -156,7 +157,7 @@ void main() {
       expect(find.text(t('replaceKey.exposed')), findsNothing);
       expect(find.text(t('settings.health.key')), findsOneWidget);
       expect(find.text(t('settings.health.keyExposed')), findsOneWidget);
-      expect(find.text('3/7'), findsOneWidget);
+      expect(find.text('2/6'), findsOneWidget);
       await tester.tap(find.text(t('settings.health.replaceKey')));
       await tester.pumpAndSettle();
       expect(find.text(t('replaceKey.exposed')), findsOneWidget);
@@ -186,7 +187,7 @@ void main() {
   testWidgets('rates a new vault as needing attention', (tester) async {
     await _openSettings(tester);
 
-    expect(find.text('3/6'), findsOneWidget);
+    expect(find.text('2/5'), findsOneWidget);
     expect(find.text(t('settings.health.attention')), findsOneWidget);
     expect(find.text(t('settings.health.kitNone')), findsOneWidget);
     expect(find.text(t('settings.health.quickOff')), findsOneWidget);
@@ -210,7 +211,7 @@ void main() {
       },
     );
 
-    expect(find.text('6/6'), findsOneWidget);
+    expect(find.text('5/5'), findsOneWidget);
     expect(find.text(t('settings.health.excellent')), findsOneWidget);
     expect(find.text(t('settings.health.kitPeople', {'needed': 2, 'total': 3})), findsOneWidget);
     expect(find.text(t('settings.health.biometricOn')), findsOneWidget);
@@ -509,7 +510,7 @@ void main() {
     expect(_row(t('settings.health.biometric')), findsNothing);
     expect(find.text(t('settings.health.quickOff')), findsNothing);
     // The health card counts what this phone can have
-    expect(find.text('3/5'), findsOneWidget);
+    expect(find.text('2/4'), findsOneWidget);
   });
 
   testWidgets('still lets biometric unlock be turned off where the key can’t be used any more', (tester) async {
@@ -536,71 +537,17 @@ void main() {
     expect(find.text(t('settings.health.biometricOn')), findsOneWidget);
   });
 
-  group('the breaches line of the vault health card', () {
-    // Trello's breach was listed in January 2024 and Duolingo's in August 2023
-    final breaches = breachListProvider.overrideWith((ref) async => BreachList.fromHibp(hibpFixture(), updated: '2026-11-15'));
-    final added = DateTime.utc(2023, 1, 1).millisecondsSinceEpoch;
-    OtpAccount account(String id, String issuer) =>
-        OtpAccount(id: id, issuer: issuer, label: id, secret: 'JBSWY3DPEHPK3PXP', addedAt: added);
+  testWidgets('has no breaches line on the vault health card: the Security hub has the breaches', (tester) async {
+    await _openSettings(tester);
 
-    testWidgets('is in order, with no button, when no service has a new breach', (tester) async {
-      await _openSettings(
-        tester,
-        overrides: [breaches],
-        before: (app, session) => app.vaultStore.saveAccounts([account('a', 'GitHub')], session),
-      );
-
-      expect(find.text(t('settings.health.breachesNone')), findsOneWidget);
-      expect(find.text(t('settings.health.review')), findsNothing);
-      expect(find.text('3/6'), findsOneWidget);
-    });
-
-    testWidgets('counts two services for three entries of one and an account of another', (tester) async {
-      await _openSettings(
-        tester,
-        overrides: [breaches],
-        before: (app, session) async {
-          await app.vaultStore.saveAccounts([account('a1', 'Trello'), account('a2', 'trello.com'), account('a3', 'Duolingo')], session);
-          await app.vaultStore.saveBackupServices([
-            BackupService(id: 's1', serviceName: 'Trello', codes: const [], addedAt: added),
-          ], session);
-        },
-      );
-
-      expect(find.text(t('settings.health.breachesSome', {'count': 2})), findsOneWidget);
-      expect(find.text(t('settings.health.breachesNone')), findsNothing);
-      // One line fewer in order than with no breach
-      expect(find.text('2/6'), findsOneWidget);
-    });
-
-    testWidgets('opens the Breaches sheet from Review', (tester) async {
-      await _openSettings(
-        tester,
-        overrides: [breaches],
-        before: (app, session) => app.vaultStore.saveAccounts([account('a1', 'Trello')], session),
-      );
-
-      await tester.tap(find.text(t('settings.health.review')));
-      await tester.pumpAndSettle();
-
-      expect(find.widgetWithText(DialogHeading, t('breaches.title')), findsOneWidget);
-      expect(find.text(t('breaches.body')), findsOneWidget);
-    });
-
-    testWidgets('finds nothing new for a vault filled today', (tester) async {
-      await _openSettings(
-        tester,
-        overrides: [breaches],
-        before: (app, session) => app.vaultStore.saveAccounts([
-          for (final issuer in ['Adobe', 'Trello', 'Twitter']) account(issuer, issuer).copyWith(addedAt: testNow.millisecondsSinceEpoch),
-        ], session),
-      );
-
-      expect(find.text(t('settings.health.breachesNone')), findsOneWidget);
-    });
+    expect(find.text(t('settings.health.review')), findsNothing);
+    expect(_row(t('security.title')), findsOneWidget);
+    await tester.tap(_row(t('security.title')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SecurityPage), findsOneWidget);
   });
 
-  testWidgets('turns the password leak check on and off for the open vault alone', (tester) async {
+  testWidgets('turns the exposed password check on and off for the account, after saying what it sends', (tester) async {
     late final String work;
     final app = await _openSettings(
       tester,
@@ -612,17 +559,108 @@ void main() {
     expect(tester.widget<Switch>(_switchOf(t('settings.leakCheck'))).value, isFalse);
     expect(find.text(t('settings.leakCheck.detail')), findsOneWidget);
 
+    // Turning it on asks first, and Cancel leaves it off
     await tester.tap(_switchOf(t('settings.leakCheck')));
     await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('leakCheck.option.hint'))), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('logins.cancel'))));
+    await tester.pumpAndSettle();
+    expect(app.container.read(leakCheckProvider), isFalse);
 
+    await tester.tap(_switchOf(t('settings.leakCheck')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(ConfirmDialog), matching: find.text(t('security.exposed.turnOn'))));
+    await tester.pumpAndSettle();
+
+    // Synced: in the settings item, not in the device preferences; and this phone agreed, so it asks nothing more
     expect(tester.widget<Switch>(_switchOf(t('settings.leakCheck'))).value, isTrue);
-    expect(jsonDecode(app.store.getItem(prefsKey)!), containsPair('leakCheck', true));
-    // The other vault's settings are its own
-    expect(app.store.getItem(app.vaults.vaultKey(prefsKey, work)) ?? '', isNot(contains('leakCheck')));
+    expect(app.container.read(leakCheckProvider), isTrue);
+    expect(app.container.read(reportSettingsProvider).leakCheck.changedAt, testNow.millisecondsSinceEpoch);
+    expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.confirmed);
+    expect(app.store.getItem(prefsKey) ?? '', isNot(contains('leakCheck')));
+    expect(find.byKey(const ValueKey('leak-confirm')), findsNothing);
+    // The other vault's settings and answer are its own
+    expect(app.store.getItem(app.vaults.vaultKey(keyLeakConfirmation, work)), isNull);
 
     await tester.tap(_switchOf(t('settings.leakCheck')));
     await tester.pumpAndSettle();
-    expect(app.store.getItem(prefsKey), isNot(contains('leakCheck')));
+    expect(app.container.read(leakCheckProvider), isFalse);
+    expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.notAsked);
+  });
+
+  testWidgets('has the list refresh switch, and tags both paused in offline mode', (tester) async {
+    final app = await _openSettings(tester, before: (app, _) async => app.store.setItem(keyOffline, '{"on":true}'));
+
+    expect(tester.widget<Switch>(_switchOf(t('settings.listRefresh'))).value, isFalse);
+    await tester.tap(_switchOf(t('settings.listRefresh')));
+    await tester.pumpAndSettle();
+
+    expect(app.container.read(listRefreshProvider), isTrue);
+    for (final id in ['settings.leakCheck', 'settings.listRefresh']) {
+      expect(
+        find.descendant(of: _row(t(id)), matching: find.widgetWithText(StatusTag, t('settings.offline.paused').toUpperCase())),
+        findsOneWidget,
+      );
+    }
+  });
+
+  group('a phone whose account turned the exposed password check on elsewhere', () {
+    /// A vault whose synced settings already say the check is on, before this phone has said anything.
+    Future<TestApp> openCheckedElsewhere(WidgetTester tester) => _openSettings(
+      tester,
+      before: (app, session) async {
+        final settings = ReportSettings.defaults(localSettingsItemId(app.vaults.active)).copyWith(leakCheck: true, now: 1);
+        await app.vaultStore.saveSettings([settings], session);
+      },
+    );
+
+    testWidgets('asks before it sends anything, and "Turn on here" lets it', (tester) async {
+      final app = await openCheckedElsewhere(tester);
+
+      expect(find.byKey(const ValueKey('leak-confirm')), findsOneWidget);
+      expect(find.text(t('security.confirm.title')), findsOneWidget);
+      expect(app.container.read(exposedCheckProvider), ExposedCheck.needsConfirmation);
+      expect(tester.widget<Switch>(_switchOf(t('settings.leakCheck'))).value, isTrue, reason: 'on for the account');
+
+      await tester.tap(find.byKey(const ValueKey('leak-confirm-on')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('leak-confirm')), findsNothing);
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.confirmed);
+      expect(app.container.read(exposedCheckProvider), ExposedCheck.on);
+      expect(app.container.read(leakCheckProvider), isTrue);
+    });
+
+    testWidgets('"Not on this device" declines here and leaves the synced setting on for the others', (tester) async {
+      final app = await openCheckedElsewhere(tester);
+
+      await tester.tap(find.byKey(const ValueKey('leak-confirm-off')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('leak-confirm')), findsNothing);
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.declined);
+      expect(app.container.read(exposedCheckProvider), ExposedCheck.declined);
+      expect(app.container.read(leakCheckProvider), isTrue, reason: 'the synced setting is not turned off');
+      expect(jsonDecode(app.store.getItem(keyLeakConfirmation)!), {'choice': 'declined', 'stamp': 1});
+    });
+
+    testWidgets('forgets what it answered when the synced setting turns false, and asks again when it is on again', (tester) async {
+      final app = await openCheckedElsewhere(tester);
+      await tester.tap(find.byKey(const ValueKey('leak-confirm-off')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(_switchOf(t('settings.leakCheck')));
+      await tester.pumpAndSettle();
+      expect(app.container.read(leakCheckProvider), isFalse);
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.notAsked);
+
+      // Another device turns it on again: this phone is asked again
+      await app.controller.changeReportSettings(leakCheck: true);
+      await tester.pumpAndSettle();
+      expect(app.container.read(leakCheckProvider), isTrue);
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.notAsked);
+      expect(find.byKey(const ValueKey('leak-confirm')), findsOneWidget);
+    });
   });
 
   testWidgets('leaves quick unlock out for a vault hidden from the lock screen', (tester) async {
@@ -630,7 +668,7 @@ void main() {
 
     expect(_row(t('settings.health.biometric')), findsNothing);
     expect(find.text(t('settings.health.quickOff')), findsNothing);
-    expect(find.text('3/5'), findsOneWidget);
+    expect(find.text('2/4'), findsOneWidget);
   });
 
   // openspec: add-fdroid-release, design decisions 5 and 12
@@ -723,7 +761,7 @@ void main() {
 
     /// Settings a week before the key in the vault expires.
     Future<TestApp> open(WidgetTester tester, {bool granted = true, bool hidden = false}) async {
-      tester.view.physicalSize = const Size(800, 3200);
+      tester.view.physicalSize = const Size(800, 3800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final app = TestApp(
@@ -751,8 +789,8 @@ void main() {
 
       expect(find.text(t('settings.section.keys').toUpperCase()), findsOneWidget);
       expect(find.descendant(of: _row(t('settings.keyReminders')), matching: find.text(t('settings.keyReminders.detail'))), findsOneWidget);
-      expect(t('settings.keyReminders'), 'Warn before a key expires');
-      expect(t('settings.keyReminders.detail'), '30, 7 and 1 days before');
+      expect(t('settings.keyReminders'), 'Expiry and breach alerts');
+      expect(t('settings.keyReminders.detail'), contains('key, card or document'));
       expect(tester.widget<Switch>(toggle).value, isFalse);
       // Nothing was asked of the phone, and nothing scheduled, before it is turned on
       expect(app.reminders.permissionRequests, 0);

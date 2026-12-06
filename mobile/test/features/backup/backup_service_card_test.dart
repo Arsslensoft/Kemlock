@@ -176,7 +176,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(t('backupCard.tooltip.delete')));
     await tester.pumpAndSettle();
     expect(find.text(t('backupCard.delete.title')), findsOneWidget);
-    expect(find.textContaining('Remove GitHub and all 4 backup codes?', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Remove GitHub and all 4 recovery codes?', findRichText: true), findsOneWidget);
     await tester.tap(find.text(t('backupCard.delete.confirm')));
     await tester.pumpAndSettle();
 
