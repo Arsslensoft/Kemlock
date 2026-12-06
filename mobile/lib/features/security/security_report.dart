@@ -128,7 +128,13 @@ final pwnedCountsProvider = FutureProvider<PwnedAnswers>((ref) async {
   ];
   var failed = 0;
   if (missing.isNotEmpty) {
-    final answer = await ref.read(pwnedPasswordsProvider).countsOf(missing);
+    // Asking stops, and what was found is dropped, once the vault locked or another one opened, the check was turned off or this
+    // phone said "Not on this device", or this provider ran again
+    final session = ref.read(vaultControllerProvider).session;
+    bool allowed() =>
+        ref.mounted && identical(ref.read(vaultControllerProvider).session, session) && ref.read(exposedCheckProvider) == ExposedCheck.on;
+    final answer = await ref.read(pwnedPasswordsProvider).countsOf(missing, allowed: allowed);
+    if (!allowed()) return PwnedAnswers.none;
     for (final password in missing) {
       if (!answer.failed.contains(password)) cache[_digest(password)] = answer.counts[password] ?? 0;
     }

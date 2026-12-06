@@ -219,6 +219,33 @@ void main() {
       expect(service.requests, hasLength(3));
     });
 
+    test('asks nothing more once it is no longer allowed, and returns nothing, even of the prefixes that answered', () async {
+      var allowed = true;
+      // The check is turned off while the first answer comes in
+      final answered = <String>[];
+      final client = MockClient((request) async {
+        answered.add(request.url.pathSegments.last);
+        allowed = false;
+        return http.Response('${FakePwnedPasswords.hashOf('password').substring(5)}:9', 200);
+      });
+
+      final answer = await PwnedPasswords(client, userAgent: () async => 'Kemlock/1.1.0').countsOf(passwords, allowed: () => allowed);
+
+      expect(answered, hasLength(1));
+      expect(answer.counts, isEmpty);
+      expect(answer.failed, isEmpty);
+    });
+
+    test('asks nothing at all when it is not allowed from the start', () async {
+      final service = FakePwnedPasswords(leaked: {'password': 9});
+
+      final answer = await checkOf(service).countsOf(passwords, allowed: () => false);
+
+      expect(service.requests, isEmpty);
+      expect(answer.counts, isEmpty);
+      expect(answer.failed, isEmpty);
+    });
+
     test('keeps the counts of the prefixes that answered when another did not', () async {
       final flaky = PwnedPasswords(
         MockClient((request) async {

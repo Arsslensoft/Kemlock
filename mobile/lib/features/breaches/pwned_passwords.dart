@@ -59,11 +59,18 @@ class PwnedPasswords {
   /// request goes out for each distinct five-character prefix, in a shuffled order, so the order of the vault's logins doesn't
   /// show in the order of the requests; each carries the prefix alone. A prefix the service doesn't answer puts its passwords in
   /// `failed`, not in `counts`; after [giveUpAfter] misses in a row nothing more is asked, as the phone is probably offline.
+  ///
+  /// [allowed] says whether asking is still permitted (the vault still open, the check still on and confirmed): it is read before
+  /// each prefix and after each answer, and once it is false nothing more is asked and nothing is returned (no counts, none failed),
+  /// as what was found belongs to a question nobody is asking any more.
   Future<({Map<String, int> counts, Set<String> failed})> countsOf(
     Iterable<String> passwords, {
     Random? random,
     int giveUpAfter = 3,
+    bool Function()? allowed,
   }) async {
+    const dropped = (counts: <String, int>{}, failed: <String>{});
+    bool stopped() => allowed != null && !allowed();
     final byPrefix = <String, Map<String, List<String>>>{};
     for (final password in passwords.toSet()) {
       if (password.isEmpty) continue;
@@ -75,6 +82,7 @@ class PwnedPasswords {
     final failed = <String>{};
     var misses = 0;
     for (final prefix in prefixes) {
+      if (stopped()) return dropped;
       final wanted = byPrefix[prefix]!;
       if (misses >= giveUpAfter) {
         failed.addAll(wanted.values.expand((passwords) => passwords));
@@ -82,6 +90,7 @@ class PwnedPasswords {
       }
       try {
         final suffixes = await _range(prefix);
+        if (stopped()) return dropped;
         misses = 0;
         for (final MapEntry(key: suffix, value: matching) in wanted.entries) {
           final count = suffixes[suffix] ?? 0;
@@ -92,11 +101,12 @@ class PwnedPasswords {
           }
         }
       } on LeakCheckError {
+        if (stopped()) return dropped;
         misses++;
         failed.addAll(wanted.values.expand((passwords) => passwords));
       }
     }
-    return (counts: counts, failed: failed);
+    return stopped() ? dropped : (counts: counts, failed: failed);
   }
 
   static String _hash(String password) => sha1.convert(utf8.encode(password)).toString().toUpperCase();
