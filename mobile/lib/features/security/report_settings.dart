@@ -102,21 +102,23 @@ Future<bool> setListRefresh(WidgetRef ref, bool on) => ref.read(vaultControllerP
 
 /// What a vault's device preferences said before the settings were synced, moved into the synced item once: a `leakCheck` and a
 /// `breachRefresh` that were on are written as on, this device counts as having agreed to the check, and the preferences let go
-/// of them. Nothing is written for a vault that had neither on, or whose synced item already says so. True when it wrote.
+/// of them. A field is written only while nobody ever set it (`changedAt == 0`, as the browser does): a synced value, on or off,
+/// was chosen on purpose and is newer than a preference of this phone, so an "off" set on another device is never turned back on.
+/// Nothing is written for a vault that had neither on. True when it moved the preferences.
 Future<bool> migrateReportPrefs(Ref ref) async {
   final prefs = ref.read(prefsProvider);
   if (!prefs.leakCheck && !prefs.breachRefresh) return false;
   final settings = ref.read(reportSettingsProvider);
-  final leak = prefs.leakCheck && !settings.leakCheck.value;
-  final refresh = prefs.breachRefresh && !settings.listRefresh.value;
+  final leak = prefs.leakCheck && settings.leakCheck.changedAt == 0;
+  final refresh = prefs.breachRefresh && settings.listRefresh.changedAt == 0;
   if (leak || refresh) {
     final saved = await ref
         .read(vaultControllerProvider.notifier)
         .changeReportSettings(leakCheck: leak ? true : null, listRefresh: refresh ? true : null);
     if (!saved) return false;
   }
-  // A device that had the check on had agreed to it: nothing is asked again here
-  if (prefs.leakCheck) ref.read(deviceLeakAnswerProvider).confirm();
+  // A device that had the check on had agreed to it: nothing is asked again here, unless the account has it off
+  if (prefs.leakCheck && ref.read(reportSettingsProvider).leakCheck.value) ref.read(deviceLeakAnswerProvider).confirm();
   ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(leakCheck: false, breachRefresh: false));
   return true;
 }

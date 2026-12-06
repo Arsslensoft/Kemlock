@@ -84,6 +84,25 @@ void main() {
       expect(app.store.getItem(prefsKey), isNot(contains('leakCheck')));
     });
 
+    testWidgets('never turn back on what another device turned off on purpose', (tester) async {
+      final app = await _open(
+        tester,
+        prefs: {'leakCheck': true, 'breachRefresh': true},
+        settings: (vault) => ReportSettings.defaults(localSettingsItemId(vault))
+            .copyWith(leakCheck: true, listRefresh: true, now: 3)
+            .copyWith(leakCheck: false, listRefresh: false, now: 5),
+      );
+
+      final settings = app.container.read(reportSettingsProvider);
+      expect(settings.leakCheck, const SettingValue(false, 5));
+      expect(settings.listRefresh, const SettingValue(false, 5));
+      expect(app.container.read(deviceLeakChoiceProvider), DeviceLeakChoice.notAsked);
+      expect(app.store.getItem(keyLeakConfirmation), isNull);
+      // The preferences still let go of both
+      expect(app.store.getItem(prefsKey) ?? '', isNot(contains('leakCheck')));
+      expect(app.store.getItem(prefsKey) ?? '', isNot(contains('breachRefresh')));
+    });
+
     testWidgets('are read again from the vault after the app starts again', (tester) async {
       var app = await _open(tester, prefs: {'leakCheck': true});
 
