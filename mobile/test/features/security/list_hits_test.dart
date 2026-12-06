@@ -1,15 +1,21 @@
 import 'dart:convert';
 
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/list_hits.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/login.dart';
+import 'package:kemlock/vault/vault_providers.dart' show vaultStoreProvider;
+import 'package:kemlock/vault/vault_store.dart' show VaultSession, VaultStore;
 import 'package:kemlock_core/features/reports/report_lists.dart';
 import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../../vault/fast_kdf.dart';
 import '../breaches/breach_list_test.dart' show hibpFixture;
 import '../breaches/fake_hibp.dart';
 
@@ -62,6 +68,21 @@ Future<TestApp> _open(
   await tester.pump(const Duration(seconds: 1));
   return app;
 }
+
+/// A store whose list-hit record opens only once the test says, so a report can be held in the middle of its work.
+class _GatedStore extends VaultStore {
+  _GatedStore(TestApp app) : super(app.store, app.vaults, deriveKey: fastKdf, unlockKeys: app.unlockKeys);
+
+  Completer<void>? gate;
+
+  @override
+  Future<Object?> loadEncryptedValue(String base, VaultSession session) async {
+    if (base == keyListHits) await gate?.future;
+    return super.loadEncryptedValue(base, session);
+  }
+}
+
+final _trackerProvider = Provider<ListHitTracker>(ListHitTracker.new);
 
 /// What the vault's last report is recorded to have found, opened.
 Future<Object?> _recorded(WidgetTester tester, TestApp app) async =>
@@ -128,6 +149,74 @@ void main() {
       final raw = app.store.getItem(app.vaults.vaultKey(keyListHits))!;
       expect((jsonDecode(raw) as Map<String, Object?>).keys.toSet(), {'kemCT', 'nonce', 'ct'});
       expect(raw, isNot(contains('canva-login')));
+    });
+  });
+
+  group('a report that waits for its record', () {
+    final hit = ReportResult(
+      findings: [Finding(kind: FindingKind.compromisedSite, itemIds: const ['trello-login'], context: '2024-01-16')],
+    );
+
+    /// The tracker, told the lists were refreshed, with the record's load held at [gate].
+    Future<(TestApp, ListHitTracker, Completer<void>)> hold(WidgetTester tester) async {
+      final app = TestApp();
+      await tester.runAsync(() async {
+        final session = await app.createVault('pw');
+        await app.vaultStore.saveLogins([_login], session);
+        await app.vaultStore.saveEncryptedValue(keyListHits, const <Object?>[], session);
+      });
+      app.store.setItem(prefsKey, jsonEncode({'keyReminders': true}));
+      final store = _GatedStore(app);
+      await app.pump(tester, overrides: [vaultStoreProvider.overrideWithValue(store)]);
+      await app.unlock(tester, 'pw');
+      await tester.pumpAndSettle();
+      final tracker = app.container.read(_trackerProvider);
+      tracker.listsInUse(
+        ReportLists(breaches: _shippedLists.breaches, twoFactor: _shippedLists.twoFactor, passkeys: _shippedLists.passkeys),
+      );
+      final gate = store.gate = Completer<void>();
+      return (app, tracker, gate);
+    }
+
+    testWidgets('is dropped when the vault locked and opened again meanwhile, and nothing is said for the new session', (tester) async {
+      final (app, tracker, gate) = await hold(tester);
+
+      final done = tracker.seen(hit);
+      await tester.pump();
+      app.controller.lock();
+      await tester.pumpAndSettle();
+      await app.unlock(tester, 'pw');
+      gate.complete();
+      await done;
+      await tester.pumpAndSettle();
+
+      expect(app.reminders.shown, isEmpty);
+      expect(await _recorded(tester, app), isEmpty);
+    });
+
+    testWidgets('is dropped when the vault was hidden meanwhile', (tester) async {
+      final (app, tracker, gate) = await hold(tester);
+
+      final done = tracker.seen(hit);
+      await tester.pump();
+      app.vaults.setListed(app.vaults.active, false);
+      gate.complete();
+      await done;
+
+      expect(app.reminders.shown, isEmpty);
+      expect(await _recorded(tester, app), isEmpty);
+    });
+
+    testWidgets('is recorded and announced when the vault is still the one open', (tester) async {
+      final (app, tracker, gate) = await hold(tester);
+
+      final done = tracker.seen(hit);
+      await tester.pump();
+      gate.complete();
+      await done;
+
+      expect(app.reminders.shown, hasLength(1));
+      expect(((await _recorded(tester, app))! as List<Object?>).single, containsPair('itemIds', ['trello-login']));
     });
   });
 

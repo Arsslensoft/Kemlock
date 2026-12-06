@@ -18,6 +18,7 @@ import '../../i18n/messages.dart';
 import '../../platform/reminders.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
+import '../../vault/vault_store.dart' show VaultSession;
 import '../keys/key_reminders.dart' show notificationId;
 import '../settings/prefs.dart';
 import 'security_report.dart';
@@ -71,17 +72,25 @@ class ListHitTracker {
     if (_ref.read(reportListsProvider).value case final current?) listsInUse(current);
     final refreshed = _refreshed;
     _refreshed = false;
-    final run = _tail.then((_) => _seen(result, refreshed: refreshed));
+    // The vault the report was made for, as it is now: what runs later may find another one open
+    final state = _ref.read(vaultControllerProvider);
+    final session = state.session;
+    final vault = state.vault;
+    final run = _tail.then((_) => _seen(result, refreshed: refreshed, session: session, vault: vault));
     _tail = run.catchError((Object _) {});
     return _tail;
   }
 
-  Future<void> _seen(ReportResult result, {required bool refreshed}) async {
-    final state = _ref.read(vaultControllerProvider);
-    final session = state.session;
-    if (session == null) return;
-    // A hidden vault leaves no trace on the phone, not even a sealed record of its findings
-    if (state.vault.hidden || !_ref.read(vaultRegistryProvider).isListed(state.vault.id)) return;
+  /// Whether the vault the report was made for is still the one open, and still one that leaves a record and notifications: a hidden
+  /// vault leaves no trace on the phone, not even a sealed record of its findings.
+  bool _stillOpen(VaultSession? session, VaultInfo vault) {
+    final now = _ref.read(vaultControllerProvider);
+    if (session == null || !identical(now.session, session) || now.vault.hidden) return false;
+    return _ref.read(vaultRegistryProvider).isListed(vault.id);
+  }
+
+  Future<void> _seen(ReportResult result, {required bool refreshed, required VaultSession? session, required VaultInfo vault}) async {
+    if (session == null || !_stillOpen(session, vault)) return;
 
     final store = _ref.read(vaultStoreProvider);
     final List<Finding>? before;
@@ -93,19 +102,18 @@ class ListHitTracker {
     }
     final after = result.findings.where((finding) => finding.kind == FindingKind.compromisedSite).toList();
     final changed = before == null || before.map((finding) => finding.id).join('|') != after.map((finding) => finding.id).join('|');
-    if (changed && identical(_ref.read(vaultControllerProvider).session, session)) {
+    if (changed && _stillOpen(session, vault)) {
       await store.saveEncryptedValue(keyListHits, listHitsToJson(after), session);
     }
     // The first report of a vault stores the findings and says nothing
     if (before == null || !refreshed) return;
     final fresh = newCompromisedSites(before, after);
-    if (fresh.isNotEmpty) await _notify(fresh.length);
+    if (fresh.isNotEmpty && _stillOpen(session, vault)) await _notify(fresh.length, vault);
   }
 
   /// Shows the count, while the vault is one that gets notifications and the person turned them on (the key reminders' switch, which
   /// asked the phone for permission).
-  Future<void> _notify(int count) async {
-    final vault = _ref.read(vaultControllerProvider).vault;
+  Future<void> _notify(int count, VaultInfo vault) async {
     if (!_ref.read(prefsProvider).keyReminders) return;
     final messages = _ref.read(messagesProvider);
     await _ref
