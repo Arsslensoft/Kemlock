@@ -262,13 +262,19 @@ class VaultController extends Notifier<VaultState> {
       unawaited(ref.read(unlockKeysProvider).deleteAll().catchError((Object _) {}));
       unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
     }
-    // Key reminders follow the keys: scheduled again whenever a vault opens and whenever its keys
-    // change, by hand, by an import or by sync, since nothing can be read once it is locked
+    // Key reminders follow the keys, the cards and the identity documents: scheduled again whenever a vault opens and whenever
+    // they change, by hand, by an import or by sync, since nothing can be read once it is locked
     // (openspec: add-key-expiry-warnings). Locking leaves them as they are.
     listenSelf((previous, next) {
       if (!next.isUnlocked) return;
-      final same = previous != null && previous.isUnlocked && identical(previous.keys, next.keys) && previous.vault == next.vault;
-      if (!same) unawaited(ref.read(keyRemindersProvider).sync(next.vault, next.keys));
+      final same =
+          previous != null &&
+          previous.isUnlocked &&
+          identical(previous.keys, next.keys) &&
+          identical(previous.cards, next.cards) &&
+          identical(previous.identities, next.identities) &&
+          previous.vault == next.vault;
+      if (!same) unawaited(ref.read(keyRemindersProvider).sync(next.vault, next.keys, cards: next.cards, identities: next.identities));
     });
     return VaultState(phase: setUp ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
   }

@@ -789,8 +789,8 @@ void main() {
 
       expect(find.text(t('settings.section.keys').toUpperCase()), findsOneWidget);
       expect(find.descendant(of: _row(t('settings.keyReminders')), matching: find.text(t('settings.keyReminders.detail'))), findsOneWidget);
-      expect(t('settings.keyReminders'), 'Warn before a key expires');
-      expect(t('settings.keyReminders.detail'), '30, 7 and 1 days before');
+      expect(t('settings.keyReminders'), 'Expiry and breach alerts');
+      expect(t('settings.keyReminders.detail'), contains('key, card or document'));
       expect(tester.widget<Switch>(toggle).value, isFalse);
       // Nothing was asked of the phone, and nothing scheduled, before it is turned on
       expect(app.reminders.permissionRequests, 0);

@@ -967,8 +967,8 @@
   "keys.reminders.offer.accept": "Me prévenir",
   "keys.reminders.offer.dismiss": "Plus tard",
   "settings.section.keys": "Clés",
-  "settings.keyReminders": "Prévenir avant l’expiration d’une clé",
-  "settings.keyReminders.detail": "30, 7 et 1 jours avant",
+  "settings.keyReminders": "Alertes d’expiration et de fuite",
+  "settings.keyReminders.detail": "Avant l’expiration d’une clé, d’une carte ou d’un document, et quand une mise à jour trouve un identifiant sur un site piraté. Rien n’est nommé",
   "settings.keyReminders.denied": "Les notifications sont désactivées pour Kemlock dans les réglages du téléphone. Activez-les là, puis réessayez.",
   "settings.section.mailApps": "Applications de messagerie qui utilisent vos clés PGP",
   "settings.mailApps.uses": "Utilise {key} · autorisée le {date}",
@@ -3430,5 +3430,9 @@
   "settings.oldPasswords.off": "Désactivé",
   "reminders.alerts.channel": "Alertes de sécurité",
   "reminders.hits.title": "Alerte de sécurité",
-  "reminders.hits.body": "{count, plural, one {# de vos identifiants figure dans une nouvelle fuite} other {# de vos identifiants figurent dans une nouvelle fuite}}"
+  "reminders.hits.body": "{count, plural, one {# de vos identifiants figure dans une nouvelle fuite} other {# de vos identifiants figurent dans une nouvelle fuite}}",
+  "reminders.item.title": "Quelque chose dans Kemlock expire bientôt",
+  "reminders.item.today": "{count, plural, one {# élément expire aujourd’hui} other {# éléments expirent aujourd’hui}}",
+  "reminders.item.tomorrow": "{count, plural, one {# élément expire demain} other {# éléments expirent demain}}",
+  "reminders.item.inDays": "{count, plural, one {# élément expire dans {days} jours} other {# éléments expirent dans {days} jours}}"
 }

@@ -1,6 +1,8 @@
 /// The notifications before a PGP key expires (openspec:
 /// add-key-expiry-warnings): which ones a vault's keys call for, and keeping
-/// the phone's scheduled notifications equal to them.
+/// the phone's scheduled notifications equal to them. The same goes for the cards, identity documents and other keys with an expiry
+/// (docs/security-reports.md, section 4), which are announced when their alert window opens and then as keys are, in notifications of
+/// their own that say only how many items expire and when.
 ///
 /// A vault's contents can be read only while it is open, so everything that
 /// must happen on a locked phone is scheduled beforehand: on every unlock
@@ -13,12 +15,17 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/reports/report_expiry.dart';
+import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/models/health_ignore.dart';
 
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';
 import '../../crypto/bytes.dart';
 import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
+import '../../models/identity.dart';
+import '../../models/payment_card.dart';
 import '../../models/vault_key.dart';
 import '../../platform/reminders.dart';
 import '../../vault/vault_controller.dart';
@@ -53,18 +60,36 @@ typedef WantedReminder = ({DateTime when, int daysLeft, int count});
 /// When keys with different days left fall on one morning (one a week from
 /// its expiry, another a day from it), the notification speaks for those
 /// nearest their expiry; the others have their own later mornings.
-List<WantedReminder> wantedReminders(Iterable<KeyStanding> standings, DateTime now, {int limit = maxPendingReminders}) {
+List<WantedReminder> wantedReminders(Iterable<KeyStanding> standings, DateTime now, {int limit = maxPendingReminders}) => _wanted([
+  for (final standing in standings)
+    if (standing.expires case final expires? when !standing.standing.isOver) (expires: expires, daysBefore: reminderDaysBefore),
+], now, limit);
+
+/// What a card, an identity document or a key with an expiry date calls for: it expires at [expires], and its alert window opens
+/// [lead] days before (docs/security-reports.md, section 4: 2 months for a card, 6 months for a document, 9 for a passport, 60 days for a
+/// key).
+typedef ItemExpiry = ({DateTime expires, int lead});
+
+/// The reminders the cards, identity documents and other keys of [items] call for after [now], as [wantedReminders] works them out:
+/// when the alert window opens, then 30, 7 and 1 days before the last day and on it, at 09:00. Items due on one morning share a
+/// notification, which counts them.
+List<WantedReminder> wantedItemReminders(Iterable<ItemExpiry> items, DateTime now, {int limit = maxPendingReminders}) => _wanted([
+  for (final item in items)
+    (expires: item.expires, daysBefore: [item.lead, ...reminderDaysBefore.where((days) => days < item.lead)]),
+], now, limit);
+
+List<WantedReminder> _wanted(Iterable<({DateTime expires, List<int> daysBefore})> entries, DateTime now, int limit) {
   DateTime morning(DateTime day, int daysBefore) => now.isUtc
       ? DateTime.utc(day.year, day.month, day.day - daysBefore, reminderHour)
       : DateTime(day.year, day.month, day.day - daysBefore, reminderHour);
 
-  // Morning -> days left -> how many keys
+  // Morning -> days left -> how many items
   final byMorning = <DateTime, Map<int, int>>{};
-  for (final standing in standings) {
-    final expires = standing.expires;
-    if (expires == null || standing.standing.isOver || !now.isBefore(expires)) continue;
+  for (final entry in entries) {
+    final expires = entry.expires;
+    if (!now.isBefore(expires)) continue;
     final lastDay = now.isUtc ? expires.toUtc() : expires.toLocal();
-    for (final daysBefore in reminderDaysBefore) {
+    for (final daysBefore in entry.daysBefore) {
       final when = morning(lastDay, daysBefore);
       if (!when.isAfter(now)) continue;
       final counts = byMorning.putIfAbsent(when, () => {});
@@ -94,6 +119,44 @@ String reminderBody(Messages messages, WantedReminder reminder) => messages.t(
   },
   {'count': reminder.count},
 );
+
+/// The expiry of each card, identity document and non-PGP key that has one, as the security reports read it (core's `cardExpiresAt`,
+/// `identityExpiry` and `keyExpiry`, UTC), with the lead time of its type. An item whose expiry the person dismissed in the hub is
+/// left out, as long as it expires on the day the dismissal was made for.
+List<ItemExpiry> itemExpiries(Iterable<PaymentCard> cards, Iterable<Identity> identities, Iterable<VaultKey> keys) {
+  bool dismissed(Map<String, Object?> extra, int expiresAt) {
+    final held = readHealthIgnore(extra);
+    final date = utcDateOf(expiresAt);
+    return held[FindingKind.expiring]?.context == date || held[FindingKind.expired]?.context == date;
+  }
+
+  ItemExpiry? make(Map<String, Object?> extra, String type, int? expiresAt) {
+    if (expiresAt == null || dismissed(extra, expiresAt)) return null;
+    return (expires: DateTime.fromMillisecondsSinceEpoch(expiresAt, isUtc: true), lead: DatedType.leadDays[type]!);
+  }
+
+  return [
+    for (final card in cards) ?make(card.extra, DatedType.card, cardExpiresAt(card)),
+    for (final identity in identities)
+      if (identityExpiry(identity) case final expiry?) ?make(identity.extra, expiry.type, expiry.expiresAt),
+    for (final key in keys)
+      if (key.kind != KeyKind.pgp)
+        if (keyExpiry(key) case final expiry?) ?make(key.extra, expiry.type, expiry.expiresAt),
+  ];
+}
+
+/// The title of every reminder of cards, documents and other keys. It is fixed, and names nothing.
+String itemReminderTitle(Messages messages) => messages.t('reminders.item.title');
+
+/// What a reminder of items says: how many expire, and when. Nothing else.
+String itemReminderBody(Messages messages, WantedReminder reminder) => messages.t(switch (reminder.daysLeft) {
+  0 => 'reminders.item.today',
+  1 => 'reminders.item.tomorrow',
+  _ => 'reminders.item.inDays',
+}, {'count': reminder.count, 'days': reminder.daysLeft});
+
+/// The id of a vault's notification of items on the morning of [when]: apart from the key reminders' of that morning.
+int itemReminderId(String vaultId, DateTime when) => notificationId('$vaultId|items|${_date(when)}');
 
 /// The id of a vault's notification on the morning of [when]: a stable
 /// 31-bit hash (FNV-1a) of the vault's id and the date. It says which vault
@@ -171,7 +234,13 @@ class KeyReminders {
   /// all of the vault's. A hidden vault is left out here, where the vault is
   /// known, so no caller can forget it: nothing is scheduled for it, and
   /// whatever it had scheduled while it was listed is taken back.
-  Future<void> sync(VaultInfo vault, List<VaultKey> keys) => _queued(() async {
+  ///
+  /// [cards] and [identities] are the vault's other items with an expiry, which get reminders of their own, and so does a [keys]
+  /// entry that is not a PGP key and has an `expiresOn`.
+  Future<void> sync(VaultInfo vault, List<VaultKey> keys, {List<PaymentCard> cards = const [], List<Identity> identities = const []}) =>
+      _queued(() => _sync(vault, keys, cards, identities));
+
+  Future<void> _sync(VaultInfo vault, List<VaultKey> keys, List<PaymentCard> cards, List<Identity> identities) async {
     if (vault.hidden || !_vaults.isListed(vault.id)) return _cancelVault(vault.id);
     final prefs = Prefs.parse(_store.getItem(_vaults.vaultKey(prefsKey, vault.id)));
     if (!prefs.keyReminders) return _cancelVault(vault.id);
@@ -182,29 +251,40 @@ class KeyReminders {
     // Room is shared with the other vaults' notifications
     final others = all.entries.where((entry) => entry.key != vault.id).fold(0, (sum, entry) => sum + entry.value.length);
     final limit = (maxPendingReminders - others).clamp(0, maxPendingReminders);
-    final wanted = wantedReminders([for (final key in keys) ?_standingOf(key, now)], now, limit: limit);
-
     final messages = _ref.read(messagesProvider);
+    final locale = messages.locale.name;
+    // Every notification the vault calls for, by id, with what it says: the keys', then the items'
+    final calls = <({int id, WantedReminder reminder, bool item})>[
+      for (final reminder in wantedReminders([for (final key in keys) ?_standingOf(key, now)], now, limit: limit))
+        (id: reminderId(vault.id, reminder.when), reminder: reminder, item: false),
+      for (final reminder in wantedItemReminders(itemExpiries(cards, identities, keys), now, limit: limit))
+        (id: itemReminderId(vault.id, reminder.when), reminder: reminder, item: true),
+    ]..sort((a, b) => a.reminder.when.compareTo(b.reminder.when));
+
     final pending = await _reminders.pending();
     final next = <String, String>{};
-    for (final reminder in wanted) {
-      final id = reminderId(vault.id, reminder.when);
+    for (final (:id, :reminder, :item) in calls.take(limit)) {
       // What it was scheduled to say, so a change of count or language schedules it again
-      final what = '${_date(reminder.when)} ${reminder.daysLeft} ${reminder.count} ${messages.locale.name}';
+      final what = '${item ? 'item ' : ''}${_date(reminder.when)} ${reminder.daysLeft} ${reminder.count} $locale';
       next['$id'] = what;
       if (mine['$id'] == what && pending.contains(id)) continue;
-      await _reminders.schedule(id: id, when: reminder.when, title: reminderTitle(messages), body: reminderBody(messages, reminder));
+      await _reminders.schedule(
+        id: id,
+        when: reminder.when,
+        title: item ? itemReminderTitle(messages) : reminderTitle(messages),
+        body: item ? itemReminderBody(messages, reminder) : reminderBody(messages, reminder),
+      );
     }
     for (final id in mine.keys) {
       if (!next.containsKey(id)) await _reminders.cancel(int.parse(id));
     }
     _write({...all, vault.id: next});
-  });
+  }
 
   /// The same for the vault that is open now; nothing while none is.
   Future<void> syncOpenVault() {
     final state = _ref.read(vaultControllerProvider);
-    return state.isUnlocked ? sync(state.vault, state.keys) : Future.value();
+    return state.isUnlocked ? sync(state.vault, state.keys, cards: state.cards, identities: state.identities) : Future.value();
   }
 
   KeyStanding? _standingOf(VaultKey key, DateTime now) {

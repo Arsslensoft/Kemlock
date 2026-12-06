@@ -967,8 +967,8 @@
   "keys.reminders.offer.accept": "Warn me",
   "keys.reminders.offer.dismiss": "Not now",
   "settings.section.keys": "Keys",
-  "settings.keyReminders": "Warn before a key expires",
-  "settings.keyReminders.detail": "30, 7 and 1 days before",
+  "settings.keyReminders": "Expiry and breach alerts",
+  "settings.keyReminders.detail": "Before a key, card or document expires, and when an update finds a login on a breached site. Nothing is named",
   "settings.keyReminders.denied": "Notifications are turned off for Kemlock in the phone’s settings. Turn them on there, then try again.",
   "settings.section.mailApps": "Mail apps that use your PGP keys",
   "settings.mailApps.uses": "Uses {key} · allowed {date}",
@@ -3430,5 +3430,9 @@
   "settings.oldPasswords.off": "Off",
   "reminders.alerts.channel": "Security alerts",
   "reminders.hits.title": "Security alert",
-  "reminders.hits.body": "{count, plural, one {# of your logins appears in a new breach} other {# of your logins appear in a new breach}}"
+  "reminders.hits.body": "{count, plural, one {# of your logins appears in a new breach} other {# of your logins appear in a new breach}}",
+  "reminders.item.title": "Something in Kemlock expires soon",
+  "reminders.item.today": "{count, plural, one {# item expires today} other {# items expire today}}",
+  "reminders.item.tomorrow": "{count, plural, one {# item expires tomorrow} other {# items expire tomorrow}}",
+  "reminders.item.inDays": "{count, plural, one {# item expires in {days} days} other {# items expire in {days} days}}"
 }
