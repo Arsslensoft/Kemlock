@@ -23,13 +23,19 @@ bool offersSpaceReport(SpaceState chain, String account, {required bool compared
 /// The space report's calls on one server, for any space of the account.
 abstract interface class SpaceReportsSource {
   /// The report settings of [space]: none yet reads as an empty [SpaceReportMeta] at revision 0. Throws [SpaceReportKeyMissing] when
-  /// this phone holds no key of the version the blob is under, a `KmError` when the server can't be reached or refuses, and what
-  /// opening the blob throws when it isn't one this version reads.
+  /// this phone holds no key of the version the blob is under (its `canReset` says when only a reset brings the list back), a
+  /// `KmError` when the server can't be reached or refuses (a replica answers this call and every other of this interface with
+  /// `KmSpaceHomeOnly`), and what opening the blob throws when it isn't one this version reads.
   Future<SpaceReportMetaRead> readReportMeta(String space);
 
   /// Changes the report settings of [space] by [change], a function of the settings as they stand, under optimistic concurrency
   /// (`editSpaceReportMeta`). Only an Owner or Admin may write: anyone else gets the server's `403` as a `KmError`.
   Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change);
+
+  /// Replaces the report settings of [space] with an empty list, when the stored blob is under a key older than the current one that
+  /// no device holds any more (`SpaceReportKeyMissing.canReset`): any other state is `SpaceReportMetaNotResettable` and nothing is
+  /// written. Only an Owner or Admin may write.
+  Future<SpaceReportMetaOutcome> resetReportMeta(String space);
 
   /// The change-password requests the account can see in [space], oldest first.
   Future<List<KmChangePasswordRequest>> changePasswordRequests(String space);

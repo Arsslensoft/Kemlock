@@ -86,6 +86,12 @@ class FakeSpaceReports implements SpaceReportsSource {
   Object? readError;
   Object? writeError;
 
+  /// Whether the list is under a replaced key that nobody can open, so a reset is allowed (and brings it back as an empty list).
+  bool resettable = false;
+
+  /// What asking for a password change throws.
+  Object? requestError;
+
   /// The status of a `DELETE`: 403 throws.
   int deleteStatus = 204;
 
@@ -125,6 +131,19 @@ class FakeSpaceReports implements SpaceReportsSource {
   }
 
   @override
+  Future<SpaceReportMetaOutcome> resetReportMeta(String space) async {
+    calls.add('reset');
+    if (writeError case final error?) throw error;
+    if (outcome case final fixed?) return fixed;
+    if (!resettable) return const SpaceReportMetaNotResettable();
+    meta = SpaceReportMeta(changedAt: 1);
+    revision++;
+    resettable = false;
+    readError = null;
+    return SpaceReportMetaWritten(meta, revision);
+  }
+
+  @override
   Future<List<KmChangePasswordRequest>> changePasswordRequests(String space) async {
     calls.add('list');
     final answer = [...requests];
@@ -135,6 +154,7 @@ class FakeSpaceReports implements SpaceReportsSource {
   @override
   Future<KmChangePasswordRequest> requestPasswordChange(String space, String itemId) async {
     calls.add('POST $itemId');
+    if (requestError case final error?) throw error;
     for (final request in requests) {
       if (request.itemId == itemId) return request;
     }

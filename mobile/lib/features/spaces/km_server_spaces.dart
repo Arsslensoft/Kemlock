@@ -516,22 +516,40 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       connection: connection,
       space: space,
       spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+      // Says whether a list under an older key can only be reset (`SpaceReportKeyMissing.canReset`)
+      currentKeyVersion: keyring.spaceKeyVersion,
     ),
   );
 
+  // The report data is kept at the space's home: a replica refuses each of these calls with `KmSpaceHomeOnly`, which a screen shows
+  // as it is, so none of them checks the home first
+
   @override
   Future<SpaceReportMetaOutcome> editReportMeta(String space, SpaceReportMeta Function(SpaceReportMeta current) change) =>
-      _withSpaceKey(space, (connection, sync, keyring) {
-        // The report data is written at the home, like a chain record
-        sync.requireHome();
-        return editSpaceReportMeta(
+      _withSpaceKey(
+        space,
+        (connection, sync, keyring) => editSpaceReportMeta(
           connection: connection,
           space: space,
           keyVersion: keyring.spaceKeyVersion,
           spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
           change: change,
-        );
-      });
+        ),
+      );
+
+  @override
+  Future<SpaceReportMetaOutcome> resetReportMeta(String space) => _withSpaceKey(space, (connection, sync, keyring) {
+    final key = keyring.spaceKey;
+    if (key == null) throw SpaceReportKeyMissing(keyring.spaceKeyVersion);
+    return resetSpaceReportMeta(
+      connection: connection,
+      space: space,
+      key: key,
+      keyVersion: keyring.spaceKeyVersion,
+      spaceKeyAt: (version) => version == keyring.spaceKeyVersion ? keyring.spaceKey : null,
+      now: _millis,
+    );
+  });
 
   @override
   Future<List<KmChangePasswordRequest>> changePasswordRequests(String space) => run(
@@ -540,18 +558,18 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   );
 
   @override
-  Future<KmChangePasswordRequest> requestPasswordChange(String space, String itemId) => run((connection, account) {
-    _sync(space, connection, account).requireHome();
-    return connection.call((token) => KmSpaceReportsApi(connection.api).requestPasswordChange(connection.server, token, space, itemId));
-  });
+  Future<KmChangePasswordRequest> requestPasswordChange(String space, String itemId) => run(
+    (connection, account) => connection.call(
+      (token) => KmSpaceReportsApi(connection.api).requestPasswordChange(connection.server, token, space, itemId),
+    ),
+  );
 
   @override
-  Future<void> clearPasswordChange(String space, String itemId) => run((connection, account) {
-    _sync(space, connection, account).requireHome();
-    return connection.call(
+  Future<void> clearPasswordChange(String space, String itemId) => run(
+    (connection, account) => connection.call(
       (token) => KmSpaceReportsApi(connection.api).clearPasswordChangeRequest(connection.server, token, space, itemId),
-    );
-  });
+    ),
+  );
 }
 
 class _SpaceView extends ConsumerStatefulWidget {
