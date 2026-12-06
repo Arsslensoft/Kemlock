@@ -14,6 +14,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/features/reports/report_expiry.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
@@ -60,14 +61,25 @@ typedef WantedReminder = ({DateTime when, int daysLeft, int count});
 /// When keys with different days left fall on one morning (one a week from
 /// its expiry, another a day from it), the notification speaks for those
 /// nearest their expiry; the others have their own later mornings.
-List<WantedReminder> wantedReminders(Iterable<KeyStanding> standings, DateTime now, {int limit = maxPendingReminders}) => _wanted(
+///
+/// [localOf] is how an instant is put on the phone's calendar (`DateTime.toLocal`), which a test replaces to stand in another time zone.
+List<WantedReminder> wantedReminders(
+  Iterable<KeyStanding> standings,
+  DateTime now, {
+  int limit = maxPendingReminders,
+  @visibleForTesting DateTime Function(DateTime instant) localOf = _toLocal,
+}) => _wanted(
   [
     for (final standing in standings)
-      if (standing.expires case final expires? when !standing.standing.isOver) (expires: expires, daysBefore: reminderDaysBefore),
+      if (standing.expires case final expires? when !standing.standing.isOver)
+        (expires: expires, daysBefore: reminderDaysBefore, utcDay: false),
   ],
   now,
   limit,
+  localOf,
 );
+
+DateTime _toLocal(DateTime instant) => instant.toLocal();
 
 /// What a card, an identity document or a key with an expiry date calls for: it expires at [expires], and its alert window opens
 /// [lead] days before (docs/security-reports.md, section 4: 2 months for a card, 6 months for a document, 9 for a passport, 60 days for a
@@ -77,15 +89,30 @@ typedef ItemExpiry = ({DateTime expires, int lead});
 /// The reminders the cards, identity documents and other keys of [items] call for after [now], as [wantedReminders] works them out:
 /// when the alert window opens, then 30, 7 and 1 days before the last day and on it, at 09:00. Items due on one morning share a
 /// notification, which counts them.
-List<WantedReminder> wantedItemReminders(Iterable<ItemExpiry> items, DateTime now, {int limit = maxPendingReminders}) => _wanted(
+///
+/// An item's expiry is the last millisecond of a UTC calendar day, so its last day is that UTC date on whatever calendar [now] is on,
+/// not the day those milliseconds fall on in the phone's time zone, which is the next one east of Greenwich.
+List<WantedReminder> wantedItemReminders(
+  Iterable<ItemExpiry> items,
+  DateTime now, {
+  int limit = maxPendingReminders,
+  @visibleForTesting DateTime Function(DateTime instant) localOf = _toLocal,
+}) => _wanted(
   [
-    for (final item in items) (expires: item.expires, daysBefore: [item.lead, ...reminderDaysBefore.where((days) => days < item.lead)]),
+    for (final item in items)
+      (expires: item.expires, daysBefore: [item.lead, ...reminderDaysBefore.where((days) => days < item.lead)], utcDay: true),
   ],
   now,
   limit,
+  localOf,
 );
 
-List<WantedReminder> _wanted(Iterable<({DateTime expires, List<int> daysBefore})> entries, DateTime now, int limit) {
+List<WantedReminder> _wanted(
+  Iterable<({DateTime expires, List<int> daysBefore, bool utcDay})> entries,
+  DateTime now,
+  int limit,
+  DateTime Function(DateTime instant) localOf,
+) {
   DateTime morning(DateTime day, int daysBefore) => now.isUtc
       ? DateTime.utc(day.year, day.month, day.day - daysBefore, reminderHour)
       : DateTime(day.year, day.month, day.day - daysBefore, reminderHour);
@@ -95,7 +122,10 @@ List<WantedReminder> _wanted(Iterable<({DateTime expires, List<int> daysBefore})
   for (final entry in entries) {
     final expires = entry.expires;
     if (!now.isBefore(expires)) continue;
-    final lastDay = now.isUtc ? expires.toUtc() : expires.toLocal();
+    final utc = expires.toUtc();
+    final lastDay = entry.utcDay
+        ? (now.isUtc ? utc : DateTime(utc.year, utc.month, utc.day))
+        : (now.isUtc ? utc : localOf(expires));
     for (final daysBefore in entry.daysBefore) {
       final when = morning(lastDay, daysBefore);
       if (!when.isAfter(now)) continue;

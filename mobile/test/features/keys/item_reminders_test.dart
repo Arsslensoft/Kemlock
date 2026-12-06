@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/keys/key_reminders.dart';
+import 'package:kemlock/features/keys/key_standing.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -50,6 +51,29 @@ void main() {
         (when: DateTime.utc(2095, 1, 24, 9), daysLeft: 7, count: 2),
         (when: DateTime.utc(2095, 1, 30, 9), daysLeft: 1, count: 2),
         (when: DateTime.utc(2095, 1, 31, 9), daysLeft: 0, count: 2),
+      ]);
+    });
+
+    // An expiry is the last millisecond of a UTC day: 31 January 23:59:59.999 UTC is 1 February 04:59 at +05:00
+    DateTime east(DateTime instant) => instant.add(const Duration(hours: 5));
+
+    test('count an item’s last day by its UTC date, also on a calendar east of Greenwich', () {
+      final now = DateTime(2095, 1, 20, 12);
+
+      expect(wantedItemReminders([(expires: end, lead: 61)], now, localOf: east), [
+        (when: DateTime(2095, 1, 24, 9), daysLeft: 7, count: 1),
+        (when: DateTime(2095, 1, 30, 9), daysLeft: 1, count: 1),
+        (when: DateTime(2095, 1, 31, 9), daysLeft: 0, count: 1),
+      ], reason: '"expires today" is shown on the day it expires, not the day after');
+    });
+
+    test('count a key’s last day, a real instant, on the phone’s own calendar', () {
+      final now = DateTime(2095, 1, 20, 12);
+
+      expect(wantedReminders([KeyStanding(standing: Standing.ok, expires: end)], now, localOf: east), [
+        (when: DateTime(2095, 1, 25, 9), daysLeft: 7, count: 1),
+        (when: DateTime(2095, 1, 31, 9), daysLeft: 1, count: 1),
+        (when: DateTime(2095, 2, 1, 9), daysLeft: 0, count: 1),
       ]);
     });
 
