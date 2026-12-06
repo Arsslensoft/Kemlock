@@ -511,7 +511,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                     keyboardType: TextInputType.datetime,
                     decoration: InputDecoration(
                       labelText: context.t('keys.field.expiresOn'),
-                      hintText: 'yyyy-mm-dd',
+                      hintText: context.t('keys.field.expiresOn.format'),
                       helperText: context.t('keys.field.expiresOn.hint'),
                       helperMaxLines: 2,
                       errorText: _expiresOnOk ? null : context.t('identities.date.invalid'),

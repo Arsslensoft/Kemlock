@@ -3436,5 +3436,6 @@
   "reminders.item.tomorrow": "{count, plural, one {# élément expire demain} other {# éléments expirent demain}}",
   "reminders.item.inDays": "{count, plural, one {# élément expire dans {days} jours} other {# éléments expirent dans {days} jours}}",
   "keys.field.expiresOn": "Expire le",
-  "keys.field.expiresOn.hint": "Facultatif. Kemlock prévient avant ce jour, et la page Sécurité liste la clé une fois qu’il est passé."
+  "keys.field.expiresOn.hint": "Facultatif. Kemlock prévient avant ce jour, et la page Sécurité liste la clé une fois qu’il est passé.",
+  "keys.field.expiresOn.format": "aaaa-mm-jj"
 }

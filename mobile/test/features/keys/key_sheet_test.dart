@@ -253,6 +253,13 @@ void main() {
       expect(tester.widget<TextField>(field).controller!.text, '2027-02-03');
     });
 
+    testWidgets('shows the format in the language of the screen, not a fixed text', (tester) async {
+      await openKey(tester);
+
+      expect(tester.widget<TextField>(field).decoration!.hintText, t('keys.field.expiresOn.format'));
+      expect(t('keys.field.expiresOn.format'), 'yyyy-mm-dd');
+    });
+
     testWidgets('is refused when it is not a real day, and the key is not saved', (tester) async {
       final keys = await openKey(tester);
 
