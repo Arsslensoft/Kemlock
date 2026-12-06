@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/security/report_settings.dart';
+import 'package:kemlock/features/security/security_actions.dart' show restoreFinding;
 import 'package:kemlock/features/security/security_local.dart';
 import 'package:kemlock/features/security/security_page.dart';
 import 'package:kemlock/models/login.dart';
@@ -13,6 +14,7 @@ import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
 import 'package:kemlock_core/features/reports/leak_check_confirmation.dart' show LeakCheckChoice;
+import 'package:kemlock_core/features/reports/report_types.dart' show Finding, FindingKind;
 import 'package:kemlock_core/models/health_ignore.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
@@ -262,6 +264,27 @@ void main() {
       // Undo takes the device's dismissal back
       await tapOn(tester, find.text(t('app.undo')));
       expect(_report('noTwoStep'), findsOneWidget);
+    });
+  });
+
+  group('bringing a dismissal back', () {
+    testWidgets('writes only the logins it was dismissed on and the account may edit, never a read-only shared one', (tester) async {
+      const entry = HealthIgnoreEntry(at: 1);
+      final mine = _mail.copyWith(extra: withHealthIgnore(_mail.extra, 'noTwoStep', entry));
+      // A space whose chain has not reported is not one the account may write
+      final shared = _github.copyWith(spaceId: 'fam', extra: withHealthIgnore(_github.extra, 'noTwoStep', entry));
+      final app = await _openHub(tester, [mine, shared]);
+      app.container.read(localHealthIgnoreProvider.notifier).dismiss('l4', 'noTwoStep', entry);
+      final finding = Finding(kind: FindingKind.noTwoStep, itemIds: const ['l1', 'l4'], detail: const {'domain': 'github.com'});
+
+      final done = await tester.runAsync(
+        () => restoreFinding(app.container, finding, editableIds: const ['l1'], deviceIds: const ['l4']),
+      );
+
+      expect(done, isTrue);
+      expect(readHealthIgnore(_held(app, 'l1').extra), isEmpty);
+      expect(readHealthIgnore(_held(app, 'l4').extra), {'noTwoStep': entry}, reason: 'a shared login the account can’t edit is not saved');
+      expect(app.container.read(localHealthIgnoreProvider), isNot(contains('l4')));
     });
   });
 

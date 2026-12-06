@@ -109,15 +109,34 @@ Future<bool> dismissFinding(BuildContext context, Finding finding) async {
       .show(
         split.readOnly.isEmpty ? dismissed : onDevice,
         actionLabel: undo,
-        onAction: () => unawaited(restoreFinding(container, finding, split.readOnly.map((login) => login.id))),
+        onAction: () => unawaited(
+          restoreFinding(
+            container,
+            finding,
+            editableIds: split.editable.map((login) => login.id),
+            deviceIds: split.readOnly.map((login) => login.id),
+          ),
+        ),
       );
   return true;
 }
 
-/// Brings a dismissed [finding] back: its entry goes from the logins that held it, and from this device for [deviceIds].
-Future<bool> restoreFinding(ProviderContainer container, Finding finding, Iterable<String> deviceIds) async {
+/// Brings a dismissed [finding] back: its entry goes from the logins in [editableIds], the ones [dismissFinding] wrote it to and the
+/// account may still edit, and from this device for [deviceIds]. A login the finding names that is in neither is not touched: a
+/// read-only shared login is never saved, whatever it holds.
+Future<bool> restoreFinding(
+  ProviderContainer container,
+  Finding finding, {
+  required Iterable<String> editableIds,
+  required Iterable<String> deviceIds,
+}) async {
   final now = container.read(clockProvider)().millisecondsSinceEpoch;
-  final logins = container.read(vaultControllerProvider).logins;
+  final hidden = container.read(hiddenPasswordsProvider);
+  final editable = editableIds.toSet();
+  final logins = [
+    for (final login in container.read(vaultControllerProvider).logins)
+      if (editable.contains(login.id) && hidden.canEdit(login)) login,
+  ];
   final changed = dismissals.restore(finding, logins, now: now);
   if (changed.isNotEmpty && !await container.read(vaultControllerProvider.notifier).replaceLogins(changed)) return false;
   final local = container.read(localHealthIgnoreProvider.notifier);
