@@ -27,17 +27,34 @@ import '../breaches/leak_kit.dart';
 
 const _shared = 'kT9#vq2L-wPz8!mR4x';
 
+/// When the logins below were added: the test clock's now (`testNow`), so none is an old password.
+const _fresh = 1792141200000;
+
 const _mail = Login(
   id: 'l1',
   name: 'Larkspur Mail',
   username: 'ada@example.org',
   password: _shared,
   websites: ['larkspur.example'],
-  addedAt: 0,
+  addedAt: _fresh,
 );
-const _forum = Login(id: 'l2', name: 'Riverbank Forum', username: 'ada', password: _shared, websites: ['riverbank.example'], addedAt: 0);
-const _blog = Login(id: 'l3', name: 'Blog', username: 'ada', password: 'summer2024', websites: ['blog.example'], addedAt: 0);
-const _github = Login(id: 'l4', name: 'GitHub', username: 'octocat', password: 'Zq8!mW3#rT6-vB1?', websites: ['github.com'], addedAt: 0);
+const _forum = Login(
+  id: 'l2',
+  name: 'Riverbank Forum',
+  username: 'ada',
+  password: _shared,
+  websites: ['riverbank.example'],
+  addedAt: _fresh,
+);
+const _blog = Login(id: 'l3', name: 'Blog', username: 'ada', password: 'summer2024', websites: ['blog.example'], addedAt: _fresh);
+const _github = Login(
+  id: 'l4',
+  name: 'GitHub',
+  username: 'octocat',
+  password: 'Zq8!mW3#rT6-vB1?',
+  websites: ['github.com'],
+  addedAt: _fresh,
+);
 
 Login _intranet() => Login(
   id: 'u1',
@@ -49,7 +66,7 @@ Login _intranet() => Login(
     WebsiteRule('https://intranet.example/'),
     WebsiteRule('http://intranet.example/never', match: WebsiteMatch.never),
   ],
-  addedAt: 0,
+  addedAt: _fresh,
 );
 
 /// The hub, open on a vault holding [logins], on a screen tall enough for all of it. [before] gets the vault ready after it is made;
@@ -94,8 +111,9 @@ void main() {
     testWidgets('lists each report that has a finding, with its severity and count, and the logins in it', (tester) async {
       await _openHub(tester, const [_mail, _forum, _blog, _github]);
 
-      expect(find.text(t('security.summary.some', {'count': 3})), findsOneWidget);
-      for (final kind in ['reused', 'weak', 'noTwoStep']) {
+      // GitHub also offers passkeys, which none of these logins has
+      expect(find.text(t('security.summary.some', {'count': 4})), findsOneWidget);
+      for (final kind in ['reused', 'weak', 'noTwoStep', 'passkeyAvailable']) {
         expect(_report(kind), findsOneWidget, reason: kind);
         expect(find.text(t('security.report.$kind')), findsOneWidget, reason: kind);
       }
@@ -120,7 +138,7 @@ void main() {
     });
 
     testWidgets('says nothing needs attention when no login has a finding, and invites a first login with none', (tester) async {
-      await _openHub(tester, [_github.copyWith(codeWarning: false)]);
+      await _openHub(tester, [_github.copyWith(codeWarning: false, websites: const ['github.example'])]);
       expect(find.text(t('security.summary.good')), findsOneWidget);
       expect(find.text(t('security.empty')), findsOneWidget);
     });
@@ -135,7 +153,7 @@ void main() {
       await tapOn(tester, find.text(t('vault.filter.logins')));
 
       final entry = find.byKey(const ValueKey('security-entry'));
-      expect(_in(entry, t('security.entry.some', {'count': 3})), findsOneWidget);
+      expect(_in(entry, t('security.entry.some', {'count': 4})), findsOneWidget);
       // Password health left the tab for the hub
       expect(find.text('Password health'), findsNothing);
 
@@ -183,7 +201,7 @@ void main() {
           password: _shared,
           websites: const ['adobe.com'],
           passwordChangedAt: DateTime.utc(2010).millisecondsSinceEpoch,
-          addedAt: 0,
+          addedAt: _fresh,
         ),
       ]);
       expect(_report('compromisedSite'), findsOneWidget);
@@ -230,7 +248,7 @@ void main() {
 
       // A third login with the same password joins the group: it alerts again
       await _toastsGo(tester);
-      await app.controller.addLogin(const Login(id: 'l9', name: 'Third', password: _shared, websites: ['third.example'], addedAt: 0));
+      await app.controller.addLogin(const Login(id: 'l9', name: 'Third', password: _shared, websites: ['third.example'], addedAt: _fresh));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('finding:reused:l1,l2,l9')), findsOneWidget);
     });
@@ -361,8 +379,8 @@ void main() {
 
     testWidgets('a bare host and a local address are never flagged', (tester) async {
       await _openHub(tester, const [
-        Login(id: 'b', name: 'Bare', password: 'Hq4#wZ9-rLm2!vT8x', websites: ['intranet.example'], addedAt: 0),
-        Login(id: 'c', name: 'Router', password: 'Pj7!xK3#nQ8-wD5z', uris: [WebsiteRule('http://192.168.1.1/')], addedAt: 0),
+        Login(id: 'b', name: 'Bare', password: 'Hq4#wZ9-rLm2!vT8x', websites: ['intranet.example'], addedAt: _fresh),
+        Login(id: 'c', name: 'Router', password: 'Pj7!xK3#nQ8-wD5z', uris: [WebsiteRule('http://192.168.1.1/')], addedAt: _fresh),
       ]);
 
       expect(_report('unsecured'), findsNothing);
