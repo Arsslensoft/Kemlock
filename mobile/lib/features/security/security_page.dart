@@ -249,6 +249,58 @@ class _ReportHeader extends StatelessWidget {
   }
 }
 
+/// The line that says what is known about [finding]: how many times a password leaked, which breach, how weak, and so on.
+String findingDetail(BuildContext context, Finding finding) {
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  final detail = finding.detail;
+  switch (finding.kind) {
+    case FindingKind.exposed:
+      return context.t('security.detail.exposed', {'count': detail['count'] ?? 1});
+    case FindingKind.compromisedSite:
+      final date = DateTime.tryParse('${detail['breachDate']}T00:00:00Z');
+      return context.t('security.detail.compromisedSite', {
+        'names': [...?(detail['breaches'] as List<Object?>?)].join(', '),
+        'date': date == null ? '${detail['breachDate']}' : DateFormat.yMMMd(locale).format(date),
+      });
+    case FindingKind.reused:
+      return context.t('security.detail.reused', {'others': finding.itemIds.length - 1});
+    case FindingKind.weak:
+      final score = detail['score'];
+      final level = score is int && score >= 0 && score < strengthIds.length ? score : 0;
+      return context.t('security.detail.weak', {'strength': context.t(strengthIds[level])});
+    case FindingKind.unsecured:
+      return unsecuredUris(finding).join(', ');
+    case FindingKind.noTwoStep:
+      return context.t('security.detail.noTwoStep', {'domain': detail['domain'] ?? ''});
+    case FindingKind.old:
+      return context.t('security.detail.old', {'days': detail['days'] ?? 0});
+    case FindingKind.expired:
+    case FindingKind.expiring:
+      final date = DateTime.tryParse('${finding.context}T00:00:00Z');
+      final type = context.t('security.dated.type.${detail['type']}');
+      final shown = date == null ? finding.context : DateFormat.yMMMd(locale).format(date);
+      return finding.kind == FindingKind.expired
+          ? context.t('security.detail.expired', {'type': type, 'date': shown})
+          : context.t('security.detail.expiring', {'type': type, 'date': shown, 'days': detail['days'] ?? 0});
+    case FindingKind.historyReused:
+      return context.t('security.detail.historyReused', {'count': (detail['with'] as List<Object?>?)?.length ?? 1});
+    case FindingKind.passkeyAvailable:
+      return context.t('security.detail.passkeyAvailable', {'domain': detail['domain'] ?? ''});
+    case FindingKind.missingFields:
+      final noPassword = detail['password'] == true;
+      final noWebsite = detail['website'] == true;
+      return context.t(
+        noPassword && noWebsite
+            ? 'security.detail.missing.both'
+            : noPassword
+            ? 'security.detail.missing.password'
+            : 'security.detail.missing.website',
+      );
+    default:
+      return '';
+  }
+}
+
 /// One finding: the login or logins it names as rows that open them, what is known, and what to do.
 class _FindingCard extends ConsumerWidget {
   const _FindingCard({super.key, required this.finding, required this.logins, required this.datedItems, required this.listingOf});
@@ -262,57 +314,6 @@ class _FindingCard extends ConsumerWidget {
   /// How the Vault tab lists a login: its tag and its line.
   final LoginListing Function(Login login) listingOf;
 
-  String _detail(BuildContext context) {
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final detail = finding.detail;
-    switch (finding.kind) {
-      case FindingKind.exposed:
-        return context.t('security.detail.exposed', {'count': detail['count'] ?? 1});
-      case FindingKind.compromisedSite:
-        final date = DateTime.tryParse('${detail['breachDate']}T00:00:00Z');
-        return context.t('security.detail.compromisedSite', {
-          'names': [...?(detail['breaches'] as List<Object?>?)].join(', '),
-          'date': date == null ? '${detail['breachDate']}' : DateFormat.yMMMd(locale).format(date),
-        });
-      case FindingKind.reused:
-        return context.t('security.detail.reused', {'others': finding.itemIds.length - 1});
-      case FindingKind.weak:
-        final score = detail['score'];
-        final level = score is int && score >= 0 && score < strengthIds.length ? score : 0;
-        return context.t('security.detail.weak', {'strength': context.t(strengthIds[level])});
-      case FindingKind.unsecured:
-        return unsecuredUris(finding).join(', ');
-      case FindingKind.noTwoStep:
-        return context.t('security.detail.noTwoStep', {'domain': detail['domain'] ?? ''});
-      case FindingKind.old:
-        return context.t('security.detail.old', {'days': detail['days'] ?? 0});
-      case FindingKind.expired:
-      case FindingKind.expiring:
-        final date = DateTime.tryParse('${finding.context}T00:00:00Z');
-        final type = context.t('security.dated.type.${detail['type']}');
-        final shown = date == null ? finding.context : DateFormat.yMMMd(locale).format(date);
-        return finding.kind == FindingKind.expired
-            ? context.t('security.detail.expired', {'type': type, 'date': shown})
-            : context.t('security.detail.expiring', {'type': type, 'date': shown, 'days': detail['days'] ?? 0});
-      case FindingKind.historyReused:
-        return context.t('security.detail.historyReused', {'count': (detail['with'] as List<Object?>?)?.length ?? 1});
-      case FindingKind.passkeyAvailable:
-        return context.t('security.detail.passkeyAvailable', {'domain': detail['domain'] ?? ''});
-      case FindingKind.missingFields:
-        final noPassword = detail['password'] == true;
-        final noWebsite = detail['website'] == true;
-        return context.t(
-          noPassword && noWebsite
-              ? 'security.detail.missing.both'
-              : noPassword
-              ? 'security.detail.missing.password'
-              : 'security.detail.missing.website',
-        );
-      default:
-        return '';
-    }
-  }
-
   Widget? _tagOf(LoginListing listing) =>
       listing.tag == null || listing.tone == null ? null : StatusTag(label: listing.tag!, tone: listing.tone!);
 
@@ -322,7 +323,7 @@ class _FindingCard extends ConsumerWidget {
     final members = [for (final id in finding.itemIds) ?(dated ? null : logins[id])];
     final items = [for (final id in finding.itemIds) ?(dated ? datedItems[id] : null)];
     if (members.isEmpty && items.isEmpty) return const SizedBox.shrink();
-    final detail = _detail(context);
+    final detail = findingDetail(context, finding);
     final docs = finding.kind == FindingKind.noTwoStep ? twoStepDocumentation(finding) : null;
     // One pair for each login of the finding that has a public host, once each: logins of a group often share a site
     final links = <PasswordLinks>[];
@@ -355,10 +356,10 @@ class _FindingCard extends ConsumerWidget {
               GroupRow(
                 key: ValueKey('finding-row:${finding.id}:${item.id}'),
                 first: i == 0,
-                icon: Icon(_datedKindOf(item).icon),
-                primary: _nameOf(item),
+                icon: Icon(datedKindOf(item).icon),
+                primary: entryNameOf(item),
                 secondary: detail,
-                onTap: () => unawaited(_openDated(context, item)),
+                onTap: () => unawaited(openDatedItem(context, item)),
               ),
             if (finding.kind == FindingKind.reused)
               Padding(
@@ -428,13 +429,15 @@ class _FindingCard extends ConsumerWidget {
   }
 }
 
-VaultItemKind _datedKindOf(VaultEntry<Object?> item) => switch (item) {
+/// The kind of a card, identity or key a finding names.
+VaultItemKind datedKindOf(VaultEntry<Object?> item) => switch (item) {
   PaymentCard() => VaultItemKind.card,
   Identity() => VaultItemKind.identity,
   _ => VaultItemKind.key,
 };
 
-String _nameOf(VaultEntry<Object?> item) => switch (item) {
+/// The name of a card, identity or key.
+String entryNameOf(VaultEntry<Object?> item) => switch (item) {
   PaymentCard(:final name) => name,
   Identity(:final name) => name,
   VaultKey(:final name) => name,
@@ -442,7 +445,7 @@ String _nameOf(VaultEntry<Object?> item) => switch (item) {
 };
 
 /// Opens the sheet of a card, identity or key a finding names.
-Future<void> _openDated(BuildContext context, VaultEntry<Object?> item) => switch (item) {
+Future<void> openDatedItem(BuildContext context, VaultEntry<Object?> item) => switch (item) {
   PaymentCard() => showCardSheet(context, item),
   Identity() => showIdentitySheet(context, item),
   VaultKey() => showKeySheet(context, item),
