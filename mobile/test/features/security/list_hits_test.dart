@@ -1,13 +1,11 @@
-import 'dart:convert';
-
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/list_hits.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/login.dart';
-import 'package:kemlock/vault/vault_providers.dart' show vaultStoreProvider;
 import 'package:kemlock/vault/vault_store.dart' show VaultSession, VaultStore;
 import 'package:kemlock_core/features/reports/report_lists.dart';
 import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
@@ -154,20 +152,22 @@ void main() {
 
   group('a report that waits for its record', () {
     final hit = ReportResult(
-      findings: [Finding(kind: FindingKind.compromisedSite, itemIds: const ['trello-login'], context: '2024-01-16')],
+      findings: [
+        Finding(kind: FindingKind.compromisedSite, itemIds: const ['trello-login'], context: '2024-01-16'),
+      ],
     );
 
     /// The tracker, told the lists were refreshed, with the record's load held at [gate].
     Future<(TestApp, ListHitTracker, Completer<void>)> hold(WidgetTester tester) async {
-      final app = TestApp();
+      final app = TestApp(vaultStoreFactory: _GatedStore.new);
       await tester.runAsync(() async {
         final session = await app.createVault('pw');
         await app.vaultStore.saveLogins([_login], session);
         await app.vaultStore.saveEncryptedValue(keyListHits, const <Object?>[], session);
       });
       app.store.setItem(prefsKey, jsonEncode({'keyReminders': true}));
-      final store = _GatedStore(app);
-      await app.pump(tester, overrides: [vaultStoreProvider.overrideWithValue(store)]);
+      final store = app.vaultStore as _GatedStore;
+      await app.pump(tester);
       await app.unlock(tester, 'pw');
       await tester.pumpAndSettle();
       final tracker = app.container.read(_trackerProvider);

@@ -69,6 +69,7 @@ class TestApp {
     FakeUnlockKeys? unlockKeys,
     FakeReminders? reminders,
     this.now,
+    this.vaultStoreFactory,
   }) : store = store ?? KeyValueStore.memory(),
        attachments = attachments ?? FakeAttachmentStore(),
        biometrics = biometrics ?? FakeBiometrics(available: false),
@@ -106,7 +107,11 @@ class TestApp {
   DateTime Function()? now;
 
   late final VaultRegistry vaults = VaultRegistry(store);
-  late final VaultStore vaultStore = VaultStore(store, vaults, deriveKey: fastKdf, unlockKeys: unlockKeys);
+  /// Makes the vault store the app uses, for a test that needs one of its own (a subclass that holds a call back); the plain one by
+  /// default. It is given this app, to take its key-value store, registry and unlock keys.
+  final VaultStore Function(TestApp app)? vaultStoreFactory;
+
+  late final VaultStore vaultStore = vaultStoreFactory?.call(this) ?? VaultStore(store, vaults, deriveKey: fastKdf, unlockKeys: unlockKeys);
 
   late ProviderContainer container;
 
