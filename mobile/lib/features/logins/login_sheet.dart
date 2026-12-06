@@ -24,6 +24,7 @@ import '../fields/custom_fields_view.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
+import '../security/change_password_request_widgets.dart';
 import '../security/security_actions.dart';
 import '../security/security_report.dart';
 import '../sends/new_send_sheet.dart';
@@ -246,6 +247,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                       style: AppType.caption.copyWith(color: strengthColor(context, password)),
                     ),
                   ),
+                // A manager of the space asked for this password to be changed, or can ask (docs/security-reports.md, section 12.5)
+                ChangePasswordRequestNotice(login: login),
                 // What password health says of it (openspec: add-passwords, the password-health spec)
                 if (warnings.contains(LoginWarning.breached))
                   Padding(
