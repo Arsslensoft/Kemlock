@@ -197,15 +197,18 @@ final reportDataProvider = Provider<ReportData?>((ref) {
   return lists.toData(SiteMatcher(suffixes: ref.watch(publicSuffixListProvider).value));
 });
 
-/// The findings of the open vault's logins, or null while the vault is locked or the data and the estimator are loading.
+/// The findings of the open vault's logins, cards, identity documents and keys, or null while the vault is locked or the data and the
+/// estimator are loading.
 final securityReportProvider = Provider<ReportResult?>((ref) {
-  final (unlocked, logins, passkeys, accounts) = ref.watch(
-    vaultControllerProvider.select((state) => (state.isUnlocked, state.logins, state.passkeys, state.accounts)),
+  final (unlocked, logins, passkeys, accounts, cards, identities, keys) = ref.watch(
+    vaultControllerProvider.select(
+      (state) => (state.isUnlocked, state.logins, state.passkeys, state.accounts, state.cards, state.identities, state.keys),
+    ),
   );
   final data = ref.watch(reportDataProvider);
   final strength = ref.watch(strengthDataProvider).value;
   if (!unlocked || data == null || strength == null) return null;
-  if (logins.isEmpty) return const ReportResult();
+  if (logins.isEmpty && cards.isEmpty && identities.isEmpty && keys.isEmpty) return const ReportResult();
   // A hidden password takes no part in "reused", "weak" or "exposed": that a login shares its password with one the member can
   // read, or how strong it is, would tell what it is
   final hidden = ref.watch(hiddenPasswordsProvider);
@@ -220,6 +223,9 @@ final securityReportProvider = Provider<ReportResult?>((ref) {
     logins: logins,
     passkeys: passkeys,
     accounts: accounts,
+    cards: cards,
+    identities: identities,
+    keys: keys,
     sites: SiteMatcher(suffixes: ref.watch(publicSuffixListProvider).value),
     now: ref.watch(clockProvider)().millisecondsSinceEpoch,
     oldPasswordDays: ref.watch(reportSettingsProvider.select((settings) => settings.oldPasswordDays.value)),
