@@ -449,22 +449,22 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final vault = ref.read(vaultControllerProvider);
     final merged = mergeImport(
       preview,
-      accounts: vault.accounts,
-      services: vault.backupServices,
+      accounts: vault.allAccounts,
+      services: vault.allBackupServices,
       mode: _mode,
       // Other apps' backups hold no backup codes, so replacing must not wipe ours
       keepServices: _detected?.foreign ?? false,
     );
-    final passkeys = newPasskeys(preview, vault.passkeys);
-    final keys = [...newKeys(preview, vault.keys), ...keysToCombine(preview, vault.keys)];
-    final notes = newNotes(preview, vault.notes);
-    final keyAccounts = newKeyAccounts(preview, vault.keyAccounts);
+    final passkeys = newPasskeys(preview, vault.allPasskeys);
+    final keys = [...newKeys(preview, vault.allKeys), ...keysToCombine(preview, vault.allKeys)];
+    final notes = newNotes(preview, vault.allNotes);
+    final keyAccounts = newKeyAccounts(preview, vault.allKeyAccounts);
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
-    final logins = newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites);
+    final logins = newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites);
     // A card from another app matches on its number and expiry too, as the cleaner shows them
-    final cards = (_detected?.itemised ?? false) ? planCards(preview, vault.cards).adds : newCards(preview, vault.cards);
-    final identities = newIdentities(preview, vault.identities);
-    final files = newFiles(preview, vault.files);
+    final cards = (_detected?.itemised ?? false) ? planCards(preview, vault.allCards).adds : newCards(preview, vault.allCards);
+    final identities = newIdentities(preview, vault.allIdentities);
+    final files = newFiles(preview, vault.allFiles);
     final controller = ref.read(vaultControllerProvider.notifier);
     final attachments = ref.read(attachmentStoreProvider);
     final reader = ref.read(publicKeyReaderProvider);
@@ -481,7 +481,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     // A file is outside input: each key it brings is read and checked again before it is kept,
     // and comes in not checked unless the person kept the checks the file records
     final contacts = [
-      for (final contact in await soundContacts(newContacts(preview, vault.contacts), reader)) keepChecks ? contact : contact.unchecked(),
+      for (final contact in await soundContacts(newContacts(preview, vault.allContacts), reader)) keepChecks ? contact : contact.unchecked(),
     ];
     await controller.imported(
       merged.accounts,
@@ -507,36 +507,36 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final preview = _preview;
     final appName = detected == null ? '' : _appName(context, detected);
     final cxf = detected?.itemised ?? false;
-    final counts = preview == null ? null : countImport(preview, accounts: vault.accounts, services: vault.backupServices, mode: _mode);
-    final addedPasskeys = preview == null ? 0 : newPasskeys(preview, vault.passkeys).length;
+    final counts = preview == null ? null : countImport(preview, accounts: vault.allAccounts, services: vault.allBackupServices, mode: _mode);
+    final addedPasskeys = preview == null ? 0 : newPasskeys(preview, vault.allPasskeys).length;
     // The contacts the file brings, each with what its key holds, and whether it says any was checked
     final bringing = [
       if (preview != null)
-        for (final contact in newContacts(preview, vault.contacts)) (contact: contact, info: contactKeyInfo(contact)),
+        for (final contact in newContacts(preview, vault.allContacts)) (contact: contact, info: contactKeyInfo(contact)),
     ];
     final addedContacts = bringing.length;
     final checksInFile = bringing.any((c) => _recordsCheck(c.contact, c.info));
     final addedItems = preview == null
         ? 0
-        : newKeys(preview, vault.keys).length + newNotes(preview, vault.notes).length + newPasskeys(preview, vault.passkeys).length;
+        : newKeys(preview, vault.allKeys).length + newNotes(preview, vault.allNotes).length + newPasskeys(preview, vault.allPasskeys).length;
     // What a file of contacts, on-key accounts or logins alone adds, which is reason enough to import it.
     final addedAll =
         addedItems +
         addedContacts +
         (preview == null
             ? 0
-            : newKeyAccounts(preview, vault.keyAccounts).length +
-                  newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites).length +
-                  newCards(preview, vault.cards).length +
-                  newIdentities(preview, vault.identities).length +
-                  newFiles(preview, vault.files).length);
+            : newKeyAccounts(preview, vault.allKeyAccounts).length +
+                  newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites).length +
+                  newCards(preview, vault.allCards).length +
+                  newIdentities(preview, vault.allIdentities).length +
+                  newFiles(preview, vault.allFiles).length);
     final missingFiles = preview == null
         ? const <String>[]
         : [
             for (final note in preview.notes)
               for (final file in note.files)
                 if (!(_archive?.files.containsKey(file.id) ?? false)) '${note.title} › ${file.name}',
-            for (final item in newFiles(preview, vault.files))
+            for (final item in newFiles(preview, vault.allFiles))
               if (!(_archive?.files.containsKey(item.file.id) ?? false)) item.name,
           ];
     final merge = _mode == ImportMode.merge;

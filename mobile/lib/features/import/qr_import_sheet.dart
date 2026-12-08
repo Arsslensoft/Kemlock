@@ -195,14 +195,14 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     );
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
     return _NewItems(
-      logins: newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites),
-      cards: newCards(preview, vault.cards),
-      identities: newIdentities(preview, vault.identities),
-      notes: newNotes(preview, vault.notes),
+      logins: newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites),
+      cards: newCards(preview, vault.allCards),
+      identities: newIdentities(preview, vault.allIdentities),
+      notes: newNotes(preview, vault.allNotes),
       // A key the vault holds as another copy is combined, as for an import file
-      keys: [...newKeys(preview, vault.keys), ...keysToCombine(preview, vault.keys)],
-      passkeys: newPasskeys(preview, vault.passkeys),
-      contacts: newContacts(preview, vault.contacts),
+      keys: [...newKeys(preview, vault.allKeys), ...keysToCombine(preview, vault.allKeys)],
+      passkeys: newPasskeys(preview, vault.allPasskeys),
+      contacts: newContacts(preview, vault.allContacts),
     );
   }
 
@@ -212,8 +212,8 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     final vault = ref.read(vaultControllerProvider);
     final merged = mergeImport(
       ImportPreview(accounts: preview.accounts, backupServices: preview.backupServices),
-      accounts: vault.accounts,
-      services: vault.backupServices,
+      accounts: vault.allAccounts,
+      services: vault.allBackupServices,
       mode: _mode,
     );
     final added = _newItems(vault, preview);
@@ -243,8 +243,8 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
         ? null
         : countImport(
             ImportPreview(accounts: preview.accounts, backupServices: preview.backupServices),
-            accounts: vault.accounts,
-            services: vault.backupServices,
+            accounts: vault.allAccounts,
+            services: vault.allBackupServices,
             mode: _mode,
           );
     final merge = _mode == ImportMode.merge;
