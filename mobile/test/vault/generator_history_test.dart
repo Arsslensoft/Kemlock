@@ -74,7 +74,7 @@ void main() {
       expect(await vaultStore.loadGenerated(session), state().generated);
     });
 
-    test('keeps a password once, however often it is copied or used', () async {
+    test('keeps a password once, however often it is copied or used, with the time of the last', () async {
       await openNew();
 
       await controller().recordGenerated('same-one');
@@ -82,7 +82,8 @@ void main() {
       await controller().recordGenerated('same-one');
 
       expect(state().generated, hasLength(1));
-      expect(state().generated.single.at, DateTime.utc(2026, 12, 7, 12).millisecondsSinceEpoch);
+      // A value that is there already moves to the end, with its new time (rememberGenerated)
+      expect(state().generated.single.at, DateTime.utc(2026, 12, 7, 12, 5).millisecondsSinceEpoch);
     });
 
     test('does not keep a password a saved login holds', () async {
@@ -119,15 +120,17 @@ void main() {
     });
 
     test('is gone after 30 days, as the vault opens', () async {
-      final session = await openNew();
+      await openNew();
       await controller().recordGenerated('old-one');
       controller().lock();
       now = now.add(const Duration(days: generatedPasswordDays + 1));
 
-      await controller().open(await vaultStore.unlockVault('pw'));
+      // The session of the first opening is wiped by the lock: what is on disk is read with the new one
+      final reopened = await vaultStore.unlockVault('pw');
+      await controller().open(reopened);
 
       expect(state().generated, isEmpty);
-      expect(await vaultStore.loadGenerated(session), isEmpty);
+      expect(await vaultStore.loadGenerated(reopened), isEmpty);
     });
 
     test('is emptied by clearing the history, and stays empty at the next opening', () async {
