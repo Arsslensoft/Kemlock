@@ -217,11 +217,27 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       mode: _mode,
     );
     final added = _newItems(vault, preview);
+    final trashed = trashedImportIds(
+      ImportPreview(
+        accounts: preview.accounts,
+        backupServices: preview.backupServices,
+        logins: preview.logins,
+        cards: preview.cards,
+        identities: preview.identities,
+        notes: preview.notes,
+      ),
+      logins: vault.allLogins,
+      notes: vault.allNotes,
+      cards: vault.allCards,
+      identities: vault.allIdentities,
+    );
     final controller = ref.read(vaultControllerProvider.notifier);
     final reader = ref.read(publicKeyReaderProvider);
     Navigator.of(context).pop();
     // Another person's key is outside input: it is read and checked again, and comes in not checked
     final contacts = [for (final contact in await soundContacts(added.contacts, reader)) contact.unchecked()];
+    // An item of the transfer that the Trash holds comes back from it; `imported` doesn't add a second with its id
+    if (trashed.isNotEmpty) await controller.restoreFromTrash(trashed, quiet: true);
     await controller.imported(
       merged.accounts,
       merged.backupServices,

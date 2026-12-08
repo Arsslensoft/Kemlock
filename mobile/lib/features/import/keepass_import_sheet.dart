@@ -51,6 +51,7 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
   PickedFile? _keyFile;
   KeePassFormat? _format;
   bool _attachments = true;
+  bool _emptyPassword = false;
   bool _loading = false;
   String? _error;
   KeePassImport? _result;
@@ -71,6 +72,7 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
 
   void _choose(PickedFile file) {
     _password.clear();
+    _emptyPassword = false;
     _file = file;
     _format = detectKeePass(file.bytes);
     _error = null;
@@ -102,7 +104,7 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
 
   bool get _needsPassword => _format == KeePassFormat.kdbx;
 
-  bool get _canOpen => _file != null && _format != null && !_loading && (!_needsPassword || _password.text.isNotEmpty || _keyFile != null);
+  bool get _canOpen => _file != null && _format != null && !_loading && (!_needsPassword || _password.text.isNotEmpty || _keyFile != null || _emptyPassword);
 
   Future<void> _open() async {
     final file = _file;
@@ -119,8 +121,11 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
         keyFile: _keyFile?.bytes,
         now: now,
         attachments: _attachments,
+        emptyPassword: _emptyPassword && _password.text.isEmpty,
       );
       if (!mounted) return;
+      // The database is open: the password is not kept in the field any longer
+      _password.clear();
       setState(() {
         _result = result;
         _preview = ImportPreview(
@@ -166,6 +171,7 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
       for (final file in newFiles(preview, vault.files))
         if (file.links.any((link) => owners.contains(link.key))) file,
     ];
+    final trashed = trashedImportIds(preview, logins: vault.allLogins, notes: vault.allNotes, files: vault.allFiles);
     final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(attachmentStoreProvider);
     final vaultId = vault.vault.id;
@@ -187,6 +193,8 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
       for (final link in links)
         if (!result.files.any((file) => file.id == link.key) || held.contains(link.key)) link,
     ];
+    // An item of the database that the Trash holds comes back from it; `imported` doesn't add a second with its id
+    if (trashed.isNotEmpty) await controller.restoreFromTrash(trashed, quiet: true);
     await controller.imported(
       merged.accounts,
       merged.backupServices,
@@ -251,6 +259,7 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
                         _result = null;
                         _preview = null;
                         _error = null;
+                        _emptyPassword = false;
                         _password.clear();
                       }),
               ),
@@ -275,6 +284,21 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
             enabled: !_loading,
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => unawaited(_open()),
+          ),
+          const SizedBox(height: 8),
+          Group(
+            children: [
+              GroupRow(
+                first: true,
+                icon: const Icon(Icons.password_rounded),
+                primary: context.t('import.keepass.emptyPassword'),
+                secondary: context.t('import.keepass.emptyPassword.detail'),
+                control: Semantics(
+                  label: context.t('import.keepass.emptyPassword'),
+                  child: AppSwitch(value: _emptyPassword, onChanged: _loading ? null : (on) => setState(() => _emptyPassword = on)),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Wrap(

@@ -465,6 +465,14 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final cards = (_detected?.itemised ?? false) ? planCards(preview, vault.cards).adds : newCards(preview, vault.cards);
     final identities = newIdentities(preview, vault.identities);
     final files = newFiles(preview, vault.files);
+    final trashed = trashedImportIds(
+      preview,
+      logins: vault.allLogins,
+      notes: vault.allNotes,
+      cards: vault.allCards,
+      identities: vault.allIdentities,
+      files: vault.allFiles,
+    );
     final controller = ref.read(vaultControllerProvider.notifier);
     final attachments = ref.read(attachmentStoreProvider);
     final reader = ref.read(publicKeyReaderProvider);
@@ -483,6 +491,8 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final contacts = [
       for (final contact in await soundContacts(newContacts(preview, vault.contacts), reader)) keepChecks ? contact : contact.unchecked(),
     ];
+    // An item of the file that the Trash holds comes back from it; `imported` doesn't add a second with its id
+    if (trashed.isNotEmpty) await controller.restoreFromTrash(trashed, quiet: true);
     await controller.imported(
       merged.accounts,
       merged.backupServices,

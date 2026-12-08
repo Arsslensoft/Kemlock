@@ -94,6 +94,18 @@ void main() {
       expect(state().generated, isEmpty);
     });
 
+    test('does not keep a password a saved login holds, whichever way it is remembered, but keeps a username like it', () async {
+      await openNew();
+      await controller().addLogin(const Login(id: 'l1', name: 'Mail', password: 'held-pass', addedAt: 0));
+
+      await controller().rememberGenerated(GeneratedPassword(password: 'held-pass', at: now.millisecondsSinceEpoch));
+      expect(state().generated, isEmpty);
+
+      final username = GeneratedPassword(password: 'held-pass', at: now.millisecondsSinceEpoch, kind: GeneratedKind.username);
+      await controller().rememberGenerated(username);
+      expect(state().generated.single.isUsername, isTrue);
+    });
+
     test('keeps the newest ${VaultController.generatedKept} and drops the oldest', () async {
       await openNew();
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/material.dart' show TextField;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/import/import_sheet.dart';
 import 'package:kemlock/features/import/keepass_import_sheet.dart';
@@ -53,6 +54,8 @@ void main() {
 
     expect(find.text(t('export.chip.accounts', {'count': 1})), findsOneWidget);
     expect(find.text(t('import.keepass.recycled', {'count': 1})), findsOneWidget);
+    // Once the database is open the password is not left in its field
+    expect(tester.widget<TextField>(fieldLabelled('import.keepass.field.password')).controller!.text, isEmpty);
     await tapOn(tester, find.text(t('import.button.items')));
 
     final logins = vault.loginImports.single;

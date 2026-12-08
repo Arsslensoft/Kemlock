@@ -11,6 +11,7 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/platform/secret_selection.dart';
@@ -343,6 +344,24 @@ void main() {
     expect(app.container.read(vaultControllerProvider).generated.map((item) => item.password), ['Qz4-app-generated']);
     expect(row('news.example'), findsNothing);
     expect(find.text(t('vault.snack.loginAdded', {'name': 'news.example'})), findsOneWidget);
+  });
+
+  testWidgets('copying a username from the generator history says "Username copied"', (tester) async {
+    final copies = <String>[];
+    answerSensitiveCopies(copies.add);
+    final app = await openLogins(tester);
+    final at = DateTime(2026, 11, 19, 9).millisecondsSinceEpoch;
+    await app.container
+        .read(vaultControllerProvider.notifier)
+        .rememberGenerated(GeneratedPassword(password: 'word-alias@example.com', at: at, kind: GeneratedKind.username));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.text(t('vault.add.login')));
+    await tapOn(tester, inEdit(find.text(t('generator.open'))));
+
+    await tapOn(tester, find.descendant(of: find.byType(GeneratorSheet), matching: find.byTooltip(t('logins.copy.username'))));
+
+    expect(copies, contains('word-alias@example.com'));
+    expect(find.text(t('logins.copied.username')), findsOneWidget);
   });
 
   Future<void> enterWebsite(WidgetTester tester) async {

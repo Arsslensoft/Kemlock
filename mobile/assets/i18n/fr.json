@@ -331,6 +331,8 @@
   "import.keepass.field.password": "Mot de passe de la base",
   "import.keepass.keyFile.choose": "Choisir le fichier clé…",
   "import.keepass.keyFile.hint": "Ajoutez aussi le fichier clé si la base en utilise un. Une base qui exige en plus un compte utilisateur Windows ne peut pas être ouverte ici.",
+  "import.keepass.emptyPassword": "Le mot de passe de la base est vide",
+  "import.keepass.emptyPassword.detail": "Activez cette option si la base a été créée avec un mot de passe vide, avec ou sans fichier clé.",
   "import.keepass.attachments": "Importer les pièces jointes comme fichiers",
   "import.keepass.attachments.detail": "Chaque pièce jointe devient un élément fichier lié à son identifiant. Les pièces jointes de plus de 50 Mo sont laissées de côté.",
   "import.keepass.open": "Ouvrir la base",

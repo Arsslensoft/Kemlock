@@ -331,6 +331,8 @@
   "import.keepass.field.password": "Database password",
   "import.keepass.keyFile.choose": "Choose key file…",
   "import.keepass.keyFile.hint": "Add the key file as well if the database uses one. A database that also needs a Windows user account can’t be opened here.",
+  "import.keepass.emptyPassword": "The database password is empty",
+  "import.keepass.emptyPassword.detail": "Turn this on if the database was made with an empty password, with or without a key file.",
   "import.keepass.attachments": "Import attachments as files",
   "import.keepass.attachments.detail": "Each attachment becomes a file item linked to its login. Attachments over 50 MB are left out.",
   "import.keepass.open": "Open database",
