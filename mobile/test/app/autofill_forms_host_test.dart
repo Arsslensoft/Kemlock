@@ -86,8 +86,10 @@ void main() {
       await controller.addAccount(OtpAccount(id: 'a1', issuer: 'GitHub', label: 'ada', secret: 'JBSWY3DPEHPK3PXP', addedAt: 1));
       await controller.addCard(_card);
       await controller.addIdentity(_identity);
+      // The vault gives an added account an id of its own, which the login names
+      final accountId = container.read(vaultControllerProvider).accounts.single.id;
       await controller.addLogin(
-        const Login(id: 'l1', name: 'GitHub', username: 'ada', password: 'pw', websites: ['github.com'], accountId: 'a1', addedAt: 0),
+        Login(id: 'l1', name: 'GitHub', username: 'ada', password: 'pw', websites: const ['github.com'], accountId: accountId, addedAt: 0),
       );
     });
     final inbox = (await tester.runAsync(() => controller.passkeyInbox(create: true)))!;
