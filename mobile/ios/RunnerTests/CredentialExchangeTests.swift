@@ -187,7 +187,7 @@ final class CredentialExchangeTests: XCTestCase {
   func testAnAppleTotpHoldingKnownBytesIsWrittenAsTheirBase32Text() throws {
     // Built natively, so that the secret is the bytes Apple's type holds, not what the coders turned some text into
     let totp = ASImportableCredential.TOTP(
-      secret: Self.rfcSecret, period: 30, digits: 6, username: "ada", algorithm: .sha1, issuer: "Larkspur")
+      secret: Self.rfcSecret, period: 30, digits: 6, userName: "ada", algorithm: .sha1, issuer: "Larkspur")
 
     let json = try CredentialExchangeJSON.encodeValue(totp)
     let object = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
