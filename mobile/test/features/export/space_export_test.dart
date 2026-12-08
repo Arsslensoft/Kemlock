@@ -224,12 +224,13 @@ void main() {
       await openWith(tester, showQrExportSheet, remembered: chainWith([false]));
 
       expect(find.text(t('export.chip.accounts', {'count': 2})), findsOneWidget);
-      expect(find.text(t('export.space.unknown', {'count': 1})), findsNothing);
+      expect(find.text(t('export.space.unknown', {'count': 2})), findsNothing);
     });
 
     testWidgets('records no backup of codes that left out a space it never verified, and says it is partial', (tester) async {
       await openWith(tester, showQrExportSheet);
-      expect(find.text(t('export.space.unknown', {'count': 1})), findsOneWidget);
+      // The account and the note of the space both stay out: the codes carry notes now
+      expect(find.text(t('export.space.unknown', {'count': 2})), findsOneWidget);
 
       await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
       await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough password');
@@ -247,7 +248,7 @@ void main() {
     testWidgets('counts only the codes the spaces allow, and names the space that forbids them', (tester) async {
       await openWith(tester, showQrExportSheet, policies: {'disableExport': true});
 
-      expect(find.text(t('export.cxf.space', {'count': 1, 'name': 'Example Co'})), findsOneWidget);
+      expect(find.text(t('export.cxf.space', {'count': 2, 'name': 'Example Co'})), findsOneWidget);
       expect(find.text(t('export.chip.accounts', {'count': 1})), findsOneWidget);
     });
   });

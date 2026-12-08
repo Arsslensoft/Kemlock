@@ -108,9 +108,9 @@ class LastUsedNotifier extends Notifier<Map<String, int>> {
     return {for (final entry in newest.take(lastUsedKept)) entry.key: entry.value};
   }
 
-  /// Notes that the item [id] was used now.
+  /// Notes that the item [id] was used now. A hidden vault keeps nothing: it must leave no trace on the phone, and the times are one.
   void record(String id) {
-    if (id.isEmpty) return;
+    if (id.isEmpty || ref.read(vaultControllerProvider).vault.hidden) return;
     _pending = _pending.then((_) => _record(id)).catchError((Object _) {});
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/models/login.dart';
+import 'package:kemlock/vault/vault_controller.dart';
 
 import '../../helpers/app_harness.dart';
 
@@ -40,7 +41,8 @@ void main() {
     expect(app.container.read(lastUsedProvider), {'login-one': now.millisecondsSinceEpoch});
     final stored = app.store.getItem(app.vaults.vaultKey(keyLastUsed))!;
     expect(stored, isNot(contains('login-one')));
-    expect(app.store.getItem(keyLastUsed), isNull);
+    // Sealed to the vault's key, not a plain value (the first vault's key is the base key itself)
+    expect(jsonDecode(stored), containsPair('kemCT', isA<String>()));
   });
 
   testWidgets('writes an item again only after a little while, so two copies in a row write once', (tester) async {
@@ -96,6 +98,20 @@ void main() {
     expect(times.length, lastUsedKept);
     expect(times.containsKey('new'), isTrue);
     expect(times.containsKey('old0'), isFalse, reason: 'the oldest went');
+  });
+
+  testWidgets('records nothing in a hidden vault, which leaves no trace on the phone', (tester) async {
+    final app = await open(tester);
+    app.vaults.setListed(app.container.read(vaultControllerProvider).vault.id, false);
+    app.container.read(vaultControllerProvider.notifier).vaultChanged();
+    final before = {for (final key in app.store.storedKeys()) key: app.store.getItem(key)};
+    final notifier = app.container.read(lastUsedProvider.notifier);
+
+    notifier.record('l1');
+    await notifier.idle;
+
+    expect(app.container.read(lastUsedProvider), isEmpty);
+    expect({for (final key in app.store.storedKeys()) key: app.store.getItem(key)}, before);
   });
 
   testWidgets('clears every time', (tester) async {

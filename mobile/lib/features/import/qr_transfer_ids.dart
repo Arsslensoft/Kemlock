@@ -7,7 +7,7 @@ import '../../core/ids.dart';
 import '../../models/backup_service.dart';
 import '../../models/otp_account.dart';
 import '../../vault/qr_transfer.dart';
-import '../duplicates/duplicate_rules.dart' show codeSecret, sameBackupCodes;
+import '../duplicates/duplicate_rules.dart' show codeSecret, codesTagInput, sameBackupCodes;
 
 /// [transfer] ready to merge into a vault that holds [accounts] and [services]:
 ///
@@ -46,7 +46,11 @@ QrTransfer withIdsFor(QrTransfer transfer, {required List<OtpAccount> accounts, 
   final heldServiceIds = {for (final service in services) service.id};
   final newServices = <BackupService>[];
   for (final service in transfer.backupServices) {
-    if (heldServiceIds.contains(service.id) && !services.any((held) => sameBackupCodes(held, service))) {
+    // The core's sameBackupCodes counts one id as one list, which is what clashes here: under a held id the codes must be the same
+    final sameList = services.any(
+      (held) => held.id == service.id ? codesTagInput(held) == codesTagInput(service) : sameBackupCodes(held, service),
+    );
+    if (heldServiceIds.contains(service.id) && !sameList) {
       newServices.add(service.copyWith(id: _fresh({...heldServiceIds, ...taken})));
       changed = true;
     } else {

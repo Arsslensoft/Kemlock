@@ -357,6 +357,8 @@ void main() {
     await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
     await tapOn(tester, find.text(t('vault.add.login')));
     await tapOn(tester, inEdit(find.text(t('generator.open'))));
+    // The usernames are listed on the Username tab; the Password tab lists passwords only
+    await tapOn(tester, find.descendant(of: find.byType(GeneratorSheet), matching: find.text(t('generator.mode.username'))));
 
     await tapOn(tester, find.descendant(of: find.byType(GeneratorSheet), matching: find.byTooltip(t('logins.copy.username'))));
 

@@ -151,7 +151,7 @@ void main() {
     expect(inLogin(find.text('Everyday Visa')), findsNothing);
   });
 
-  testWidgets("deleting the card takes it out of the login's links", (tester) async {
+  testWidgets('deleting the card moves it to the Trash: the login keeps the link, which shows again once the card is restored', (tester) async {
     final app = await open(tester, login: _proton(), card: _visa, linked: true);
     await tapOn(tester, find.text(t('vault.filter.cards')));
     await tapOn(tester, find.text('Everyday Visa'));
@@ -159,9 +159,16 @@ void main() {
     await tapOn(tester, inCard(find.text(t('cards.delete'))));
     await tapOn(tester, find.text(t('cards.delete.confirm')));
 
+    // Out of the live items, and not listed as linked, but the link stays on both ends (docs/trash.md)
     expect(vault(app).cards, isEmpty);
-    expect(vault(app).logins.single.links, isEmpty);
+    expect(vault(app).allCards.single.isTrashed, isTrue);
+    expect(vault(app).logins.single.links.ids, {_cardId});
     expect(linkedItemsOf(vault(app).lists, vault(app).logins.single), isEmpty);
+
+    await app.container.read(vaultControllerProvider.notifier).restoreFromTrash({_cardId}, quiet: true);
+    await tester.pump(const Duration(seconds: 10));
+
+    expect([for (final linked in linkedItemsOf(vault(app).lists, vault(app).logins.single)) linked.entry?.id], [_cardId]);
   });
 
   testWidgets('a login linked to a file opens the File sheet, which lists the login too', (tester) async {

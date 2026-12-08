@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
@@ -518,17 +519,8 @@ void main() {
         tester,
         (context) => showCredentialExportSheet(context, target: AndroidExportTarget(export, _forOpenVault)),
         vault: RecordingVault(logins: const [_login]),
-        overrides: [
-          // A dialog over the sheet, as the master password's is
-          ownerCheckProvider.overrideWithValue(
-            (context, ref, reason) async =>
-                await showDialog<bool>(
-                  context: context,
-                  builder: (_) => const AlertDialog(content: Text('Owner check')),
-                ) ??
-                false,
-          ),
-        ],
+        // A dialog over the sheet, as the master password's is
+        ownerCheck: _DialogOwnerCheck(),
       );
       await tester.pump(const Duration(seconds: 10));
       await tapOn(tester, find.text(t('export.cxf.button')));
@@ -558,4 +550,13 @@ void main() {
       expect(export.refused, contains('req-1'));
     });
   });
+}
+
+/// An owner check that is a dialog over the sheet, which waits for an answer; the harness takes one owner check, so this is it.
+class _DialogOwnerCheck extends FakeOwnerCheck {
+  @override
+  Override get asOverride => ownerCheckProvider.overrideWithValue(
+    (context, ref, reason) async =>
+        await showDialog<bool>(context: context, builder: (_) => const AlertDialog(content: Text('Owner check'))) ?? false,
+  );
 }

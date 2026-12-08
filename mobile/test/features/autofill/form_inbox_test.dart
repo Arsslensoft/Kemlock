@@ -114,7 +114,9 @@ void main() {
     final identity = (record as IdentityInboxRecord).toIdentity();
 
     expect((identity.id, identity.fullName, identity.email), ('i1', 'Ada Larkspur', 'ada@example.org'));
-    expect((identity.address!.lines, identity.address!.city, identity.address!.country), (['12 rue des Lilas'], 'Lyon', 'FR'));
+    // A record holds its list by identity, so the list is compared on its own
+    expect(identity.address!.lines, ['12 rue des Lilas']);
+    expect((identity.address!.city, identity.address!.country), ('Lyon', 'FR'));
     expect((identity.source, identity.addedAt), ('autofill', 7));
   });
 
