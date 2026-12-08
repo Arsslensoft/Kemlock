@@ -3478,5 +3478,8 @@
   "security.space.critical.reset.title": "Reset the critical websites?",
   "security.space.critical.reset.body": "The old list can’t be read after a key replacement. Resetting starts an empty list, and the managers mark their critical websites again. This can’t be undone.",
   "security.space.critical.reset.confirm": "Reset",
-  "security.space.critical.reset.notResettable": "The list can be read, or wasn’t sealed under a replaced key, so it was left as it is."
+  "security.space.critical.reset.notResettable": "The list can be read, or wasn’t sealed under a replaced key, so it was left as it is.",
+  "export.files.include": "Include attached files",
+  "export.files.includeHint": "The files go in a .zip beside the export, each one still encrypted under its own key. Without them, the notes and File items come back showing their files as missing.",
+  "export.files.plain": "A plain export never includes attached files, because they would sit unencrypted in one place. Use the encrypted export to take them too."
 }

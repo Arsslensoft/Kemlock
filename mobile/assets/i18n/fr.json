@@ -3478,5 +3478,8 @@
   "security.space.critical.reset.title": "Réinitialiser les sites critiques ?",
   "security.space.critical.reset.body": "L’ancienne liste ne peut plus être lue après un remplacement de clés. La réinitialisation repart d’une liste vide, et les gestionnaires marquent à nouveau leurs sites critiques. Cette action est irréversible.",
   "security.space.critical.reset.confirm": "Réinitialiser",
-  "security.space.critical.reset.notResettable": "La liste peut être lue, ou n’a pas été scellée avec une clé remplacée : elle a été laissée telle quelle."
+  "security.space.critical.reset.notResettable": "La liste peut être lue, ou n’a pas été scellée avec une clé remplacée : elle a été laissée telle quelle.",
+  "export.files.include": "Inclure les fichiers joints",
+  "export.files.includeHint": "Les fichiers vont dans un .zip à côté de l’export, chacun toujours chiffré sous sa propre clé. Sans eux, les notes et les éléments Fichier reviennent avec leurs fichiers signalés comme manquants.",
+  "export.files.plain": "Un export en clair n’inclut jamais les fichiers joints, car ils se retrouveraient non chiffrés au même endroit. Utilisez l’export chiffré pour les emporter aussi."
 }
