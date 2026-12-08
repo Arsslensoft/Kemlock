@@ -458,6 +458,39 @@ void main() {
       expect(target.sent, hasLength(1));
     });
 
+    testWidgets('builds nothing when the other app’s request ended while the check was up', (tester) async {
+      final target = FakeExportTarget(appName: '1Password');
+      final ownerCheck = FakeOwnerCheck(whileAsking: () => target.isOpen = false);
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+        ownerCheck: ownerCheck,
+      );
+      await _clearToasts(tester);
+
+      await tapOn(tester, _send);
+
+      expect(target.sent, isEmpty);
+      expect(find.text(t('export.cxf.error.cancelled')), findsOneWidget);
+    });
+
+    testWidgets('closes itself when the other app’s request ends on its own', (tester) async {
+      final target = FakeExportTarget(appName: '1Password');
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+      );
+      expect(_send, findsOneWidget);
+
+      target.end();
+      await tester.pumpAndSettle();
+
+      expect(_send, findsNothing);
+      expect(target.sent, isEmpty);
+    });
+
     testWidgets('sends nothing when the vault is locked again by then', (tester) async {
       final target = FakeExportTarget();
       final vault = RecordingVault(logins: const [_login]);

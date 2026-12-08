@@ -33,7 +33,9 @@ class PendingExport(
 /**
  * The one export request waiting for the person, in memory only (main thread only). A request is
  * never kept past the process or the activity that holds it: if either goes, so does it, and the
- * importer got a cancel. A newer request replaces an older, which is cancelled.
+ * importer got a cancel. A newer request replaces an older, which is cancelled. When a request ends on its own
+ * (Back, the importer's task going away, a newer request) Dart is told its id, so that its sheet and the lock screen's
+ * notice don't wait for an answer that can no longer be given.
  */
 object ExportRequests {
     private var current: Pair<PendingExport, ExportReplier>? = null
@@ -41,11 +43,20 @@ object ExportRequests {
     /** Told of each request as it arrives, while Dart listens. */
     var onRequest: ((PendingExport) -> Unit)? = null
 
-    /** Holds [request], cancelling the one held before, and tells Dart. */
+    /**
+     * Told the id of each request that ended without Dart ending it: its activity closed or was replaced by a newer request.
+     * Not told of the ones Dart answered or refused itself, which Dart already knows.
+     */
+    var onClosed: ((String) -> Unit)? = null
+
+    /** Holds [request], cancelling the one held before, telling Dart that one is over, and tells Dart of this one. */
     fun open(request: PendingExport, replier: ExportReplier) {
         val before = current
         current = request to replier
-        if (before != null && before.second !== replier) before.second.refuse()
+        if (before != null && before.second !== replier) {
+            before.second.refuse()
+            onClosed?.invoke(before.first.id)
+        }
         onRequest?.invoke(request)
     }
 
@@ -74,8 +85,11 @@ object ExportRequests {
         return true
     }
 
-    /** [replier] ended by itself: its request, if it is the one held, is forgotten. */
+    /** [replier] ended by itself: its request, if it is the one held, is forgotten and Dart is told it is over. */
     fun closed(replier: ExportReplier) {
-        if (current?.second === replier) current = null
+        val (request, held) = current ?: return
+        if (held !== replier) return
+        current = null
+        onClosed?.invoke(request.id)
     }
 }

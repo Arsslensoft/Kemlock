@@ -21,6 +21,9 @@ class NoCredentialExport implements CredentialExport {
   Stream<ExportRequest> get exportRequests => const Stream.empty();
 
   @override
+  Stream<String> get exportClosed => const Stream.empty();
+
+  @override
   Future<void> answerExport(String id, Uint8List payload) async => throw const NotInThisBuild();
 
   @override

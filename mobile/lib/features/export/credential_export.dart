@@ -287,6 +287,14 @@ abstract interface class CredentialExportTarget {
 
   /// Tells the receiving app nothing is coming. Safe to call more than once, and after [send].
   Future<void> cancel();
+
+  /// Whether the receiving app can still be answered. False once its request ended without Kemlock's say (the app's screen
+  /// closed, its task went away, or a newer request replaced it) and once [send] or [cancel] has run; the payload is not
+  /// built for a target that is not open. Always true on iOS, where the system's sheet is the one to say.
+  bool get isOpen;
+
+  /// Fires when the receiving app's request ends on its own, which closes the sheet that holds it. Never on iOS.
+  Stream<void> get closed;
 }
 
 /// iOS 26: the system asks which app, and takes the JSON (`ASCredentialExportManager`).
@@ -306,6 +314,12 @@ class IosExportTarget implements CredentialExportTarget {
 
   @override
   String? get vaultId => null;
+
+  @override
+  bool get isOpen => true;
+
+  @override
+  Stream<void> get closed => const Stream.empty();
 
   @override
   Future<void> send(Future<String> Function() json) async {

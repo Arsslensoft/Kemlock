@@ -134,6 +134,10 @@ abstract interface class CredentialExport {
   /// Requests that arrive while the app runs.
   Stream<ExportRequest> get exportRequests;
 
+  /// The id of each request that ended without Dart's say: the other app's screen was closed (Back, its task going away) or a
+  /// newer request replaced it. Not told of one Dart answered or refused itself.
+  Stream<String> get exportClosed;
+
   /// Gives the CXF JSON, as UTF-8 [payload], to the importer of request [id] and ends it. The bytes are the caller's, who
   /// zeroes them afterwards. Throws a [CredentialExportException]: [CredentialExportProblem.gone] when the request is
   /// over and [CredentialExportProblem.writeFailed] when the other app could not be given the data.

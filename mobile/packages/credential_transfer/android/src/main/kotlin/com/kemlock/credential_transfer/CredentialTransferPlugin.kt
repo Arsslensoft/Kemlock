@@ -58,12 +58,15 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
         channel = made
         // A request that arrives while Dart runs is pushed; one that arrived before is asked for
         ExportRequests.onRequest = { request -> made.invokeMethod("exportRequested", request.toMap()) }
+        // A request that ends without Dart's say (Back, the importer gone, a newer one) is told by its id
+        ExportRequests.onClosed = { id -> made.invokeMethod("exportClosed", id) }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
         ExportRequests.onRequest = null
+        ExportRequests.onClosed = null
         context = null
     }
 

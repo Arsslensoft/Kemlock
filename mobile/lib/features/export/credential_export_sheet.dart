@@ -47,9 +47,23 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
   bool _busy = false;
   bool _done = false;
   String? _error;
+  StreamSubscription<void>? _closedWatch;
+
+  @override
+  void initState() {
+    super.initState();
+    // The other app's request ended without us (Back on its screen, its task gone, a newer request): nothing here can be
+    // answered any more, so the sheet goes, and with it a password dialog that may be up over it
+    _closedWatch = widget.target.closed.listen((_) {
+      if (mounted) {
+        unawaited(Navigator.of(context).maybePop());
+      }
+    });
+  }
 
   @override
   void dispose() {
+    unawaited(_closedWatch?.cancel());
     // Closed with nothing sent: the other app learns nothing is coming
     if (!_done) {
       unawaited(widget.target.cancel());
@@ -135,6 +149,10 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
       throw const CredentialExportCancelled();
     }
     final target = widget.target;
+    // The other app's request may have ended while the owner check or the system's sheet was up: nothing is built for it
+    if (!target.isOpen) {
+      throw const CredentialExportCancelled();
+    }
     final vault = ref.read(vaultControllerProvider);
     if (vault.phase != VaultPhase.unlocked || (target.vaultId != null && target.vaultId != vault.vault.id)) {
       throw const _SendRefused('export.cxf.wrongVault');

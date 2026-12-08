@@ -23,11 +23,40 @@ import 'credential_export.dart';
 /// nothing is coming. [onSettled] is told the request's id when it has done either, which is when the request's
 /// five minutes ([PendingExportRequest]) stop running.
 class AndroidExportTarget implements CredentialExportTarget {
-  AndroidExportTarget(this._export, this.request, {this.onSettled});
+  AndroidExportTarget(this._export, this.request, {this.onSettled}) {
+    // The request can end without us: Back on the importer's screen, its task going away, a newer request. The sheet
+    // is told so that it closes, and nothing is built for an app that can no longer be answered
+    _watch = _export.exportClosed.where((id) => id == request.id).listen((_) {
+      _over = true;
+      _end();
+      _closed.add(null);
+    });
+  }
 
   final CredentialExport _export;
   final ExportRequest request;
   final void Function(String id)? onSettled;
+
+  late final StreamSubscription<String> _watch;
+  final _closed = StreamController<void>.broadcast();
+
+  /// The request ended on its own.
+  bool _over = false;
+
+  /// This side sent, or told the app nothing is coming.
+  bool _settled = false;
+
+  /// Stops watching, and lets the request's time stop running.
+  void _end() {
+    unawaited(_watch.cancel());
+    onSettled?.call(request.id);
+  }
+
+  @override
+  bool get isOpen => !_over && !_settled;
+
+  @override
+  Stream<void> get closed => _closed.stream;
 
   @override
   String? get appName => request.app;
@@ -56,14 +85,27 @@ class AndroidExportTarget implements CredentialExportTarget {
     } finally {
       payload.fillRange(0, payload.length, 0);
       // Sent, or failed: the request is over either way
-      onSettled?.call(request.id);
+      _settle();
     }
   }
 
   @override
   Future<void> cancel() async {
-    onSettled?.call(request.id);
+    if (_over) {
+      // Already over, and already told: nothing to refuse
+      return;
+    }
+    _settle();
     await _export.refuseExport(request.id);
+  }
+
+  void _settle() {
+    if (!_settled) {
+      _settled = true;
+      if (!_over) {
+        _end();
+      }
+    }
   }
 }
 
@@ -121,8 +163,10 @@ class PendingExportRequest extends Notifier<ExportRequest?> {
     }
     final export = ref.watch(credentialExportProvider);
     final sub = export.exportRequests.listen(_arrived);
+    final closedSub = export.exportClosed.listen(_ended);
     ref.onDispose(() {
       unawaited(sub.cancel());
+      unawaited(closedSub.cancel());
       _timer?.cancel();
     });
     unawaited(
@@ -149,6 +193,20 @@ class PendingExportRequest extends Notifier<ExportRequest?> {
     state = request;
     _timer?.cancel();
     _timer = Timer(exportRequestLife, _expired);
+  }
+
+  /// The request [id] ended on its own (Back on the importer's screen, its task going away): the lock screen's notice for it
+  /// goes, and so does the time it was running. A sheet holding it closes itself ([AndroidExportTarget.closed]); nothing is
+  /// refused, as there is nothing left to refuse.
+  void _ended(String id) {
+    if (state?.id == id) {
+      state = null;
+      _timer?.cancel();
+    }
+    if (_taken?.id == id) {
+      _taken = null;
+      _timer?.cancel();
+    }
   }
 
   /// The time ran out: the request, waiting or in the sheet, is dropped and its app told nothing is coming. A sheet

@@ -110,6 +110,43 @@ void main() {
       );
     });
 
+    test('is open until the request ends on its own, is sent, or is cancelled', () async {
+      final export = FakeCredentialExport();
+      final ended = AndroidExportTarget(export, _request);
+      final sent = AndroidExportTarget(export, _newer);
+      final cancelled = AndroidExportTarget(export, const ExportRequest(id: 'req-3', vaultId: 'main', app: 'Dashlane', package: 'com.dashlane', types: {'totp'}));
+      expect([ended.isOpen, sent.isOpen, cancelled.isOpen], [true, true, true]);
+
+      export.close('req-1');
+      await Future<void>.delayed(Duration.zero);
+      await sent.send(() async => '{}');
+      await cancelled.cancel();
+
+      expect([ended.isOpen, sent.isOpen, cancelled.isOpen], [false, false, false]);
+    });
+
+    test('says when its request ended on its own, tells the request’s time to stop, and refuses nothing afterwards', () async {
+      final export = FakeCredentialExport();
+      final settled = <String>[];
+      final target = AndroidExportTarget(export, _request, onSettled: settled.add);
+      var told = 0;
+      target.closed.listen((_) => told++);
+
+      // Another request's end is not this one's
+      export.close('req-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(told, 0);
+      expect(target.isOpen, isTrue);
+
+      export.close('req-1');
+      await Future<void>.delayed(Duration.zero);
+      await target.cancel();
+
+      expect(told, 1);
+      expect(settled, ['req-1']);
+      expect(export.refused, isEmpty, reason: 'the request is gone: there is nothing to refuse');
+    });
+
     test('tells the app nothing is coming when cancelled', () async {
       final export = FakeCredentialExport();
 
@@ -147,6 +184,41 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(container.read(pendingExportRequestProvider)?.id, 'req-2');
+    });
+
+    test('goes from the lock screen when its request ends on its own, and refuses nothing', () async {
+      final export = FakeCredentialExport(waiting: _request);
+      final container = _container(export);
+      container.listen(pendingExportRequestProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(pendingExportRequestProvider)?.id, 'req-1');
+
+      export.close('req-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(pendingExportRequestProvider)?.id, 'req-1', reason: 'another request’s end is not this one’s');
+
+      export.close('req-1');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(pendingExportRequestProvider), isNull);
+      expect(export.refused, isEmpty);
+    });
+
+    test('stops the time of a request a sheet holds when it ends on its own', () {
+      fakeAsync((async) {
+        final export = FakeCredentialExport(waiting: _request);
+        final container = _container(export);
+        container.listen(pendingExportRequestProvider, (_, _) {});
+        async.flushMicrotasks();
+        container.read(pendingExportRequestProvider.notifier).take();
+
+        export.close('req-1');
+        async.flushMicrotasks();
+        async.elapse(exportRequestLife + const Duration(seconds: 1));
+
+        // Nothing is refused when the five minutes pass: the request was already over
+        expect(export.refused, isEmpty);
+      });
     });
 
     test('a newer request tells the older app nothing is coming', () async {

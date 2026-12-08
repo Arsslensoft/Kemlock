@@ -32,6 +32,7 @@ class ExportRequestsTest {
     @After
     fun forget() {
         ExportRequests.onRequest = null
+        ExportRequests.onClosed = null
         ExportRequests.pending()?.let { ExportRequests.refuse(it.id) }
     }
 
@@ -162,5 +163,59 @@ class ExportRequestsTest {
         assertFalse(answer("nothing", "{}") { called = true })
 
         assertFalse(called)
+    }
+
+    @Test
+    fun tellsDartWhenARequestEndsOnItsOwn() {
+        val closed = mutableListOf<String>()
+        ExportRequests.onClosed = { closed += it }
+        val replier = Replier()
+        ExportRequests.open(request("a"), replier)
+
+        // Back, or the importer's task going away
+        ExportRequests.closed(replier)
+
+        assertEquals(listOf("a"), closed)
+        assertNull(ExportRequests.pending())
+    }
+
+    @Test
+    fun tellsDartWhenANewerRequestReplacesTheOlder() {
+        val closed = mutableListOf<String>()
+        ExportRequests.onClosed = { closed += it }
+        ExportRequests.open(request("a"), Replier())
+
+        ExportRequests.open(request("b"), Replier())
+
+        assertEquals(listOf("a"), closed)
+    }
+
+    @Test
+    fun saysNothingWhenDartAnsweredOrRefusedTheRequestItself() {
+        val closed = mutableListOf<String>()
+        ExportRequests.onClosed = { closed += it }
+        val first = Replier()
+        ExportRequests.open(request("a"), first)
+        assertTrue(answer("a", "{}"))
+        // The activity ends after its answer, and finds the request gone
+        ExportRequests.closed(first)
+        val second = Replier()
+        ExportRequests.open(request("b"), second)
+        assertTrue(ExportRequests.refuse("b"))
+        ExportRequests.closed(second)
+
+        assertTrue(closed.isEmpty())
+    }
+
+    @Test
+    fun saysNothingWhenAnotherActivityEnds() {
+        val closed = mutableListOf<String>()
+        ExportRequests.onClosed = { closed += it }
+        ExportRequests.open(request("a"), Replier())
+
+        ExportRequests.closed(Replier())
+
+        assertTrue(closed.isEmpty())
+        assertEquals("a", ExportRequests.pending()?.id)
     }
 }

@@ -40,6 +40,9 @@ class PlayCredentialExport implements CredentialExport {
   Stream<ExportRequest> get exportRequests => _plugin.exportRequests.map((info) => _request(info)!);
 
   @override
+  Stream<String> get exportClosed => _plugin.exportClosed;
+
+  @override
   Future<void> answerExport(String id, Uint8List payload) async {
     try {
       await _plugin.answerExport(id, payload);

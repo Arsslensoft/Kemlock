@@ -145,18 +145,36 @@ class CredentialTransferPlugin {
   /// Requests that arrive while the app runs.
   Stream<ExportRequestInfo> get exportRequests {
     final events = _events ??= StreamController<ExportRequestInfo>.broadcast();
+    _listen();
+    return events.stream;
+  }
+
+  /// The id of each request that ended without Dart's say: the importer's screen closed (Back, its task going away) or a
+  /// newer request replaced it. Whatever shows the request, a sheet or the lock screen's notice, ends with it.
+  Stream<String> get exportClosed {
+    final closed = _closed ??= StreamController<String>.broadcast();
+    _listen();
+    return closed.stream;
+  }
+
+  StreamController<ExportRequestInfo>? _events;
+  StreamController<String>? _closed;
+
+  /// Takes what the Kotlin side pushes: one handler for both, whichever stream was asked for first.
+  void _listen() {
     channel.setMethodCallHandler((call) async {
       if (call.method == 'exportRequested') {
         final request = ExportRequestInfo.fromMap(call.arguments);
         if (request != null) {
-          events.add(request);
+          _events?.add(request);
+        }
+      } else if (call.method == 'exportClosed') {
+        if (call.arguments case final String id when id.isNotEmpty) {
+          _closed?.add(id);
         }
       }
     });
-    return events.stream;
   }
-
-  StreamController<ExportRequestInfo>? _events;
 
   /// Gives the CXF JSON, as UTF-8 [payload], to the importer of request [id], and ends the request: bytes, not text, so that
   /// the Kotlin side can zero its copy once the importer has it. Throws a [PlatformException] whose code is
