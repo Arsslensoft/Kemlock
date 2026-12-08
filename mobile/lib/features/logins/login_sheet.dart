@@ -15,6 +15,7 @@ import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../vault/last_used.dart';
 import '../accounts/account_sheet.dart' show displayName;
 import '../accounts/add_account_sheet.dart' show showAddAccountSheet;
 import '../accounts/otp.dart';
@@ -67,6 +68,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
+      ref.read(lastUsedProvider.notifier).record(widget.loginId);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }

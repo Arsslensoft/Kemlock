@@ -5,13 +5,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../../core/public_suffixes.dart';
 import '../../i18n/messages.dart';
+import '../../models/contact.dart';
+import '../../models/identity.dart';
+import '../../models/login.dart';
 import '../../models/otp_account.dart';
+import '../../models/passkey.dart';
+import '../../models/payment_card.dart';
+import '../../models/secure_note.dart';
+import '../../models/vault_key.dart';
 import '../../platform/files.dart';
 import '../../platform/scanner_source.dart';
 import '../../ui/ui.dart';
 import '../../vault/qr_transfer.dart';
 import '../../vault/vault_controller.dart';
+import '../contacts/contact_keys.dart';
+import '../duplicates/duplicate_sites.dart';
 import '../export/transfer_widgets.dart';
 import '../scan/qr_viewfinder.dart';
 import 'import_merge.dart';
@@ -169,6 +179,33 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     }
   }
 
+  /// What the transfer's items would add to [vault]: those it doesn't hold already, by id (and, for a login, by site, username
+  /// and password), as an import file's items are taken.
+  _NewItems _newItems(VaultState vault, QrTransfer transfer) {
+    final preview = ImportPreview(
+      accounts: transfer.accounts,
+      backupServices: transfer.backupServices,
+      logins: transfer.logins,
+      cards: transfer.cards,
+      identities: transfer.identities,
+      notes: transfer.notes,
+      keys: transfer.keys,
+      passkeys: transfer.passkeys,
+      contacts: transfer.contacts,
+    );
+    final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
+    return _NewItems(
+      logins: newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites),
+      cards: newCards(preview, vault.cards),
+      identities: newIdentities(preview, vault.identities),
+      notes: newNotes(preview, vault.notes),
+      // A key the vault holds as another copy is combined, as for an import file
+      keys: [...newKeys(preview, vault.keys), ...keysToCombine(preview, vault.keys)],
+      passkeys: newPasskeys(preview, vault.passkeys),
+      contacts: newContacts(preview, vault.contacts),
+    );
+  }
+
   Future<void> _import() async {
     final preview = _preview;
     if (preview == null) return;
@@ -179,9 +216,23 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       services: vault.backupServices,
       mode: _mode,
     );
+    final added = _newItems(vault, preview);
     final controller = ref.read(vaultControllerProvider.notifier);
+    final reader = ref.read(publicKeyReaderProvider);
     Navigator.of(context).pop();
-    await controller.imported(merged.accounts, merged.backupServices);
+    // Another person's key is outside input: it is read and checked again, and comes in not checked
+    final contacts = [for (final contact in await soundContacts(added.contacts, reader)) contact.unchecked()];
+    await controller.imported(
+      merged.accounts,
+      merged.backupServices,
+      logins: added.logins,
+      cards: added.cards,
+      identities: added.identities,
+      notes: added.notes,
+      keys: added.keys,
+      passkeys: added.passkeys,
+      contacts: contacts,
+    );
   }
 
   @override
@@ -197,7 +248,8 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
             mode: _mode,
           );
     final merge = _mode == ImportMode.merge;
-    final importCount = merge ? counts?.newAccounts ?? 0 : preview?.accounts.length ?? 0;
+    final added = preview == null ? null : _newItems(vault, preview);
+    final importCount = (merge ? counts?.newAccounts ?? 0 : preview?.accounts.length ?? 0) + (added?.count ?? 0);
 
     return TransferSheet(
       icon: Icons.qr_code_2_rounded,
@@ -213,7 +265,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       children: switch (_step) {
         _Step.scan => _scanStep(context),
         _Step.decrypt => _decryptStep(context),
-        _Step.preview => _previewStep(context, preview!, vault.accounts, counts!.newAccounts, counts.duplicates),
+        _Step.preview => _previewStep(context, preview!, vault.accounts, counts!.newAccounts, counts.duplicates, added!),
       },
     );
   }
@@ -295,7 +347,14 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     if (_decrypting) ...[const SizedBox(height: 10), const WorkingBar()],
   ];
 
-  List<Widget> _previewStep(BuildContext context, QrTransfer preview, List<OtpAccount> current, int newCount, int duplicates) => [
+  List<Widget> _previewStep(
+    BuildContext context,
+    QrTransfer preview,
+    List<OtpAccount> current,
+    int newCount,
+    int duplicates,
+    _NewItems added,
+  ) => [
     Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -303,10 +362,15 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
         TransferTag(context.t('export.chip.accounts', {'count': preview.accounts.length}), tone: TagTone.filled),
         if (preview.backupServices.isNotEmpty)
           TransferTag(context.t('export.chip.backupServices', {'count': preview.backupServices.length}), tone: TagTone.accent),
+        if (preview.itemCount > 0) TransferTag(context.t('qrImport.preview.items', {'count': preview.itemCount}), tone: TagTone.accent),
         if (newCount > 0) TransferTag(context.t('import.preview.new', {'count': newCount}), tone: TagTone.accent),
         if (duplicates > 0) TransferTag(context.t('import.preview.duplicate', {'count': duplicates})),
       ],
     ),
+    if (preview.keys.any((key) => key.privateKey.isNotEmpty) || preview.passkeys.isNotEmpty) ...[
+      const SizedBox(height: 16),
+      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('qrImport.preview.keys'))),
+    ],
     const SizedBox(height: 16),
     ImportModeControl(value: _mode, onChanged: (mode) => setState(() => _mode = mode)),
     const SizedBox(height: 16),
@@ -314,6 +378,29 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     const SizedBox(height: 8),
     _ScannedAccounts(accounts: preview.accounts, current: current),
   ];
+}
+
+/// The items of a transfer the vault doesn't hold yet.
+class _NewItems {
+  const _NewItems({
+    required this.logins,
+    required this.cards,
+    required this.identities,
+    required this.notes,
+    required this.keys,
+    required this.passkeys,
+    required this.contacts,
+  });
+
+  final List<Login> logins;
+  final List<PaymentCard> cards;
+  final List<Identity> identities;
+  final List<SecureNote> notes;
+  final List<VaultKey> keys;
+  final List<Passkey> passkeys;
+  final List<Contact> contacts;
+
+  int get count => logins.length + cards.length + identities.length + notes.length + keys.length + passkeys.length + contacts.length;
 }
 
 /// Where the camera goes until it is started: dark, with the button that

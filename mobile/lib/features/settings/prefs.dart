@@ -30,6 +30,17 @@ enum AccountSort {
   };
 }
 
+/// The order of the Vault tab's items, pinned ones first whichever it is. The names are what the JSON stores.
+enum VaultSort {
+  name,
+  nameDesc,
+  modified,
+  added,
+  lastUsed;
+
+  static VaultSort? fromName(Object? name) => values.where((sort) => sort.name == name).firstOrNull;
+}
+
 /// One vault's preferences.
 class Prefs {
   const Prefs({
@@ -51,6 +62,7 @@ class Prefs {
     this.keyReminders = false,
     this.keyRemindersOffered = false,
     this.askBeforeSecret = false,
+    this.vaultSort = VaultSort.name,
     this.extra = const {},
   });
 
@@ -65,6 +77,7 @@ class Prefs {
     autoLockMinutes: asInt(json['autoLockMinutes']) ?? defaults.autoLockMinutes,
     lockOnHide: asBool(json['lockOnHide']) ?? defaults.lockOnHide,
     accountSort: AccountSort.fromName(json['accountSort']) ?? defaults.accountSort,
+    vaultSort: VaultSort.fromName(json['vaultSort']) ?? defaults.vaultSort,
     backupNudgeDismissedAt: asInt(json['backupNudgeDismissedAt']),
     autofill: asBool(json['autofill']) ?? defaults.autofill,
     autofillNames: asBool(json['autofillNames']) ?? defaults.autofillNames,
@@ -117,6 +130,7 @@ class Prefs {
     'keyReminders',
     'keyRemindersOffered',
     'askBeforeSecret',
+    'vaultSort',
   };
 
   /// Clear the clipboard [clipboardClearSeconds] after a code is copied;
@@ -198,6 +212,9 @@ class Prefs {
   /// until the person turns it on; turning it off asks too.
   final bool askBeforeSecret;
 
+  /// How the Vault tab orders its items.
+  final VaultSort vaultSort;
+
   /// Keys this version doesn't know, kept as they were.
   final Map<String, Object?> extra;
 
@@ -223,6 +240,7 @@ class Prefs {
     if (keyReminders) 'keyReminders': true,
     if (keyRemindersOffered) 'keyRemindersOffered': true,
     if (askBeforeSecret) 'askBeforeSecret': true,
+    if (vaultSort != VaultSort.name) 'vaultSort': vaultSort.name,
     ...extra,
   };
 
@@ -246,6 +264,7 @@ class Prefs {
     bool? keyReminders,
     bool? keyRemindersOffered,
     bool? askBeforeSecret,
+    VaultSort? vaultSort,
   }) => Prefs(
     clearClipboard: clearClipboard ?? this.clearClipboard,
     lastBackupAt: pick(lastBackupAt, this.lastBackupAt),
@@ -265,6 +284,7 @@ class Prefs {
     keyReminders: keyReminders ?? this.keyReminders,
     keyRemindersOffered: keyRemindersOffered ?? this.keyRemindersOffered,
     askBeforeSecret: askBeforeSecret ?? this.askBeforeSecret,
+    vaultSort: vaultSort ?? this.vaultSort,
     extra: extra,
   );
 
@@ -291,6 +311,7 @@ class Prefs {
     keyReminders,
     keyRemindersOffered,
     askBeforeSecret,
+    vaultSort,
   );
 
   @override

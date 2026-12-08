@@ -83,12 +83,12 @@ class AppAlert extends StatelessWidget {
             ),
             if (onClose != null)
               Padding(
-                padding: const EdgeInsets.only(left: 16, top: 4),
+                padding: const EdgeInsets.only(left: 8),
                 child: IconButton(
                   onPressed: onClose,
-                  padding: const EdgeInsets.all(5),
-                  constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                  style: IconButton.styleFrom(foregroundColor: foreground, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  padding: const EdgeInsets.all(14),
+                  constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                  style: IconButton.styleFrom(foregroundColor: foreground),
                   icon: Icon(Icons.close_rounded, size: 20, semanticLabel: closeLabel),
                 ),
               ),

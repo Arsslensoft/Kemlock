@@ -46,7 +46,7 @@ class _SearchFieldState extends State<SearchField> {
     final reduced = Motion.reduced(context);
     return AnimatedContainer(
       duration: reduced ? Duration.zero : Motion.colour,
-      height: 46,
+      height: 48,
       padding: const EdgeInsets.only(left: 14, right: 10),
       decoration: BoxDecoration(
         color: p.paper,
@@ -92,7 +92,8 @@ class _SearchFieldState extends State<SearchField> {
                 foregroundColor: p.textSecondary,
                 fixedSize: const Size.square(26),
                 minimumSize: const Size.square(26),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                // Drawn small, it answers a touch within 48
+                tapTargetSize: MaterialTapTargetSize.padded,
               ),
               icon: const Icon(Icons.close_rounded, size: 15),
             ),

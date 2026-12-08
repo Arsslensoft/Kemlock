@@ -85,11 +85,11 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return SizedBox(
-      height: 40,
+      height: 48,
       child: Row(
         children: [
           SizedBox.square(
-            dimension: 40,
+            dimension: 48,
             child: PressScale(
               scale: 0.94,
               child: IconButton(
@@ -100,7 +100,8 @@ class ScreenHeader extends StatelessWidget {
                   foregroundColor: p.textSecondary,
                   fixedSize: const Size.square(40),
                   minimumSize: const Size.square(40),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  // A 40 circle that answers a touch within 48
+                  tapTargetSize: MaterialTapTargetSize.padded,
                   shape: CircleBorder(side: BorderSide(color: p.divider)),
                 ),
                 icon: Icon(Icons.arrow_back_ios_new_rounded, size: 16, semanticLabel: backLabel),
@@ -117,7 +118,7 @@ class ScreenHeader extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 40),
+          const SizedBox(width: 48),
         ],
       ),
     );

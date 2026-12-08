@@ -150,7 +150,8 @@ ThemeData buildAppTheme(Brightness brightness) {
     textStyle: const WidgetStatePropertyAll(AppType.button),
     elevation: const WidgetStatePropertyAll(0),
     splashFactory: NoSplash.splashFactory,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    // Drawn 44 tall, a button answers a touch within 48 (Android's and WCAG's target size)
+    tapTargetSize: MaterialTapTargetSize.padded,
     animationDuration: const Duration(milliseconds: 250),
     foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.disabled) ? p.disabled : foreground),
     overlayColor: WidgetStateProperty.resolveWith((states) {

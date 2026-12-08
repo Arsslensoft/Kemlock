@@ -1281,6 +1281,23 @@ class VaultController extends Notifier<VaultState> {
     return true;
   }
 
+  /// Keeps a password the app's own generator made (copied or used), through [rememberGenerated].
+  Future<bool> recordGenerated(String password) => rememberGenerated(GeneratedPassword(password: password, at: _now));
+
+  /// Forgets every generated password, the history's "Clear history"; true once saved.
+  Future<bool> clearGenerated() async {
+    final session = state.session;
+    if (session == null) return false;
+    if (state.generated.isEmpty) return true;
+    try {
+      await _store.saveGenerated(const [], session);
+    } catch (_) {
+      return false;
+    }
+    state = state.copyWith(generated: const []);
+    return true;
+  }
+
   /// Forgets a generated password; true once saved.
   Future<bool> deleteGenerated(GeneratedPassword item) async {
     final session = state.session;

@@ -117,6 +117,17 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
     }
   }
 
+  Future<void> _clearHistory() async {
+    if (await ref.read(vaultControllerProvider.notifier).clearGenerated() && mounted) {
+      ref.read(toastsProvider.notifier).show(context.t('generator.history.cleared'));
+    }
+  }
+
+  void _use() {
+    _remember(_value);
+    Navigator.of(context).pop(_value);
+  }
+
   /// Adds a generated password as a login named after its site, which
   /// takes it off the list; the toast says it was added.
   Future<void> _saveAsLogin(GeneratedPassword item) async {
@@ -171,6 +182,14 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
         ],
       ),
       Text(context.t('generator.recent.note'), style: AppType.caption.copyWith(color: b.faint)),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: () => unawaited(_clearHistory()),
+          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+          label: Text(context.t('generator.history.clear')),
+        ),
+      ),
     ];
   }
 
@@ -391,12 +410,7 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
                 Text(context.t('generator.note'), style: AppType.caption.copyWith(color: b.faint)),
                 FilledButton(
                   style: largeButtonStyle,
-                  onPressed: _value.isEmpty
-                      ? null
-                      : () {
-                          _remember(_value);
-                          Navigator.of(context).pop(_value);
-                        },
+                  onPressed: _value.isEmpty ? null : _use,
                   child: Text(context.t('generator.use')),
                 ),
                 ..._recentSection(recent, date),

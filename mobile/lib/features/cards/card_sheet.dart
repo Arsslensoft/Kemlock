@@ -11,6 +11,7 @@ import '../../models/payment_card.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../vault/last_used.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
@@ -52,6 +53,7 @@ class _CardSheetState extends ConsumerState<CardSheet> {
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
+      ref.read(lastUsedProvider.notifier).record(widget.cardId);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
