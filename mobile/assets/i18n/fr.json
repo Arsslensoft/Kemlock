@@ -3969,5 +3969,12 @@
   "trash.snack.deleteFailed": "Impossible de le supprimer. Réessayez.",
   "export.files.include": "Inclure les fichiers joints",
   "export.files.includeHint": "Les fichiers vont dans un .zip à côté de l’export, chacun toujours chiffré sous sa propre clé. Sans eux, les notes et les éléments Fichier reviennent avec leurs fichiers signalés comme manquants.",
-  "export.files.plain": "Un export en clair n’inclut jamais les fichiers joints, car ils se retrouveraient non chiffrés au même endroit. Utilisez l’export chiffré pour les emporter aussi."
+  "export.files.plain": "Les fichiers vont dans le .zip à côté de l’export, déchiffrés : quiconque obtient le .zip peut ouvrir chacun d’eux. Sans eux, les notes et les éléments Fichier reviennent avec leurs fichiers signalés comme manquants.",
+  "qrExport.error.tooLarge": "Ce coffre est trop volumineux pour des codes QR. Désactivez certains types d’éléments, ou utilisez Exporter le coffre pour enregistrer un fichier.",
+  "passkeys.move.keyKept": "La clé de cette clé d’accès ne peut pas quitter {space} : un accès vous masque les mots de passe, ou l’espace interdit les exports. Elle reste où elle est.",
+  "passkeys.move.closed": "{space} ne laisse pas ses membres se connecter avec ses clés d’accès : une clé d’accès déplacée là ne pourrait servir à personne. Choisissez un autre espace.",
+  "export.items.archivePlain": "Le coffre a des fichiers joints et vous avez choisi de les inclure, l’export est donc un .zip qui contient le fichier d’export et les fichiers, déchiffrés. Les versions de Kemlock antérieures aux clés, notes et clés d’accès importent les codes du fichier d’export qu’il contient.",
+  "export.files.tooLarge": "Les fichiers joints dépassent 512 Mio, le maximum qu’une archive peut contenir tout en restant importable. Désactivez Inclure les fichiers joints, ou retirez quelques fichiers.",
+  "export.files.leftOut": "Les fichiers joints ont été laissés de côté, donc cet export n’est pas compté comme une sauvegarde. Activez Inclure les fichiers joints pour en faire une.",
+  "export.files.missing": "{count, plural, one {# fichier joint n’est pas sur ce téléphone, il n’est donc pas dans l’archive.} other {# fichiers joints ne sont pas sur ce téléphone, ils ne sont donc pas dans l’archive.}} Un export qui laisse des fichiers de côté n’est pas compté comme une sauvegarde."
 }

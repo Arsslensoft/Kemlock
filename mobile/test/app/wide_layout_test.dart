@@ -38,6 +38,12 @@ void main() {
       expect(wideBreakpoint, 840);
     });
 
+    test('needs a short side of 600 too: a phone held sideways is not wide', () {
+      expect(isWideWidth(900, shortestSide: 400), isFalse);
+      expect(isWideWidth(900, shortestSide: 600), isTrue);
+      expect(isWideWidth(839, shortestSide: 839), isFalse);
+    });
+
     test('gives the list a share of the window kept between 380 and 480', () {
       expect(listPaneWidth(840), 380);
       expect(listPaneWidth(1100), closeTo(418, 0.1));
@@ -155,5 +161,61 @@ void main() {
     );
 
     expect(onPhone.bottom - inWide.bottom, ShellPage.bottomClearance - 32);
+  });
+
+  group('a sheet opened from the list', () {
+    Future<void> pumpList(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpScreen(
+        tester,
+        TwoPane(
+          list: Builder(
+            builder: (context) => Column(
+              children: [
+                TextButton(
+                  onPressed: () => showAppBottomSheet<void>(context, label: 'Item', inDetailPane: true, builder: (_) => const Text('item body')),
+                  child: const Text('item'),
+                ),
+                TextButton(
+                  onPressed: () => showAppBottomSheet<void>(context, label: 'Other', builder: (_) => const Text('other body')),
+                  child: const Text('other'),
+                ),
+                TextButton(
+                  onPressed: () => showAppBottomSheet<void>(
+                    context,
+                    label: 'Answer',
+                    inDetailPane: true,
+                    isDismissible: false,
+                    builder: (_) => const Text('answer body'),
+                  ),
+                  child: const Text('answer'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('opens in the pane only for an item', (tester) async {
+      await pumpList(tester);
+
+      await tapOn(tester, find.text('item'));
+      expect(find.byType(AppBottomSheet), findsNothing);
+      expect(find.text('item body'), findsOneWidget);
+
+      await tapOn(tester, find.text('other'));
+      expect(find.byType(AppBottomSheet), findsOneWidget);
+    });
+
+    testWidgets('stays modal when it cannot be dismissed', (tester) async {
+      await pumpList(tester);
+
+      await tapOn(tester, find.text('answer'));
+
+      expect(find.byType(AppBottomSheet), findsOneWidget);
+    });
   });
 }

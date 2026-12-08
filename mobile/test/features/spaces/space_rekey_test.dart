@@ -80,7 +80,7 @@ void main() {
         by: alice,
         kind: ChainKind.policies,
         body: {
-          'policies': {...defaultPolicies(), 'requireSso': true},
+          'policies': {...defaultPolicies(), 'requireSso': true}..remove('noPasskeyUse'),
         },
       ),
       signingKey,

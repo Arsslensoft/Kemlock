@@ -38,6 +38,7 @@ Future<void> showContactSheet(BuildContext context, Contact contact) => showAppB
   context,
   label: contact.name,
   builder: (_) => ContactSheet(contactId: contact.id),
+  inDetailPane: true,
 );
 
 /// Someone's public key (openspec: add-pgp-contacts, decision 16): whether

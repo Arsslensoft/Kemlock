@@ -74,6 +74,7 @@ Future<void> showAccountSheet(
   context,
   label: accountTitle(context, account),
   builder: (_) => AccountSheet(account: account, allTags: allTags, onDelete: onDelete, onUpdate: onUpdate, onCopied: onCopied),
+  inDetailPane: true,
 );
 
 enum _Panel { details, qr, edit }
