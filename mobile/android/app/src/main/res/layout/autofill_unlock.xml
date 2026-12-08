@@ -63,6 +63,16 @@
     </LinearLayout>
 
     <Button
+        android:id="@+id/autofill_continue"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginEnd="12dp"
+        android:text="@string/autofill_warn_fill_anyway"
+        android:visibility="gone" />
+
+    <Button
         android:id="@+id/autofill_cancel"
         style="?android:attr/borderlessButtonStyle"
         android:layout_width="wrap_content"

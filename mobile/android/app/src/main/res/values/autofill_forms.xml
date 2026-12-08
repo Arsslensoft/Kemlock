@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filling cards and identities, the warnings at fill time, the copied code, and passwords through Credential Manager
+     (KemlockAutofillService, AutofillUnlockActivity, KemlockCredentialService). The French is in values-fr. -->
+<resources>
+    <string name="autofill_another_card">Another card</string>
+    <string name="autofill_another_identity">Another identity</string>
+    <string name="autofill_prompt_card_title">Fill a card with Kemlock</string>
+    <string name="autofill_prompt_identity_title">Fill an identity with Kemlock</string>
+    <string name="autofill_search_cards">Search cards</string>
+    <string name="autofill_search_identities">Search identities</string>
+    <string name="autofill_choose_card">Choose a card.</string>
+    <string name="autofill_choose_identity">Choose an identity.</string>
+    <string name="autofill_no_cards">No cards to fill yet. Turn cards on for a vault in Kemlock’s AutoFill settings.</string>
+    <string name="autofill_no_identities">No identities to fill yet. Turn identities on for a vault in Kemlock’s AutoFill settings.</string>
+    <string name="autofill_failed_forms">Kemlock couldn’t open its cards and identities. Try again.</string>
+    <string name="autofill_reopen_forms">Biometrics changed on this phone, so filling cards and identities is off for now. Open Kemlock and unlock your vault to turn it back on.</string>
+    <!-- The name a card saved from a form gets: its last four digits. -->
+    <string name="autofill_card_saved_name">Card •••• %1$s</string>
+    <string name="autofill_form_save_description">Saved into %1$s, where you can name it.</string>
+
+    <!-- The warning before a fill: %1$s is the site, as its address reads decoded. -->
+    <string name="autofill_warn_title">Check this site before you fill</string>
+    <string name="autofill_warn_intro">Kemlock found a problem with %1$s.</string>
+    <string name="autofill_warn_mixed_script">Its address mixes alphabets, the way fake sites copy real ones.</string>
+    <string name="autofill_warn_confusable">Its address is written in letters that look like Latin ones.</string>
+    <string name="autofill_warn_lookalike">It looks like %1$s, a site in your vault, but it isn’t that site.</string>
+    <string name="autofill_warn_breached">Passwords were stolen from this site in a data breach. Fill only if you have changed yours since.</string>
+    <string name="autofill_warn_insecure">The page isn’t loaded over https, so anyone on the network can read what you fill in.</string>
+    <string name="autofill_warn_unverified">Your browser doesn’t say whether this page is loaded over https, so Kemlock can’t check it.</string>
+    <string name="autofill_warn_fill_anyway">Fill anyway</string>
+
+    <!-- The toast after a login is filled whose linked code was copied. -->
+    <string name="autofill_code_copied">Verification code copied</string>
+
+    <!-- Passwords through Credential Manager, from Android 14. -->
+    <string name="passwords_cm_get_title">Sign in with Kemlock</string>
+    <string name="passwords_cm_create_title">Save a password with Kemlock</string>
+    <string name="passwords_cm_off">Passwords are off for this vault. Turn them on in Kemlock’s AutoFill settings.</string>
+    <string name="passwords_cm_save_failed">Kemlock couldn’t save the password. Try again.</string>
+    <string name="passwords_cm_open_failed">Kemlock couldn’t open its passwords. Try again.</string>
+    <string name="passwords_cm_reopen">Biometrics changed on this phone, so Kemlock can’t use your passwords for now. Open Kemlock and unlock your vault once to use them again.</string>
+</resources>
