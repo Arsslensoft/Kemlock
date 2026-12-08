@@ -3945,6 +3945,7 @@
   "trash.kind.code": "Code",
   "trash.row.deleted": "Supprimé le {date}",
   "trash.row.gone": "Suppression définitive le {date}",
+  "trash.row.conflict": "Contient une version modifiée sur deux appareils à la fois",
   "trash.row.days": "{days} jours restants",
   "trash.row.day": "1 jour restant",
   "trash.row.today": "Suppression définitive aujourd’hui",

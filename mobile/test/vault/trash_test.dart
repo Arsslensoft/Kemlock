@@ -6,6 +6,7 @@ import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -15,6 +16,7 @@ import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_file.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/vault/biometrics.dart';
+import 'package:kemlock/vault/pending_deletions.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
@@ -322,13 +324,28 @@ void main() {
   });
 
   group('the purge', () {
-    test('runs as the vault opens and deletes what was trashed 30 days ago, not what is newer', () async {
+    test('does not run as the vault opens: a vault that syncs purges after its first sync (TH-C1)', () async {
+      final session = await vaultStore.setupVault('pw');
+      await vaultStore.saveLogins([_mail.movedToTrash(ms() - 31 * _day)], session);
+
+      await controller().open(session);
+      await pumpEventQueue();
+
+      expect(state().allLogins.map((login) => login.id), ['l1']);
+    });
+
+    test('deletes what was trashed 30 days ago, not what is newer, and notes each deletion\'s trash time for the sync', () async {
       final session = await vaultStore.setupVault('pw');
       await vaultStore.saveLogins([_mail.movedToTrash(ms() - 30 * _day), _bank.movedToTrash(ms() - 29 * _day)], session);
       await vaultStore.saveNotes([_note.movedToTrash(ms() - 45 * _day)], session);
 
       await controller().open(session);
+      await controller().purgeTrash();
       await pumpEventQueue();
+
+      final pending = container.read(pendingDeletionsProvider).dates;
+      expect(pending['l1'], ms() - 30 * _day);
+      expect(pending['n1'], ms() - 45 * _day);
 
       expect(state().allLogins.map((login) => login.id), ['l2']);
       expect(state().allNotes, isEmpty);
@@ -336,7 +353,7 @@ void main() {
       expect(await vaultStore.loadNotes(session), isEmpty);
     });
 
-    test('runs after sync brought what it brought', () async {
+    test('runs on what sync brought, when the host calls it after the sync', () async {
       await openFull();
       final lists = state().lists;
       final synced = Lists(
@@ -356,6 +373,9 @@ void main() {
 
       await controller().applySynced(synced);
       await pumpEventQueue();
+      expect(state().allLogins, hasLength(2), reason: 'applying what sync merged purges nothing by itself');
+
+      await controller().purgeTrash();
 
       expect(state().allLogins.map((login) => login.id), ['l2']);
     });
@@ -393,6 +413,39 @@ void main() {
 
       expect(state().logins.single.id, 'new-id');
       expect(state().trashCount, 1);
+    });
+  });
+
+  group('an import and the Trash (TH-M3)', () {
+    test('brings back a login whose id is in the Trash, with the imported content, instead of skipping it', () async {
+      await openFull();
+      await controller().deleteLogin(state().logins.first);
+      expect(state().logins.map((login) => login.id), ['l2']);
+
+      await controller().imported(
+        state().allAccounts,
+        state().allBackupServices,
+        logins: [_mail.copyWith(name: 'Mail from the file')],
+      );
+
+      expect(state().allLogins.map((login) => login.id), ['l1', 'l2'], reason: 'the id is not added twice');
+      final back = state().logins.firstWhere((login) => login.id == 'l1');
+      expect(back.name, 'Mail from the file');
+      expect(back.isTrashed, isFalse);
+    });
+
+    test('a service the web vault trashed is out of the lists the screens read, and kept in what is saved (TH-M1)', () async {
+      final session = await vaultStore.setupVault('pw');
+      final trashed = const BackupService(id: 's1', serviceName: 'Mail', codes: [], addedAt: 1).movedToTrash(5);
+      await vaultStore.saveBackupServices([trashed], session);
+
+      await controller().open(session);
+      await pumpEventQueue();
+
+      expect(state().backupServices, isEmpty);
+      expect(state().allBackupServices.single.id, 's1');
+      expect(state().lists.backupServices.single.id, 's1');
+      expect(state().liveLists.backupServices, isEmpty);
     });
   });
 }

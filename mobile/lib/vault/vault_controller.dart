@@ -3,9 +3,10 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/models/item_history.dart' show restoreVersion;
+import 'package:kemlock_core/models/item_history.dart' show ItemVersion, restoreVersion, versionsOf, withVersions, withoutHistory;
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/report_settings.dart';
+import 'package:kemlock_core/features/import/import_merge.dart' show addingImported;
 import 'package:kemlock_core/models/trash.dart';
 import 'package:kemlock_core/vault/item_links.dart';
 import 'package:kemlock_core/vault/trash.dart';
@@ -57,6 +58,7 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
+import 'pending_deletions.dart';
 import 'report_settings_store.dart';
 import 'vault_providers.dart';
 import 'vault_registry.dart';
@@ -113,12 +115,12 @@ class VaultState {
     required this.phase,
     this.session,
     List<OtpAccount> accounts = const [],
-    this.backupServices = const [],
+    List<BackupService> backupServices = const [],
     List<SecureNote> notes = const [],
     List<Passkey> passkeys = const [],
     List<VaultKey> keys = const [],
-    this.keyAccounts = const [],
-    this.contacts = const [],
+    List<KeyAccount> keyAccounts = const [],
+    List<Contact> contacts = const [],
     List<Login> logins = const [],
     List<PaymentCard> cards = const [],
     List<Identity> identities = const [],
@@ -132,6 +134,9 @@ class VaultState {
     this.keyExposed = false,
     this.offerKeyReplacement = false,
   }) : allAccounts = accounts,
+       allBackupServices = backupServices,
+       allKeyAccounts = keyAccounts,
+       allContacts = contacts,
        allNotes = notes,
        allPasskeys = passkeys,
        allKeys = keys,
@@ -147,7 +152,9 @@ class VaultState {
 
   /// Every code account, those in the Trash too.
   final List<OtpAccount> allAccounts;
-  final List<BackupService> backupServices;
+
+  /// Every service with backup codes, those in the Trash too (the web vault can trash them; this version's Trash page does not list them).
+  final List<BackupService> allBackupServices;
 
   /// Every note, those in the Trash too.
   final List<SecureNote> allNotes;
@@ -160,10 +167,10 @@ class VaultState {
 
   /// What the vault remembers of the accounts on security keys: names,
   /// never secrets or codes (openspec: add-security-key-codes).
-  final List<KeyAccount> keyAccounts;
+  final List<KeyAccount> allKeyAccounts;
 
-  /// Other people's public keys.
-  final List<Contact> contacts;
+  /// Other people's public keys, those in the Trash too.
+  final List<Contact> allContacts;
 
   /// Every login (openspec: add-passwords), those in the Trash too.
   final List<Login> allLogins;
@@ -181,6 +188,15 @@ class VaultState {
 
   /// The vault's code accounts outside the Trash.
   List<OtpAccount> get accounts => _live(allAccounts);
+
+  /// The vault's services with backup codes outside the Trash.
+  List<BackupService> get backupServices => _live(allBackupServices);
+
+  /// What the vault remembers of the accounts on security keys, outside the Trash.
+  List<KeyAccount> get keyAccounts => _live(allKeyAccounts);
+
+  /// Other people's public keys, outside the Trash.
+  List<Contact> get contacts => _live(allContacts);
 
   /// The vault's notes outside the Trash.
   List<SecureNote> get notes => _live(allNotes);
@@ -213,6 +229,9 @@ class VaultState {
     passkeys: allPasskeys,
     files: allFiles,
     accounts: allAccounts,
+    backupServices: allBackupServices,
+    contacts: allContacts,
+    keyAccounts: allKeyAccounts,
   );
 
   /// How many items are in the Trash.
@@ -250,12 +269,12 @@ class VaultState {
   /// Every entry, those in the Trash too: what sync, links and moves between spaces work on.
   Lists get lists => Lists(
     accounts: allAccounts,
-    backupServices: backupServices,
+    backupServices: allBackupServices,
     keys: allKeys,
     notes: allNotes,
     passkeys: allPasskeys,
-    keyAccounts: keyAccounts,
-    contacts: contacts,
+    keyAccounts: allKeyAccounts,
+    contacts: allContacts,
     logins: allLogins,
     cards: allCards,
     identities: allIdentities,
@@ -306,12 +325,12 @@ class VaultState {
     phase: phase ?? this.phase,
     session: clearSession ? null : session ?? this.session,
     accounts: accounts ?? allAccounts,
-    backupServices: backupServices ?? this.backupServices,
+    backupServices: backupServices ?? allBackupServices,
     notes: notes ?? allNotes,
     passkeys: passkeys ?? allPasskeys,
     keys: keys ?? allKeys,
-    keyAccounts: keyAccounts ?? this.keyAccounts,
-    contacts: contacts ?? this.contacts,
+    keyAccounts: keyAccounts ?? allKeyAccounts,
+    contacts: contacts ?? allContacts,
     logins: logins ?? allLogins,
     cards: cards ?? allCards,
     identities: identities ?? allIdentities,
@@ -386,7 +405,7 @@ class VaultController extends Notifier<VaultState> {
   }
 
   List<OtpAccount> _touchAccounts(List<OtpAccount> next) => stampChanged(next, state.allAccounts, now: _now);
-  List<BackupService> _touchServices(List<BackupService> next) => stampChanged(next, state.backupServices, now: _now);
+  List<BackupService> _touchServices(List<BackupService> next) => stampChanged(next, state.allBackupServices, now: _now);
 
   /// Opens the vault after setup or unlock: loads its accounts and services.
   /// When the lock screen had [failures], wrong passwords typed since its
@@ -453,7 +472,7 @@ class VaultController extends Notifier<VaultState> {
       return;
     }
     unawaited(sweepAttachments());
-    unawaited(purgeTrash());
+    // The Trash is purged by the sync host after the first sync, or at once for a vault that syncs nowhere (see purgeTrash)
     if (failures.count > 0) {
       final args = failuresArgs(failures, now: ref.read(clockProvider)(), locale: ref.read(localeProvider).locale.toLanguageTag());
       _toast(phoneSlot ? 'vault.failures.reportPhone' : 'vault.failures.report', args, ToastSeverity.info);
@@ -815,33 +834,33 @@ class VaultController extends Notifier<VaultState> {
       state = state.copyWith(backupServices: nextServices);
       if (passkeys.isNotEmpty && await addPasskeys(passkeys) == null) throw StateError('The passkeys were not saved');
       await _importKeys(keys, session);
-      final heldNotes = {for (final note in state.allNotes) note.id};
+      final heldNotes = {for (final note in liveItems(state.allNotes)) note.id};
       await _addAll(_notes, [
         for (final note in notes)
           if (heldNotes.add(note.id)) note,
       ], session);
       if (await addKeyAccounts(keyAccounts) == null) throw StateError('The accounts on a key were not saved');
       // The caller left out the contacts whose key the vault holds; one whose id is taken gets another
-      final heldContacts = {for (final contact in state.contacts) contact.id};
+      final heldContacts = {for (final contact in liveItems(state.allContacts)) contact.id};
       await _addAll(_contacts, [
         for (final contact in contacts) heldContacts.add(contact.id) ? contact : contact.copyWith(id: newUuid()),
       ], session);
-      final heldLogins = {for (final login in state.allLogins) login.id};
+      final heldLogins = {for (final login in liveItems(state.allLogins)) login.id};
       await _addAll(_logins, [
         for (final login in logins)
           if (heldLogins.add(login.id)) login,
       ], session);
-      final heldCards = {for (final card in state.allCards) card.id};
+      final heldCards = {for (final card in liveItems(state.allCards)) card.id};
       await _addAll(_cards, [
         for (final card in cards)
           if (heldCards.add(card.id)) card,
       ], session);
-      final heldIdentities = {for (final identity in state.allIdentities) identity.id};
+      final heldIdentities = {for (final identity in liveItems(state.allIdentities)) identity.id};
       await _addAll(_identities, [
         for (final identity in identities)
           if (heldIdentities.add(identity.id)) identity,
       ], session);
-      final heldFiles = {for (final item in state.allFiles) item.id};
+      final heldFiles = {for (final item in liveItems(state.allFiles)) item.id};
       await _addAll(_files, [
         for (final item in files)
           if (heldFiles.add(item.id)) item,
@@ -871,7 +890,7 @@ class VaultController extends Notifier<VaultState> {
       fields: fields,
       addedAt: _now,
     ).copyWith(name: name == null || name.isEmpty ? unset : name, websites: made.websites ?? unset, uris: made.uris ?? unset);
-    final next = _touchServices([...state.backupServices, service]);
+    final next = _touchServices([...state.allBackupServices, service]);
     try {
       await _store.saveBackupServices(next, session);
       state = state.copyWith(backupServices: next);
@@ -886,7 +905,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> updateBackupService(BackupService updated) async {
     final session = state.session;
     if (session == null) return;
-    final previous = state.backupServices;
+    final previous = state.allBackupServices;
     final before = previous.firstWhereOrNull((s) => s.id == updated.id);
     final next = _touchServices([for (final s in previous) s.id == updated.id ? _keepingLinks(updated, s) : s]);
     state = state.copyWith(backupServices: next);
@@ -902,7 +921,7 @@ class VaultController extends Notifier<VaultState> {
 
   /// Marks one backup code used or unused, against the latest saved list.
   Future<void> setBackupCodeUsed(String serviceId, int index, bool used) async {
-    final service = state.backupServices.where((s) => s.id == serviceId).firstOrNull;
+    final service = state.allBackupServices.where((s) => s.id == serviceId).firstOrNull;
     if (service == null) return;
     final now = ref.read(clockProvider)();
     await updateBackupService(
@@ -916,7 +935,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> deleteBackupService(String id) async {
     final session = state.session;
     if (session == null) return;
-    final removed = state.backupServices.firstWhereOrNull((s) => s.id == id);
+    final removed = state.allBackupServices.firstWhereOrNull((s) => s.id == id);
     try {
       if (removed != null) {
         // The entry and the links to it go in one save of each list, all or none
@@ -939,7 +958,7 @@ class VaultController extends Notifier<VaultState> {
         if (accountIds.contains(a.id) && !(a.breachesDismissed?.contains(name) ?? false)) a.id,
     };
     final services = {
-      for (final s in state.backupServices)
+      for (final s in state.allBackupServices)
         if (serviceIds.contains(s.id) && !(s.breachesDismissed?.contains(name) ?? false)) s.id,
     };
     if (accounts.isEmpty && services.isEmpty) return;
@@ -948,7 +967,7 @@ class VaultController extends Notifier<VaultState> {
         for (final a in state.allAccounts) accounts.contains(a.id) ? a.copyWith(breachesDismissed: [...?a.breachesDismissed, name]) : a,
       ],
       services: [
-        for (final s in state.backupServices) services.contains(s.id) ? s.copyWith(breachesDismissed: [...?s.breachesDismissed, name]) : s,
+        for (final s in state.allBackupServices) services.contains(s.id) ? s.copyWith(breachesDismissed: [...?s.breachesDismissed, name]) : s,
       ],
     );
     if (!saved) return;
@@ -973,7 +992,7 @@ class VaultController extends Notifier<VaultState> {
         for (final a in state.allAccounts) accounts.contains(a.id) ? a.copyWith(breachesDismissed: without(a.breachesDismissed) ?? unset) : a,
       ],
       services: [
-        for (final s in state.backupServices)
+        for (final s in state.allBackupServices)
           services.contains(s.id) ? s.copyWith(breachesDismissed: without(s.breachesDismissed) ?? unset) : s,
       ],
     );
@@ -985,7 +1004,7 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return false;
     final previousAccounts = state.allAccounts;
-    final previousServices = state.backupServices;
+    final previousServices = state.allBackupServices;
     final nextAccounts = _touchAccounts(accounts);
     final nextServices = _touchServices(services);
     state = state.copyWith(accounts: nextAccounts, backupServices: nextServices);
@@ -1369,7 +1388,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> deleteKey(VaultKey key) => _trashItem(_keys, key);
 
   late final _contacts = _ItemList<Contact>(
-    read: (state) => state.contacts,
+    read: (state) => state.allContacts,
     write: (state, contacts) => state.copyWith(contacts: contacts),
     save: (contacts, session) => _store.saveContacts(contacts, session),
     name: (contact) => contact.name,
@@ -1424,13 +1443,13 @@ class VaultController extends Notifier<VaultState> {
   Future<int?> addPasskeys(List<Passkey> list) async {
     final session = state.session;
     if (session == null) return null;
-    final held = {for (final passkey in state.allPasskeys) passkey.credentialId};
+    final held = {for (final passkey in liveItems(state.allPasskeys)) passkey.credentialId};
     final fresh = [
       for (final passkey in list)
         if (held.add(passkey.credentialId)) passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset),
     ];
     if (fresh.isEmpty) return 0;
-    final next = stampChanged([...state.allPasskeys, ...fresh], state.allPasskeys, now: _now);
+    final next = stampChanged(addingImported(state.allPasskeys, fresh, at: _now), state.allPasskeys, now: _now);
     try {
       await _store.savePasskeys(next, session);
     } catch (_) {
@@ -1460,7 +1479,17 @@ class VaultController extends Notifier<VaultState> {
     for (final key in keys) {
       final identity = keyIdentity(key);
       final held = at[identity];
-      if (held == null) {
+      if (held != null && next[held].isTrashed) {
+        // The import brings a key in the Trash back: in its place when it is the same item, else beside it
+        final restored = addingImported([next[held]], [key], at: _now);
+        if (restored.length == 1) {
+          next[held] = restored.single;
+        } else {
+          at[identity] = next.length;
+          next.add(key);
+        }
+        changed = true;
+      } else if (held == null) {
         at[identity] = next.length;
         next.add(key);
         changed = true;
@@ -1483,7 +1512,7 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> saveKeyAccounts(List<KeyAccount> given) async {
     final session = state.session;
     if (session == null) return false;
-    final previous = state.keyAccounts;
+    final previous = state.allKeyAccounts;
     // A sheet's copy of an account is as old as the sheet: a link made since is kept
     final heldAccounts = {for (final account in previous) account.id: account};
     final next = [for (final account in given) _keepingLinks(account, heldAccounts[account.id])];
@@ -1524,7 +1553,7 @@ class VaultController extends Notifier<VaultState> {
   /// written when nothing changed. False when the save failed.
   Future<bool> reconcileKey(String device, String? keyName, List<KeyAccountSeen> listed) async {
     final held = {
-      for (final account in state.keyAccounts)
+      for (final account in state.allKeyAccounts)
         if (account.device == device) account.name: account,
     };
     final name = keyName ?? held.values.map((account) => account.keyName).nonNulls.firstOrNull;
@@ -1560,7 +1589,7 @@ class VaultController extends Notifier<VaultState> {
     // The key's entries keep their place in the list; new ones go last.
     final byId = {for (final account in theirs) account.id: account};
     final next = [
-      for (final account in state.keyAccounts)
+      for (final account in state.allKeyAccounts)
         if (account.device != device) account else ?byId.remove(account.id),
       ...byId.values,
     ];
@@ -1570,33 +1599,34 @@ class VaultController extends Notifier<VaultState> {
   /// Saves the tags and note of an on-key account; nothing is sent to the
   /// key. False, with a toast, when the save failed.
   Future<bool> updateKeyAccount(KeyAccount updated) async {
-    final saved = await saveKeyAccounts([for (final account in state.keyAccounts) account.id == updated.id ? updated : account]);
+    final saved = await saveKeyAccounts([for (final account in state.allKeyAccounts) account.id == updated.id ? updated : account]);
     if (!saved) _toast('keyCodes.snack.updateFailed', const {}, ToastSeverity.error);
     return saved;
   }
 
   /// Forgets one on-key account, once the key no longer holds it.
-  Future<bool> removeKeyAccount(String id) => saveKeyAccounts([...state.keyAccounts.where((account) => account.id != id)]);
+  Future<bool> removeKeyAccount(String id) => saveKeyAccounts([...state.allKeyAccounts.where((account) => account.id != id)]);
 
   /// Adds the on-key accounts of [list] the vault does not remember yet, by
   /// key and name, in one save. Returns how many it added, or null when
   /// the save failed.
   Future<int?> addKeyAccounts(List<KeyAccount> list) async {
-    final held = {for (final account in state.keyAccounts) (account.device, account.name)};
+    // One in the Trash is not held: an import brings the account back as a new one
+    final held = {for (final account in liveItems(state.allKeyAccounts)) (account.device, account.name)};
     final fresh = [
       for (final account in list)
         if (account.device.isNotEmpty && account.name.isNotEmpty && held.add((account.device, account.name)))
           account.copyWith(id: newUuid(), addedAt: account.addedAt == 0 ? _now : account.addedAt, updatedAt: unset),
     ];
     if (fresh.isEmpty) return 0;
-    return await saveKeyAccounts([...state.keyAccounts, ...fresh]) ? fresh.length : null;
+    return await saveKeyAccounts([...state.allKeyAccounts, ...fresh]) ? fresh.length : null;
   }
 
   /// Forgets the key [device] in this vault: its remembered accounts, their
   /// tags and notes, and what proves its password. Nothing is sent to the
   /// key, and other keys are left alone.
   Future<bool> forgetKey(String device) async {
-    final saved = await saveKeyAccounts([...state.keyAccounts.where((account) => account.device != device)]);
+    final saved = await saveKeyAccounts([...state.allKeyAccounts.where((account) => account.device != device)]);
     return await forgetKeyAccess(device) && saved;
   }
 
@@ -1639,12 +1669,12 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Adds [fresh] to [kind]'s list in one save, keeping when each was
-  /// added; throws when the save fails, leaving the list as it was.
-  Future<void> _addAll<T extends VaultEntry<T>>(_ItemList<T> kind, List<T> fresh, VaultSession session) async {
+  /// Adds [fresh] to [kind]'s list in one save, keeping when each was added; one whose id an item in the Trash has takes that item's
+  /// place and brings it back ([addingImported]). Throws when the save fails, leaving the list as it was.
+  Future<void> _addAll<T extends Trashable<T>>(_ItemList<T> kind, List<T> fresh, VaultSession session) async {
     if (fresh.isEmpty) return;
     final list = kind.read(state);
-    final next = stampChanged([...list, ...fresh], list, now: _now);
+    final next = stampChanged(addingImported(list, fresh, at: _now), list, now: _now);
     await kind.save(next, session);
     state = kind.write(state, next);
   }
@@ -1665,13 +1695,15 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated) async {
+  /// Saves [updated] in place of the item with its id. Its earlier versions are the vault's own ([_keepingHistory]), whatever the copy
+  /// held, unless it is [restore]: a restored version sets the history itself.
+  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated, {bool restore = false}) async {
     final session = state.session;
     if (session == null) return false;
     final previous = kind.read(state);
     final before = previous.firstWhereOrNull((item) => item.id == updated.id);
     final next = stampChanged(
-      [for (final item in previous) item.id == updated.id ? _keepingLinks(updated, item) : item],
+      [for (final item in previous) item.id == updated.id ? _keepingHistory(_keepingLinks(updated, item), item, restore) : item],
       previous,
       now: _now,
     );
@@ -1698,12 +1730,12 @@ class VaultController extends Notifier<VaultState> {
     final now = _now;
     try {
       return switch (held) {
-        final Login login => _updateItem(_logins, restoreVersion(login, index, now: now)),
-        final SecureNote note => _updateItem(_notes, restoreVersion(note, index, now: now)),
-        final PaymentCard card => _updateItem(_cards, restoreVersion(card, index, now: now)),
-        final Identity identity => _updateItem(_identities, restoreVersion(identity, index, now: now)),
-        final Contact contact => _updateItem(_contacts, restoreVersion(contact, index, now: now)),
-        final VaultFile file => _updateItem(_files, restoreVersion(file, index, now: now)),
+        final Login login => _updateItem(_logins, restoreVersion(login, index, now: now), restore: true),
+        final SecureNote note => _updateItem(_notes, restoreVersion(note, index, now: now), restore: true),
+        final PaymentCard card => _updateItem(_cards, restoreVersion(card, index, now: now), restore: true),
+        final Identity identity => _updateItem(_identities, restoreVersion(identity, index, now: now), restore: true),
+        final Contact contact => _updateItem(_contacts, restoreVersion(contact, index, now: now), restore: true),
+        final VaultFile file => _updateItem(_files, restoreVersion(file, index, now: now), restore: true),
         _ => Future.value(false),
       };
     } on RangeError {
@@ -1786,7 +1818,8 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// The entries of [ids] among the eight lists of [lists], in the order the lists give them.
+  /// The entries of [ids] among the lists of [lists] (the eight the Trash page lists, then the services with backup codes, contacts and
+  /// key accounts the web vault can trash), in the order the lists give them.
   List<VaultEntry<Object?>> _trashable(TrashLists lists, Set<String> ids) => [
     for (final entry in <VaultEntry<Object?>>[
       ...lists.logins,
@@ -1797,6 +1830,9 @@ class VaultController extends Notifier<VaultState> {
       ...lists.passkeys,
       ...lists.files,
       ...lists.accounts,
+      ...lists.backupServices,
+      ...lists.contacts,
+      ...lists.keyAccounts,
     ])
       if (ids.contains(entry.id)) entry,
   ];
@@ -1808,10 +1844,13 @@ class VaultController extends Notifier<VaultState> {
     if (session == null || (from != null && !identical(session, from))) return false;
     final change = state.trash.restore(ids, _now);
     if (change.isEmpty) return true;
+    // An item of a space the person may not change stays in the Trash, and is not counted as restored
+    final restored = _trashable(change.lists, change.changed).where(_mayWrite).toList();
+    if (restored.isEmpty) return true;
     try {
-      await _applyEntries(session, put: _trashable(change.lists, change.changed).where(_mayWrite).toList());
+      await _applyEntries(session, put: restored);
       _bump();
-      if (!quiet) _toast('trash.snack.restored', {'count': change.changed.length});
+      if (!quiet) _toast('trash.snack.restored', {'count': restored.length});
       return true;
     } catch (_) {
       _toast('trash.snack.restoreFailed', const {}, ToastSeverity.error);
@@ -1834,8 +1873,10 @@ class VaultController extends Notifier<VaultState> {
     return _removeFromTrash(session, state.trash.emptyTrash(), 'trash.snack.emptied');
   }
 
-  /// Deletes what was trashed 30 days ago or more, in silence: run when the vault opens and after sync brought a change, since
-  /// the server can't see which items are old. It is a change like any other, so sync carries the deletions to the other devices.
+  /// Deletes what was trashed 30 days ago or more, in silence, since the server can't see which items are old. It is a change like any
+  /// other, so sync carries the deletions to the other devices. The sync host runs it after a sync in which every scope went through,
+  /// on what that sync merged, and at once for a vault that syncs nowhere; never on unlock before the sync: an item another device
+  /// restored would be deleted here and the deletion would then beat the restore everywhere (TH-C1).
   Future<void> purgeTrash() async {
     final session = state.session;
     if (session == null) return;
@@ -1851,6 +1892,11 @@ class VaultController extends Notifier<VaultState> {
     if (removed.isEmpty) return true;
     try {
       await _removeEntries(session, removed);
+      // The sync dates each deletion when the item was trashed, so a restore made elsewhere since outlives it
+      ref.read(pendingDeletionsProvider).record({
+        for (final item in removed)
+          if (change.removedAt[item.id] case final at?) item.id: at,
+      });
       _bump();
       if (message != null) _toast(message, {'count': removed.length});
       return true;
@@ -1867,6 +1913,21 @@ class VaultController extends Notifier<VaultState> {
   /// only through [linkItems], [unlinkItems] and what deletes and merges items, never through an edit.
   T _keepingLinks<T extends VaultEntry<T>>(T updated, T? held) =>
       held == null || const ListEquality<ItemLink>().equals(held.links, updated.links) ? updated : updated.withLinks(held.links);
+
+  /// [updated] holding the earlier versions the vault [held] for it now. A sheet's copy of an item is as old as the sheet: a sync may
+  /// have added versions since (another device's edit, a conflict), and a copy that carries its older `history` among its unknown
+  /// keys would pass for a restore and take them back (kemlock-core's `keepingChange` leaves a save that sets `history` alone).
+  /// Only [restoreItemVersion] sets the history, as [restore].
+  ///
+  /// An item the person puts into a shared space it was not in goes without its versions: every member of the space could read the
+  /// secrets it had before (kemlock-core's `movedIntoSpace`, which this is for a copy already in its new space).
+  T _keepingHistory<T extends VaultEntry<T>>(T updated, T? held, bool restore) {
+    if (held != null && (updated.spaceId ?? '').isNotEmpty && updated.spaceId != held.spaceId) {
+      return withoutHistory(updated);
+    }
+    if (restore || held == null || const ListEquality<ItemVersion>().equals(versionsOf(held), versionsOf(updated))) return updated;
+    return withVersions(updated, versionsOf(held));
+  }
 
   /// After [updated] moved between the vault and a space (its `spaceId` is not what [before] had), the entries that named it by the
   /// item id it had name it by the one it has now: an id that is not a UUID is made into an item id for its owner, the account or
@@ -2116,7 +2177,7 @@ class VaultController extends Notifier<VaultState> {
   );
 
   late final _services = _ItemList<BackupService>(
-    read: (state) => state.backupServices,
+    read: (state) => state.allBackupServices,
     write: (state, services) => state.copyWith(backupServices: services),
     save: (services, session) => _store.saveBackupServices(services, session),
     name: (service) => service.serviceName,
@@ -2184,7 +2245,7 @@ class VaultController extends Notifier<VaultState> {
   }
 
   late final _keyAccounts = _ItemList<KeyAccount>(
-    read: (state) => state.keyAccounts,
+    read: (state) => state.allKeyAccounts,
     write: (state, accounts) => state.copyWith(keyAccounts: accounts),
     save: (accounts, session) => _store.saveKeyAccounts(accounts, session),
     name: (account) => account.name,
@@ -2413,8 +2474,8 @@ class VaultController extends Notifier<VaultState> {
     if (changed(lists.keys, state.allKeys)) await _store.saveKeys(lists.keys, session);
     if (changed(lists.notes, state.allNotes)) await _store.saveNotes(lists.notes, session);
     if (changed(lists.passkeys, state.allPasskeys)) await _store.savePasskeys(lists.passkeys, session);
-    if (changed(lists.keyAccounts, state.keyAccounts)) await _store.saveKeyAccounts(lists.keyAccounts, session);
-    if (changed(lists.contacts, state.contacts)) await _store.saveContacts(lists.contacts, session);
+    if (changed(lists.keyAccounts, state.allKeyAccounts)) await _store.saveKeyAccounts(lists.keyAccounts, session);
+    if (changed(lists.contacts, state.allContacts)) await _store.saveContacts(lists.contacts, session);
     if (changed(lists.logins, state.allLogins)) await _store.saveLogins(lists.logins, session);
     if (changed(lists.cards, state.allCards)) await _store.saveCards(lists.cards, session);
     if (changed(lists.identities, state.allIdentities)) await _store.saveIdentities(lists.identities, session);
@@ -2434,8 +2495,6 @@ class VaultController extends Notifier<VaultState> {
       files: lists.files,
       reportSettings: lists.settings,
     );
-    // What was trashed 30 days ago goes now: a purge another device made arrives as a deletion, and one this device must make
-    unawaited(purgeTrash());
   }
 }
 

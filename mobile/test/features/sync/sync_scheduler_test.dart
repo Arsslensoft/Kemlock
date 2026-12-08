@@ -18,6 +18,7 @@ import 'package:kemlock/features/sync/sync_scheduler.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/vault/pending_deletions.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
@@ -131,7 +132,13 @@ class Setup {
   }
 }
 
-Future<Setup> setup({List<OtpAccount>? local, SyncSettings? settings, bool start = true}) async {
+Future<Setup> setup({
+  List<OtpAccount>? local,
+  SyncSettings? settings,
+  bool start = true,
+  PendingDeletions? deletions,
+  Future<void> Function()? afterSync,
+}) async {
   final kv = KeyValueStore.memory();
   final server = FakeWebDav();
   final container = ProviderContainer(
@@ -161,6 +168,8 @@ Future<Setup> setup({List<OtpAccount>? local, SyncSettings? settings, bool start
       s.applied.add(lists);
       s.lists = lists;
     },
+    deletions: deletions,
+    afterSync: afterSync,
     clock: () => clock = clock.add(const Duration(seconds: 1)),
     startTimer: s.timers.start,
     startPeriodicTimer: s.timers.periodic,
@@ -208,6 +217,21 @@ void main() {
       expect(s.snapshot.status[personalScope], ScopeStatus(lastSyncAt: lastSyncAt, problem: SyncProblem.auth));
       expect(ids(s.lists.accounts), ['phone']);
       expect(s.applied, isEmpty);
+    });
+
+    test('calls afterSync (the purge of the Trash) after a run in which every scope went through, never after a failed one', () async {
+      var calls = 0;
+      final deletions = PendingDeletions()..record({'gone': 5});
+      final s = await setup(deletions: deletions, afterSync: () async => calls++);
+
+      expect(calls, 1);
+      expect(deletions.dates, isEmpty, reason: 'the run carried the deletions it was given');
+
+      s.server.respond = (_) async => http.Response('', 401);
+      s.store.requestSync();
+      await s.scheduler.idle;
+
+      expect(calls, 1);
     });
 
     test('keeps the count of the file it synced, and stops at an older one the server hands back', () async {

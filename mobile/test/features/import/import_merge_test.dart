@@ -196,14 +196,6 @@ void main() {
       expect(newLogins(preview, [held], accounts: const [], mode: ImportMode.merge).map((login) => login.id), ['l1', 'l3']);
     });
 
-    test('names the logins of the file that the Trash holds, which an import takes out of it instead of adding twice', () {
-      final trashed = linkedToANewAccount.copyWith(trashedAt: 5);
-
-      expect(trashedImportIds(preview, logins: [trashed, unlinked]), {'l2'});
-      expect(trashedImportIds(preview, logins: [linkedToANewAccount]), isEmpty);
-      expect(trashedImportIds(preview), isEmpty);
-    });
-
     group('by credential', () {
       final sites = siteResolver(suffixes: PublicSuffixList.parse('example\ncom\n'));
       const held = Login(id: 'held', name: 'Larkspur', username: 'sam', password: 'hunter2', websites: ['larkspur.example'], addedAt: 0);

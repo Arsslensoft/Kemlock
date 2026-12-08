@@ -151,8 +151,8 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
     if (preview == null || result == null) return;
     final vault = ref.read(vaultControllerProvider);
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
-    final logins = newLogins(preview, vault.logins, accounts: vault.accounts, mode: ImportMode.merge, sites: sites);
-    final notes = newNotes(preview, vault.notes);
+    final logins = newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: ImportMode.merge, sites: sites);
+    final notes = newNotes(preview, vault.allNotes);
     // Only the codes and files of the items that come in: a login the vault held already brings neither
     final codes = {for (final login in logins) ?login.accountId};
     final accounts = [
@@ -161,17 +161,16 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
     ];
     final merged = mergeImport(
       ImportPreview(accounts: accounts, backupServices: const []),
-      accounts: vault.accounts,
-      services: vault.backupServices,
+      accounts: vault.allAccounts,
+      services: vault.allBackupServices,
       mode: ImportMode.merge,
       keepServices: true,
     );
     final owners = {for (final login in logins) login.id, for (final note in notes) note.id};
     var files = [
-      for (final file in newFiles(preview, vault.files))
+      for (final file in newFiles(preview, vault.allFiles))
         if (file.links.any((link) => owners.contains(link.key))) file,
     ];
-    final trashed = trashedImportIds(preview, logins: vault.allLogins, notes: vault.allNotes, files: vault.allFiles);
     final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(attachmentStoreProvider);
     final vaultId = vault.vault.id;
@@ -193,8 +192,6 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
       for (final link in links)
         if (!result.files.any((file) => file.id == link.key) || held.contains(link.key)) link,
     ];
-    // An item of the database that the Trash holds comes back from it; `imported` doesn't add a second with its id
-    if (trashed.isNotEmpty) await controller.restoreFromTrash(trashed, quiet: true);
     await controller.imported(
       merged.accounts,
       merged.backupServices,
@@ -213,8 +210,8 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
     final result = _result;
     final added = preview == null
         ? 0
-        : newLogins(preview, vault.logins, accounts: vault.accounts, mode: ImportMode.merge, sites: sites).length +
-              newNotes(preview, vault.notes).length;
+        : newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: ImportMode.merge, sites: sites).length +
+              newNotes(preview, vault.allNotes).length;
     final total = preview == null ? 0 : preview.logins.length + preview.notes.length;
     final error = _error ?? (_file != null && _format == null ? context.t('import.keepass.error.unsupported') : null);
 

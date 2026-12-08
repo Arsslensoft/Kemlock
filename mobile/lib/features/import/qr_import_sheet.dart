@@ -196,14 +196,14 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     );
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
     return _NewItems(
-      logins: newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites),
-      cards: newCards(preview, vault.cards),
-      identities: newIdentities(preview, vault.identities),
-      notes: newNotes(preview, vault.notes),
+      logins: newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites),
+      cards: newCards(preview, vault.allCards),
+      identities: newIdentities(preview, vault.allIdentities),
+      notes: newNotes(preview, vault.allNotes),
       // A key the vault holds as another copy is combined, as for an import file
-      keys: [...newKeys(preview, vault.keys), ...keysToCombine(preview, vault.keys)],
-      passkeys: newPasskeys(preview, vault.passkeys),
-      contacts: newContacts(preview, vault.contacts),
+      keys: [...newKeys(preview, vault.allKeys), ...keysToCombine(preview, vault.allKeys)],
+      passkeys: newPasskeys(preview, vault.allPasskeys),
+      contacts: newContacts(preview, vault.allContacts),
     );
   }
 
@@ -216,32 +216,16 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     final preview = _mode == ImportMode.merge ? withIdsFor(scanned, accounts: vault.accounts, services: vault.backupServices) : scanned;
     final merged = mergeImport(
       ImportPreview(accounts: preview.accounts, backupServices: preview.backupServices),
-      accounts: vault.accounts,
-      services: vault.backupServices,
+      accounts: vault.allAccounts,
+      services: vault.allBackupServices,
       mode: _mode,
     );
     final added = _newItems(vault, preview);
-    final trashed = trashedImportIds(
-      ImportPreview(
-        accounts: preview.accounts,
-        backupServices: preview.backupServices,
-        logins: preview.logins,
-        cards: preview.cards,
-        identities: preview.identities,
-        notes: preview.notes,
-      ),
-      logins: vault.allLogins,
-      notes: vault.allNotes,
-      cards: vault.allCards,
-      identities: vault.allIdentities,
-    );
     final controller = ref.read(vaultControllerProvider.notifier);
     final reader = ref.read(publicKeyReaderProvider);
     Navigator.of(context).pop();
     // Another person's key is outside input: it is read and checked again, and comes in not checked
     final contacts = [for (final contact in await soundContacts(added.contacts, reader)) contact.unchecked()];
-    // An item of the transfer that the Trash holds comes back from it; `imported` doesn't add a second with its id
-    if (trashed.isNotEmpty) await controller.restoreFromTrash(trashed, quiet: true);
     await controller.imported(
       merged.accounts,
       merged.backupServices,
@@ -263,8 +247,8 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
         ? null
         : countImport(
             ImportPreview(accounts: preview.accounts, backupServices: preview.backupServices),
-            accounts: vault.accounts,
-            services: vault.backupServices,
+            accounts: vault.allAccounts,
+            services: vault.allBackupServices,
             mode: _mode,
           );
     final merge = _mode == ImportMode.merge;
