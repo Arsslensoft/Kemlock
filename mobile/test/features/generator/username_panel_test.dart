@@ -108,6 +108,26 @@ void main() {
     expect(shown(tester), 'aaaaaaaa@catch.example.org');
   });
 
+  testWidgets('keeps the base address and the catch-all domain apart when the kind is switched', (tester) async {
+    await open(tester);
+    await tester.tap(find.text(t('generator.username.type.plus')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, t('generator.username.baseEmail')), 'ada@example.org');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(t('generator.username.type.catchall')));
+    await tester.pumpAndSettle();
+    // The catch-all field starts empty, not with the address typed in the other one
+    expect(find.widgetWithText(TextField, 'ada@example.org'), findsNothing);
+    await tester.enterText(find.widgetWithText(TextField, t('generator.username.catchAll')), 'catch.example.org');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(t('generator.username.type.plus')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'ada@example.org'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'catch.example.org'), findsNothing);
+  });
+
   testWidgets('creates an alias at the chosen service for the website, only when asked, and keeps the choices', (tester) async {
     final opened = await open(
       tester,

@@ -44,6 +44,15 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
   var _busy = false;
   var _started = false;
 
+  // Held from the start: `ref` can't be read once the sheet is going, and what was typed last is saved then
+  late final UsernameSettingsController _settingsNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _settingsNotifier = ref.read(usernameSettingsProvider.notifier);
+  }
+
   @override
   void dispose() {
     // What was typed last is saved before the sheet goes
@@ -53,16 +62,10 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
 
   UsernameSettings get _settings => ref.read(usernameSettingsProvider).value ?? const UsernameSettings();
 
-  void _save() {
-    try {
-      unawaited(ref.read(usernameSettingsProvider.notifier).save());
-    } catch (_) {
-      // The app is closing the sheet's scope with it: nothing is left to save to
-    }
-  }
+  void _save() => unawaited(_settingsNotifier.save());
 
   void _apply(UsernameSettings next, {bool now = true}) {
-    unawaited(ref.read(usernameSettingsProvider.notifier).change(next, now: now));
+    unawaited(_settingsNotifier.change(next, now: now));
     // A kind that is made at once is made again with the new choices; an alias waits for its button
     if (next.type != UsernameType.forwarded) {
       unawaited(_make(next));
@@ -104,7 +107,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
   /// A new alias at the chosen service, for the website; the alias is in the history as soon as it exists.
   Future<void> _create() async {
     final settings = _settings;
-    unawaited(ref.read(usernameSettingsProvider.notifier).save());
+    _save();
     if (ref.read(networkGateProvider).offline) {
       setState(() => _error = context.t('generator.username.error.offline'));
       return;
@@ -113,9 +116,11 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
       _busy = true;
       _error = null;
     });
+    // What keeping the alias needs is read now: the alias is kept right after the await, when the sheet may have been closed
+    final keeper = _keeper();
     try {
       final made = await ref.read(usernameServiceProvider).generate(settings, website: widget.website);
-      _remember(made.value, via: made.via);
+      _remember(made.value, via: made.via, keeper: keeper);
       if (!mounted) return;
       setState(() {
         _value = made.value;
@@ -134,14 +139,15 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
     }
   }
 
-  void _remember(String value, {String? via}) {
-    final site = hostOfWebsite(widget.website);
-    final at = ref.read(clockProvider)().millisecondsSinceEpoch;
-    unawaited(
-      ref
-          .read(vaultControllerProvider.notifier)
-          .rememberGenerated(GeneratedPassword(password: value, site: site, at: at, kind: GeneratedKind.username, via: via)),
-    );
+  /// What keeping a username in the history needs, read while the sheet is alive.
+  ({VaultController vault, DateTime Function() clock, String? site}) _keeper() =>
+      (vault: ref.read(vaultControllerProvider.notifier), clock: ref.read(clockProvider), site: hostOfWebsite(widget.website));
+
+  void _remember(String value, {String? via, ({VaultController vault, DateTime Function() clock, String? site})? keeper}) {
+    final kept = keeper ?? _keeper();
+    final at = kept.clock().millisecondsSinceEpoch;
+    final item = GeneratedPassword(password: value, site: kept.site, at: at, kind: GeneratedKind.username, via: via);
+    unawaited(kept.vault.rememberGenerated(item));
   }
 
   Future<void> _copy() async {
@@ -154,7 +160,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
 
   void _use() {
     if (_value.isEmpty) return;
-    unawaited(ref.read(usernameSettingsProvider.notifier).save());
+    _save();
     // An alias was kept when it was made; the others when they are used
     if (_via == null) _remember(_value);
     widget.onUse(_value);
@@ -262,6 +268,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
             ],
           ),
           UsernameType.plusAddress => _SettingField(
+            key: const ValueKey('plus'),
             labelId: 'generator.username.baseEmail',
             hintId: 'generator.username.baseEmail.hint',
             initial: settings.baseEmail,
@@ -270,6 +277,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
             onDone: _save,
           ),
           UsernameType.catchAll => _SettingField(
+            key: const ValueKey('catchall'),
             labelId: 'generator.username.catchAll',
             hintId: 'generator.username.catchAll.hint',
             initial: settings.catchAllDomain,
