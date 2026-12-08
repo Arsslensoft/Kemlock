@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/settings/prefs.dart';
@@ -265,15 +264,14 @@ void main() {
       expect(app.autofill.takes[mainVault]?.forms, isFalse);
     });
 
+    // The variant puts the platform back before the test's checks of what it left set, which a tear-down would do too late
     testWidgets('says an iPhone has no way to fill them', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       await _openSheet(tester);
 
       expect(find.text(t('autofill.forms.unsupported.ios')), findsOneWidget);
       expect(_switchOf(t('autofill.cards')), findsNothing);
       expect(_switchOf(t('autofill.copyCode')), findsNothing);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   });
 
   group('copying a login’s linked code', () {

@@ -51,8 +51,12 @@ class _SearchFieldState extends State<SearchField> {
       decoration: BoxDecoration(
         color: p.paper,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: focused ? b.accentLine : p.divider),
         boxShadow: [BoxShadow(color: focused ? b.accentSoft : b.accentSoft.withValues(alpha: 0), spreadRadius: 4)],
+      ),
+      // Drawn over the field, so the border takes none of its 48 points of height
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: focused ? b.accentLine : p.divider),
       ),
       child: Row(
         children: [
@@ -60,10 +64,17 @@ class _SearchFieldState extends State<SearchField> {
           const SizedBox(width: 10),
           Expanded(
             // The field is named by its label, as the web field was by its aria-label
-            child: MergeSemantics(
+            // As tall as the box, so a touch anywhere in its 48 points reaches the field
+            child: SizedBox(
+              height: double.infinity,
+              child: MergeSemantics(
               child: Semantics(
                 label: widget.label,
                 child: TextField(
+                  // Fills the box from top to bottom: a touch anywhere in its 48 points reaches the field
+                  expands: true,
+                  maxLines: null,
+                  textAlignVertical: TextAlignVertical.center,
                   enableIMEPersonalizedLearning: false,
                   controller: widget.controller,
                   focusNode: _focus,
@@ -79,6 +90,7 @@ class _SearchFieldState extends State<SearchField> {
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
+              ),
               ),
             ),
           ),

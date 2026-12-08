@@ -37,3 +37,15 @@ class DetailPaneScope extends InheritedWidget {
   @override
   bool updateShouldNotify(DetailPaneScope oldWidget) => false;
 }
+
+/// Marks what the detail pane holds, which has a close button of its own: an item's sheet that draws a close button in its
+/// header leaves it out there, so the pane doesn't show two.
+class InDetailPane extends InheritedWidget {
+  const InDetailPane({super.key, required super.child});
+
+  /// Whether [context] is inside the detail pane.
+  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<InDetailPane>() != null;
+
+  @override
+  bool updateShouldNotify(InDetailPane oldWidget) => false;
+}

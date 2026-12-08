@@ -144,7 +144,7 @@ class _Detail extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Flexible(child: child),
+                      Flexible(child: InDetailPane(child: child)),
                     ],
                   ),
                 ),

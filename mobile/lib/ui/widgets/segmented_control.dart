@@ -167,6 +167,8 @@ class SegmentedControl<T> extends StatelessWidget {
                         ),
                         Positioned.fill(
                           child: Row(
+                            // Each option is as tall as the box, so the touch area is 48 and not the label's height
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               for (final (i, option) in options.indexed)
                                 SizedBox(

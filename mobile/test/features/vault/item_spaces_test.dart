@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/keys/key_bridge.dart';
+import 'package:kemlock/features/sync/space_picker.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
@@ -140,8 +141,10 @@ void main() {
 
     expect(find.byKey(const ValueKey('passkey-shared')), findsOneWidget);
     expect(find.byKey(const ValueKey('passkey-read-only')), findsNothing);
-    await tester.ensureVisible(find.text('Family'));
-    await tapOn(tester, find.text('Family'));
+    // The Vault tab under the sheet has a chip for the space too, so the menu's own value is the one in the picker
+    final space = find.descendant(of: find.byType(SpacePicker), matching: find.text('Family'));
+    await tester.ensureVisible(space);
+    await tapOn(tester, space);
     await tapOn(tester, find.text(t('spaces.picker.mine')).last);
     await tester.ensureVisible(find.widgetWithText(FilledButton, t('passkeys.save')));
     await tapOn(tester, find.widgetWithText(FilledButton, t('passkeys.save')));

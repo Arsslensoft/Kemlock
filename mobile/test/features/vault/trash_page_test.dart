@@ -60,7 +60,8 @@ void main() {
     expect(find.text('Wi-Fi codes'), findsOneWidget);
     expect(find.textContaining(t('trash.kind.login')), findsOneWidget);
     expect(find.textContaining(t('trash.kind.note')), findsOneWidget);
-    expect(find.text(t('trash.row.days', {'days': 30})), findsNWidgets(2));
+    // The tag draws its words in capitals
+    expect(find.text(t('trash.row.days', {'days': 30}).toUpperCase()), findsNWidgets(2));
     expect(find.textContaining('hunter2'), findsNothing);
     expect(find.textContaining('never shown'), findsNothing);
     expect(state(app).trashCount, 2);
