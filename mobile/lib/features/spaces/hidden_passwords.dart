@@ -27,10 +27,12 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/login.dart';
+import '../../models/passkey.dart';
 import '../../models/vault_entry.dart';
 import '../sync/sync.dart' show SyncSettings;
 import '../sync/sync_store.dart' show syncProvider;
 import 'space_bridge.dart' show plainWebDavSpaceIds;
+import 'space_passkey_access.dart';
 import 'space_scope.dart' show serverSpaceUuidOrNull;
 import 'space_state.dart';
 
@@ -101,6 +103,45 @@ class HiddenPasswords {
     final mine = hold.chain.collectionsOf(hold.account);
     return mine.isNotEmpty && mine.every((id) => hold.chain.accessOf(hold.account, id)?.edit ?? false);
   }
+
+  /// Whether this account may sign in with [passkey], which a passkey provider asks before it offers it (`docs/space-passkeys.md` of
+  /// Kemlock-core): the vault's own always, and one of a WebDAV space that has not moved (it has no roles and no policies). One of a
+  /// server space only when its verified chain lets this account use it: a confirmed member with access to its collection, read-only
+  /// and hidden-password members included, while the space's `noPasskeyUse` policy is off. It fails closed like [hides]: a space
+  /// whose chain isn't reported yet offers nothing.
+  bool canUsePasskey(Passkey passkey) {
+    final space = passkey.spaceId;
+    if (space == null || space.isEmpty) {
+      return true;
+    }
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    if (hold == null) {
+      return webDavSpaces?.contains(space) ?? false;
+    }
+    return mayUseSpacePasskey(hold.chain, hold.account, hold.collections[passkey.id]);
+  }
+
+  /// Whether this account may be given the private key of [passkey] (an export, a copy to the vault): the vault's own always, a
+  /// WebDAV space's that has not moved, and a server space's only when its chain lets this account use it, no grant hides passwords
+  /// from them and the space allows exports (`mayExportSpacePasskeyKey`). It fails closed like [hides].
+  bool canExportPasskeyKey(Passkey passkey) {
+    final space = passkey.spaceId;
+    if (space == null || space.isEmpty) {
+      return true;
+    }
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    if (hold == null) {
+      return webDavSpaces?.contains(space) ?? false;
+    }
+    return mayExportSpacePasskeyKey(hold.chain, hold.account, hold.collections[passkey.id]);
+  }
+
+  /// [passkeys] less the ones whose private key this account may not be given ([canExportPasskeyKey]): what must never carry a key
+  /// out of the app.
+  List<Passkey> withoutHiddenKeys(List<Passkey> passkeys) => [
+    for (final passkey in passkeys)
+      if (canExportPasskeyKey(passkey)) passkey,
+  ];
 
   /// The report of the server space that [space], a WebDAV space's id, has become when it moved: its chain is reported under
   /// the space's UUID. Null for an id that has no UUID.
