@@ -527,7 +527,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
         for (final space in spaces)
           _SpaceCard(
             space: space,
-            count: scopeLists(vault.lists, space.id).ids.length,
+            count: scopeLists(vault.liveLists, space.id).ids.length,
             status: sync.status[space.id],
             onInvite: _busy ? null : () => _inviteTo(space),
             onLeave: _busy ? null : () => _leave(space),

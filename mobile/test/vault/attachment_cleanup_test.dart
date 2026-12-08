@@ -90,6 +90,28 @@ void main() {
     expect(await files.read('main', 'f1', unb64(file.key)), scan);
   });
 
+  test('the files of a note in the Trash are kept by the sweep, and go once the note is deleted for good', () async {
+    final session = await vaultStore.setupVault('pw');
+    await controller().open(session);
+    final file = await attach('main', 'f1', at: now.subtract(const Duration(days: 30)));
+    await controller().addNote(SecureNote(id: 'n1', title: 'Passport', addedAt: 0, attachments: [file]));
+    await controller().deleteNote(state().notes.single);
+    controller().lock();
+
+    await controller().open(await vaultStore.unlockVault('pw'));
+    await pumpEventQueue();
+
+    expect(state().notes, isEmpty);
+    expect(files.files['main']!.keys, ['f1']);
+
+    expect(await controller().deleteForever(['n1']), isTrue);
+    controller().lock();
+    await controller().open(await vaultStore.unlockVault('pw'));
+    await pumpEventQueue();
+
+    expect(files.files['main']?.keys.toList() ?? const <String>[], isEmpty);
+  });
+
   test('the sweep at unlock deletes old files no note names, and spares the rest', () async {
     final session = await vaultStore.setupVault('pw');
     await controller().open(session);
