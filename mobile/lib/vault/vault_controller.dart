@@ -1266,11 +1266,14 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Keeps a value the app's own generator gave and the person copied or used, or a username or an alias a service made, in the
-  /// history under "Recently generated" (the same one AutoFill's passwords are in). A value already there is moved to the end. True
-  /// once saved; false when no vault is open or the save failed, which the person is not told of: the value is theirs either way.
+  /// history under "Recently generated" (the same one AutoFill's passwords are in). A value already there is moved to the end, and a
+  /// password a saved login holds is not kept. True once saved or when nothing was to be kept; false when no vault is open or the
+  /// save failed, which the person is not told of: the value is theirs either way.
   Future<bool> rememberGenerated(GeneratedPassword item) async {
     final session = state.session;
     if (session == null || item.password.isEmpty) return false;
+    // A password a saved login holds is in the vault already: it is not kept again (nothing to keep, so no failure)
+    if (!item.isUsername && state.logins.any((login) => login.password == item.password)) return true;
     final next = withGenerated(state.generated, item);
     try {
       await _store.saveGenerated(next, session);
