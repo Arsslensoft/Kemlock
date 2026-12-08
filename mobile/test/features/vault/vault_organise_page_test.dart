@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/accounts/tag_input.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/ui/ui.dart';
@@ -27,11 +28,13 @@ void main() {
   }
 
   Finder row(String title) => find.ancestor(of: find.text(title), matching: find.byType(GroupRow));
+  // The kind filter has an All too, so the tags' is told by being a tag chip
+  Finder get allTags => find.widgetWithText(TagChip, t('vault.tag.all'));
   double top(WidgetTester tester, String title) => tester.getTopLeft(find.text(title)).dy;
 
   testWidgets('the tag chips narrow the list to the items with any chosen tag, and All brings everything back', (tester) async {
     await open(tester);
-    expect(find.text(t('vault.tag.all')), findsOneWidget);
+    expect(allTags, findsOneWidget);
     for (final name in ['Bank', 'Mail', 'Zoo', 'Shared tool']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
@@ -50,7 +53,7 @@ void main() {
     await tapOn(tester, find.text('money'));
     expect(find.text('Bank'), findsNothing);
 
-    await tapOn(tester, find.text(t('vault.tag.all')));
+    await tapOn(tester, allTags);
     expect(find.text('Zoo'), findsOneWidget);
     expect(find.text('Bank'), findsOneWidget);
   });
