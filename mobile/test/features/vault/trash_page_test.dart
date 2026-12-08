@@ -4,6 +4,7 @@ import 'package:kemlock/features/trash/trash_page.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock_core/models/item_history.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
@@ -120,5 +121,25 @@ void main() {
     await tapOn(tester, find.byIcon(Icons.arrow_back_rounded));
 
     expect(location(app), '/vault');
+  });
+
+  testWidgets('flags an item that holds a conflict version, and its sheet opens the history (TH-M2)', (tester) async {
+    final app = await open(tester);
+    final withConflict = withVersions(_mail, [
+      ItemVersion(at: 5, data: const {'name': 'Larkspur Mail (other phone)'}, conflict: true),
+    ]);
+    await controller(app).addLogin(withConflict);
+    await controller(app).addNote(_note);
+    await controller(app).deleteLogin(state(app).logins.single);
+    await controller(app).deleteNote(state(app).notes.single);
+    await tester.pump(const Duration(seconds: 10));
+    await tapOn(tester, tab('nav.vault'));
+    await tapOn(tester, find.text(t('trash.title')));
+
+    expect(find.textContaining(t('trash.row.conflict')), findsOneWidget, reason: 'only the login’s row has it');
+
+    await tapOn(tester, find.byKey(const ValueKey('trash:l1')));
+
+    expect(find.byKey(const ValueKey('item-history-row')), findsOneWidget);
   });
 }

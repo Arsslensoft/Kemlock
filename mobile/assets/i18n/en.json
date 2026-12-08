@@ -3943,6 +3943,7 @@
   "trash.kind.code": "Code",
   "trash.row.deleted": "Deleted {date}",
   "trash.row.gone": "Deleted for good on {date}",
+  "trash.row.conflict": "Holds a version changed on two devices at once",
   "trash.row.days": "{days} days left",
   "trash.row.day": "1 day left",
   "trash.row.today": "Deleted for good today",

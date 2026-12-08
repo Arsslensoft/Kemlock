@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:kemlock_core/models/item_history.dart' show versionsOf;
 import 'package:kemlock_core/vault/trash.dart';
 
 import '../../app/shell_page.dart';
@@ -18,6 +19,7 @@ import '../../core/providers.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../history/item_history_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/sync_sheet_frame.dart';
 
@@ -143,6 +145,8 @@ class _TrashRow extends StatelessWidget {
       secondary: [
         '${context.t(trashKindId(entry.kind))} · ${context.t('trash.row.deleted', {'date': trashDate(context, entry.trashedAt)})}',
         context.t('trash.row.gone', {'date': trashDate(context, entry.purgeAt)}),
+        // A conflict version is what a sync set aside: the person may want it before the item goes for good
+        if (versionsOf(entry.entry).any((version) => version.conflict)) context.t('trash.row.conflict'),
       ].join('\n'),
       tag: StatusTag(label: trashDaysLeft(context, days), tone: days <= trashWarnDays ? StatusTone.warning : StatusTone.accent),
       onTap: onTap,
@@ -212,6 +216,8 @@ class TrashEntrySheet extends ConsumerWidget {
         ),
         SheetText(context.t('trash.sheet.gone', {'date': trashDate(context, entry.purgeAt)})),
         if (!canChange) SheetText(context.t('trash.sheet.readOnly')),
+        // The earlier versions, and a conflict version above all, can be read before the item is restored or goes for good
+        ItemHistorySection(key: const ValueKey('trash-history'), entry: entry.entry),
         Wrap(
           spacing: 8,
           runSpacing: 4,
