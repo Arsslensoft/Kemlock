@@ -1654,6 +1654,9 @@
   "generator.recent.app": "Dans une app",
   "generator.recent.save": "Enregistrer comme identifiant",
   "generator.recent.unnamed": "Mot de passe généré",
+  "generator.history.note": "Les mots de passe créés ici ou par le remplissage automatique et qu'aucun identifiant enregistré ne contient, gardés chiffrés sur ce téléphone pendant 30 jours. Jamais synchronisés ni exportés.",
+  "generator.history.clear": "Effacer l'historique",
+  "generator.history.cleared": "Historique du générateur effacé",
 
   "lock.title.locked": "Coffre verrouillé",
   "lock.title.verifying": "Vérification…",

@@ -1165,6 +1165,43 @@ class VaultController extends Notifier<VaultState> {
     return (added: added, updated: updated);
   }
 
+  /// The most generated passwords kept: the newest, when more were made in the 30 days.
+  static const generatedKept = 200;
+
+  /// Keeps a password the app's own generator made, for the generator's history (30 days, encrypted, never synced), unless
+  /// it is there already or a saved login holds it. The oldest go past [generatedKept]; true once saved or when nothing was
+  /// to be kept.
+  Future<bool> recordGenerated(String password) async {
+    final session = state.session;
+    if (session == null || password.isEmpty) return false;
+    if (state.generated.any((item) => item.password == password) || state.logins.any((login) => login.password == password)) {
+      return true;
+    }
+    final all = [...state.generated, GeneratedPassword(password: password, at: _now)];
+    final next = all.length > generatedKept ? all.sublist(all.length - generatedKept) : all;
+    try {
+      await _store.saveGenerated(next, session);
+    } catch (_) {
+      return false;
+    }
+    state = state.copyWith(generated: next);
+    return true;
+  }
+
+  /// Forgets every generated password, the history's "Clear history"; true once saved.
+  Future<bool> clearGenerated() async {
+    final session = state.session;
+    if (session == null) return false;
+    if (state.generated.isEmpty) return true;
+    try {
+      await _store.saveGenerated(const [], session);
+    } catch (_) {
+      return false;
+    }
+    state = state.copyWith(generated: const []);
+    return true;
+  }
+
   /// Forgets a generated password; true once saved.
   Future<bool> deleteGenerated(GeneratedPassword item) async {
     final session = state.session;

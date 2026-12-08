@@ -87,9 +87,22 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
   }
 
   Future<void> _copy([String? password]) async {
+    // A value of this generator that is copied goes in the history, as one that is used does
+    if (password == null && _value.isNotEmpty) unawaited(ref.read(vaultControllerProvider.notifier).recordGenerated(_value));
     if (await ref.read(secretClipboardProvider).copy(password ?? _value) && mounted) {
       ref.read(toastsProvider.notifier).show(context.t('logins.copied.password'));
     }
+  }
+
+  Future<void> _clearHistory() async {
+    if (await ref.read(vaultControllerProvider.notifier).clearGenerated() && mounted) {
+      ref.read(toastsProvider.notifier).show(context.t('generator.history.cleared'));
+    }
+  }
+
+  void _use() {
+    unawaited(ref.read(vaultControllerProvider.notifier).recordGenerated(_value));
+    Navigator.of(context).pop(_value);
   }
 
   /// Adds a generated password as a login named after its site, which
@@ -287,7 +300,7 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
                 Text(context.t('generator.note'), style: AppType.caption.copyWith(color: b.faint)),
                 FilledButton(
                   style: largeButtonStyle,
-                  onPressed: _value.isEmpty ? null : () => Navigator.of(context).pop(_value),
+                  onPressed: _value.isEmpty ? null : _use,
                   child: Text(context.t('generator.use')),
                 ),
                 if (recent.isNotEmpty) ...[
@@ -315,7 +328,15 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
                         ),
                     ],
                   ),
-                  Text(context.t('generator.recent.note'), style: AppType.caption.copyWith(color: b.faint)),
+                  Text(context.t('generator.history.note'), style: AppType.caption.copyWith(color: b.faint)),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => unawaited(_clearHistory()),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                      label: Text(context.t('generator.history.clear')),
+                    ),
+                  ),
                 ],
               ],
             ),

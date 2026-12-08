@@ -1654,6 +1654,9 @@
   "generator.recent.app": "In an app",
   "generator.recent.save": "Save as login",
   "generator.recent.unnamed": "Generated password",
+  "generator.history.note": "Passwords made here or by AutoFill that no saved login holds, kept encrypted on this phone for 30 days. Never synced or exported.",
+  "generator.history.clear": "Clear history",
+  "generator.history.cleared": "Generator history cleared",
 
   "lock.title.locked": "Vault locked",
   "lock.title.verifying": "Verifying…",
