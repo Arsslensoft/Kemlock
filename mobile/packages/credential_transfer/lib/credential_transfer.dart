@@ -197,8 +197,7 @@ class CredentialTransferPlugin {
   /// the Kotlin side can zero its copy once the importer has it. Throws a [PlatformException] whose code is
   /// [TransferErrorCodes.gone] when the request is no longer there and [TransferErrorCodes.writeFailed] when it was there and
   /// the data could not be written to the importer.
-  Future<void> answerExport(String id, Uint8List payload) =>
-      channel.invokeMethod<void>('answerExport', {'id': id, 'payload': payload});
+  Future<void> answerExport(String id, Uint8List payload) => channel.invokeMethod<void>('answerExport', {'id': id, 'payload': payload});
 
   /// Tells the importer of request [id] that nothing is coming. False when the request is gone.
   Future<bool> refuseExport(String id) async => await channel.invokeMethod<bool>('refuseExport', {'id': id}) ?? false;

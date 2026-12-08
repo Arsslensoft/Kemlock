@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:credential_transfer/credential_transfer.dart';
 import 'package:flutter/services.dart';
@@ -243,21 +242,24 @@ void main() {
     final seen = <String>[];
     final errors = <Object>[];
     final done = Completer<void>();
-    export.exportRequests.listen(
-      (request) {
-        seen.add(request.id);
-        if (seen.length == 2) {
-          done.complete();
-        }
-      },
-      onError: errors.add,
-    );
+    export.exportRequests.listen((request) {
+      seen.add(request.id);
+      if (seen.length == 2) {
+        done.complete();
+      }
+    }, onError: errors.add);
     Future<void> push(Object? arguments) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
       credentialTransferChannel.name,
       const StandardMethodCodec().encodeMethodCall(MethodCall('exportRequested', arguments)),
       (_) {},
     );
-    Map<String, Object?> good(String id) => {'id': id, 'vaultId': 'main', 'app': 'A', 'package': 'com.a', 'types': ['totp']};
+    Map<String, Object?> good(String id) => {
+      'id': id,
+      'vaultId': 'main',
+      'app': 'A',
+      'package': 'com.a',
+      'types': ['totp'],
+    };
 
     await push(good('req-1'));
     await push({'id': 'req-bad'});

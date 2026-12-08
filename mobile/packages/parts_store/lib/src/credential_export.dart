@@ -69,8 +69,7 @@ class PlayCredentialExport implements CredentialExport {
     }
   }
 
-  static ExportRequest? _request(ExportRequestInfo? info) =>
-      info == null
+  static ExportRequest? _request(ExportRequestInfo? info) => info == null
       ? null
       : ExportRequest(
           id: info.id,
