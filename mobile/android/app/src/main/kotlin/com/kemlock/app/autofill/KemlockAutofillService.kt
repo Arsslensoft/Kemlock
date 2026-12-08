@@ -153,13 +153,19 @@ class KemlockAutofillService : AutofillService() {
         // Asked for from a field's menu: that field is filled even when nothing says it wants a code
         val manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0
         val compat = request.flags and COMPAT_FLAG != 0
-        val login = if (logins) FieldFinder.findLogin(roots) else null
-        val found = if (codes) FieldFinder.find(roots, manual) else FoundFields(emptyList(), null)
-        // The field the person is in decides; with none, a code field before a login form
-        if (login != null && !login.isEmpty && (login.focused != null || found.fields.isEmpty())) {
-            return loginResponse(request, store, login, packageName, compat)
+        val login = if (logins) FieldFinder.findLogin(roots, compat) else null
+        val found = if (codes) FieldFinder.find(roots, manual, compat) else FoundFields(emptyList(), null)
+        fun offered(group: FormGroup) = if (forms) FormFinder.find(roots, group, compat).takeIf { !it.isEmpty && (manual || it.worthOffering(group)) } else null
+        val cardForm = offered(FormGroup.CARD)
+        val identityForm = offered(FormGroup.IDENTITY)
+        // The field the person is in decides (a card or contact field before a login or a code); a "login" with
+        // an email and no password on a contact form is no login; with none in focus, a code field before a login form
+        when (FillChoice.choose(login, found, cardForm, identityForm)) {
+            Fill.LOGIN -> return loginResponse(request, store, login!!, packageName, compat)
+            Fill.FORM -> return formResponse(request, store, cardForm, identityForm, packageName, compat)
+            Fill.CODE -> Unit
+            null -> return null
         }
-        if (found.fields.isEmpty()) return if (forms) formResponse(request, store, roots, packageName, manual, compat) else null
 
         // A website only from a trusted browser; any other app is matched as itself, whatever site it names
         val caller = signers(this, packageName)
@@ -366,10 +372,7 @@ class KemlockAutofillService : AutofillService() {
      * same for identities, and, when a vault saves forms, the offer to save the card or identity
      * once the form is sent. A card or identity is never matched to a site: the person picks it.
      */
-    private fun formResponse(request: FillRequest, store: AutofillStore, roots: List<FieldNode<AutofillId>>, packageName: String, manual: Boolean, compat: Boolean): FillResponse? {
-        fun offered(group: FormGroup) = FormFinder.find(roots, group).takeIf { !it.isEmpty && (manual || it.worthOffering(group)) }
-        val cardForm = offered(FormGroup.CARD)
-        val identityForm = offered(FormGroup.IDENTITY)
+    private fun formResponse(request: FillRequest, store: AutofillStore, cardForm: FoundForm<AutofillId>?, identityForm: FoundForm<AutofillId>?, packageName: String, compat: Boolean): FillResponse? {
         if (cardForm == null && identityForm == null) return null
         val caller = signers(this, packageName)
         val browsers = BundledBrowsers.get(this)

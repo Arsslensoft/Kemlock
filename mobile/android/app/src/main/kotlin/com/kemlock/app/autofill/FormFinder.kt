@@ -210,12 +210,18 @@ object FormFinder {
 
     // ─── Words, in English and French ──────────────────────────────────────────
 
-    private val cvvWords = Regex("(?:\\b(?:cvv2?|cvc2?|csc|cid|cvn)\\b|security[ _-]?code|code de securite|cryptogramme|crypto[ _-]?visuel|verification[ _-]?(?:value|number)|card[ _-]?(?:verification|security))")
+    private val cvvWords = Regex("(?:\\b(?:cvv2?|cvc2?|csc|cvn)\\b|card[ _-]?cid|security[ _-]?code|code de securite|cryptogramme|crypto[ _-]?visuel|verification[ _-]?(?:value|number)|card[ _-]?(?:verification|security))")
     private val holderWords = Regex(
         "(?:(?:card|carte|cc)[ _-]?(?:holder|owner|name|nom)|name[ _-]on[ _-](?:the[ _-])?card|nom[ _-](?:du[ _-])?(?:titulaire|porteur)|titulaire|porteur|nom[ _-]sur[ _-]la[ _-]carte|ccname)",
     )
     private val numberWords = Regex(
-        "(?:(?:card|carte|cc)[ _-]?(?:num|number|no|nr|numero)|(?:num|numero|number)[ _-]?(?:de[ _-])?(?:la[ _-])?(?:card|carte)|ccnum|cardnumber|credit[ _-]?card|carte[ _-](?:bancaire|bleue|de[ _-]credit)|\\bpan\\b)",
+        "(?:(?:card|carte|cc)[ _-]?(?:num|number|no|nr|numero)|(?:num|numero|number)[ _-]?(?:de[ _-])?(?:la[ _-])?(?:card|carte)|ccnum|cardnumber|credit[ _-]?card|carte[ _-](?:bancaire|bleue|de[ _-]credit)|(?:card|carte|cc)[ _-]?pan)",
+    )
+
+    // Cards that are not payment cards: a gift, loyalty or library card, an ID card, a SIM; their numbers are no card's.
+    private val notPaymentCards = Regex(
+        "(?:gift|loyalty|voucher|membership|library|reward|points|\\bid[ _-]?card|identity[ _-]?card|identite|\\bsim\\b|store[ _-]?card|" +
+            "cadeau|fidelite|bibliotheque|abonnement|adherent)",
     )
     private val expiryWords = Regex("(?:expir|\\bexp\\b|exp[ _-]?(?:date|month|year|mm|yy)|validite|valable|valide|date de fin|valid[ _-]?(?:thru|until|to))")
     private val monthWords = Regex("(?:month|mois|\\bmm\\b|\\bmonth\\b)")
@@ -248,7 +254,9 @@ object FormFinder {
     private data class Site(val domain: String, val scheme: String?)
 
     /** The fields of [group] on the screen under [roots], of the one site the person is filling. */
-    fun <T> find(roots: List<FieldNode<T>>, group: FormGroup): FoundForm<T> {
+    fun <T> find(roots: List<FieldNode<T>>, group: FormGroup, compat: Boolean = false): FoundForm<T> {
+        val bar = if (compat) CompatSite.find(roots) else null
+        if (bar?.focused == true) return FoundForm(emptyList(), null, null, null)
         val hits = mutableListOf<Hit<T>>()
         val siteOf = HashMap<T, Site?>()
         var focused: FieldNode<T>? = null
@@ -256,7 +264,7 @@ object FormFinder {
         fun visit(node: FieldNode<T>, inherited: Site?) {
             val site = node.webDomain?.takeIf { it.isNotBlank() }?.let { Site(it, node.webScheme) } ?: inherited
             val id = node.id
-            if (id != null && node.visible && (node.isText || node.isList)) {
+            if (id != null && node.visible && (node.isText || node.isList) && !(compat && CompatSite.isBar(node))) {
                 siteOf[id] = site
                 if (node.focused && focused == null) focused = node
                 classify(node)?.let { if (it.kind.group == group) hits += Hit(node, it.kind, it.explicit, it.yearDigits) }
@@ -268,9 +276,11 @@ object FormFinder {
         val inFocus = focused
         val anchor = hits.firstOrNull { it.node === inFocus } ?: hits.firstOrNull()
         val site = anchor?.let { siteOf[it.node.id!!] }
-        // One field for each kind, in screen order: a form's second email field confirms the first
-        val seen = HashSet<FormKind>()
-        val onSite = hits.filter { siteOf[it.node.id!!] == site && seen.add(it.kind) }
+        // One field for each kind, in screen order: a form's second email field confirms the first.
+        // A field the app or page said outright beats a guess from its words, wherever it comes.
+        val siteHits = hits.filter { siteOf[it.node.id!!] == site }
+        val chosen = siteHits.groupBy { it.kind }.mapValues { (_, same) -> same.firstOrNull { it.explicit } ?: same.first() }
+        val onSite = siteHits.filter { chosen[it.kind] === it }
         val fields = onSite.map { hit ->
             val node = hit.node
             FormField(
@@ -286,7 +296,8 @@ object FormFinder {
             )
         }
         val focusedKind = onSite.firstOrNull { it.node === inFocus }?.kind
-        return FoundForm(fields, site?.domain.takeIf { fields.isNotEmpty() }, site?.scheme.takeIf { fields.isNotEmpty() }, focusedKind)
+        val (domain, scheme) = if (fields.isEmpty()) null to null else CompatSite.resolve(site?.domain, site?.scheme, bar)
+        return FoundForm(fields, domain, scheme, focusedKind)
     }
 
     internal class Classified(val kind: FormKind, val explicit: Boolean, val yearDigits: Int? = null)
@@ -376,7 +387,7 @@ object FormFinder {
                 else -> FormKind.CARD_EXPIRY
             }
         }
-        if (numberWords.containsMatchIn(words)) return FormKind.CARD_NUMBER
+        if (numberWords.containsMatchIn(words) && !notPaymentCards.containsMatchIn(words)) return FormKind.CARD_NUMBER
         return null
     }
 

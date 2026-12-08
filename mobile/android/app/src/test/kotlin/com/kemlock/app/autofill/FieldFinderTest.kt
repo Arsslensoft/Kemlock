@@ -239,6 +239,69 @@ class FieldFinderTest {
         assertEquals(emptyList<CodeField<String>>(), found.fields)
         assertNull(found.webDomain)
     }
+
+    @Test
+    fun aCardsSecurityCodeIsNoOneTimeCode() {
+        // Adyen names it encryptedSecurityCode; with the card's other fields on screen it is the card's
+        val card = Node("n", autofillHints = listOf("creditCardNumber"))
+        val cvc = Node("c", idEntry = "encryptedSecurityCode", inputType = NUMBER, maxLength = 4)
+        assertEquals(nothing, find(card, cvc).fields)
+        assertEquals(nothing, find(card, cvc, manual = true).fields)
+        // Said outright by a hint, it is the card's with nothing else around
+        assertEquals(nothing, find(Node("c", autofillHints = listOf("creditCardSecurityCode"), idEntry = "code", inputType = NUMBER, maxLength = 4)).fields)
+        // An explicit one-time-code field still wins
+        assertEquals(listOf(CodeField("o", null)), find(card, cvc, Node("o", autofillHints = listOf("smsOTPCode"))).fields)
+        // Alone, "security code" is what a sign-in asks for
+        assertEquals(listOf(CodeField("c", null)), find(cvc.copy(idEntry = "securityCode")).fields)
+    }
+
+    @Test
+    fun aManualRequestOnACardOrContactFieldIsNoCode() {
+        assertEquals(nothing, find(Node("n", idEntry = "card_number", focused = true), manual = true).fields)
+        assertEquals(nothing, find(Node("e", autofillHints = listOf("emailAddress"), focused = true), manual = true).fields)
+        assertEquals(nothing, find(Node("z", idEntry = "zip", focused = true), manual = true).fields)
+        // A field no form wants is still filled
+        assertEquals(listOf(CodeField("nick", null)), find(Node("nick", idEntry = "nickname", focused = true), manual = true).fields)
+    }
+
+    @Test
+    fun takesTheSiteOfACompatRequestFromTheAddressBarBesideThePage() {
+        val code = Node("code", autofillHints = listOf("smsOTPCode"))
+        // The bar is a sibling of the page, never above its fields
+        val bar = Node("bar", idEntry = "url_bar", webDomain = "github.com/login?next=%2F")
+        val found = FieldFinder.find(listOf(Node(isText = false, children = listOf(bar, Node(isText = false, children = listOf(code))))), compat = true)
+        assertEquals(listOf(CodeField("code", null)), found.fields)
+        assertEquals("github.com", found.webDomain)
+        assertNull(found.webScheme)
+        // Without compat mode a sibling names no site
+        assertNull(FieldFinder.find(listOf(Node(isText = false, children = listOf(bar, code)))).webDomain)
+        // The bar's text names it when no domain is set on it; the page's own domain wins when there is one
+        val textBar = Node("bar", idEntry = "com.android.chrome:id/url_bar", value = "https://Accounts.GitHub.com:443/x")
+        val byText = FieldFinder.find(listOf(Node(isText = false, children = listOf(textBar, code))), compat = true)
+        assertEquals("accounts.github.com", byText.webDomain)
+        assertEquals("https", byText.webScheme)
+        val own = FieldFinder.find(listOf(Node(isText = false, webDomain = "gitlab.com", children = listOf(bar, code))), compat = true)
+        assertEquals("gitlab.com", own.webDomain)
+    }
+
+    @Test
+    fun aCompatRequestWithNoReadableAddressNamesNoSite() {
+        val code = Node("code", autofillHints = listOf("smsOTPCode"))
+        for (shown in listOf("Search or type URL", "localhost", "about:blank", "")) {
+            val found = FieldFinder.find(listOf(Node(isText = false, children = listOf(Node("bar", idEntry = "url_bar", value = shown), code))), compat = true)
+            assertEquals(listOf(CodeField("code", null)), found.fields)
+            assertNull(shown, found.webDomain)
+        }
+    }
+
+    @Test
+    fun aCompatRequestIsIgnoredWhileTheAddressBarIsFocused() {
+        val code = Node("code", autofillHints = listOf("smsOTPCode"))
+        val bar = Node("bar", idEntry = "url_bar", value = "github.com", focused = true)
+        assertEquals(nothing, FieldFinder.find(listOf(Node(isText = false, children = listOf(bar, code))), compat = true).fields)
+        assertEquals(true, FieldFinder.findLogin(listOf(Node(isText = false, children = listOf(bar, Node("pw", inputType = TEXT_PASSWORD)))), compat = true).isEmpty)
+    }
+
 }
 
 private const val NUMBER_PASSWORD = 0x12

@@ -8,7 +8,16 @@
      the request as a compatibility request, with no scheme. They are the browsers of the trusted list
      (res/raw/passkey_browsers.json) that the KeePassDX project also lists, with its version limits
      (the version past which the browser fills natively). Kemlock treats that address as a website
-     only for these browsers, and warns, before filling, that it can't tell whether the page is https. -->
+     only for these browsers, and warns, before filling, that it can't tell whether the page is https.
+
+     In compatibility mode the page's address is on the browser's address bar, a node beside the page's
+     and never above it, so the service reads it there ([CompatSite]): the host of what the bar shows,
+     ignored while the person is typing in the bar. A browser that fills natively says the address and
+     scheme on the page itself and needs no compatibility entry: for those the limit is the version
+     from which it does (Chrome and Brave, Firefox), the number KeePassDX lists. A limit of 10000000000
+     means no version is known to fill natively, so every version is kept in compatibility mode; moving
+     one of those to the version that added native autofill (Edge, Samsung Internet, Vivaldi, Opera)
+     needs that browser's version code, which the owner has to read from a release, not guess. -->
 <autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:settingsActivity="com.kemlock.app.MainActivity"
