@@ -419,7 +419,7 @@
   "app.about.description": "Kemlock keeps your OTP tokens and recovery codes safely encrypted on your device — no cloud, no telemetry, no account required.",
   "app.about.features.title": "Features",
   "app.about.feature.offline": "Offline First",
-  "app.about.feature.offline.desc": "Your vault stays on your device. The app goes online only to sync with your own server if you turn sync on, and to check a new master password for leaks or update the list of breaches if you turn those on.",
+  "app.about.feature.offline.desc": "Your vault stays on your device. The app goes online only to sync with your own server if you turn sync on, and to check a new master password for leaks or update the list of breaches if you turn those on, and to make an email alias when you ask the generator for one.",
   "app.about.feature.encrypted": "AES-256-GCM Encrypted",
   "app.about.feature.encrypted.desc": "Your vault is encrypted with your master password using AES-256-GCM and an scrypt-derived key.",
   "app.about.feature.biometric": "Biometric Unlock",

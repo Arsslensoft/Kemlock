@@ -419,7 +419,7 @@
   "app.about.description": "Kemlock conserve vos jetons OTP et codes de récupération chiffrés localement sur votre appareil — sans cloud, sans télémétrie, sans compte requis.",
   "app.about.features.title": "Fonctionnalités",
   "app.about.feature.offline": "Hors ligne d’abord",
-  "app.about.feature.offline.desc": "Votre coffre reste sur votre appareil. L’application ne se connecte que pour se synchroniser avec votre propre serveur si vous l’activez, et pour vérifier qu’un nouveau mot de passe principal n’a pas fuité ou mettre à jour la liste des fuites si vous les activez.",
+  "app.about.feature.offline.desc": "Votre coffre reste sur votre appareil. L’application ne se connecte que pour se synchroniser avec votre propre serveur si vous l’activez, et pour vérifier qu’un nouveau mot de passe principal n’a pas fuité ou mettre à jour la liste des fuites si vous les activez, et pour créer un alias e-mail quand vous le demandez au générateur.",
   "app.about.feature.encrypted": "Chiffrement AES-256-GCM",
   "app.about.feature.encrypted.desc": "Votre coffre est chiffré avec votre mot de passe principal via AES-256-GCM et une clé dérivée par scrypt.",
   "app.about.feature.biometric": "Déverrouillage biométrique",
