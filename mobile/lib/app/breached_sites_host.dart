@@ -36,6 +36,8 @@ class _BreachedSitesHostState extends ConsumerState<BreachedSitesHost> {
   static bool _fills(Prefs prefs) => prefs.autofill || prefs.passkeys || prefs.passwords || prefs.autofillCards || prefs.autofillIdentities;
 
   Future<void> _write() async {
+    // Only the Android fill screen reads the list: iOS has no such screen, so nothing is written there
+    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     if (!mounted || !ref.read(vaultControllerProvider).isUnlocked || !_fills(ref.read(prefsProvider))) return;
     final list = ref.read(breachListProvider).value;
     if (list == null) return;
