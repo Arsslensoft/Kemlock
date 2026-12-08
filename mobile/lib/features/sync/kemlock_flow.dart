@@ -35,9 +35,18 @@ import 'kemlock/km_trust.dart';
 /// What setup needs beside the vault: OPAQUE and the key derivations (tests give cheap ones), and how this
 /// phone names itself to the server.
 class KmSetupParts {
-  const KmSetupParts({required this.opaque, required this.deviceName, required this.deviceKind, this.argon2 = isolateArgon2id});
+  const KmSetupParts({
+    required this.opaque,
+    required this.deviceName,
+    required this.deviceKind,
+    this.opaque2 = const Opaque2KmOpaque2(),
+    this.argon2 = isolateArgon2id,
+  });
 
   final KmOpaque opaque;
+
+  /// The post-quantum exchange of an account with `authProtocolVersion` 2.
+  final KmOpaque2 opaque2;
 
   /// "Kemlock on Android": the phone's model isn't read, as no plugin gives it.
   final String deviceName;
@@ -128,6 +137,7 @@ class KmSetupFlow {
       server: url,
       device: KmDeviceInfo(name: parts.deviceName, kind: parts.deviceKind),
       opaque: parts.opaque,
+      opaque2: parts.opaque2,
       deviceKey: choice.reference,
       minSecretKeyVersion: keys == null ? 0 : await keys.minSecretKeyVersion(url, _email),
       rememberSecretKeyVersion: keys == null ? null : (version) => keys.pinSecretKeyVersion(url, email, version),

@@ -56,7 +56,13 @@ VaultKmSecretKeyStore? kemlockSecretKeysOf(WidgetRef ref) {
 /// The account's own changes over [connection], with the phone's OPAQUE and key derivation.
 KmAccountChanges kemlockAccountChanges(WidgetRef ref, KmConnection connection) {
   final parts = ref.read(kemlockSetupPartsProvider);
-  return KmAccountChanges(connection: connection, opaque: parts.opaque, argon2: parts.argon2, clock: ref.read(clockProvider));
+  return KmAccountChanges(
+    connection: connection,
+    opaque: parts.opaque,
+    opaque2: parts.opaque2,
+    argon2: parts.argon2,
+    clock: ref.read(clockProvider),
+  );
 }
 
 /// The server and account the vault signs in with, or null.
