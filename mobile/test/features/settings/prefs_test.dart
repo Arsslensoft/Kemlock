@@ -365,4 +365,34 @@ void main() {
       '{"clearClipboard":true,"lastBackupAt":null,"autoLockMinutes":5,"lockOnHide":false,"accountSort":"name","backupNudgeDismissedAt":null}',
     );
   });
+
+  test('writes the card, identity, form saving and linked code settings only once changed', () {
+    expect(
+      (prefs().autofillCards, prefs().autofillIdentities, prefs().formSaving, prefs().copyLinkedCode),
+      (false, false, true, true),
+    );
+
+    notifier().update(
+      (prefs) => prefs.copyWith(autofillCards: true, autofillIdentities: true, formSaving: false, copyLinkedCode: false),
+    );
+
+    expect(
+      jsonEncode(prefs().toJson()),
+      '{"clearClipboard":true,"lastBackupAt":null,"autoLockMinutes":5,"lockOnHide":false,'
+      '"accountSort":"name","backupNudgeDismissedAt":null,"autofillCards":true,"autofillIdentities":true,'
+      '"formSaving":false,"copyLinkedCode":false}',
+    );
+    expect(Prefs.parse(jsonEncode(prefs().toJson())), prefs());
+    expect(prefs().hashCode, isNot(Prefs.defaults.hashCode));
+
+    notifier().update(
+      (prefs) => prefs.copyWith(autofillCards: false, autofillIdentities: false, formSaving: true, copyLinkedCode: true),
+    );
+    expect(prefs(), Prefs.defaults);
+  });
+
+  test('keeps the default for a card or identity setting of the wrong type', () {
+    store.setItem('backmycodes_prefs', '{"autofillCards":"yes","autofillIdentities":1,"formSaving":"no","copyLinkedCode":0}');
+    expect(prefs(), Prefs.defaults);
+  });
 }
