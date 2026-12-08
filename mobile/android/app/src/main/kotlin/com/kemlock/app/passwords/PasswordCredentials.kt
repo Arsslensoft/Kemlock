@@ -1,5 +1,7 @@
 package com.kemlock.app.passwords
 
+import android.os.Build
+import androidx.annotation.RequiresApi
 import com.kemlock.app.autofill.LoginEntry
 import com.kemlock.app.autofill.Matching
 import com.kemlock.app.autofill.Pick
@@ -12,6 +14,7 @@ import com.kemlock.app.passkeys.TrustedBrowsers
  * Passwords through Credential Manager (Android 14 and up): where a request comes from, and the
  * login a saved password becomes. Free of Android classes, so the JVM tests hold it.
  */
+@RequiresApi(Build.VERSION_CODES.O)
 object PasswordCredentials {
     /**
      * The site or app a Credential Manager request is for. A website only from a trusted browser
