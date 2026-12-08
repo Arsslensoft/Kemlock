@@ -216,7 +216,8 @@ class TagChip extends StatelessWidget {
       color: background,
       shape: shape,
       clipBehavior: Clip.antiAlias,
-      child: onTap == null ? content : InkWell(onTap: onTap, highlightColor: p.hover, child: content),
+      // The ink is drawn on the pill; the tap the screen reader announces is the 48 point area's below
+      child: onTap == null ? content : InkWell(onTap: onTap, highlightColor: p.hover, excludeFromSemantics: true, child: content),
     );
     return Semantics(
       container: true,
