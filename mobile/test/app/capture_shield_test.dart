@@ -59,12 +59,14 @@ void main() {
     await show(tester, capture);
     await tester.pump();
 
+    // The change goes through two streams before the provider holds it, so the pump that comes
+    // with a duration runs those microtasks first and then builds the frame
     capture.change(true);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
     expect(find.byKey(const ValueKey('capture-shield')), findsOneWidget);
 
     capture.change(false);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
     expect(find.byKey(const ValueKey('capture-shield')), findsNothing);
     expect(find.text('123456'), findsOneWidget);
   });
