@@ -1,7 +1,8 @@
 // The password and address sheets: what they check on the phone before anything is sent, and the address change's steps.
-import 'package:flutter/material.dart' show ValueKey;
+import 'package:flutter/material.dart' show Builder, SizedBox, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_credentials.dart';
+import 'package:kemlock/features/sync/account/account_support.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 
 import '../../../helpers/test_app.dart';
@@ -100,5 +101,26 @@ void main() {
 
     expect(routes.bodies['POST /account/email/confirm'], {'token': 'tok-1'});
     expect(find.text(t('kemlock.acct.email.confirmed', {'email': 'new@example.com'})), findsOneWidget);
+  });
+
+  testWidgets('every account issue has its words, and a downgraded server is told apart from an unsupported one', (tester) async {
+    final words = <KmAccountIssue, String>{};
+    await pumpScreen(
+      tester,
+      Builder(
+        builder: (context) {
+          for (final issue in KmAccountIssue.values) {
+            words[issue] = accountProblemText(context, KmAccountError(issue));
+          }
+          return const SizedBox();
+        },
+      ),
+    );
+
+    for (final issue in KmAccountIssue.values) {
+      expect(words[issue], t('kemlock.acct.problem.${issue.name}'), reason: '${issue.name} has a message in the catalog');
+    }
+    expect(words[KmAccountIssue.downgrade], isNot(words[KmAccountIssue.unsupported]));
+    expect(words[KmAccountIssue.unsupported], isNot(contains('web vault')));
   });
 }
