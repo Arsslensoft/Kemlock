@@ -155,8 +155,11 @@ enum ImportErrorCode {
   /// The password doesn't open the file, or the encrypted part is damaged.
   badPassword,
 
-  /// Bitwarden's encrypted exports can't be read.
+  /// An export Bitwarden encrypted with the account's key, which only Bitwarden's apps can open (a password-protected one is read).
   bitwardenEncrypted,
+
+  /// Proton Pass's export encrypted with a passphrase, which isn't read: the unencrypted export is.
+  protonEncrypted,
 }
 
 /// Why another app's export couldn't be read; [code] picks the message to show.
@@ -174,7 +177,8 @@ class ImportError implements Exception {
         ImportErrorCode.empty => 'The export has no 2FA accounts',
         ImportErrorCode.passwordRequired => 'The export is encrypted and needs its password',
         ImportErrorCode.badPassword => 'Wrong password',
-        ImportErrorCode.bitwardenEncrypted => 'Encrypted Bitwarden exports can’t be read',
+        ImportErrorCode.bitwardenEncrypted => 'Bitwarden exports encrypted with the account’s key can’t be read',
+        ImportErrorCode.protonEncrypted => 'Encrypted Proton Pass exports can’t be read',
       };
 
   @override
