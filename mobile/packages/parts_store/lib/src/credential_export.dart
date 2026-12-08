@@ -37,7 +37,12 @@ class PlayCredentialExport implements CredentialExport {
   Future<ExportRequest?> pendingExport() async => _request(await _plugin.pendingExport());
 
   @override
-  Stream<ExportRequest> get exportRequests => _plugin.exportRequests.map((info) => _request(info)!);
+  Stream<ExportRequest> get exportRequests => _plugin.exportRequests.expand((info) {
+    // A request that can't be read is skipped: one bad message must not end the stream with an error, which would stop
+    // every request after it
+    final request = _request(info);
+    return request == null ? const <ExportRequest>[] : [request];
+  });
 
   @override
   Stream<String> get exportClosed => _plugin.exportClosed;

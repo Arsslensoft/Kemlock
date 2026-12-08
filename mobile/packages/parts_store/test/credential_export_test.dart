@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -235,5 +236,37 @@ void main() {
     await push('req-9');
 
     expect(await ended, ['req-9']);
+  });
+
+  test('skips a request that arrives malformed and goes on with the next, rather than ending the stream with an error', () async {
+    phone = _Phone((call) => null);
+    final seen = <String>[];
+    final errors = <Object>[];
+    final done = Completer<void>();
+    export.exportRequests.listen(
+      (request) {
+        seen.add(request.id);
+        if (seen.length == 2) {
+          done.complete();
+        }
+      },
+      onError: errors.add,
+    );
+    Future<void> push(Object? arguments) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      credentialTransferChannel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('exportRequested', arguments)),
+      (_) {},
+    );
+    Map<String, Object?> good(String id) => {'id': id, 'vaultId': 'main', 'app': 'A', 'package': 'com.a', 'types': ['totp']};
+
+    await push(good('req-1'));
+    await push({'id': 'req-bad'});
+    await push('not a map');
+    await push(null);
+    await push(good('req-2'));
+    await done.future;
+
+    expect(seen, ['req-1', 'req-2']);
+    expect(errors, isEmpty);
   });
 }
