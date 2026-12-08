@@ -65,9 +65,48 @@ class PhishingGuardTest {
         assertEquals(emptyList<WarningKind>(), kinds("paypal.com", known))
         assertEquals(emptyList<WarningKind>(), kinds("www.paypal.com", known))
         assertEquals(emptyList<WarningKind>(), kinds("example.org", known))
-        // Short names differing by a letter are different sites, and so is another suffix
+        // Short names differing by a letter are different sites
         assertEquals(emptyList<WarningKind>(), kinds("ebay.com", listOf("ebaz.com")))
-        assertEquals(emptyList<WarningKind>(), kinds("ebay.com", listOf("ebay.fr")))
+    }
+
+    @Test
+    fun warnsOfTheSameNameUnderAnotherSuffix() {
+        val like = PhishingGuard.assess("paypal.net", listOf("paypal.com"), none)
+        assertEquals(listOf(WarningKind.LOOKALIKE), like.map { it.kind })
+        assertEquals("paypal.com", like.single().detail)
+        assertEquals(listOf(WarningKind.LOOKALIKE), kinds("login.paypal.net", listOf("paypal.com")))
+        assertEquals(listOf(WarningKind.LOOKALIKE), kinds("ebay.com", listOf("ebay.fr")))
+        // A name of three letters is too short to say
+        assertEquals(emptyList<WarningKind>(), kinds("ing.com", listOf("ing.nl")))
+    }
+
+    @Test
+    fun warnsOfANameJoinedToOtherWords() {
+        val known = listOf("paypal.com", "github.com")
+        for (host in listOf("paypal-login.com", "secure-paypal.net", "my-paypal-account.co", "login.paypal-secure.example")) {
+            val like = PhishingGuard.assess(host, known, none)
+            assertEquals(host, listOf(WarningKind.LOOKALIKE), like.map { it.kind })
+            assertEquals(host, "paypal.com", like.single().detail)
+        }
+        // The whole domain in front of another one
+        assertEquals(listOf(WarningKind.LOOKALIKE), kinds("github.com.verify-account.io", known))
+        // The site's own subdomains and unrelated words are fine
+        assertEquals(emptyList<WarningKind>(), kinds("paypal-login.paypal.com", known))
+        assertEquals(emptyList<WarningKind>(), kinds("pineapple-shop.com", listOf("apple.com")))
+        assertEquals(emptyList<WarningKind>(), kinds("my-pay-pal.com", known))
+    }
+
+    @Test
+    fun warnsOfAnXnLabelThatIsNoPunycode() {
+        // Digits only: a delta too large to be one, which no encoder wrote
+        assertTrue(PhishingGuard.undecodable("xn--999999999999.example.com"))
+        assertTrue(PhishingGuard.undecodable("login.xn--999999999999.com"))
+        assertEquals(listOf(WarningKind.UNDECODABLE), kinds("xn--999999999999.example.com"))
+        // Real punycode decodes
+        val real = java.net.IDN.toASCII("日本語.jp")
+        assertFalse(PhishingGuard.undecodable(real))
+        assertEquals(emptyList<WarningKind>(), kinds(real))
+        assertFalse(PhishingGuard.undecodable("github.com"))
     }
 
     @Test
