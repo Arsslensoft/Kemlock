@@ -100,7 +100,10 @@ void main() {
     final vault = RecordingVault();
     await openSheet(tester, showImportSheet, vault: vault, files: files);
 
-    files.nextPick = FakeFiles.text('bitwarden_export.json', _withoutNote.replaceFirst(RegExp(r'"totp":\s*"otpauth[^"]*"'), '"totp": null'));
+    files.nextPick = FakeFiles.text(
+      'bitwarden_export.json',
+      _withoutNote.replaceFirst(RegExp(r'"totp":\s*"otpauth[^"]*"'), '"totp": null'),
+    );
     await tapOn(tester, find.text(t('import.browse')));
     await tapOn(tester, find.text(t('import.read')));
     // Its logins come with the passkeys, so the button says Import, not Import 2 Passkeys

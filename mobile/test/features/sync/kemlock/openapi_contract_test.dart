@@ -942,7 +942,9 @@ void main() {
 
     /// The route stems the client names once, as a constant, and builds its routes from (`'$_grants/$id/accept'`): the scan
     /// sees the stem, and the routes under it are listed above with their methods.
-    const stems = {'/account/two-factor', '/emergency/grants', '/reports'};
+    /// `/account/passkeys` is one too: its options route is `'$passkeys/options'`, and its id routes quote the id's label inside the
+    /// interpolation, which the literal scan stops at.
+    const stems = {'/account/passkeys', '/account/two-factor', '/emergency/grants', '/reports'};
 
     /// The route literals of the client code: a string that starts with `/` and a first segment of the spec's paths.
     Set<String> scanned(OpenApiSpec spec) {
@@ -988,7 +990,11 @@ void main() {
       final listed = {for (final (_, path, _) in routes) path};
       final code = scanned(spec);
 
-      expect(code.difference(listed).difference(stems), isEmpty, reason: 'a route the code names that the list does not: add it, with its method');
+      expect(
+        code.difference(listed).difference(stems),
+        isEmpty,
+        reason: 'a route the code names that the list does not: add it, with its method',
+      );
       expect(
         listed.difference(code).difference(notLiteral).where((path) => !stems.any((stem) => path.startsWith('$stem/') || path == stem)),
         isEmpty,

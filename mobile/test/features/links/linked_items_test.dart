@@ -10,6 +10,7 @@ import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_file.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock_core/models/item_link.dart';
+import 'package:kemlock_core/models/trash.dart' show TrashableItem;
 import 'package:kemlock_core/vault/item_links.dart';
 
 import '../../flows/flow_kit.dart';
@@ -151,7 +152,9 @@ void main() {
     expect(inLogin(find.text('Everyday Visa')), findsNothing);
   });
 
-  testWidgets('deleting the card moves it to the Trash: the login keeps the link, which shows again once the card is restored', (tester) async {
+  testWidgets('deleting the card moves it to the Trash: the login keeps the link, which shows again once the card is restored', (
+    tester,
+  ) async {
     final app = await open(tester, login: _proton(), card: _visa, linked: true);
     await tapOn(tester, find.text(t('vault.filter.cards')));
     await tapOn(tester, find.text('Everyday Visa'));

@@ -557,6 +557,10 @@ class _DialogOwnerCheck extends FakeOwnerCheck {
   @override
   Override get asOverride => ownerCheckProvider.overrideWithValue(
     (context, ref, reason) async =>
-        await showDialog<bool>(context: context, builder: (_) => const AlertDialog(content: Text('Owner check'))) ?? false,
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => const AlertDialog(content: Text('Owner check')),
+        ) ??
+        false,
   );
 }

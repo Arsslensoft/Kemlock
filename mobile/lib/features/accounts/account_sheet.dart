@@ -169,24 +169,24 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               ),
               // The detail pane has a close button of its own
               if (!InDetailPane.of(context)) ...[
-              const SizedBox(width: 14),
-              PressScale(
-                scale: 0.94,
-                child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  tooltip: context.t('accountSheet.close'),
-                  padding: EdgeInsets.zero,
-                  style: IconButton.styleFrom(
-                    backgroundColor: b.raised,
-                    foregroundColor: p.textSecondary,
-                    fixedSize: const Size.square(38),
-                    minimumSize: const Size.square(38),
-                    // A 38 circle that answers a touch within 48
-                    tapTargetSize: MaterialTapTargetSize.padded,
+                const SizedBox(width: 14),
+                PressScale(
+                  scale: 0.94,
+                  child: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    tooltip: context.t('accountSheet.close'),
+                    padding: EdgeInsets.zero,
+                    style: IconButton.styleFrom(
+                      backgroundColor: b.raised,
+                      foregroundColor: p.textSecondary,
+                      fixedSize: const Size.square(38),
+                      minimumSize: const Size.square(38),
+                      // A 38 circle that answers a touch within 48
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 18),
                   ),
-                  icon: const Icon(Icons.close_rounded, size: 18),
                 ),
-              ),
               ],
             ],
           ),

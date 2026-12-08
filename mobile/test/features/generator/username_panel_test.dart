@@ -174,7 +174,10 @@ void main() {
     expect(find.textContaining(t('generator.username.error.invalidToken')), findsOneWidget);
     expect(find.textContaining('Wrong api key'), findsOneWidget);
     // The key is in its field, and nowhere else on the screen: no message echoes it
-    expect(find.byWidgetPredicate((widget) => widget is Text && (widget.data ?? widget.textSpan?.toPlainText() ?? '').contains('bad-key')), findsNothing);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Text && (widget.data ?? widget.textSpan?.toPlainText() ?? '').contains('bad-key')),
+      findsNothing,
+    );
   });
 
   testWidgets('asks for a domain from addy.io and a base URL from the services that can be self-hosted', (tester) async {

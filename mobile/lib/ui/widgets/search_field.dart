@@ -68,29 +68,29 @@ class _SearchFieldState extends State<SearchField> {
             child: SizedBox(
               height: double.infinity,
               child: MergeSemantics(
-              child: Semantics(
-                label: widget.label,
-                child: TextField(
-                  // Fills the box from top to bottom: a touch anywhere in its 48 points reaches the field
-                  expands: true,
-                  maxLines: null,
-                  textAlignVertical: TextAlignVertical.center,
-                  enableIMEPersonalizedLearning: false,
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  textInputAction: TextInputAction.search,
-                  style: TextStyle(fontFamily: fontSans, fontSize: 15, color: p.text),
-                  decoration: InputDecoration(
-                    hintText: widget.hint,
-                    hintStyle: TextStyle(fontFamily: fontSans, fontSize: 15, color: b.faint),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
+                child: Semantics(
+                  label: widget.label,
+                  child: TextField(
+                    // Fills the box from top to bottom: a touch anywhere in its 48 points reaches the field
+                    expands: true,
+                    maxLines: null,
+                    textAlignVertical: TextAlignVertical.center,
+                    enableIMEPersonalizedLearning: false,
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    textInputAction: TextInputAction.search,
+                    style: TextStyle(fontFamily: fontSans, fontSize: 15, color: p.text),
+                    decoration: InputDecoration(
+                      hintText: widget.hint,
+                      hintStyle: TextStyle(fontFamily: fontSans, fontSize: 15, color: b.faint),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
                 ),
-              ),
               ),
             ),
           ),

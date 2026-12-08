@@ -29,12 +29,12 @@ void main() {
 
   Finder row(String title) => find.ancestor(of: find.text(title), matching: find.byType(GroupRow));
   // The kind filter has an All too, so the tags' is told by being a tag chip
-  Finder get allTags => find.widgetWithText(TagChip, t('vault.tag.all'));
+  Finder allTags() => find.widgetWithText(TagChip, t('vault.tag.all'));
   double top(WidgetTester tester, String title) => tester.getTopLeft(find.text(title)).dy;
 
   testWidgets('the tag chips narrow the list to the items with any chosen tag, and All brings everything back', (tester) async {
     await open(tester);
-    expect(allTags, findsOneWidget);
+    expect(allTags(), findsOneWidget);
     for (final name in ['Bank', 'Mail', 'Zoo', 'Shared tool']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
@@ -53,7 +53,7 @@ void main() {
     await tapOn(tester, find.text('money'));
     expect(find.text('Bank'), findsNothing);
 
-    await tapOn(tester, allTags);
+    await tapOn(tester, allTags());
     expect(find.text('Zoo'), findsOneWidget);
     expect(find.text('Bank'), findsOneWidget);
   });
