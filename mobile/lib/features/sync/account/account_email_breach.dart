@@ -118,8 +118,12 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
             autofill: const [AutofillHints.oneTimeCode],
             fieldKey: const ValueKey('breach-code'),
           ),
-          Row(
+          // A wrap, not a row: the two buttons go under each other where a narrow phone or a longer word
+          // (the French) leaves no room for both
+          Wrap(
             spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               FilledButton(
                 key: const ValueKey('breach-prove'),
