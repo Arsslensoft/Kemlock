@@ -18,6 +18,12 @@ import javax.crypto.spec.SecretKeySpec
  * `FormInboxRecord`): a card or an identity saved after a form was sent. [at] is epoch milliseconds.
  */
 sealed class FormRecord {
+    companion object {
+        /** The [kind] of a card's inbox file. Here rather than in [FormInbox], which needs API 26. */
+        const val CARD = "card"
+        const val IDENTITY = "identity"
+    }
+
     /** The outer `kind` of the inbox file, which says which HKDF info opens it: `card` or `identity`. */
     abstract val kind: String
     abstract val at: Long
@@ -35,7 +41,7 @@ sealed class FormRecord {
         val code: String?,
         override val at: Long,
     ) : FormRecord() {
-        override val kind: String get() = FormInbox.CARD
+        override val kind: String get() = CARD
 
         override fun toJson(): String = Json.write(
             linkedMapOf(
@@ -73,7 +79,7 @@ sealed class FormRecord {
         val country: String?,
         override val at: Long,
     ) : FormRecord() {
-        override val kind: String get() = FormInbox.IDENTITY
+        override val kind: String get() = IDENTITY
 
         override fun toJson(): String = Json.write(
             linkedMapOf(
@@ -116,8 +122,8 @@ sealed class FormRecord {
  */
 @RequiresApi(Build.VERSION_CODES.O)
 object FormInbox {
-    const val CARD = "card"
-    const val IDENTITY = "identity"
+    const val CARD = FormRecord.CARD
+    const val IDENTITY = FormRecord.IDENTITY
     const val CARD_INFO = "kemlock-card-inbox-v1"
     const val IDENTITY_INFO = "kemlock-identity-inbox-v1"
     private const val VERSION = 1
