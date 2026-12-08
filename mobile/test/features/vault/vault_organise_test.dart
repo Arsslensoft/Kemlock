@@ -15,7 +15,9 @@ const _state = VaultState(
     Login(id: 'l-mail', name: 'mail', tags: ['work'], spaceId: 'team', addedAt: 30, updatedAt: 30),
     Login(id: 'l-zoo', name: 'Zoo', pinned: true, addedAt: 20, updatedAt: 90),
   ],
-  cards: [PaymentCard(id: 'c-visa', name: 'Visa', tags: ['money'], addedAt: 5)],
+  cards: [
+    PaymentCard(id: 'c-visa', name: 'Visa', tags: ['money'], addedAt: 5),
+  ],
   notes: [SecureNote(id: 'n-wifi', title: 'Wi-Fi', spaceId: 'team', addedAt: 40, updatedAt: 70)],
 );
 
@@ -27,14 +29,7 @@ List<String> _titles(List<VaultListItem> items) => [for (final item in items) it
   VaultSort sort = VaultSort.name,
   Map<String, int> lastUsed = const {},
 }) {
-  final items = vaultListItems(
-    _state,
-    tags: tags,
-    space: space,
-    sort: sort,
-    meta: vaultItemMeta(_state),
-    lastUsed: lastUsed,
-  );
+  final items = vaultListItems(_state, tags: tags, space: space, sort: sort, meta: vaultItemMeta(_state), lastUsed: lastUsed);
   return (pinned: _titles(items.pinned), rest: _titles(items.rest));
 }
 

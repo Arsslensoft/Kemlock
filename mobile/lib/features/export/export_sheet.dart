@@ -432,9 +432,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           if (_filesLeftOut case final left?)
             AppAlert(
               severity: AlertSeverity.warning,
-              child: Text(
-                left.all ? context.t('export.files.leftOut') : context.t('export.files.missing', {'count': left.missing}),
-              ),
+              child: Text(left.all ? context.t('export.files.leftOut') : context.t('export.files.missing', {'count': left.missing})),
             ),
           if (_exported case final exported?) VerifyBackup(exported: exported.json, archive: exported.archive, counts: exported.counts),
         ] else if (!_encrypted)
@@ -446,7 +444,11 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                 icon: const Icon(Icons.lock_open_rounded, size: 20),
                 child: Text(
                   items || carriesFiles
-                      ? context.t('export.plaintext.warning.items', {'keys': keys, 'passkeys': passkeys, 'files': carriesFiles ? attached : 0})
+                      ? context.t('export.plaintext.warning.items', {
+                          'keys': keys,
+                          'passkeys': passkeys,
+                          'files': carriesFiles ? attached : 0,
+                        })
                       : context.t('export.plaintext.warning'),
                 ),
               ),

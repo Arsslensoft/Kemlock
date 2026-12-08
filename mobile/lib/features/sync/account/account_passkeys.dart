@@ -137,7 +137,8 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
         enabled: !busy,
         fieldKey: const ValueKey('passkey-new-name'),
       ),
-      if (proofNeeded) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _twoStep?.emailOffered ?? true),
+      if (proofNeeded)
+        ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _twoStep?.emailOffered ?? true),
       if (busy) SheetText(context.t('kemlock.acct.passkeys.waiting')),
       Row(
         spacing: 8,
@@ -183,13 +184,25 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(passkey.name, style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600))),
-                    if (passkey.prf) Text(context.t('kemlock.acct.passkeys.prf'), style: AppType.caption.copyWith(color: context.bmc.accentText)),
+                    Expanded(
+                      child: Text(
+                        passkey.name,
+                        style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    if (passkey.prf)
+                      Text(context.t('kemlock.acct.passkeys.prf'), style: AppType.caption.copyWith(color: context.bmc.accentText)),
                   ],
                 ),
                 SheetText(context.t('kemlock.acct.passkeys.used', {'when': _when(passkey.lastUsedAt)})),
                 if (_renaming == passkey.id) ...[
-                  accountField(context, controller: _name, label: context.t('kemlock.acct.passkeys.name'), enabled: !busy, fieldKey: const ValueKey('passkey-name')),
+                  accountField(
+                    context,
+                    controller: _name,
+                    label: context.t('kemlock.acct.passkeys.name'),
+                    enabled: !busy,
+                    fieldKey: const ValueKey('passkey-name'),
+                  ),
                   Row(
                     spacing: 8,
                     children: [
@@ -198,7 +211,10 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                         onPressed: busy || _name.text.trim().isEmpty ? null : () => _rename(passkey),
                         child: Text(context.t('kemlock.acct.passkeys.save')),
                       ),
-                      TextButton(onPressed: busy ? null : () => setState(() => _renaming = null), child: Text(context.t('changePw.cancel'))),
+                      TextButton(
+                        onPressed: busy ? null : () => setState(() => _renaming = null),
+                        child: Text(context.t('changePw.cancel')),
+                      ),
                     ],
                   ),
                 ] else

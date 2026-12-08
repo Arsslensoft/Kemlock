@@ -246,12 +246,7 @@ class _AppShellState extends ConsumerState<AppShell> {
               right: 16,
               bottom: safe.bottom + 22,
               child: Center(
-                child: AppTabBar(
-                  active: tab,
-                  onSelect: (next) => context.go(next.path),
-                  addLabel: _addLabel(tab),
-                  onAdd: () => _add(tab),
-                ),
+                child: AppTabBar(active: tab, onSelect: (next) => context.go(next.path), addLabel: _addLabel(tab), onAdd: () => _add(tab)),
               ),
             ),
           ],

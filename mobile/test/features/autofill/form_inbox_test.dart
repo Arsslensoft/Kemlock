@@ -65,8 +65,9 @@ void main() {
 
   test('a card file does not open as an identity file', () async {
     final inbox = newP256KeyPair();
-    final file = jsonDecode(await sealFormRecord(const CardInboxRecord(id: 'c', name: 'n', number: '4242424242424242', at: 1), inbox.point))
-        as Map<String, Object?>;
+    final file = jsonDecode(
+      await sealFormRecord(const CardInboxRecord(id: 'c', name: 'n', number: '4242424242424242', at: 1), inbox.point),
+    ) as Map<String, Object?>;
     // The same bytes under the other kind: the other info derives another key
     await expectLater(openFormRecord(jsonEncode({...file, 'kind': 'identity'}), inbox), throwsA(isA<InboxFileError>()));
   });

@@ -39,12 +39,41 @@ void main() {
   });
 
   test('gives a backup service a new id when the vault holds another list under it', () {
-    final held = BackupService(id: 's1', serviceName: 'GitLab', codes: const [BackupCode(code: 'aaaa')], addedAt: 0);
-    final other = BackupService(id: 's1', serviceName: 'GitLab', codes: const [BackupCode(code: 'bbbb')], addedAt: 0);
-    final same = BackupService(id: 's1', serviceName: 'GitLab', codes: const [BackupCode(code: 'aaaa')], addedAt: 0);
+    final held = BackupService(
+      id: 's1',
+      serviceName: 'GitLab',
+      codes: const [BackupCode(code: 'aaaa')],
+      addedAt: 0,
+    );
+    final other = BackupService(
+      id: 's1',
+      serviceName: 'GitLab',
+      codes: const [BackupCode(code: 'bbbb')],
+      addedAt: 0,
+    );
+    final same = BackupService(
+      id: 's1',
+      serviceName: 'GitLab',
+      codes: const [BackupCode(code: 'aaaa')],
+      addedAt: 0,
+    );
 
-    expect(withIdsFor(_transfer(services: [other]), accounts: const [], services: [held]).backupServices.single.id, isNot('s1'));
-    expect(withIdsFor(_transfer(services: [same]), accounts: const [], services: [held]).backupServices.single.id, 's1');
+    expect(
+      withIdsFor(
+        _transfer(services: [other]),
+        accounts: const [],
+        services: [held],
+      ).backupServices.single.id,
+      isNot('s1'),
+    );
+    expect(
+      withIdsFor(
+        _transfer(services: [same]),
+        accounts: const [],
+        services: [held],
+      ).backupServices.single.id,
+      's1',
+    );
   });
 
   test('returns a transfer that clashes with nothing as it was', () {

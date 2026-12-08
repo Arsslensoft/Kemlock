@@ -871,7 +871,12 @@ void main() {
     test('does not count a code that goes inside its login’s item as another item', () {
       const linked = Login(id: 'l8', name: 'GitHub', username: 'octocat', password: 'p', accountId: 'o1', addedAt: 0);
       final plan = planOf(
-        const VaultState(phase: VaultPhase.unlocked, logins: [linked], accounts: [_code], vault: VaultInfo(id: 'test')),
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [linked],
+          accounts: [_code],
+          vault: VaultInfo(id: 'test'),
+        ),
       );
 
       expect(plan.sendable(ExportKind.logins), 1);
@@ -882,12 +887,20 @@ void main() {
 
     test('counts what an importer that asked for less gets: the login’s note is not an item, and a login of only a note is none', () {
       final plan = planOf(
-        const VaultState(phase: VaultPhase.unlocked, logins: [_noted], vault: VaultInfo(id: 'test')),
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_noted],
+          vault: VaultInfo(id: 'test'),
+        ),
         asked: const {'basic-auth'},
       );
       const onlyNote = Login(id: 'l10', name: 'Only a note', note: 'something', addedAt: 0);
       final noteOnly = planOf(
-        const VaultState(phase: VaultPhase.unlocked, logins: [onlyNote], vault: VaultInfo(id: 'test')),
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [onlyNote],
+          vault: VaultInfo(id: 'test'),
+        ),
         asked: const {'basic-auth'},
       );
 
@@ -908,7 +921,11 @@ void main() {
         uris: [WebsiteRule(r'^https://x\.', match: WebsiteMatch.regularExpression)],
         addedAt: 0,
       );
-      const vault = VaultState(phase: VaultPhase.unlocked, logins: [busy], vault: VaultInfo(id: 'test'));
+      const vault = VaultState(
+        phase: VaultPhase.unlocked,
+        logins: [busy],
+        vault: VaultInfo(id: 'test'),
+      );
 
       expect(planOf(vault).leftOut({ExportKind.logins}), {CxfLeftOutReason.passwordHistory: 1, CxfLeftOutReason.websiteRules: 1});
       // An importer that did not ask for custom fields doesn't get them, and the sheet says so
@@ -937,7 +954,13 @@ void main() {
 
     test('leaves out an item in the Trash by itself, with no hook to say so', () {
       const trashed = Login(id: 'l12', name: 'Gone', username: 'ada', password: 'gone-secret', addedAt: 0, trashedAt: 5);
-      final plan = planOf(const VaultState(phase: VaultPhase.unlocked, logins: [_login, trashed], vault: VaultInfo(id: 'test')));
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_login, trashed],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
 
       expect([for (final login in plan.all.logins) login.id], ['l1']);
       expect(plan.counts[ExportKind.logins], 1);
@@ -951,7 +974,13 @@ void main() {
         },
       ];
       const aged = Login(id: 'l13', name: 'Aged', username: 'ada', password: 'now', addedAt: 0, extra: {'history': history});
-      final plan = planOf(const VaultState(phase: VaultPhase.unlocked, logins: [aged, _login], vault: VaultInfo(id: 'test')));
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [aged, _login],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
 
       expect(plan.all.logins.map((login) => login.id), ['l13', 'l1']);
       for (final login in plan.all.logins) {

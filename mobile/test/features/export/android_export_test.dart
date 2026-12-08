@@ -82,7 +82,10 @@ void main() {
     test('zeroes the bytes of a send that failed too', () async {
       final export = FakeCredentialExport(answerProblem: CredentialExportProblem.writeFailed);
 
-      await expectLater(AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}'), throwsA(isA<CredentialExportFailed>()));
+      await expectLater(
+        AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}'),
+        throwsA(isA<CredentialExportFailed>()),
+      );
 
       expect(export.payloads.single, everyElement(0));
     });
@@ -131,7 +134,10 @@ void main() {
       final export = FakeCredentialExport();
       final ended = AndroidExportTarget(export, _request);
       final sent = AndroidExportTarget(export, _newer);
-      final cancelled = AndroidExportTarget(export, const ExportRequest(id: 'req-3', vaultId: 'main', app: 'Dashlane', package: 'com.dashlane', types: {'totp'}));
+      final cancelled = AndroidExportTarget(
+        export,
+        const ExportRequest(id: 'req-3', vaultId: 'main', app: 'Dashlane', package: 'com.dashlane', types: {'totp'}),
+      );
       expect([ended.isOpen, sent.isOpen, cancelled.isOpen], [true, true, true]);
 
       export.close('req-1');
@@ -516,7 +522,11 @@ void main() {
           // A dialog over the sheet, as the master password's is
           ownerCheckProvider.overrideWithValue(
             (context, ref, reason) async =>
-                await showDialog<bool>(context: context, builder: (_) => const AlertDialog(content: Text('Owner check'))) ?? false,
+                await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const AlertDialog(content: Text('Owner check')),
+                ) ??
+                false,
           ),
         ],
       );

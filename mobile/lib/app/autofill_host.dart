@@ -261,7 +261,12 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     // and hidden-password members included, but not while the space closed its passkeys), so the phone never holds one it shouldn't
     // offer. A space whose chain isn't known yet is left out until it is, failing closed.
     final access = ref.read(hiddenPasswordsProvider);
-    final passkeys = current.passkeys ? [for (final passkey in now.passkeys) if (access.canUsePasskey(passkey)) passkey] : const <Passkey>[];
+    final passkeys = current.passkeys
+        ? [
+            for (final passkey in now.passkeys)
+              if (access.canUsePasskey(passkey)) passkey,
+          ]
+        : const <Passkey>[];
     final settings = ref.read(syncProvider).settings;
     final policies = ref.read(spacePoliciesProvider);
     final spaceNames = {

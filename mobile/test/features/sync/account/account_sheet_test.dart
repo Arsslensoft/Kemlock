@@ -11,7 +11,8 @@ import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
-Future<AccountRoutes> _routes([Map<String, Object?> profile = const {}]) async => AccountRoutes()..on('GET /account/profile', profileJson(profile));
+Future<AccountRoutes> _routes([Map<String, Object?> profile = const {}]) async =>
+    AccountRoutes()..on('GET /account/profile', profileJson(profile));
 
 void main() {
   setUpAll(makeAccountOwner);

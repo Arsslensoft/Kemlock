@@ -273,7 +273,11 @@ void main() {
       await tapOn(tester, find.text(t('qrImport.startCamera')));
       await scanner.emitScan(
         tester,
-        exportVaultQrPlaintext(const [github], const [], items: const QrItems(logins: [login], cards: [card], notes: [note])).single,
+        exportVaultQrPlaintext(
+          const [github],
+          const [],
+          items: const QrItems(logins: [login], cards: [card], notes: [note]),
+        ).single,
       );
       await tester.pumpAndSettle();
 

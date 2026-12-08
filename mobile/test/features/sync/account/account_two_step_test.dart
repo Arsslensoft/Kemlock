@@ -24,10 +24,12 @@ void main() {
   });
 
   testWidgets('lists each step with whether it is on', (tester) async {
-    final routes = _routes(methods: [
-      {'method': 'totp', 'enabled': true},
-      {'method': 'email', 'enabled': false},
-    ]);
+    final routes = _routes(
+      methods: [
+        {'method': 'totp', 'enabled': true},
+        {'method': 'email', 'enabled': false},
+      ],
+    );
     await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
 
     expect(find.byKey(const ValueKey('twostep-totp-off')), findsOneWidget);
@@ -56,10 +58,12 @@ void main() {
   });
 
   testWidgets('a step the server no longer supports is named, never offered', (tester) async {
-    final routes = _routes(methods: [
-      {'method': 'duo', 'enabled': true},
-      {'method': 'yubikey', 'enabled': true},
-    ]);
+    final routes = _routes(
+      methods: [
+        {'method': 'duo', 'enabled': true},
+        {'method': 'yubikey', 'enabled': true},
+      ],
+    );
     await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
 
     expect(find.text(t('kemlock.acct.twoStep.unsupported', {'methods': 'duo, yubikey'})), findsOneWidget);
@@ -67,9 +71,11 @@ void main() {
   });
 
   testWidgets('turning a step off asks for a fresh code first and sends it with the request', (tester) async {
-    final routes = _routes(methods: [
-      {'method': 'totp', 'enabled': true},
-    ])..on('DELETE /account/two-factor/totp', <String, Object?>{});
+    final routes = _routes(
+      methods: [
+        {'method': 'totp', 'enabled': true},
+      ],
+    )..on('DELETE /account/two-factor/totp', <String, Object?>{});
     await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-off')));
@@ -85,8 +91,17 @@ void main() {
 
   group('adding a security key on the server\'s page', () {
     AccountRoutes keyRoutes({bool twoStepOn = false}) =>
-        _routes(methods: [if (twoStepOn) {'method': 'totp', 'enabled': true}])
-          ..on('POST /account/two-factor/webauthn', {'options': {'challenge': 'Y2g', 'rp': {'name': 'Kemlock'}}})
+        _routes(
+            methods: [
+              if (twoStepOn) {'method': 'totp', 'enabled': true},
+            ],
+          )
+          ..on('POST /account/two-factor/webauthn', {
+            'options': {
+              'challenge': 'Y2g',
+              'rp': {'name': 'Kemlock'},
+            },
+          })
           ..on('POST /account/two-factor/webauthn/confirm', {
             'keys': [
               {'id': 1, 'name': 'Desk key'},
@@ -163,7 +178,9 @@ void main() {
     });
   });
 
-  testWidgets('the recovery code of an account with no step on asks for the master password, and sends it as the proof (M3)', (tester) async {
+  testWidgets('the recovery code of an account with no step on asks for the master password, and sends it as the proof (M3)', (
+    tester,
+  ) async {
     final record = FakeKmOpaque.record(await deriveMasterKey('the password', fakeSalt, runner: cheapArgon2));
     final routes = _routes()
       ..on('GET /account/profile', profileJson())

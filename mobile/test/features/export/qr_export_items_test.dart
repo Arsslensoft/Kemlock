@@ -35,8 +35,10 @@ const _passkey = Passkey(
 );
 
 /// The switch in the row that says [label].
-Finder _switchOf(String label) =>
-    find.descendant(of: find.ancestor(of: find.text(label), matching: find.byType(GroupRow)), matching: find.byType(AppSwitch));
+Finder _switchOf(String label) => find.descendant(
+  of: find.ancestor(of: find.text(label), matching: find.byType(GroupRow)),
+  matching: find.byType(AppSwitch),
+);
 
 bool _on(WidgetTester tester, String label) => tester.widget<AppSwitch>(_switchOf(label)).value;
 
@@ -107,7 +109,11 @@ void main() {
   });
 
   testWidgets('no warning when only logins, cards or notes travel', (tester) async {
-    await openSheet(tester, showQrExportSheet, vault: RecordingVault(accounts: const [_account], logins: const [_login]));
+    await openSheet(
+      tester,
+      showQrExportSheet,
+      vault: RecordingVault(accounts: const [_account], logins: const [_login]),
+    );
 
     expect(find.text(t('qrExport.privateKeys.encrypted')), findsNothing);
     expect(find.text(t('qrExport.privateKeys.plain')), findsNothing);
@@ -120,7 +126,11 @@ void main() {
       addedAt: 0,
       attachments: const [NoteAttachment(id: 'f', name: 'a.png', size: 1, key: 'k', addedAt: 0)],
     );
-    await openSheet(tester, showQrExportSheet, vault: RecordingVault(accounts: const [_account], notes: [note]));
+    await openSheet(
+      tester,
+      showQrExportSheet,
+      vault: RecordingVault(accounts: const [_account], notes: [note]),
+    );
 
     expect(find.text(t('qrExport.leftOut')), findsOneWidget);
     expect(t('qrExport.leftOut'), contains(t('app.menu.export')));

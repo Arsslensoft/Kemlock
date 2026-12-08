@@ -131,9 +131,7 @@ void main() {
   });
 
   group('a login’s linked code', () {
-    final entry = autofillEntry(
-      OtpAccount(id: 'a1', issuer: 'GitHub', label: 'ada', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0),
-    )!;
+    final entry = autofillEntry(OtpAccount(id: 'a1', issuer: 'GitHub', label: 'ada', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0))!;
 
     test('goes in the copy with its secret, and never in the index', () {
       final login = AutofillLogin(id: 'l1', name: 'GitHub', username: 'ada', password: 'pw', domains: const ['github.com'], totp: entry);

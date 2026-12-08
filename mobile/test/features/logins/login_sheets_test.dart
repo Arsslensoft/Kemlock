@@ -373,7 +373,9 @@ void main() {
     final app = await openLogins(
       tester,
       logins: const [],
-      overrides: [wordListProvider.overrideWith((ref) => const ['alpha', 'bravo'])],
+      overrides: [
+        wordListProvider.overrideWith((ref) => const ['alpha', 'bravo']),
+      ],
     );
     await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
     await tapOn(tester, find.text(t('vault.add.login')));

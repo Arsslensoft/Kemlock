@@ -367,14 +367,9 @@ void main() {
   });
 
   test('writes the card, identity, form saving and linked code settings only once changed', () {
-    expect(
-      (prefs().autofillCards, prefs().autofillIdentities, prefs().formSaving, prefs().copyLinkedCode),
-      (false, false, true, true),
-    );
+    expect((prefs().autofillCards, prefs().autofillIdentities, prefs().formSaving, prefs().copyLinkedCode), (false, false, true, true));
 
-    notifier().update(
-      (prefs) => prefs.copyWith(autofillCards: true, autofillIdentities: true, formSaving: false, copyLinkedCode: false),
-    );
+    notifier().update((prefs) => prefs.copyWith(autofillCards: true, autofillIdentities: true, formSaving: false, copyLinkedCode: false));
 
     expect(
       jsonEncode(prefs().toJson()),
@@ -385,9 +380,7 @@ void main() {
     expect(Prefs.parse(jsonEncode(prefs().toJson())), prefs());
     expect(prefs().hashCode, isNot(Prefs.defaults.hashCode));
 
-    notifier().update(
-      (prefs) => prefs.copyWith(autofillCards: false, autofillIdentities: false, formSaving: true, copyLinkedCode: true),
-    );
+    notifier().update((prefs) => prefs.copyWith(autofillCards: false, autofillIdentities: false, formSaving: true, copyLinkedCode: true));
     expect(prefs(), Prefs.defaults);
   });
 

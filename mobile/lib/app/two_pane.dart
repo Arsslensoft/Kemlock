@@ -31,7 +31,10 @@ class _TwoPaneState extends State<TwoPane> {
         settings: RouteSettings(name: label),
         transitionDuration: Motion.reduced(context) ? Duration.zero : Motion.colour,
         reverseTransitionDuration: Duration.zero,
-        pageBuilder: (context, _, _) => _Detail(label: label, child: Builder(builder: builder)),
+        pageBuilder: (context, _, _) => _Detail(
+          label: label,
+          child: Builder(builder: builder),
+        ),
         transitionsBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
       ),
     );

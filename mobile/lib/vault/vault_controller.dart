@@ -967,7 +967,8 @@ class VaultController extends Notifier<VaultState> {
         for (final a in state.allAccounts) accounts.contains(a.id) ? a.copyWith(breachesDismissed: [...?a.breachesDismissed, name]) : a,
       ],
       services: [
-        for (final s in state.allBackupServices) services.contains(s.id) ? s.copyWith(breachesDismissed: [...?s.breachesDismissed, name]) : s,
+        for (final s in state.allBackupServices)
+          services.contains(s.id) ? s.copyWith(breachesDismissed: [...?s.breachesDismissed, name]) : s,
       ],
     );
     if (!saved) return;
@@ -989,7 +990,8 @@ class VaultController extends Notifier<VaultState> {
 
     await _saveBreachMarks(
       accounts: [
-        for (final a in state.allAccounts) accounts.contains(a.id) ? a.copyWith(breachesDismissed: without(a.breachesDismissed) ?? unset) : a,
+        for (final a in state.allAccounts)
+          accounts.contains(a.id) ? a.copyWith(breachesDismissed: without(a.breachesDismissed) ?? unset) : a,
       ],
       services: [
         for (final s in state.allBackupServices)

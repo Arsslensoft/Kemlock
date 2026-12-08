@@ -283,7 +283,9 @@ void main() {
     expect(isExportArchive(saved.bytes), isFalse);
   });
 
-  testWidgets('a plain export puts the files in a zip, decrypted, when they are included, and deletes the archive once saved', (tester) async {
+  testWidgets('a plain export puts the files in a zip, decrypted, when they are included, and deletes the archive once saved', (
+    tester,
+  ) async {
     await open(tester);
     await tapOn(tester, find.text(t('export.mode.plaintext')));
     await toggleFiles(tester);

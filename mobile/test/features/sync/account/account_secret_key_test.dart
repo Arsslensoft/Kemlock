@@ -39,7 +39,9 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockSecretKeySheet(profile: KmProfile(userId: accountUserId, email: accountEmail)),
+      () => const KemlockSecretKeySheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail),
+      ),
     );
 
     expect(find.text(t('kemlock.acct.secretKey.none')), findsOneWidget);
@@ -69,8 +71,12 @@ void main() {
   testWidgets('a scanned sheet of another account or server is refused and nothing is kept (L1)', (tester) async {
     final key = KmSecretKey.generate();
     final kit = await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
-    String sheet({String server = 'https://kem.example.com', String email = accountEmail}) =>
-        KmEmergencySheetText(serverUrl: server, email: email, formattedSecretKey: key.format(), createdAt: DateTime.utc(2026, 12, 7)).toQrUri().toString();
+    String sheet({String server = 'https://kem.example.com', String email = accountEmail}) => KmEmergencySheetText(
+      serverUrl: server,
+      email: email,
+      formattedSecretKey: key.format(),
+      createdAt: DateTime.utc(2026, 12, 7),
+    ).toQrUri().toString();
 
     await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet(email: 'someone.else@example.com'));
     await tester.pump();

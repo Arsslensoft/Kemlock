@@ -46,7 +46,9 @@ class BrowserPasskeyCreator implements KmPasskeyCreator {
       try {
         // The sheet hides the app: the vault must not lock behind it (and lose what the account sheet is doing)
         final held = holds;
-        redirect = held == null ? await browser.authenticate(address, state: state) : await held.withHeld(() => browser.authenticate(address, state: state));
+        redirect = held == null
+            ? await browser.authenticate(address, state: state)
+            : await held.withHeld(() => browser.authenticate(address, state: state));
       } on KmBrowserFailure catch (e) {
         throw KmWebauthnError(KmWebauthnIssue.unavailable, e.message);
       }

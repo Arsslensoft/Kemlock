@@ -126,12 +126,11 @@ VaultEntry<Object?> _heldEntry(Lists lists, VaultEntry<Object?> entry) {
 }
 
 /// Opens the earlier versions of [entry] in a bottom sheet.
-Future<void> showItemHistorySheet(BuildContext context, VaultEntry<Object?> entry, {VoidCallback? onRestored}) =>
-    showAppBottomSheet<void>(
-      context,
-      label: context.t('history.title'),
-      builder: (_) => ItemHistorySheet(entry: entry, onRestored: onRestored),
-    );
+Future<void> showItemHistorySheet(BuildContext context, VaultEntry<Object?> entry, {VoidCallback? onRestored}) => showAppBottomSheet<void>(
+  context,
+  label: context.t('history.title'),
+  builder: (_) => ItemHistorySheet(entry: entry, onRestored: onRestored),
+);
 
 /// The earlier versions of an item, newest first. Each opens to what differs from the item now, with its secrets masked, and to
 /// Restore, which asks first.
@@ -355,7 +354,10 @@ class _ChangeView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: AppType.body2.copyWith(color: p.textSecondary, fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: AppType.body2.copyWith(color: p.textSecondary, fontWeight: FontWeight.w600),
+        ),
         const SizedBox(height: 2),
         line(
           context.t('history.then'),
@@ -368,11 +370,7 @@ class _ChangeView extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     RevealPasswordButton(shown: shown, onPressed: onToggle),
-                    IconButton(
-                      tooltip: context.t('history.copy'),
-                      icon: const Icon(Icons.copy_rounded, size: 20),
-                      onPressed: onCopy,
-                    ),
+                    IconButton(tooltip: context.t('history.copy'), icon: const Icon(Icons.copy_rounded, size: 20), onPressed: onCopy),
                   ],
                 )
               : null,

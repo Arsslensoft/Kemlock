@@ -208,7 +208,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final allTags = vaultTags(meta);
     final spaces = vaultSpaces(meta);
     // A tag or space that no item has any more narrows nothing
-    final activeTags = {for (final tag in _tags) if (allTags.contains(tag)) tag};
+    final activeTags = {
+      for (final tag in _tags)
+        if (allTags.contains(tag)) tag,
+    };
     final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
     final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
     final prefs = ref.watch(prefsProvider);

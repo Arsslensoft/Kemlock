@@ -45,9 +45,11 @@ class _PlainBrowser implements KmBrowserAuth {
   Future<void> cancel() async {}
 }
 
-BrowserPasskeyCreator _creator2(KmBrowserAuth browser) => BrowserPasskeyCreator(browser, random: (length) => Uint8List(length)..fillRange(0, length, 7));
+BrowserPasskeyCreator _creator2(KmBrowserAuth browser) =>
+    BrowserPasskeyCreator(browser, random: (length) => Uint8List(length)..fillRange(0, length, 7));
 
-BrowserPasskeyCreator _creator(FakeConnectorBrowser browser) => BrowserPasskeyCreator(browser, random: (length) => Uint8List(length)..fillRange(0, length, 7));
+BrowserPasskeyCreator _creator(FakeConnectorBrowser browser) =>
+    BrowserPasskeyCreator(browser, random: (length) => Uint8List(length)..fillRange(0, length, 7));
 
 void main() {
   test('opens the connector page for the server, with a fresh state the sheet is told to expect', () async {

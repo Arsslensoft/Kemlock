@@ -61,7 +61,9 @@ void main() {
     await openAccountWidget(
       tester,
       AccountRoutes(),
-      () => const KemlockPasswordSheet(profile: KmProfile(userId: accountUserId, email: accountEmail, twoStep: true, mail: true)),
+      () => const KemlockPasswordSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, twoStep: true, mail: true),
+      ),
     );
     await tester.enterText(field(t('kemlock.acct.password.current')), 'the old password');
     await tester.enterText(field(t('kemlock.acct.password.next')), 'a much longer new password');
@@ -79,7 +81,9 @@ void main() {
     await openAccountWidget(
       tester,
       routes,
-      () => const KemlockEmailSheet(profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com')),
+      () => const KemlockEmailSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com'),
+      ),
     );
     expect(find.text(t('kemlock.acct.email.pending', {'email': 'new@example.com'})), findsOneWidget);
 
@@ -95,7 +99,9 @@ void main() {
     await openAccountWidget(
       tester,
       routes,
-      () => const KemlockEmailSheet(profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com')),
+      () => const KemlockEmailSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com'),
+      ),
     );
 
     await tester.enterText(field(t('kemlock.acct.email.token')), 'https://kem.example.com/confirm?token=tok-1');
@@ -111,7 +117,9 @@ void main() {
     final kit = await openAccountWidget(
       tester,
       routes,
-      () => const KemlockEmailSheet(profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com')),
+      () => const KemlockEmailSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com'),
+      ),
       before: (kit) async {
         final keys = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
         await keys.pinSecretKeyVersion(Uri.parse('https://kem.example.com'), accountEmail, 2);
@@ -150,7 +158,9 @@ void main() {
         builder: (context) {
           for (final entry in slugs.entries) {
             // KmApi files a 403 as auth and a 409 as stale: the slug is what tells them
-            final problem = entry.key == 'email-taken' || entry.key == 'account-changed' || entry.key == 'mail-off' ? KmProblem.stale : KmProblem.auth;
+            final problem = entry.key == 'email-taken' || entry.key == 'account-changed' || entry.key == 'mail-off'
+                ? KmProblem.stale
+                : KmProblem.auth;
             words[entry.key] = accountProblemText(
               context,
               KmError(problem, status: problem == KmProblem.stale ? 409 : 403, slug: entry.key),

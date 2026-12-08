@@ -183,13 +183,24 @@ void main() {
 
       await tapButton(tester, t('kemlock.acct.register.toSignIn'));
       expect(find.text(t('kemlock.field.server')), findsOneWidget);
-      expect(tester.widget<TextField>(field(t('kemlock.field.email'))).controller!.text, accountEmail, reason: 'the address is carried back');
+      expect(
+        tester.widget<TextField>(field(t('kemlock.field.email'))).controller!.text,
+        accountEmail,
+        reason: 'the address is carried back',
+      );
     });
 
     testWidgets('an address that has an account says so', (tester) async {
       final routes = AccountRoutes()
         ..on('GET /config', {'signupsAllowed': true})
-        ..on('POST /accounts/register/start', (_) => http.Response(jsonEncode({'type': 'urn:kemlock:problem:conflict', 'status': 409}), 409, headers: {'content-type': 'application/problem+json'}));
+        ..on(
+          'POST /accounts/register/start',
+          (_) => http.Response(
+            jsonEncode({'type': 'urn:kemlock:problem:conflict', 'status': 409}),
+            409,
+            headers: {'content-type': 'application/problem+json'},
+          ),
+        );
       await openSignUp(tester, routes);
       await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
       await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);

@@ -22,8 +22,11 @@ import 'import_merge.dart';
 /// Imports a KeePass database (KDBX 3.1 and 4.x, with its password and key file) or KeePass's unencrypted XML export: its logins,
 /// their one-time codes, notes and attachments (as File items). With a [file], the sheet opens on it as already chosen. The key
 /// derivation runs in a background isolate, off the UI thread.
-Future<void> showKeePassImportSheet(BuildContext context, {PickedFile? file}) =>
-    showAppBottomSheet<void>(context, label: context.t('import.keepass.title'), builder: (_) => KeePassImportSheet(file: file));
+Future<void> showKeePassImportSheet(BuildContext context, {PickedFile? file}) => showAppBottomSheet<void>(
+  context,
+  label: context.t('import.keepass.title'),
+  builder: (_) => KeePassImportSheet(file: file),
+);
 
 /// What each reason a KeePass item was left out says.
 const _skipIds = {
@@ -104,7 +107,8 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
 
   bool get _needsPassword => _format == KeePassFormat.kdbx;
 
-  bool get _canOpen => _file != null && _format != null && !_loading && (!_needsPassword || _password.text.isNotEmpty || _keyFile != null || _emptyPassword);
+  bool get _canOpen =>
+      _file != null && _format != null && !_loading && (!_needsPassword || _password.text.isNotEmpty || _keyFile != null || _emptyPassword);
 
   Future<void> _open() async {
     final file = _file;

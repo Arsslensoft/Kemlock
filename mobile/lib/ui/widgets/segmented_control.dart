@@ -142,61 +142,61 @@ class SegmentedControl<T> extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: pad),
                 child: LayoutBuilder(
-            builder: (context, constraints) {
-              final widths = _widths(context, constraints.maxWidth, small);
-              final left = widths.take(index).fold(0.0, (sum, width) => sum + width);
-              final stack = Stack(
-                children: [
-                  AnimatedPositioned(
-                    duration: reduced ? Duration.zero : Motion.thumb,
-                    curve: Ease.sheet,
-                    left: left,
-                    top: inset + pad,
-                    bottom: inset + pad,
-                    width: widths[index],
-                    child: ExcludeSemantics(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: b.thumb,
-                          borderRadius: BorderRadius.circular(small ? 8 : 10),
-                          // 0 2px 8px rgba(0,0,0,.18)
-                          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.18), offset: Offset(0, 2), blurRadius: 8)],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Row(
+                  builder: (context, constraints) {
+                    final widths = _widths(context, constraints.maxWidth, small);
+                    final left = widths.take(index).fold(0.0, (sum, width) => sum + width);
+                    final stack = Stack(
                       children: [
-                        for (final (i, option) in options.indexed)
-                          SizedBox(
-                            width: widths[i],
-                            child: _Segment(
-                              option: option,
-                              selected: i == index,
-                              tabs: tabs,
-                              small: small,
-                              mono: mono,
-                              color: i == index ? p.text : p.textSecondary,
-                              reduced: reduced,
-                              onTap: () => onChanged(option.value),
+                        AnimatedPositioned(
+                          duration: reduced ? Duration.zero : Motion.thumb,
+                          curve: Ease.sheet,
+                          left: left,
+                          top: inset + pad,
+                          bottom: inset + pad,
+                          width: widths[index],
+                          child: ExcludeSemantics(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: b.thumb,
+                                borderRadius: BorderRadius.circular(small ? 8 : 10),
+                                // 0 2px 8px rgba(0,0,0,.18)
+                                boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.18), offset: Offset(0, 2), blurRadius: 8)],
+                              ),
                             ),
                           ),
+                        ),
+                        Positioned.fill(
+                          child: Row(
+                            children: [
+                              for (final (i, option) in options.indexed)
+                                SizedBox(
+                                  width: widths[i],
+                                  child: _Segment(
+                                    option: option,
+                                    selected: i == index,
+                                    tabs: tabs,
+                                    small: small,
+                                    mono: mono,
+                                    color: i == index ? p.text : p.textSecondary,
+                                    reduced: reduced,
+                                    onTap: () => onChanged(option.value),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
-                    ),
-                  ),
-                ],
-              );
-              if (!scrollable) {
-                return stack;
-              }
-              return _Scrolling(
-                width: widths.fold(0.0, (sum, width) => sum + width),
-                left: left,
-                selectedWidth: widths[index],
-                child: stack,
-              );
-            },
+                    );
+                    if (!scrollable) {
+                      return stack;
+                    }
+                    return _Scrolling(
+                      width: widths.fold(0.0, (sum, width) => sum + width),
+                      left: left,
+                      selectedWidth: widths[index],
+                      child: stack,
+                    );
+                  },
                 ),
               ),
             ],

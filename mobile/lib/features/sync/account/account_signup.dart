@@ -174,7 +174,11 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
           child: Text(context.t('kemlock.back')),
         ),
         actions: [
-          FilledButton(key: const ValueKey('signup-create'), onPressed: _ready ? _register : null, child: Text(context.t('kemlock.acct.register.create'))),
+          FilledButton(
+            key: const ValueKey('signup-create'),
+            onPressed: _ready ? _register : null,
+            child: Text(context.t('kemlock.acct.register.create')),
+          ),
         ],
         children: [
           SheetText(context.t('kemlock.acct.register.body', {'host': kmHost(widget.server)})),
@@ -196,7 +200,13 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
             keyboard: TextInputType.emailAddress,
             fieldKey: const ValueKey('signup-email'),
           ),
-          accountField(context, controller: _name, label: context.t('kemlock.acct.register.name'), enabled: !_busy, fieldKey: const ValueKey('signup-name')),
+          accountField(
+            context,
+            controller: _name,
+            label: context.t('kemlock.acct.register.name'),
+            enabled: !_busy,
+            fieldKey: const ValueKey('signup-name'),
+          ),
           accountField(
             context,
             controller: _password,
@@ -250,7 +260,9 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
       children: [
         AppAlert(
           severity: AlertSeverity.success,
-          child: Text(context.t(made.confirmationRequired ? 'kemlock.acct.register.confirmMail' : 'kemlock.acct.register.ready', {'email': _madeFor})),
+          child: Text(
+            context.t(made.confirmationRequired ? 'kemlock.acct.register.confirmMail' : 'kemlock.acct.register.ready', {'email': _madeFor}),
+          ),
         ),
         ?_alert,
         if (made.confirmationRequired)

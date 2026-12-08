@@ -1085,10 +1085,7 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Checkbox(
-                        value: _noCodes,
-                        onChanged: (value) => setState(() => _noCodes = value ?? false),
-                      ),
+                      Checkbox(value: _noCodes, onChanged: (value) => setState(() => _noCodes = value ?? false)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(context.t('accountSheet.noBackupCodes'), style: AppType.body1.copyWith(color: p.text)),

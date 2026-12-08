@@ -65,7 +65,11 @@ void main() {
     expect(find.byType(AppTabBar), findsNothing);
     expect(find.byType(NavigationRail), findsOneWidget);
     for (final tab in AppTab.values) {
-      expect(find.descendant(of: find.byType(NavigationRail), matching: find.text(t(tab.labelId))), findsOneWidget, reason: tab.name);
+      expect(
+        find.descendant(of: find.byType(NavigationRail), matching: find.text(t(tab.labelId))),
+        findsOneWidget,
+        reason: tab.name,
+      );
     }
     expect(find.byTooltip(t('nav.addAccount')), findsOneWidget);
   });
@@ -175,7 +179,8 @@ void main() {
             builder: (context) => Column(
               children: [
                 TextButton(
-                  onPressed: () => showAppBottomSheet<void>(context, label: 'Item', inDetailPane: true, builder: (_) => const Text('item body')),
+                  onPressed: () =>
+                      showAppBottomSheet<void>(context, label: 'Item', inDetailPane: true, builder: (_) => const Text('item body')),
                   child: const Text('item'),
                 ),
                 TextButton(

@@ -55,7 +55,10 @@ final credentialExportAndroidEnabledProvider = Provider<bool>(
 final credentialExportIosEnabledProvider = Provider<bool>((ref) => credentialExportIosBuilt || ref.watch(credentialExportEnabledProvider));
 
 /// Whether an item stays out of every export because it is in the Trash.
-final exportItemTrashedProvider = Provider<bool Function(Object item)>((ref) => (item) => item is Trashable && item.trashedAt != null);
+final exportItemTrashedProvider = Provider<bool Function(Object item)>(
+  (ref) =>
+      (item) => item is Trashable && item.trashedAt != null,
+);
 
 /// The ids of the spaces whose rules forbid exporting their items (add-server-spaces, task 7.4): the
 /// spaces whose verified chain has the no-export policy on (`SpacePolicies.noExport`). WebDAV spaces

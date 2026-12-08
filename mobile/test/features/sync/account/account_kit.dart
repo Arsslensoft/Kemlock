@@ -195,6 +195,10 @@ Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
   'id': id,
   'rawId': b64urlEncode(List.generate(16, (i) => i)),
   'type': 'public-key',
-  'response': {'attestationObject': 'YXR0', 'clientDataJSON': 'Y2xp', 'transports': ['usb']},
+  'response': {
+    'attestationObject': 'YXR0',
+    'clientDataJSON': 'Y2xp',
+    'transports': ['usb'],
+  },
   'clientExtensionResults': <String, Object?>{},
 };

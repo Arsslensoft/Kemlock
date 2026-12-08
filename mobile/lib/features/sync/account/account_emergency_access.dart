@@ -65,7 +65,10 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   }
 
   Future<void> _load({String? done}) async {
-    final overview = await run((connection, account) => KmEmergencyAccess(connection: connection, account: account).overview(), done: done);
+    final overview = await run(
+      (connection, account) => KmEmergencyAccess(connection: connection, account: account).overview(),
+      done: done,
+    );
     if (overview != null && mounted) setState(() => _overview = overview);
   }
 
@@ -106,7 +109,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
     if (key != null && mounted) setState(() => _opened[grant.id] = key);
   }
 
-  String _kindText(String kind) => context.t(kind == 'takeover' ? 'kemlock.acct.emergency.kind.takeover' : 'kemlock.acct.emergency.kind.view');
+  String _kindText(String kind) =>
+      context.t(kind == 'takeover' ? 'kemlock.acct.emergency.kind.takeover' : 'kemlock.acct.emergency.kind.view');
 
   String _stateText(KmEmergencyGrant grant) {
     final left = grant.daysLeft(ref.read(clockProvider)());
@@ -180,7 +184,10 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text(who, style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600)),
+        Text(
+          who,
+          style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
+        ),
         SheetText(
           context.t('kemlock.acct.emergency.detail', {'kind': _kindText(grant.kind), 'days': grant.waitDays, 'state': _stateText(grant)}),
         ),
@@ -204,10 +211,17 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       Container(
         key: const ValueKey('emergency-fingerprint'),
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: context.palette.paper, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.palette.divider)),
+        decoration: BoxDecoration(
+          color: context.palette.paper,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: context.palette.divider),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [for (final line in fingerprintLines(check.fingerprint)) Text(line, style: AppType.mono(fontSize: 15, color: context.palette.text))],
+          children: [
+            for (final line in fingerprintLines(check.fingerprint))
+              Text(line, style: AppType.mono(fontSize: 15, color: context.palette.text)),
+          ],
         ),
       ),
       CheckboxListTile(
@@ -223,7 +237,9 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
         children: [
           FilledButton(
             key: const ValueKey('emergency-confirm'),
-            onPressed: busy || !_compared ? null : () => _step((access) => access.confirm(grant.id, check.fingerprint), context.t('kemlock.acct.emergency.confirmed')),
+            onPressed: busy || !_compared
+                ? null
+                : () => _step((access) => access.confirm(grant.id, check.fingerprint), context.t('kemlock.acct.emergency.confirmed')),
             child: Text(context.t('kemlock.acct.emergency.confirm')),
           ),
           TextButton(
@@ -254,7 +270,10 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
           ?alert,
           if (busy && overview == null) const LinearProgressIndicator(),
           if (overview != null) ...[
-            Text(context.t('kemlock.acct.emergency.trusted'), style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w700)),
+            Text(
+              context.t('kemlock.acct.emergency.trusted'),
+              style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w700),
+            ),
             if (overview.trusted.isEmpty) SheetText(context.t('kemlock.acct.emergency.noneTrusted')),
             for (final view in overview.trusted) _row(view, mine: true),
             accountField(
@@ -280,8 +299,14 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
             DropdownButtonFormField<int>(
               key: const ValueKey('emergency-wait'),
               initialValue: _wait,
-              decoration: InputDecoration(labelText: context.t('kemlock.acct.emergency.wait'), helperText: context.t('kemlock.acct.emergency.waitHint')),
-              items: [for (final days in kmEmergencyWaits) DropdownMenuItem(value: days, child: Text(context.t('kemlock.acct.emergency.waitDays', {'days': days})))],
+              decoration: InputDecoration(
+                labelText: context.t('kemlock.acct.emergency.wait'),
+                helperText: context.t('kemlock.acct.emergency.waitHint'),
+              ),
+              items: [
+                for (final days in kmEmergencyWaits)
+                  DropdownMenuItem(value: days, child: Text(context.t('kemlock.acct.emergency.waitDays', {'days': days}))),
+              ],
               onChanged: busy ? null : (days) => setState(() => _wait = days ?? _wait),
             ),
             Align(
@@ -293,7 +318,10 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
               ),
             ),
             const Divider(),
-            Text(context.t('kemlock.acct.emergency.grantors'), style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w700)),
+            Text(
+              context.t('kemlock.acct.emergency.grantors'),
+              style: AppType.body1.copyWith(color: context.palette.text, fontWeight: FontWeight.w700),
+            ),
             if (overview.grantors.isEmpty) SheetText(context.t('kemlock.acct.emergency.noneGrantors')),
             for (final view in overview.grantors) _row(view, mine: false),
           ],

@@ -262,7 +262,11 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
               AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.secretKey.keepSafe'))),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: p.paper, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.divider)),
+                decoration: BoxDecoration(
+                  color: p.paper,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.divider),
+                ),
                 child: Row(
                   children: [
                     Expanded(

@@ -481,7 +481,8 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     // A file is outside input: each key it brings is read and checked again before it is kept,
     // and comes in not checked unless the person kept the checks the file records
     final contacts = [
-      for (final contact in await soundContacts(newContacts(preview, vault.allContacts), reader)) keepChecks ? contact : contact.unchecked(),
+      for (final contact in await soundContacts(newContacts(preview, vault.allContacts), reader))
+        keepChecks ? contact : contact.unchecked(),
     ];
     await controller.imported(
       merged.accounts,
@@ -507,7 +508,9 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final preview = _preview;
     final appName = detected == null ? '' : _appName(context, detected);
     final cxf = detected?.itemised ?? false;
-    final counts = preview == null ? null : countImport(preview, accounts: vault.allAccounts, services: vault.allBackupServices, mode: _mode);
+    final counts = preview == null
+        ? null
+        : countImport(preview, accounts: vault.allAccounts, services: vault.allBackupServices, mode: _mode);
     final addedPasskeys = preview == null ? 0 : newPasskeys(preview, vault.allPasskeys).length;
     // The contacts the file brings, each with what its key holds, and whether it says any was checked
     final bringing = [
@@ -518,7 +521,9 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final checksInFile = bringing.any((c) => _recordsCheck(c.contact, c.info));
     final addedItems = preview == null
         ? 0
-        : newKeys(preview, vault.allKeys).length + newNotes(preview, vault.allNotes).length + newPasskeys(preview, vault.allPasskeys).length;
+        : newKeys(preview, vault.allKeys).length +
+              newNotes(preview, vault.allNotes).length +
+              newPasskeys(preview, vault.allPasskeys).length;
     // What a file of contacts, on-key accounts or logins alone adds, which is reason enough to import it.
     final addedAll =
         addedItems +

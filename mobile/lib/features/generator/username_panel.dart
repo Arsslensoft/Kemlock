@@ -255,14 +255,20 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
                 primary: context.t('generator.username.capitalise'),
                 control: Semantics(
                   label: context.t('generator.username.capitalise'),
-                  child: AppSwitch(value: settings.capitalise, onChanged: (on) => _apply(settings.copyWith(capitalise: on))),
+                  child: AppSwitch(
+                    value: settings.capitalise,
+                    onChanged: (on) => _apply(settings.copyWith(capitalise: on)),
+                  ),
                 ),
               ),
               GroupRow(
                 primary: context.t('generator.username.number'),
                 control: Semantics(
                   label: context.t('generator.username.number'),
-                  child: AppSwitch(value: settings.includeNumber, onChanged: (on) => _apply(settings.copyWith(includeNumber: on))),
+                  child: AppSwitch(
+                    value: settings.includeNumber,
+                    onChanged: (on) => _apply(settings.copyWith(includeNumber: on)),
+                  ),
                 ),
               ),
             ],
@@ -303,8 +309,9 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
                 hintId: 'generator.username.token.hint',
                 initial: settings.forwarderSettings(id).token,
                 obscure: true,
-                onChanged: (text) => _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(token: text.trim())), now: false),
-            onDone: _save,
+                onChanged: (text) =>
+                    _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(token: text.trim())), now: false),
+                onDone: _save,
               ),
               if (id.needsDomain)
                 _SettingField(
@@ -314,8 +321,9 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
                   initial: settings.forwarderSettings(id).domain,
                   placeholder: id.defaultDomain,
                   keyboardType: TextInputType.url,
-                  onChanged: (text) => _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(domain: text.trim())), now: false),
-            onDone: _save,
+                  onChanged: (text) =>
+                      _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(domain: text.trim())), now: false),
+                  onDone: _save,
                 ),
               if (id.supportsBaseUrl)
                 _SettingField(
@@ -324,18 +332,15 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
                   hintId: 'generator.username.baseUrl.hint',
                   initial: settings.forwarderSettings(id).baseUrl,
                   keyboardType: TextInputType.url,
-                  onChanged: (text) => _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(baseUrl: text.trim())), now: false),
-            onDone: _save,
+                  onChanged: (text) =>
+                      _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(baseUrl: text.trim())), now: false),
+                  onDone: _save,
                 ),
             ],
           ),
         },
         Text(context.t('generator.username.note'), style: AppType.caption.copyWith(color: b.faint)),
-        FilledButton(
-          style: largeButtonStyle,
-          onPressed: _value.isEmpty ? null : _use,
-          child: Text(context.t('generator.username.use')),
-        ),
+        FilledButton(style: largeButtonStyle, onPressed: _value.isEmpty ? null : _use, child: Text(context.t('generator.username.use'))),
       ],
     );
   }
@@ -404,9 +409,7 @@ class _SettingFieldState extends State<_SettingField> {
           decoration: InputDecoration(
             labelText: context.t(widget.labelId),
             hintText: widget.placeholder,
-            suffixIcon: widget.obscure
-                ? RevealPasswordButton(shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden))
-                : null,
+            suffixIcon: widget.obscure ? RevealPasswordButton(shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden)) : null,
           ),
         ),
         Text(context.t(widget.hintId), style: AppType.caption.copyWith(color: b.faint)),

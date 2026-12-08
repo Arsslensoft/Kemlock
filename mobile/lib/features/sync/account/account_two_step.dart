@@ -77,7 +77,9 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     final loaded = await run((connection, account) async {
       final api = KmTwoStepApi(connection);
       final list = await api.list();
-      final keys = list.enabled('webauthn') || list.methods.any((m) => m.method == 'webauthn') ? (await api.securityKeys()).keys : const <KmSecurityKey>[];
+      final keys = list.enabled('webauthn') || list.methods.any((m) => m.method == 'webauthn')
+          ? (await api.securityKeys()).keys
+          : const <KmSecurityKey>[];
       return (list, keys);
     });
     if (loaded != null && mounted) {
@@ -109,7 +111,9 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   }
 
   Future<void> _totpConfirm() async {
-    final done = await run((connection, account) => KmTwoStepApi(connection).totpConfirm(_input.text, proof: _proofValue).then((_) => true));
+    final done = await run(
+      (connection, account) => KmTwoStepApi(connection).totpConfirm(_input.text, proof: _proofValue).then((_) => true),
+    );
     if (done == true && mounted) {
       _go(_Step.list);
       setState(() {
@@ -267,7 +271,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       children: [
         Row(
           children: [
-            Expanded(child: Text(title, style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600))),
+            Expanded(
+              child: Text(
+                title,
+                style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
+              ),
+            ),
             Text(status, style: AppType.caption.copyWith(color: p.textSecondary)),
           ],
         ),
@@ -302,7 +311,11 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
               child: Text(context.t('kemlock.acct.twoStep.turnOff')),
             )
           else
-            OutlinedButton(key: const ValueKey('twostep-totp-on'), onPressed: busy ? null : _totpBegin, child: Text(context.t('kemlock.acct.twoStep.turnOn'))),
+            OutlinedButton(
+              key: const ValueKey('twostep-totp-on'),
+              onPressed: busy ? null : _totpBegin,
+              child: Text(context.t('kemlock.acct.twoStep.turnOn')),
+            ),
         ],
       ),
       _row(
@@ -336,7 +349,9 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       for (final key in _keys)
         Row(
           children: [
-            Expanded(child: Text(key.name, style: AppType.body2.copyWith(color: p.text))),
+            Expanded(
+              child: Text(key.name, style: AppType.body2.copyWith(color: p.text)),
+            ),
             TextButton(
               key: ValueKey('twostep-key-remove-${key.slot}'),
               style: TextButton.styleFrom(foregroundColor: p.error),
@@ -355,7 +370,10 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           ),
         ),
       if (leftovers.isNotEmpty)
-        AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.unsupported', {'methods': leftovers.join(', ')}))),
+        AppAlert(
+          severity: AlertSeverity.info,
+          child: Text(context.t('kemlock.acct.twoStep.unsupported', {'methods': leftovers.join(', ')})),
+        ),
       const Divider(),
       _row(
         context,
@@ -475,7 +493,8 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           enabled: !busy,
           fieldKey: const ValueKey('twostep-key-name'),
         ),
-        if (proofNeeded) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+        if (proofNeeded)
+          ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
         if (busy) SheetText(context.t('kemlock.acct.twoStep.keyWaiting')),
       ],
       [
@@ -532,7 +551,11 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.recoverySpent')))
         else ...[
           SheetText(context.t('kemlock.acct.twoStep.recoveryBody')),
-          SelectableText(code, key: const ValueKey('twostep-recovery-code'), style: AppType.mono(fontSize: 18, color: context.palette.text)),
+          SelectableText(
+            code,
+            key: const ValueKey('twostep-recovery-code'),
+            style: AppType.mono(fontSize: 18, color: context.palette.text),
+          ),
           AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.twoStep.recoveryWarning'))),
         ],
       ],

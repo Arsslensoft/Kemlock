@@ -131,9 +131,11 @@ class LastUsedNotifier extends Notifier<Map<String, int>> {
   void clear() {
     if (!ref.mounted) return;
     state = const {};
-    _pending = _pending.then((_) async {
-      if (ref.mounted) ref.read(vaultStoreProvider).removeEncryptedValue(keyLastUsed);
-    }).catchError((Object _) {});
+    _pending = _pending
+        .then((_) async {
+          if (ref.mounted) ref.read(vaultStoreProvider).removeEncryptedValue(keyLastUsed);
+        })
+        .catchError((Object _) {});
   }
 }
 

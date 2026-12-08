@@ -50,8 +50,7 @@ class VaultTagFilter extends StatelessWidget {
     label: context.t('vault.tagFilter'),
     chips: [
       TagChip(label: context.t('vault.tag.all'), medium: true, outlined: true, selected: active.isEmpty, onTap: onClear),
-      for (final tag in tags)
-        TagChip(label: tag, medium: true, outlined: true, selected: active.contains(tag), onTap: () => onToggle(tag)),
+      for (final tag in tags) TagChip(label: tag, medium: true, outlined: true, selected: active.contains(tag), onTap: () => onToggle(tag)),
     ],
   );
 }

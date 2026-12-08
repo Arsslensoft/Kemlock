@@ -82,7 +82,10 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     final bool? erased;
     try {
       erased = await run((connection, account) async {
-        await kemlockAccountChanges(ref, connection).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
+        await kemlockAccountChanges(
+          ref,
+          connection,
+        ).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
         return true;
       });
     } finally {

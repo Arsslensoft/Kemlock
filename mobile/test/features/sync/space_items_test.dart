@@ -176,7 +176,12 @@ void main() {
   test('a passkey in the space reaches the other member through the space, and one in the vault stays in the vault', () async {
     final alice = await _member(server, personal: true);
     final bob = await _member(server);
-    alice.lists = Lists(passkeys: [_passkey.inSpace(_spaceId), _passkey.copyWith(id: 'pk2', userName: 'mine').stamped(2)]);
+    alice.lists = Lists(
+      passkeys: [
+        _passkey.inSpace(_spaceId),
+        _passkey.copyWith(id: 'pk2', userName: 'mine').stamped(2),
+      ],
+    );
 
     await alice.run();
 

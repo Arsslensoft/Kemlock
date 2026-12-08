@@ -68,7 +68,9 @@ void main() {
       tester,
       (context) => showPasskeySheet(context, _passkey(spaceId: space)),
       vault: vault,
-      overrides: [fakeSync(SyncSnapshot(settings: SyncSettings(spaces: [_family])))],
+      overrides: [
+        fakeSync(SyncSnapshot(settings: SyncSettings(spaces: [_family]))),
+      ],
     );
     container
         .read(hiddenPasswordsProvider.notifier)
@@ -85,7 +87,9 @@ void main() {
       tester,
       (context) => showPasskeySheet(context, _passkey(spaceId: space)),
       vault: vault,
-      overrides: [fakeSync(SyncSnapshot(settings: SyncSettings(spaces: [_family])))],
+      overrides: [
+        fakeSync(SyncSnapshot(settings: SyncSettings(spaces: [_family]))),
+      ],
     );
     container
         .read(hiddenPasswordsProvider.notifier)
@@ -102,7 +106,9 @@ void main() {
       tester,
       (context) => showPasskeySheet(context, _passkey()),
       vault: vault,
-      overrides: [fakeSync(SyncSnapshot(settings: SyncSettings(spaces: [_family])))],
+      overrides: [
+        fakeSync(SyncSnapshot(settings: SyncSettings(spaces: [_family]))),
+      ],
     );
     final chain = ChainBuilder(space)..create(alice, collection: everyone);
     if (closed) chain.policies(alice, {'noPasskeyUse': true});

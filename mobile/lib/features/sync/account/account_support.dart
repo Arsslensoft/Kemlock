@@ -47,8 +47,9 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
   KmError(slug: 'email-proof-required') => context.t('kemlock.acct.breach.proofFirst'),
   KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('kemlock.acct.problem.${_refusalSlugs[slug]}'),
-  KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) =>
-    context.t('kemlock.acct.problem.refused'),
+  KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) => context.t(
+    'kemlock.acct.problem.refused',
+  ),
   _ => kemlockProblemText(context, error),
 };
 
@@ -155,7 +156,14 @@ Widget accountField(
 
 /// The fresh proof of a second step: a code typed, with "Send me a code" when the server can mail one.
 class ProofField extends StatelessWidget {
-  const ProofField({super.key, required this.controller, required this.enabled, required this.onSend, this.sent = false, this.canSend = true});
+  const ProofField({
+    super.key,
+    required this.controller,
+    required this.enabled,
+    required this.onSend,
+    this.sent = false,
+    this.canSend = true,
+  });
 
   final TextEditingController controller;
   final bool enabled;
@@ -209,7 +217,10 @@ class AccountTile extends StatelessWidget {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: danger ? p.error : p.textSecondary),
-      title: Text(title, style: AppType.body1.copyWith(color: danger ? p.error : p.text, fontWeight: FontWeight.w600)),
+      title: Text(
+        title,
+        style: AppType.body1.copyWith(color: danger ? p.error : p.text, fontWeight: FontWeight.w600),
+      ),
       subtitle: Text(subtitle, style: AppType.body2.copyWith(color: p.textSecondary)),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: onTap,

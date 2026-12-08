@@ -43,7 +43,15 @@ void main() {
 
     test('leaves the authenticators, Credential Exchange files, links and Kemlock’s own exports to the older detection', () {
       expect(detectManager('otpauth://totp/Dropbox:me?secret=JBSWY3DPEHPK3PXP&issuer=Dropbox\n'), isNull);
-      expect(detectManager(jsonEncode({'header': {'slots': null}, 'db': {'version': 2, 'entries': []}})), isNull);
+      expect(
+        detectManager(
+          jsonEncode({
+            'header': {'slots': null},
+            'db': {'version': 2, 'entries': []},
+          }),
+        ),
+        isNull,
+      );
       expect(detectManager('{"hello": "world"}'), isNull);
       expect(detectManager('no export here'), isNull);
     });

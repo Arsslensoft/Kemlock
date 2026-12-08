@@ -158,10 +158,7 @@ void main() {
   });
 
   testWidgets('keeps the linked code out of the copy while copying it is off', (tester) async {
-    await open(
-      tester,
-      (prefs) => prefs.copyWith(passwords: true, passwordSaving: false, passwordSuggesting: false, copyLinkedCode: false),
-    );
+    await open(tester, (prefs) => prefs.copyWith(passwords: true, passwordSaving: false, passwordSuggesting: false, copyLinkedCode: false));
 
     expect((section(autofill.copies[vaultId()]!, 'logins').single! as Json).containsKey('totp'), isFalse);
     expect(autofill.takes[vaultId()], const VaultTakes(copyCode: false));

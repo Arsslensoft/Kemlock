@@ -410,11 +410,7 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
                   ),
                 ],
                 Text(context.t('generator.note'), style: AppType.caption.copyWith(color: b.faint)),
-                FilledButton(
-                  style: largeButtonStyle,
-                  onPressed: _value.isEmpty ? null : _use,
-                  child: Text(context.t('generator.use')),
-                ),
+                FilledButton(style: largeButtonStyle, onPressed: _value.isEmpty ? null : _use, child: Text(context.t('generator.use'))),
                 ..._recentSection(recent, date),
               ],
             ),

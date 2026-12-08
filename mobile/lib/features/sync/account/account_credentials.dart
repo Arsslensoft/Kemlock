@@ -77,7 +77,11 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
   String? get _problem => _next.text.isEmpty ? null : passwordProblem(_current.text, _next.text, _again.text);
 
   bool get _ready =>
-      !busy && _current.text.isNotEmpty && _next.text.isNotEmpty && _problem == null && (!_profile.twoStep || _proof.text.trim().isNotEmpty);
+      !busy &&
+      _current.text.isNotEmpty &&
+      _next.text.isNotEmpty &&
+      _problem == null &&
+      (!_profile.twoStep || _proof.text.trim().isNotEmpty);
 
   Future<void> _mailCode() async {
     final sent = await run((connection, account) => kemlockAccountChanges(ref, connection).mailProofCode().then((_) => true));
@@ -128,7 +132,12 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
         title: context.t('kemlock.acct.password.title'),
         actions: [
           accountClose(context, busy: busy),
-          if (!_done) FilledButton(key: const ValueKey('account-password-change'), onPressed: _ready ? _change : null, child: Text(context.t('kemlock.acct.password.change'))),
+          if (!_done)
+            FilledButton(
+              key: const ValueKey('account-password-change'),
+              onPressed: _ready ? _change : null,
+              child: Text(context.t('kemlock.acct.password.change')),
+            ),
         ],
         children: [
           SheetText(context.t('kemlock.acct.password.body')),
@@ -162,7 +171,11 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
               autofill: const [AutofillHints.newPassword],
               fieldKey: const ValueKey('account-password-again'),
             ),
-            if (problem != null) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin}))),
+            if (problem != null)
+              AppAlert(
+                severity: AlertSeverity.warning,
+                child: Text(context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin})),
+              ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               value: _signOutOthers,
@@ -313,7 +326,11 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
         actions: [
           accountClose(context, busy: busy),
           if (!_confirmed)
-            FilledButton(key: const ValueKey('account-email-change'), onPressed: _ready ? _request : null, child: Text(context.t('kemlock.acct.email.change'))),
+            FilledButton(
+              key: const ValueKey('account-email-change'),
+              onPressed: _ready ? _request : null,
+              child: Text(context.t('kemlock.acct.email.change')),
+            ),
         ],
         children: [
           SheetText(context.t('kemlock.acct.email.body', {'email': _profile.email})),

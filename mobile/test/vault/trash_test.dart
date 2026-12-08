@@ -70,15 +70,7 @@ const _key = VaultKey(
   origin: KeyOrigin.generated,
   addedAt: 1,
 );
-const _passkey = Passkey(
-  id: 'p1',
-  credentialId: 'AQ',
-  rpId: 'example.com',
-  userHandle: 'dQ',
-  userName: 'ada',
-  privateKey: 'k',
-  addedAt: 1,
-);
+const _passkey = Passkey(id: 'p1', credentialId: 'AQ', rpId: 'example.com', userHandle: 'dQ', userName: 'ada', privateKey: 'k', addedAt: 1);
 const _file = VaultFile(
   id: 'f1',
   name: 'Lease.pdf',
@@ -174,8 +166,16 @@ void main() {
 
       expect(state().trashCount, 8);
       expect(
-        [state().logins, state().cards, state().identities, state().notes, state().keys, state().passkeys, state().files, state().accounts]
-            .map((list) => list.length),
+        [
+          state().logins,
+          state().cards,
+          state().identities,
+          state().notes,
+          state().keys,
+          state().passkeys,
+          state().files,
+          state().accounts,
+        ].map((list) => list.length),
         [1, 0, 0, 0, 0, 0, 0, 0],
       );
       expect(state().trash.entries.map((entry) => entry.kind).toSet(), TrashKind.values.toSet());
@@ -262,7 +262,12 @@ void main() {
       now = now.add(const Duration(minutes: 1));
       await controller().restoreFromTrash(['l1']);
 
-      final merged = mergeScope(Lists(logins: [state().allLogins.first]), const [], SyncDoc(logins: [trashed]), now: ms()).doc.logins;
+      final merged = mergeScope(
+        Lists(logins: [state().allLogins.first]),
+        const [],
+        SyncDoc(logins: [trashed]),
+        now: ms(),
+      ).doc.logins;
 
       expect(merged.firstWhere((login) => login.id == 'l1').isTrashed, isFalse);
     });
@@ -422,11 +427,7 @@ void main() {
       await controller().deleteLogin(state().logins.first);
       expect(state().logins.map((login) => login.id), ['l2']);
 
-      await controller().imported(
-        state().allAccounts,
-        state().allBackupServices,
-        logins: [_mail.copyWith(name: 'Mail from the file')],
-      );
+      await controller().imported(state().allAccounts, state().allBackupServices, logins: [_mail.copyWith(name: 'Mail from the file')]);
 
       expect(state().allLogins.map((login) => login.id), ['l1', 'l2'], reason: 'the id is not added twice');
       final back = state().logins.firstWhere((login) => login.id == 'l1');

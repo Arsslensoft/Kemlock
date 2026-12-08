@@ -62,9 +62,9 @@ void main() {
   });
 
   testWidgets('a request in progress can be approved or refused by the grantor', (tester) async {
-    final routes = _routes(trusted: [
-      _view(_grant('g-1', 'recovery-initiated', due: DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String())),
-    ])..on('POST /emergency/grants/g-1/reject', _grant('g-1', 'rejected'));
+    final routes = _routes(
+      trusted: [_view(_grant('g-1', 'recovery-initiated', due: DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String()))],
+    )..on('POST /emergency/grants/g-1/reject', _grant('g-1', 'rejected'));
     await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
 
     expect(find.byKey(const ValueKey('emergency-approve-g-1')), findsOneWidget);
@@ -86,12 +86,15 @@ void main() {
   });
 
   testWidgets('as the contact: accepting an invitation, then asking for access once it is confirmed', (tester) async {
-    final routes = _routes(grantors: [
-      _view(_grant('g-2', 'invited'), grantorEmail: 'boss@example.com'),
-      _view(_grant('g-3', 'confirmed'), grantorEmail: 'other@example.com'),
-    ])
-      ..on('POST /emergency/grants/g-2/accept', _grant('g-2', 'accepted'))
-      ..on('POST /emergency/grants/g-3/initiate', _grant('g-3', 'recovery-initiated'));
+    final routes =
+        _routes(
+            grantors: [
+              _view(_grant('g-2', 'invited'), grantorEmail: 'boss@example.com'),
+              _view(_grant('g-3', 'confirmed'), grantorEmail: 'other@example.com'),
+            ],
+          )
+          ..on('POST /emergency/grants/g-2/accept', _grant('g-2', 'accepted'))
+          ..on('POST /emergency/grants/g-3/initiate', _grant('g-3', 'recovery-initiated'));
     await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
 
     expect(find.text('boss@example.com'), findsOneWidget);

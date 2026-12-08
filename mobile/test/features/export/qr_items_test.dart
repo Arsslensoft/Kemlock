@@ -36,8 +36,7 @@ const _passkey = Passkey(
 /// A member who may have what the WebDAV space 'locked' holds, and nothing of a server space whose chain wasn't read.
 const _hidden = HiddenPasswords({}, {'locked'});
 
-SpaceExportRule _rule({Set<String> blocked = const {}}) =>
-    SpaceExportRule(blocked: blocked, known: blocked, isServerSpace: (_) => false);
+SpaceExportRule _rule({Set<String> blocked = const {}}) => SpaceExportRule(blocked: blocked, known: blocked, isServerSpace: (_) => false);
 
 void main() {
   final vault = VaultState(

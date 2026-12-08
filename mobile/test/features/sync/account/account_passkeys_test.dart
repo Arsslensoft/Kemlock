@@ -47,11 +47,14 @@ void main() {
   testWidgets('removing a passkey deletes it by its id and reads the list again', (tester) async {
     var removed = false;
     final routes = AccountRoutes()
-      ..on('GET /account/passkeys', (_) => {
-        'passkeys': [
-          if (!removed) {'id': 'pk-1', 'name': 'Pixel', 'prf': false},
-        ],
-      })
+      ..on(
+        'GET /account/passkeys',
+        (_) => {
+          'passkeys': [
+            if (!removed) {'id': 'pk-1', 'name': 'Pixel', 'prf': false},
+          ],
+        },
+      )
       ..on('DELETE /account/passkeys/pk-1', (_) {
         removed = true;
         return <String, Object?>{};
@@ -75,14 +78,18 @@ void main() {
         'recoveryCodes': false,
       })
       ..on('GET /account/two-step/setup', {'emailOffered': true})
-      ..on('POST /account/passkeys/options', {'options': {'challenge': 'Y2g', 'rp': {'name': 'Kemlock'}, 'user': {'id': 'dQ', 'name': 'me'}}})
+      ..on('POST /account/passkeys/options', {
+        'options': {
+          'challenge': 'Y2g',
+          'rp': {'name': 'Kemlock'},
+          'user': {'id': 'dQ', 'name': 'me'},
+        },
+      })
       ..on('POST /account/passkeys', {'id': 'pk-9', 'name': 'Work phone', 'prf': true});
 
     testWidgets('opens the page for the credential, stores it with its name and the PRF wrap, and says so', (tester) async {
       final routes = addRoutes();
-      final browser = FakeConnectorBrowser(
-        (page) => {'credential': newCredentialJson(), 'prf': b64urlEncode(List.filled(32, 3))},
-      );
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson(), 'prf': b64urlEncode(List.filled(32, 3))});
       await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));

@@ -90,7 +90,10 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
   }
 
   Future<void> _resend() async {
-    final ok = await run((connection, account) => KmEmailBreachApi(connection).startProof().then((_) => true), done: context.t('kemlock.acct.breach.sent'));
+    final ok = await run(
+      (connection, account) => KmEmailBreachApi(connection).startProof().then((_) => true),
+      done: context.t('kemlock.acct.breach.sent'),
+    );
     if (ok == true && mounted) setState(() => _sent = true);
   }
 
@@ -160,7 +163,11 @@ class _EmailBreachPanelState extends ConsumerState<EmailBreachPanel> with Accoun
                   style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
                 ),
                 SheetText(
-                  [if (breach.domain.isNotEmpty) breach.domain, breach.breachDate, if (!breach.verified) context.t('kemlock.acct.breach.unverified')].join(' · '),
+                  [
+                    if (breach.domain.isNotEmpty) breach.domain,
+                    breach.breachDate,
+                    if (!breach.verified) context.t('kemlock.acct.breach.unverified'),
+                  ].join(' · '),
                 ),
                 if (breach.dataClasses.isNotEmpty) SheetText(breach.dataClasses.join(', ')),
               ],
