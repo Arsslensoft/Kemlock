@@ -15,6 +15,7 @@ import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_file.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/vault/biometrics.dart';
+import 'package:kemlock/vault/pending_deletions.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
@@ -322,13 +323,28 @@ void main() {
   });
 
   group('the purge', () {
-    test('runs as the vault opens and deletes what was trashed 30 days ago, not what is newer', () async {
+    test('does not run as the vault opens: a vault that syncs purges after its first sync (TH-C1)', () async {
+      final session = await vaultStore.setupVault('pw');
+      await vaultStore.saveLogins([_mail.movedToTrash(ms() - 31 * _day)], session);
+
+      await controller().open(session);
+      await pumpEventQueue();
+
+      expect(state().allLogins.map((login) => login.id), ['l1']);
+    });
+
+    test('deletes what was trashed 30 days ago, not what is newer, and notes each deletion\'s trash time for the sync', () async {
       final session = await vaultStore.setupVault('pw');
       await vaultStore.saveLogins([_mail.movedToTrash(ms() - 30 * _day), _bank.movedToTrash(ms() - 29 * _day)], session);
       await vaultStore.saveNotes([_note.movedToTrash(ms() - 45 * _day)], session);
 
       await controller().open(session);
+      await controller().purgeTrash();
       await pumpEventQueue();
+
+      final pending = container.read(pendingDeletionsProvider).dates;
+      expect(pending['l1'], ms() - 30 * _day);
+      expect(pending['n1'], ms() - 45 * _day);
 
       expect(state().allLogins.map((login) => login.id), ['l2']);
       expect(state().allNotes, isEmpty);
@@ -336,7 +352,7 @@ void main() {
       expect(await vaultStore.loadNotes(session), isEmpty);
     });
 
-    test('runs after sync brought what it brought', () async {
+    test('runs on what sync brought, when the host calls it after the sync', () async {
       await openFull();
       final lists = state().lists;
       final synced = Lists(
@@ -356,6 +372,9 @@ void main() {
 
       await controller().applySynced(synced);
       await pumpEventQueue();
+      expect(state().allLogins, hasLength(2), reason: 'applying what sync merged purges nothing by itself');
+
+      await controller().purgeTrash();
 
       expect(state().allLogins.map((login) => login.id), ['l2']);
     });

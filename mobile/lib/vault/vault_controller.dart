@@ -57,6 +57,7 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
+import 'pending_deletions.dart';
 import 'report_settings_store.dart';
 import 'vault_providers.dart';
 import 'vault_registry.dart';
@@ -453,7 +454,7 @@ class VaultController extends Notifier<VaultState> {
       return;
     }
     unawaited(sweepAttachments());
-    unawaited(purgeTrash());
+    // The Trash is purged by the sync host after the first sync, or at once for a vault that syncs nowhere (see purgeTrash)
     if (failures.count > 0) {
       final args = failuresArgs(failures, now: ref.read(clockProvider)(), locale: ref.read(localeProvider).locale.toLanguageTag());
       _toast(phoneSlot ? 'vault.failures.reportPhone' : 'vault.failures.report', args, ToastSeverity.info);
@@ -1831,8 +1832,10 @@ class VaultController extends Notifier<VaultState> {
     return _removeFromTrash(session, state.trash.emptyTrash(), 'trash.snack.emptied');
   }
 
-  /// Deletes what was trashed 30 days ago or more, in silence: run when the vault opens and after sync brought a change, since
-  /// the server can't see which items are old. It is a change like any other, so sync carries the deletions to the other devices.
+  /// Deletes what was trashed 30 days ago or more, in silence, since the server can't see which items are old. It is a change like any
+  /// other, so sync carries the deletions to the other devices. The sync host runs it after a sync in which every scope went through,
+  /// on what that sync merged, and at once for a vault that syncs nowhere; never on unlock before the sync: an item another device
+  /// restored would be deleted here and the deletion would then beat the restore everywhere (TH-C1).
   Future<void> purgeTrash() async {
     final session = state.session;
     if (session == null) return;
@@ -1848,6 +1851,11 @@ class VaultController extends Notifier<VaultState> {
     if (removed.isEmpty) return true;
     try {
       await _removeEntries(session, removed);
+      // The sync dates each deletion when the item was trashed, so a restore made elsewhere since outlives it
+      ref.read(pendingDeletionsProvider).record({
+        for (final item in removed)
+          if (change.removedAt[item.id] case final at?) item.id: at,
+      });
       _bump();
       if (message != null) _toast(message, {'count': removed.length});
       return true;
@@ -2431,8 +2439,6 @@ class VaultController extends Notifier<VaultState> {
       files: lists.files,
       reportSettings: lists.settings,
     );
-    // What was trashed 30 days ago goes now: a purge another device made arrives as a deletion, and one this device must make
-    unawaited(purgeTrash());
   }
 }
 

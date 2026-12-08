@@ -22,6 +22,7 @@ import '../features/sync/sync_store.dart';
 import '../platform/device_keys.dart';
 import '../platform/network.dart';
 import '../vault/attachment_store.dart';
+import '../vault/pending_deletions.dart';
 import '../vault/vault_controller.dart';
 import '../vault/vault_providers.dart';
 import '../vault/vault_store.dart';
@@ -182,6 +183,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         },
       ),
       anchors: anchors,
+      deletions: ref.read(pendingDeletionsProvider),
+      afterSync: controller.purgeTrash,
       ownEntriesPaused: () => ref.read(kemlockMoveProvider).pausesSync,
       files: AttachmentSync(webDav: ref.read(webDavProvider), store: ref.read(attachmentStoreProvider), vaultId: vaultId),
       fetchFiles: (dav, files) => ref.read(attachmentDownloadsProvider.notifier).want(vaultId, dav, files),

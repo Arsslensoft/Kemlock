@@ -25,6 +25,7 @@ library;
 import 'dart:async';
 
 import '../../models/secure_note.dart';
+import '../../vault/pending_deletions.dart';
 import '../../vault/vault_store.dart';
 import '../spaces/space_bridge.dart';
 import '../spaces/space_head_store.dart';
@@ -64,6 +65,8 @@ class SyncScheduler {
     this.fetchFiles,
     this.ownEntriesPaused,
     this.anchors,
+    this.deletions,
+    this.afterSync,
     this._clock = DateTime.now,
     this._startTimer = Timer.new,
     this._startPeriodicTimer = Timer.periodic,
@@ -105,6 +108,15 @@ class SyncScheduler {
   /// Where this phone keeps the anchors of the account's server spaces. The vault's own WebDAV file carries them between the
   /// account's devices (`syncAnchorsKey`); a space's file never does, so a space file stays as released.
   final SpaceAnchorStorage? anchors;
+
+  /// When the items this phone deleted from the Trash were trashed, for the merge to date their deletions at (`mergeScope`'s
+  /// `deletedAt`); settled once a run in which every scope went through carried them.
+  final PendingDeletions? deletions;
+
+  /// Called after a run in which every scope went through, once what it merged is applied, and after a run that has nothing to
+  /// sync: the purge of the Trash, which must work on what sync merged, never on what this phone held before it (an item another
+  /// device restored would be deleted, and the deletion would beat the restore everywhere).
+  final Future<void> Function()? afterSync;
 
   final DateTime Function() _clock;
   final StartTimer _startTimer;
@@ -217,6 +229,8 @@ class SyncScheduler {
     final spaces = serverSpaces;
     final spacesTarget = spaces == null || moving ? null : settings.kemlock;
     if (ownScopes.isEmpty && davSpaces.isEmpty && spacesTarget == null) {
+      // A vault that syncs nowhere has nothing to merge before it purges; one whose sync waits for a choice or a move does not
+      if (!clash && !moving && !_disposed) await afterSync?.call();
       return;
     }
     if (_running) {
@@ -232,11 +246,18 @@ class SyncScheduler {
       var lists = getLists();
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
+      // What this run dates the deletions at; the ids are settled when the run carries them
+      final deletedAt = deletions?.dates ?? const <String, int>{};
 
       // Runs one scope and answers whether it went through, with nothing of it failing on either side
       Future<bool> runScope(String key, String? scope, _RunScope sync) async {
         try {
-          final result = await sync(scopeLists(lists, scope), states[key] ?? const ScopeState(known: []), _clock().millisecondsSinceEpoch);
+          final held = states[key] ?? const ScopeState(known: []);
+          final result = await sync(
+            scopeLists(lists, scope),
+            deletedAt.isEmpty ? held : ScopeState(known: held.known, lastSyncAt: held.lastSyncAt, extra: held.extra, deletedAt: deletedAt),
+            _clock().millisecondsSinceEpoch,
+          );
           // What the document holds under the id of an entry kept in another scope stays out of this
           // one, and out of what it held: the next run must not write it down as deleted here
           final keptOut = heldElsewhere(lists, scope, result.doc);
@@ -406,6 +427,11 @@ class SyncScheduler {
             );
           }
         }
+      }
+      if (!_disposed && statuses.every((status) => status.$2.problem == null)) {
+        // Every scope went through: the deletions are carried, and the Trash is purged on what was merged
+        deletions?.settle(deletedAt.keys);
+        await afterSync?.call();
       }
     } finally {
       _running = false;
