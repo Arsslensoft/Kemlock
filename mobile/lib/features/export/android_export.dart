@@ -71,7 +71,7 @@ class AndroidExportTarget implements CredentialExportTarget {
 /// offered by the selector. A build that never had it on has no entry, and nothing is touched. It runs once per start,
 /// and once it has cleared, the entries are gone and later starts touch nothing.
 final credentialExportRegistrationProvider = FutureProvider<void>((ref) async {
-  if (!ref.watch(credentialExportEnabledProvider)) {
+  if (!ref.watch(credentialExportAndroidEnabledProvider)) {
     try {
       await ref.read(credentialExportProvider).clearExports();
     } on CredentialExportException {
@@ -111,7 +111,7 @@ class PendingExportRequest extends Notifier<ExportRequest?> {
 
   @override
   ExportRequest? build() {
-    if (!ref.watch(credentialExportEnabledProvider)) {
+    if (!ref.watch(credentialExportAndroidEnabledProvider)) {
       return null;
     }
     final export = ref.watch(credentialExportProvider);

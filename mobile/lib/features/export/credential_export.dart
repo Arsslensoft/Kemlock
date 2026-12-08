@@ -3,9 +3,9 @@
 /// would be left out and why, and where the JSON goes. The sheet that asks
 /// (`credential_export_sheet.dart`) shows all of it before anything is read.
 ///
-/// Export is built but switched off. [credentialExportEnabledProvider] is false until the
-/// security review of task 8.6 passes, and while it is false no row, no registration and no
-/// request is answered anywhere in the app.
+/// Export is built but switched off, a platform at a time. [credentialExportAndroidEnabledProvider] and
+/// [credentialExportIosEnabledProvider] are false until the owner has checked that platform on a phone (tasks 8.5
+/// and 8.7), and while a platform's is false no row, no registration and no request is answered for it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,13 +27,29 @@ import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/sync.dart' show Space;
 import '../sync/sync_store.dart';
 
-/// The build-time switch. It stays off until task 8.6's review passes; a release that turns export
-/// on builds with `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`. The Android component's `credential_export_enabled`
-/// resource is made from that same define by the plugin's build.gradle.kts, so the two can't differ.
+/// The build-time switches, one for each platform, because each is checked on its own phones: a release turns on
+/// Android's with `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_ANDROID=true` and iOS's with
+/// `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_IOS=true`. Both are off by default. The Android component's
+/// `credential_export_enabled` resource is made from Android's define (and the old one below) by the plugin's
+/// build.gradle.kts, so Dart and the manifest can't differ.
+const bool credentialExportAndroidBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT_ANDROID');
+const bool credentialExportIosBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT_IOS');
+
+/// The first switch, `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`, kept for builds that already pass it: it turns on
+/// both platforms.
 const bool credentialExportBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT');
 
-/// Whether export is on. Tests turn it on to see the sheet.
+/// Whether both platforms are on, by the old switch. Tests turn it on to see the sheet; the two providers below read it.
 final credentialExportEnabledProvider = Provider<bool>((ref) => credentialExportBuilt);
+
+/// Whether Android's export is on: the hand-off from another app's import, the entries Kemlock lists, and the requests it
+/// answers.
+final credentialExportAndroidEnabledProvider = Provider<bool>(
+  (ref) => credentialExportAndroidBuilt || ref.watch(credentialExportEnabledProvider),
+);
+
+/// Whether iOS 26's export is on: the row that opens the system's sheet of apps.
+final credentialExportIosEnabledProvider = Provider<bool>((ref) => credentialExportIosBuilt || ref.watch(credentialExportEnabledProvider));
 
 /// The ids of the spaces whose rules forbid exporting their items (add-server-spaces, task 7.4): the
 /// spaces whose verified chain has the no-export policy on (`SpacePolicies.noExport`). WebDAV spaces
@@ -300,13 +316,16 @@ enum ExportRow {
   androidSteps,
 }
 
-/// Which row applies: none while the switch is off.
+/// Which row applies: none while the switch of the platform it would be for is off.
 final exportRowProvider = FutureProvider<ExportRow>((ref) async {
-  if (!ref.watch(credentialExportEnabledProvider)) {
+  final ios = ref.watch(credentialExportIosEnabledProvider);
+  final android = ref.watch(credentialExportAndroidEnabledProvider);
+  if (!ios && !android) {
     return ExportRow.none;
   }
-  if (await ref.read(iosCredentialExchangeProvider).supported()) {
+  // Each platform is asked only if its own switch is on
+  if (ios && await ref.read(iosCredentialExchangeProvider).supported()) {
     return ExportRow.iosStart;
   }
-  return await ref.read(credentialTransferProvider).isAvailable() ? ExportRow.androidSteps : ExportRow.none;
+  return android && await ref.read(credentialTransferProvider).isAvailable() ? ExportRow.androidSteps : ExportRow.none;
 });
