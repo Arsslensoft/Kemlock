@@ -30,7 +30,7 @@ dependencies:
   kemlock_core:
     git:
       url: https://github.com/Arsslensoft/Kemlock-core.git
-      ref: dbf41b4d5aeeca9b8928b914787d5762ed303fb7
+      ref: ff11630d0e86cf5631a928beed2e64885d6ef557
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
   kemlock_ports:
     path: packages/kemlock_ports
