@@ -47,6 +47,10 @@ class Prefs {
     this.passwords = false,
     this.passwordSaving = true,
     this.passwordSuggesting = true,
+    this.autofillCards = false,
+    this.autofillIdentities = false,
+    this.formSaving = true,
+    this.copyLinkedCode = true,
     this.clipboardClearSeconds = defaultClipboardClearSeconds,
     this.keyReminders = false,
     this.keyRemindersOffered = false,
@@ -74,6 +78,10 @@ class Prefs {
     passwords: asBool(json['passwords']) ?? defaults.passwords,
     passwordSaving: asBool(json['passwordSaving']) ?? defaults.passwordSaving,
     passwordSuggesting: asBool(json['passwordSuggesting']) ?? defaults.passwordSuggesting,
+    autofillCards: asBool(json['autofillCards']) ?? defaults.autofillCards,
+    autofillIdentities: asBool(json['autofillIdentities']) ?? defaults.autofillIdentities,
+    formSaving: asBool(json['formSaving']) ?? defaults.formSaving,
+    copyLinkedCode: asBool(json['copyLinkedCode']) ?? defaults.copyLinkedCode,
     clipboardClearSeconds: _clipboardSeconds(json['clipboardClearSeconds']),
     keyReminders: asBool(json['keyReminders']) ?? defaults.keyReminders,
     keyRemindersOffered: asBool(json['keyRemindersOffered']) ?? defaults.keyRemindersOffered,
@@ -113,6 +121,10 @@ class Prefs {
     'passwords',
     'passwordSaving',
     'passwordSuggesting',
+    'autofillCards',
+    'autofillIdentities',
+    'formSaving',
+    'copyLinkedCode',
     'clipboardClearSeconds',
     'keyReminders',
     'keyRemindersOffered',
@@ -183,6 +195,25 @@ class Prefs {
   /// and change-password forms. On by default.
   final bool passwordSuggesting;
 
+  /// Other apps and websites can fill this vault's payment cards, which keeps
+  /// them, every detail of them, in the autofill copy outside the vault, and
+  /// their names and last four digits readable (Android only). Off until the
+  /// person turns it on.
+  final bool autofillCards;
+
+  /// Other apps and websites can fill this vault's identities (names, email,
+  /// phone, address, birth date), which keeps them in the autofill copy
+  /// outside the vault (Android only). Off until the person turns it on.
+  final bool autofillIdentities;
+
+  /// While cards or identities are on, AutoFill offers to save the cards and
+  /// identities forms send into this vault. On by default.
+  final bool formSaving;
+
+  /// While logins are filled, the code linked to a login is copied after it
+  /// (Android), which keeps that code's secret in the autofill copy. On by default.
+  final bool copyLinkedCode;
+
   /// The phone notifies 30, 7 and 1 days before a PGP key of this vault
   /// expires, and on the day (openspec: add-key-expiry-warnings). Off until
   /// the person turns it on, which asks the phone for permission to notify.
@@ -219,6 +250,10 @@ class Prefs {
     if (passwords) 'passwords': true,
     if (!passwordSaving) 'passwordSaving': false,
     if (!passwordSuggesting) 'passwordSuggesting': false,
+    if (autofillCards) 'autofillCards': true,
+    if (autofillIdentities) 'autofillIdentities': true,
+    if (!formSaving) 'formSaving': false,
+    if (!copyLinkedCode) 'copyLinkedCode': false,
     if (clipboardClearSeconds != defaultClipboardClearSeconds) 'clipboardClearSeconds': clipboardClearSeconds,
     if (keyReminders) 'keyReminders': true,
     if (keyRemindersOffered) 'keyRemindersOffered': true,
@@ -242,6 +277,10 @@ class Prefs {
     bool? passwords,
     bool? passwordSaving,
     bool? passwordSuggesting,
+    bool? autofillCards,
+    bool? autofillIdentities,
+    bool? formSaving,
+    bool? copyLinkedCode,
     int? clipboardClearSeconds,
     bool? keyReminders,
     bool? keyRemindersOffered,
@@ -261,6 +300,10 @@ class Prefs {
     passwords: passwords ?? this.passwords,
     passwordSaving: passwordSaving ?? this.passwordSaving,
     passwordSuggesting: passwordSuggesting ?? this.passwordSuggesting,
+    autofillCards: autofillCards ?? this.autofillCards,
+    autofillIdentities: autofillIdentities ?? this.autofillIdentities,
+    formSaving: formSaving ?? this.formSaving,
+    copyLinkedCode: copyLinkedCode ?? this.copyLinkedCode,
     clipboardClearSeconds: clipboardClearSeconds ?? this.clipboardClearSeconds,
     keyReminders: keyReminders ?? this.keyReminders,
     keyRemindersOffered: keyRemindersOffered ?? this.keyRemindersOffered,
@@ -272,7 +315,7 @@ class Prefs {
   bool operator ==(Object other) => other is Prefs && jsonEquals(toJson(), other.toJson());
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     clearClipboard,
     lastBackupAt,
     autoLockMinutes,
@@ -287,11 +330,15 @@ class Prefs {
     passwords,
     passwordSaving,
     passwordSuggesting,
+    autofillCards,
+    autofillIdentities,
+    formSaving,
+    copyLinkedCode,
     clipboardClearSeconds,
     keyReminders,
     keyRemindersOffered,
     askBeforeSecret,
-  );
+  ]);
 
   @override
   String toString() => 'Prefs(${toJson()})';
