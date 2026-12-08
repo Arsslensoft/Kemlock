@@ -25,6 +25,7 @@
     <string name="autofill_warn_mixed_script">Its address mixes alphabets, the way fake sites copy real ones.</string>
     <string name="autofill_warn_confusable">Its address is written in letters that look like Latin ones.</string>
     <string name="autofill_warn_lookalike">It looks like %1$s, a site in your vault, but it isn’t that site.</string>
+    <string name="autofill_warn_undecodable">Its address has a part written as an internationalized name that isn’t valid, which fake sites use to hide what they are.</string>
     <string name="autofill_warn_breached">Passwords were stolen from this site in a data breach. Fill only if you have changed yours since.</string>
     <string name="autofill_warn_insecure">The page isn’t loaded over https, so anyone on the network can read what you fill in.</string>
     <string name="autofill_warn_unverified">Your browser doesn’t say whether this page is loaded over https, so Kemlock can’t check it.</string>

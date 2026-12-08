@@ -241,4 +241,42 @@ class FormFinderTest {
         assertTrue(card(FormNode("n", autofillHints = listOf("creditCardNumber"), visible = false)).isEmpty)
         assertTrue(card(FormNode("n", idEntry = "card_number", inputType = 0x81)).isEmpty)
     }
+
+    @Test
+    fun otherCardsAndIdsAreNoCardNumber() {
+        for (name in listOf("gift_card_number", "loyalty_card_number", "library_card_number", "membership_card_no", "id_card_number", "numero_carte_cadeau", "numero_carte_fidelite", "pan_number", "cid", "customer_cid")) {
+            assertTrue(name, card(FormNode("f", idEntry = name)).isEmpty)
+        }
+        // A card's own words still are
+        assertEquals(mapOf("f" to FormKind.CARD_NUMBER), kinds(card(FormNode("f", idEntry = "card_pan"))))
+        assertEquals(mapOf("f" to FormKind.CARD_NUMBER), kinds(card(FormNode("f", idEntry = "credit_card_number"))))
+        assertEquals(mapOf("f" to FormKind.CARD_CVV), kinds(card(FormNode("f", idEntry = "card_cid"))))
+    }
+
+    @Test
+    fun anExplicitFieldBeatsAnEarlierGuessOfTheSameKind() {
+        val form = identity(
+            FormNode("guess", idEntry = "contact_email"),
+            FormNode("said", autofillHints = listOf("emailAddress")),
+            FormNode("name", autofillHints = listOf("name")),
+        )
+        assertEquals(mapOf("said" to FormKind.EMAIL, "name" to FormKind.NAME_FULL), kinds(form))
+        // With no explicit one the first guess stays
+        assertEquals(listOf("first"), identity(FormNode("first", idEntry = "email"), FormNode("again", idEntry = "confirm_email")).ids)
+        // Screen order is kept
+        assertEquals(listOf("name", "said"), identity(FormNode("name", autofillHints = listOf("name")), FormNode("guess", idEntry = "email"), FormNode("said", autofillHints = listOf("email"))).ids)
+    }
+
+    @Test
+    fun aCompatFormTakesItsSiteFromTheAddressBarBesideIt() {
+        val bar = FormNode("bar", idEntry = "url_bar", webDomain = "shop.example/checkout?step=2")
+        val form = FormNode(isText = false, children = listOf(bar, FormNode(isText = false, children = listOf(FormNode("n", autofillHints = listOf("creditCardNumber"))))))
+        val found = FormFinder.find(listOf(form), FormGroup.CARD, compat = true)
+        assertEquals(listOf("n"), found.ids)
+        assertEquals("shop.example", found.webDomain)
+        assertNull(FormFinder.find(listOf(form), FormGroup.CARD).webDomain)
+        // The bar is no field, and ignores the form while it is being typed in
+        val typing = FormNode("bar", idEntry = "url_bar", webDomain = "shop.example", focused = true)
+        assertTrue(FormFinder.find(listOf(FormNode(isText = false, children = listOf(typing, FormNode("n", autofillHints = listOf("creditCardNumber"))))), FormGroup.CARD, compat = true).isEmpty)
+    }
 }

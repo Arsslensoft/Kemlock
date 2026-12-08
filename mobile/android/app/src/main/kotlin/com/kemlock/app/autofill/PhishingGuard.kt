@@ -14,6 +14,9 @@ enum class WarningKind {
     /** The address looks like a site of the vault's, but isn't it: the detail is that site. */
     LOOKALIKE,
 
+    /** An address part that starts with `xn--` but isn't punycode a browser would show as letters: a name made to hide. */
+    UNDECODABLE,
+
     /** The site's domain is on the list of breaches that took passwords. */
     BREACHED,
 
@@ -46,6 +49,7 @@ object PhishingGuard {
             val labels = unicode.split('.')
             if (labels.any(::mixesScripts)) warnings += HostWarning(WarningKind.MIXED_SCRIPT)
             else if (labels.any(::onlyConfusables)) warnings += HostWarning(WarningKind.CONFUSABLE_SCRIPT)
+            if (undecodable(h)) warnings += HostWarning(WarningKind.UNDECODABLE)
             lookalikeOf(unicode, domains)?.let { warnings += HostWarning(WarningKind.LOOKALIKE, it) }
         }
         if (breached.contains(h)) warnings += HostWarning(WarningKind.BREACHED)
@@ -57,6 +61,15 @@ object PhishingGuard {
         if (host.contains("xn--")) IDN.toUnicode(host, IDN.ALLOW_UNASSIGNED).lowercase() else host
     } catch (_: Exception) {
         host
+    }
+
+    /** Whether a label of [host] starts with `xn--` and can't be read as punycode, which a real internationalized name always can. */
+    fun undecodable(host: String): Boolean = host.split('.').any { label ->
+        label.startsWith("xn--") && try {
+            IDN.toUnicode(label, IDN.ALLOW_UNASSIGNED) == label
+        } catch (_: Exception) {
+            true
+        }
     }
 
     private val japanese = setOf(Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA)
@@ -147,6 +160,17 @@ object PhishingGuard {
             val (nameA, restA) = split(tail)
             val (nameB, restB) = split(domain)
             if (restA == restB && nameB.length >= 6 && nameA.length >= 6 && withinOne(nameA, nameB)) return domain
+            // The same name under another suffix: paypal.net for paypal.com
+            if (restA != restB && nameA == nameB && nameB.length >= 4) return domain
+        }
+        for (domain in domains) {
+            val name = split(domain).first
+            if (name.length < 4) continue
+            // The whole domain in front of another one: paypal.com.verify.example
+            val own = domain.split('.')
+            if (labels.size > own.size && (0..labels.size - own.size - 1).any { labels.subList(it, it + own.size) == own }) return domain
+            // The name joined to other words: paypal-login.com, my-paypal.net (never the site's own subdomains, which assess() passes)
+            if (labels.dropLast(1).any { label -> label != name && label.split('-').contains(name) }) return domain
         }
         return null
     }

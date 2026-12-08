@@ -2067,7 +2067,7 @@
   "autofill.passwordSuggesting": "Suggest strong passwords",
   "autofill.passwordSuggesting.detail": "On sign-up and change-password forms",
   "autofill.passwords.fillOnly": "This iPhone fills your logins. Suggesting and saving passwords from Kemlock need iOS 26.2 or later.",
-  "autofill.passwords.kept": "This vault’s logins are copied for AutoFill, encrypted to a key only this phone’s secure hardware holds, which opens with {label}. Websites and usernames stay on this phone outside the vault, so a suggestion can say ada@example.org before you confirm. A login saved while the vault is locked waits, encrypted, until you open it. Turning this off deletes the copy.",
+  "autofill.passwords.kept": "This vault’s logins are copied for AutoFill, encrypted to a key only this phone’s secure hardware holds, which opens with {label}. Websites and usernames stay on this phone outside the vault, so a suggestion can say ada@example.org before you confirm. A login saved while the vault is locked waits, encrypted, until you open it. Where a login is linked to a code, the code’s secret is copied with it, unless you turn off copying the code after filling. Turning this off deletes the copy.",
   "autofill.copyCode": "Copy the code after filling a login",
   "autofill.copyCode.detail": "The one-time code linked to the login goes on the clipboard, and is cleared as Settings says",
   "autofill.forms.section": "Cards and identities",

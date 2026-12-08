@@ -16,6 +16,7 @@ object FormFieldBundle {
         putBooleanArray("lists", fields.map { it.isList }.toBooleanArray())
         putIntArray("years", fields.map { it.yearDigits ?: -1 }.toIntArray())
         putBooleanArray("explicit", fields.map { it.explicit }.toBooleanArray())
+        putStringArray("types", fields.map { it.htmlType.orEmpty() }.toTypedArray())
         fields.forEachIndexed { i, field -> if (field.options.isNotEmpty()) putStringArrayList("options$i", ArrayList(field.options)) }
     }
 
@@ -29,6 +30,7 @@ object FormFieldBundle {
         val lists = bundle.getBooleanArray("lists")
         val years = bundle.getIntArray("years")
         val explicit = bundle.getBooleanArray("explicit")
+        val types = bundle.getStringArray("types")
         return ids.mapIndexedNotNull { i, id ->
             val kind = kinds.getOrNull(i)?.let { name -> FormKind.entries.firstOrNull { it.name == name } } ?: return@mapIndexedNotNull null
             FormField(
@@ -40,6 +42,7 @@ object FormFieldBundle {
                 isList = lists?.getOrNull(i) ?: false,
                 yearDigits = years?.getOrNull(i)?.takeIf { it > 0 },
                 explicit = explicit?.getOrNull(i) ?: false,
+                htmlType = types?.getOrNull(i)?.ifEmpty { null },
             )
         }
     }

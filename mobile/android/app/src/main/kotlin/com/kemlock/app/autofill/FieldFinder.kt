@@ -27,6 +27,9 @@ interface FieldNode<T> {
     /** The text the field holds, which a save request reads once the form is sent. */
     val value: String? get() = null
 
+    /** The text the view shows (a label, or the browser's address bar), whether or not it is a field to fill. */
+    val displayText: String? get() = null
+
     /** The choices of a list field (a `<select>`, a spinner) as the form shows them; empty for any other field. */
     val autofillOptions: List<String> get() = emptyList()
 
@@ -127,21 +130,35 @@ object FieldFinder {
 
     /**
      * The code fields of the screen under [roots]. [manual] is a request the person made from a
-     * field's menu: with no code field found, the field they're in is filled all the same.
+     * field's menu: with no code field found, the field they're in is filled all the same, unless
+     * it is a card or contact field ([FormFinder]). [compat] is a request in compatibility mode,
+     * whose site is the address bar's ([CompatSite]).
      */
-    fun <T> find(roots: List<FieldNode<T>>, manual: Boolean = false): FoundFields<T> {
+    fun <T> find(roots: List<FieldNode<T>>, manual: Boolean = false, compat: Boolean = false): FoundFields<T> {
+        val bar = if (compat) CompatSite.find(roots) else null
+        // The person is typing an address: nothing to fill
+        if (bar?.focused == true) return FoundFields(emptyList(), null)
         val explicit = mutableListOf<Pair<FieldNode<T>, Int?>>()
         val guessed = mutableListOf<FieldNode<T>>()
         val boxes = mutableListOf<FieldNode<T>>()
         var focused: FieldNode<T>? = null
+        // Card security codes (with whether the field said so outright) and whether the screen holds other card fields
+        val cardCodes = mutableListOf<Pair<FieldNode<T>, Boolean>>()
+        var cardOnScreen = false
         // Each field's site: the nearest web domain at or above it, so a frame from another site counts as that site
         val siteOf = HashMap<T, Site?>()
 
         fun visit(node: FieldNode<T>, inherited: Site?) {
             val site = siteNamedBy(node) ?: inherited
-            if (node.id != null && node.visible && node.isText) {
+            if (node.id != null && node.visible && node.isText && !(compat && CompatSite.isBar(node))) {
                 siteOf[node.id!!] = site
                 if (node.focused && focused == null) focused = node
+                val asCard = FormFinder.classify(node)
+                if (asCard != null && asCard.kind == FormKind.CARD_CVV) {
+                    cardCodes.add(node to asCard.explicit)
+                } else if (asCard != null && asCard.kind.group == FormGroup.CARD) {
+                    cardOnScreen = true
+                }
                 val hints = node.autofillHints.map { it.lowercase() }
                 val position = hints.firstNotNullOfOrNull { perCharacterHint.find(it)?.groupValues?.get(1)?.toInt() }
                 when {
@@ -157,6 +174,12 @@ object FieldFinder {
         }
         roots.forEach { visit(it, null) }
 
+        // A card's security code is no one-time code, though its name (`encryptedSecurityCode`) says security code:
+        // when the field says so outright, or the screen holds the card's other fields. Only a guess is dropped.
+        val notCodes = cardCodes.filter { (_, outright) -> outright || cardOnScreen }.map { it.first }
+        guessed.removeAll { node -> notCodes.any { it === node } }
+        boxes.removeAll { node -> notCodes.any { it === node } }
+
         val inFocus = focused
         // The site being filled is the focused field's, else the first found field's; any other site's fields are left alone
         val candidates = explicit.map { it.first } + guessed + boxes
@@ -170,12 +193,15 @@ object FieldFinder {
             siteExplicit.isNotEmpty() -> fieldsOf(siteExplicit)
             siteGuessed.isNotEmpty() -> fieldsOf(siteGuessed.map { it to null })
             siteBoxes.size in 4..10 -> siteBoxes.mapIndexed { i, node -> CodeField<T>(node.id!!, i) }
-            manual && inFocus != null && onSite(inFocus) -> listOf(CodeField<T>(inFocus.id!!, null))
+            // The field the person asked about, unless it is a card or contact field, which is not a code
+            manual && inFocus != null && onSite(inFocus) && FormFinder.classify(inFocus) == null -> listOf(CodeField<T>(inFocus.id!!, null))
             else -> emptyList()
         }
         val found = site.takeIf { fields.isNotEmpty() }
-        return FoundFields(fields, found?.domain, found?.scheme)
+        val (domain, scheme) = if (fields.isEmpty()) null to null else CompatSite.resolve(found?.domain, found?.scheme, bar)
+        return FoundFields(fields, domain, scheme)
     }
+
 
     /**
      * A site, as the nearest node with a web domain at or above a field names it: that domain,
@@ -224,14 +250,16 @@ object FieldFinder {
      * Two passwords that say nothing are a new password and its confirmation; three, the current
      * one and the two new ones.
      */
-    fun <T> findLogin(roots: List<FieldNode<T>>): LoginFields<T> {
+    fun <T> findLogin(roots: List<FieldNode<T>>, compat: Boolean = false): LoginFields<T> {
+        val bar = if (compat) CompatSite.find(roots) else null
+        if (bar?.focused == true) return LoginFields(null, null, emptyList(), null, null)
         val candidates = mutableListOf<LoginCandidate<T>>()
         val siteOf = HashMap<T, Site?>()
         var focused: FieldNode<T>? = null
 
         fun visit(node: FieldNode<T>, inherited: Site?) {
             val site = siteNamedBy(node) ?: inherited
-            if (node.id != null && node.visible && node.isText) {
+            if (node.id != null && node.visible && node.isText && !(compat && CompatSite.isBar(node))) {
                 siteOf[node.id!!] = site
                 if (node.focused && focused == null) focused = node
                 loginCandidate(node)?.let { candidates += it }
@@ -280,7 +308,8 @@ object FieldFinder {
         if (username == null && password == null && newIds.isEmpty()) return LoginFields(null, null, emptyList(), null, null)
         val maxLength = news.mapNotNull { maxLengthOf(it.node).takeIf { length -> length > 0 } }.minOrNull()
         val rules = news.firstNotNullOfOrNull { it.node.htmlAttributes["passwordrules"]?.takeIf(String::isNotBlank) }
-        return LoginFields(username?.node?.id, password?.node?.id, newIds, site?.domain, focusedRole, maxLength, rules, site?.scheme)
+        val (domain, scheme) = CompatSite.resolve(site?.domain, site?.scheme, bar)
+        return LoginFields(username?.node?.id, password?.node?.id, newIds, domain, focusedRole, maxLength, rules, scheme)
     }
 
     /**

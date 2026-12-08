@@ -383,6 +383,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
                 WarningKind.MIXED_SCRIPT -> getString(R.string.autofill_warn_mixed_script)
                 WarningKind.CONFUSABLE_SCRIPT -> getString(R.string.autofill_warn_confusable)
                 WarningKind.LOOKALIKE -> getString(R.string.autofill_warn_lookalike, warning.detail.orEmpty())
+                WarningKind.UNDECODABLE -> getString(R.string.autofill_warn_undecodable)
                 WarningKind.BREACHED -> getString(R.string.autofill_warn_breached)
                 WarningKind.INSECURE -> getString(R.string.autofill_warn_insecure)
                 WarningKind.UNVERIFIED_SCHEME -> getString(R.string.autofill_warn_unverified)

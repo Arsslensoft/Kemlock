@@ -209,7 +209,16 @@ class AppLinks(
         fun forContext(context: Context): AppLinks {
             val prefs = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
             val source = OfflineAssetLinks({ OfflineSetting.isOn(prefs.getString(OfflineSetting.KEY, null)) }, HttpsAssetLinksSource(timeoutMs = 2000))
-            return AppLinks(source, FileLinkCache(File(File(context.noBackupFilesDir, "autofill"), "links.json")))
+            return AppLinks(source, sharedCache(context))
+        }
+
+        // One cache for the process: every fill request (and the answers still coming in from an earlier one) writes
+        // through it, so two writers never share the temp file or load the file twice and drop each other's answers.
+        @Volatile
+        private var shared: FileLinkCache? = null
+
+        private fun sharedCache(context: Context): FileLinkCache = shared ?: synchronized(this) {
+            shared ?: FileLinkCache(File(File(context.applicationContext.noBackupFilesDir, "autofill"), "links.json")).also { shared = it }
         }
     }
 }
