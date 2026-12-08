@@ -1,75 +1,115 @@
 import 'dart:convert';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/core/providers.dart';
-import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/vault/last_used.dart';
-import 'package:kemlock/vault/vault_providers.dart';
+import 'package:kemlock/models/login.dart';
+
+import '../../helpers/app_harness.dart';
+import '../../helpers/test_app.dart';
+
+Login _login(String id) => Login(id: id, name: id, password: 'p', addedAt: 0);
 
 void main() {
-  late KeyValueStore store;
-  late ProviderContainer container;
   var now = DateTime.utc(2026, 12, 7, 12);
 
-  setUp(() {
-    store = KeyValueStore.memory();
+  /// The app with a vault of the logins [ids], whose last-used value is [stored] (as an older version wrote it) when given, open.
+  Future<TestApp> open(WidgetTester tester, {List<String> ids = const ['l1'], Map<String, int>? stored}) async {
     now = DateTime.utc(2026, 12, 7, 12);
-    container = ProviderContainer(overrides: [keyValueStoreProvider.overrideWithValue(store), clockProvider.overrideWithValue(() => now)]);
-    addTearDown(container.dispose);
+    final app = TestApp()..now = () => now;
+    final session = await app.createVault('pw');
+    await app.vaultStore.saveLogins([for (final id in ids) _login(id)], session);
+    if (stored != null) app.store.setItem(app.vaults.vaultKey(keyLastUsed), jsonEncode(stored));
+    await app.pump(tester);
+    await app.unlock(tester, 'pw');
+    await app.container.read(lastUsedProvider.notifier).ready;
+    return app;
+  }
+
+  testWidgets('starts with no time', (tester) async {
+    final app = await open(tester);
+
+    expect(app.container.read(lastUsedProvider), isEmpty);
   });
 
-  LastUsedNotifier notifier() => container.read(lastUsedProvider.notifier);
-  Map<String, int> times() => container.read(lastUsedProvider);
+  testWidgets('records when an item was used, sealed to the vault and on this phone only', (tester) async {
+    final app = await open(tester, ids: ['login-one']);
+    final notifier = app.container.read(lastUsedProvider.notifier);
 
-  test('starts with no time', () {
-    expect(times(), isEmpty);
+    notifier.record('login-one');
+    await notifier.idle;
+
+    expect(app.container.read(lastUsedProvider), {'login-one': now.millisecondsSinceEpoch});
+    final stored = app.store.getItem(app.vaults.vaultKey(keyLastUsed))!;
+    expect(stored, isNot(contains('login-one')));
+    expect(app.store.getItem(keyLastUsed), isNull);
   });
 
-  test('records when an item was used, on this phone only', () {
-    notifier().record('l1');
-
-    expect(times(), {'l1': now.millisecondsSinceEpoch});
-    expect(jsonDecode(store.getItem(keyLastUsed)!), {'l1': now.millisecondsSinceEpoch});
-  });
-
-  test('writes an item again only after a little while, so two copies in a row write once', () {
-    notifier().record('l1');
+  testWidgets('writes an item again only after a little while, so two copies in a row write once', (tester) async {
+    final app = await open(tester);
+    final notifier = app.container.read(lastUsedProvider.notifier);
+    notifier.record('l1');
+    await notifier.idle;
     final first = now.millisecondsSinceEpoch;
+
     now = now.add(const Duration(seconds: 5));
-    notifier().record('l1');
-    expect(times()['l1'], first);
+    notifier.record('l1');
+    await notifier.idle;
+    expect(app.container.read(lastUsedProvider)['l1'], first);
 
     now = now.add(const Duration(minutes: 2));
-    notifier().record('l1');
-    expect(times()['l1'], now.millisecondsSinceEpoch);
+    notifier.record('l1');
+    await notifier.idle;
+    expect(app.container.read(lastUsedProvider)['l1'], now.millisecondsSinceEpoch);
   });
 
-  test('keeps each vault its own', () {
-    final vaults = container.read(vaultRegistryProvider);
-    notifier().record('l1');
-    expect(store.getItem(vaults.vaultKey(keyLastUsed)), isNotNull);
-    expect(store.getItem('$keyLastUsed::other'), isNull);
+  testWidgets('reads the times back when the vault is opened again', (tester) async {
+    final app = await open(tester);
+    final notifier = app.container.read(lastUsedProvider.notifier);
+    notifier.record('l1');
+    await notifier.idle;
+    final at = now.millisecondsSinceEpoch;
+
+    final again = await app.restart(tester);
+    await again.unlock(tester, 'pw');
+    await again.container.read(lastUsedProvider.notifier).ready;
+
+    expect(again.container.read(lastUsedProvider), {'l1': at});
   });
 
-  test('forgets the least recently used past the most it keeps', () {
-    store.setItem(keyLastUsed, jsonEncode({for (var i = 0; i < lastUsedKept; i++) 'old$i': i + 1}));
-    container.invalidate(lastUsedProvider);
+  testWidgets('seals a plain value an older version wrote, and forgets the items the vault no longer holds', (tester) async {
+    final app = await open(tester, stored: {'l1': 100, 'gone': 200});
 
-    notifier().record('new');
-
-    expect(times().length, lastUsedKept);
-    expect(times().containsKey('new'), isTrue);
-    expect(times().containsKey('old0'), isFalse, reason: 'the oldest went');
+    expect(app.container.read(lastUsedProvider), {'l1': 100});
+    final stored = app.store.getItem(app.vaults.vaultKey(keyLastUsed))!;
+    expect(stored, isNot(contains('"l1"')));
+    expect(jsonDecode(stored), containsPair('kemCT', isA<String>()));
   });
 
-  test('clears every time', () {
-    notifier().record('l1');
+  testWidgets('forgets the least recently used past the most it keeps', (tester) async {
+    final ids = [for (var i = 0; i < lastUsedKept; i++) 'old$i', 'new'];
+    final app = await open(tester, ids: ids, stored: {for (var i = 0; i < lastUsedKept; i++) 'old$i': i + 1});
+    final notifier = app.container.read(lastUsedProvider.notifier);
 
-    notifier().clear();
+    notifier.record('new');
+    await notifier.idle;
 
-    expect(times(), isEmpty);
-    expect(store.getItem(keyLastUsed), isNull);
+    final times = app.container.read(lastUsedProvider);
+    expect(times.length, lastUsedKept);
+    expect(times.containsKey('new'), isTrue);
+    expect(times.containsKey('old0'), isFalse, reason: 'the oldest went');
+  });
+
+  testWidgets('clears every time', (tester) async {
+    final app = await open(tester);
+    final notifier = app.container.read(lastUsedProvider.notifier);
+    notifier.record('l1');
+    await notifier.idle;
+
+    notifier.clear();
+    await notifier.idle;
+
+    expect(app.container.read(lastUsedProvider), isEmpty);
+    expect(app.store.getItem(app.vaults.vaultKey(keyLastUsed)), isNull);
   });
 
   test('passes over a stored value it cannot read', () {
@@ -79,9 +119,13 @@ void main() {
     expect(parseLastUsed('{"a": 5, "b": "x", "c": null}'), {'a': 5});
   });
 
-  test('ignores an empty id', () {
-    notifier().record('');
+  testWidgets('ignores an empty id', (tester) async {
+    final app = await open(tester);
+    final notifier = app.container.read(lastUsedProvider.notifier);
 
-    expect(times(), isEmpty);
+    notifier.record('');
+    await notifier.idle;
+
+    expect(app.container.read(lastUsedProvider), isEmpty);
   });
 }
