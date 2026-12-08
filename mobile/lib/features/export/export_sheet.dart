@@ -25,6 +25,7 @@ import '../spaces/remembered_export_policies.dart';
 import '../vault/owner_check.dart';
 import 'credential_export_sheet.dart';
 import 'export_key.dart';
+import 'plain_export_sheet.dart';
 import 'space_export.dart';
 import 'transfer_widgets.dart';
 
@@ -351,6 +352,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           ),
         // Sending to another app on the phone: shown only once export is switched on (plan task 8.6)
         if (!_done) const CredentialExportRow(),
+        // A CSV, a list of links or a Bitwarden JSON, to move to another manager: plain text, behind its own warning
+        if (!_done) const PlainExportRow(),
         Divider(height: 1, color: p.divider),
         if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
         if (_done) ...[
