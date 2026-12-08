@@ -562,6 +562,8 @@
 
 
   "nav.label": "Main",
+  "app.detail.empty.title": "Nothing selected",
+  "app.detail.empty.body": "Choose an item in the list to see it here.",
   "nav.codes": "Codes",
   "nav.backup": "Backup",
   "nav.vault": "Vault",

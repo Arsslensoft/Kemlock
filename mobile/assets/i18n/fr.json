@@ -562,6 +562,8 @@
 
 
   "nav.label": "Principal",
+  "app.detail.empty.title": "Rien de sélectionné",
+  "app.detail.empty.body": "Choisissez un élément de la liste pour l’afficher ici.",
   "nav.codes": "Codes",
   "nav.backup": "Secours",
   "nav.vault": "Coffre",

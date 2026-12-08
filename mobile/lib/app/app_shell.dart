@@ -30,6 +30,7 @@ import '../ui/ui.dart';
 import '../vault/vault_controller.dart';
 import 'sync_host.dart';
 import 'tab_bar.dart';
+import 'two_pane.dart';
 
 /// The open vault's frame, as `routes/_layout.tsx` drew it: the page, the
 /// floating tab bar and its Add button, which adds an account, a backup
@@ -145,10 +146,85 @@ class _AppShellState extends ConsumerState<AppShell> {
     }, fireImmediately: true);
   }
 
+  void _add(AppTab tab) => unawaited(switch (tab) {
+    AppTab.backup => showAddBackupServiceSheet(context),
+    AppTab.vault => showAddToVaultSheet(context),
+    AppTab.codes || AppTab.settings => showAddAccountSheet(context),
+  });
+
+  String _addLabel(AppTab tab) => context.t(switch (tab) {
+    AppTab.backup => 'nav.addBackup',
+    AppTab.vault => 'nav.addToVault',
+    AppTab.codes || AppTab.settings => 'nav.addAccount',
+  });
+
+  /// The wide layout (a tablet or a desktop window): a navigation rail with the Add button above it in place of the floating tab
+  /// bar, and, on the Vault and Codes tabs, the list beside the detail of the item chosen.
+  Widget _wide(BuildContext context, AppTab tab) {
+    final p = context.palette;
+    final b = context.bmc;
+    final media = MediaQuery.of(context);
+    const railWidth = 88.0;
+    final region = Size(media.size.width - railWidth - 1, media.size.height);
+    // Only a tab's own page has a list; its pages beneath (a note, the sends) fill the region
+    final listed = const ['/', '/accounts', '/vault'].contains(widget.location);
+    final page = LoopGate(child: widget.child);
+    return SyncHost(
+      child: Scaffold(
+        backgroundColor: p.background,
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            const Positioned.fill(child: AmbientLight(lights: 2)),
+            Positioned.fill(
+              child: Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: tab.index,
+                    labelType: NavigationRailLabelType.all,
+                    backgroundColor: Colors.transparent,
+                    indicatorColor: b.accentSoft,
+                    minWidth: railWidth,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 16),
+                      child: FloatingActionButton(
+                        heroTag: null,
+                        onPressed: () => _add(tab),
+                        tooltip: _addLabel(tab),
+                        backgroundColor: p.primary,
+                        foregroundColor: p.onPrimary,
+                        child: const Icon(Icons.add_rounded, size: 28),
+                      ),
+                    ),
+                    destinations: [
+                      for (final destination in AppTab.values)
+                        NavigationRailDestination(icon: Icon(destination.icon), label: Text(context.t(destination.labelId))),
+                    ],
+                    onDestinationSelected: (index) => context.go(AppTab.values[index].path),
+                  ),
+                  VerticalDivider(width: 1, thickness: 1, color: p.divider),
+                  Expanded(
+                    child: MediaQuery(
+                      data: media.copyWith(size: region),
+                      child: WideLayout(
+                        child: listed && (tab == AppTab.vault || tab == AppTab.codes) ? TwoPane(key: ValueKey(tab), list: page) : page,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tab = AppTab.of(widget.location);
     final safe = MediaQuery.paddingOf(context);
+    if (isWideWidth(MediaQuery.sizeOf(context).width)) return _wide(context, tab);
     return SyncHost(
       child: Scaffold(
         backgroundColor: context.palette.background,
@@ -167,16 +243,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                 child: AppTabBar(
                   active: tab,
                   onSelect: (next) => context.go(next.path),
-                  addLabel: context.t(switch (tab) {
-                    AppTab.backup => 'nav.addBackup',
-                    AppTab.vault => 'nav.addToVault',
-                    AppTab.codes || AppTab.settings => 'nav.addAccount',
-                  }),
-                  onAdd: () => unawaited(switch (tab) {
-                    AppTab.backup => showAddBackupServiceSheet(context),
-                    AppTab.vault => showAddToVaultSheet(context),
-                    AppTab.codes || AppTab.settings => showAddAccountSheet(context),
-                  }),
+                  addLabel: _addLabel(tab),
+                  onAdd: () => _add(tab),
                 ),
               ),
             ),
