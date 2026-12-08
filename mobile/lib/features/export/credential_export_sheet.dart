@@ -114,8 +114,8 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
       _fail(refused.message);
     } on CredentialExportCancelled {
       _fail('export.cxf.error.cancelled');
-    } on CredentialExportFailed {
-      _fail('export.cxf.error.failed');
+    } on CredentialExportFailed catch (failed) {
+      _fail(failed.writeFailed ? 'export.cxf.error.writeFailed' : 'export.cxf.error.failed');
     } on Object {
       // Whatever it was, never its text: it could hold what was being sent
       _fail('export.cxf.error.failed');

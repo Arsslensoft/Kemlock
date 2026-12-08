@@ -9,12 +9,13 @@ import org.junit.Test
 
 /** The one request that waits for the person, and who answers it (task 8.4). */
 class ExportRequestsTest {
-    private class Replier : ExportReplier {
+    private class Replier(private val writes: Boolean = true) : ExportReplier {
         val answers = mutableListOf<String>()
         var refused = 0
 
-        override fun answer(json: String) {
-            answers += json
+        override fun answer(payload: ByteArray, done: (Boolean) -> Unit) {
+            answers += String(payload, Charsets.UTF_8)
+            done(writes)
         }
 
         override fun refuse() {
@@ -23,6 +24,10 @@ class ExportRequestsTest {
     }
 
     private fun request(id: String) = PendingExport(id, "main", "com.example.importer", "Importer", setOf("basic-auth"))
+
+    /** Answers request [id] with [json], and says whether the request took it. */
+    private fun answer(id: String, json: String, done: (Boolean) -> Unit = {}): Boolean =
+        ExportRequests.answer(id, json.toByteArray(Charsets.UTF_8), done)
 
     @After
     fun forget() {
@@ -47,10 +52,10 @@ class ExportRequestsTest {
         val replier = Replier()
         ExportRequests.open(request("a"), replier)
 
-        assertFalse(ExportRequests.answer("b", "{}"))
+        assertFalse(answer("b", "{}"))
         assertTrue(replier.answers.isEmpty())
 
-        assertTrue(ExportRequests.answer("a", "{\"x\":1}"))
+        assertTrue(answer("a", "{\"x\":1}"))
         assertEquals(listOf("{\"x\":1}"), replier.answers)
         assertNull(ExportRequests.pending())
     }
@@ -60,8 +65,8 @@ class ExportRequestsTest {
         val replier = Replier()
         ExportRequests.open(request("a"), replier)
 
-        assertTrue(ExportRequests.answer("a", "{}"))
-        assertFalse(ExportRequests.answer("a", "{}"))
+        assertTrue(answer("a", "{}"))
+        assertFalse(answer("a", "{}"))
 
         assertEquals(1, replier.answers.size)
     }
@@ -75,7 +80,7 @@ class ExportRequestsTest {
         ExportRequests.open(request("b"), second)
 
         assertEquals(1, first.refused)
-        assertFalse(ExportRequests.answer("a", "{}"))
+        assertFalse(answer("a", "{}"))
         assertEquals("b", ExportRequests.pending()?.id)
     }
 
@@ -100,7 +105,7 @@ class ExportRequestsTest {
         ExportRequests.closed(replier)
 
         assertNull(ExportRequests.pending())
-        assertFalse(ExportRequests.answer("a", "{}"))
+        assertFalse(answer("a", "{}"))
     }
 
     @Test
@@ -115,5 +120,47 @@ class ExportRequestsTest {
     @Test
     fun saysNothingOfTheDataWhenPrinted() {
         assertEquals("PendingExport(com.example.importer)", request("a").toString())
+    }
+
+    @Test
+    fun tellsTheCallerWhetherTheWriteWorked() {
+        val results = mutableListOf<Boolean>()
+        ExportRequests.open(request("a"), Replier(writes = false))
+
+        assertTrue(answer("a", "{}") { results += it })
+
+        assertEquals(listOf(false), results)
+    }
+
+    @Test
+    fun aRequestBeingWrittenIsNoLongerWaitingSoItCanNotBeAnsweredOrRefusedAgain() {
+        var finish: (Boolean) -> Unit = {}
+        val replier = object : ExportReplier {
+            override fun answer(payload: ByteArray, done: (Boolean) -> Unit) {
+                finish = done
+            }
+
+            override fun refuse() = error("a write under way is not cancelled")
+        }
+        ExportRequests.open(request("a"), replier)
+        val results = mutableListOf<Boolean>()
+
+        assertTrue(answer("a", "{}") { results += it })
+
+        assertNull(ExportRequests.pending())
+        assertFalse(answer("a", "{}"))
+        assertFalse(ExportRequests.refuse("a"))
+        assertTrue(results.isEmpty())
+        finish(true)
+        assertEquals(listOf(true), results)
+    }
+
+    @Test
+    fun doesNotCallDoneForARequestThatIsNotThere() {
+        var called = false
+
+        assertFalse(answer("nothing", "{}") { called = true })
+
+        assertFalse(called)
     }
 }

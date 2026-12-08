@@ -348,6 +348,7 @@ void main() {
       for (final (outcome, message) in [
         (const CredentialExportCancelled(), 'export.cxf.error.cancelled'),
         (const CredentialExportFailed(), 'export.cxf.error.failed'),
+        (const CredentialExportFailed(writeFailed: true), 'export.cxf.error.writeFailed'),
         (StateError('hunter2-secret'), 'export.cxf.error.failed'),
       ]) {
         final target = FakeExportTarget(outcome: outcome);

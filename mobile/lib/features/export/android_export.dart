@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,14 +43,18 @@ class AndroidExportTarget implements CredentialExportTarget {
 
   @override
   Future<void> send(Future<String> Function() json) async {
+    // Bytes over the channel, so that Kotlin can zero its copy; this copy is zeroed as soon as the call returns. The
+    // string itself is Dart's, and can't be wiped
+    final payload = utf8.encoder.convert(await json());
     try {
-      await _export.answerExport(request.id, await json());
-    } on CredentialExportException {
-      // The request is gone or the write failed; the problem is not worth more than that
-      throw const CredentialExportFailed();
+      await _export.answerExport(request.id, payload);
+    } on CredentialExportException catch (error) {
+      // The request is gone or the write failed: the sheet says which
+      throw CredentialExportFailed(writeFailed: error.problem == CredentialExportProblem.writeFailed);
     } on NotInThisBuild {
       throw const CredentialExportFailed();
     } finally {
+      payload.fillRange(0, payload.length, 0);
       // Sent, or failed: the request is over either way
       onSettled?.call(request.id);
     }

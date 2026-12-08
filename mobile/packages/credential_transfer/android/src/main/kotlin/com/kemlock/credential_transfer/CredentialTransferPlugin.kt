@@ -92,18 +92,33 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
             "clearRegisteredExports" -> clearRegisteredExports(result)
             "pendingExport" -> result.success(ExportRequests.pending()?.toMap())
             "answerExport" -> {
-                // The JSON is handed on and not kept; a call without both is refused
+                // The payload, the JSON as UTF-8 bytes, is handed on and not kept; a call without both is refused
                 val id = call.argument<String>("id")
-                val json = call.argument<String>("json")
-                if (id == null || json == null) result.error(ExportFailure.BAD_REQUEST, null, null) else answerExport(id, json, result)
+                val payload = call.argument<ByteArray>("payload")
+                if (id == null || payload == null) {
+                    payload?.fill(0)
+                    result.error(ExportFailure.BAD_REQUEST, null, null)
+                } else {
+                    answerExport(id, payload, result)
+                }
             }
             "refuseExport" -> result.success(call.argument<String>("id")?.let { ExportRequests.refuse(it) } ?: false)
             else -> result.notImplemented()
         }
     }
 
-    private fun answerExport(id: String, json: String, result: MethodChannel.Result) {
-        if (ExportRequests.answer(id, json)) result.success(null) else result.error(ExportFailure.GONE, null, null)
+    /**
+     * Gives the payload to the importer of request [id]. Dart is told when the write is over: success, or `writeFailed` when
+     * the importer's URI refused it or the write threw, and `gone` at once when the request is not there any more.
+     */
+    private fun answerExport(id: String, payload: ByteArray, result: MethodChannel.Result) {
+        val taken = ExportRequests.answer(id, payload) { written ->
+            if (written) result.success(null) else result.error(ExportFailure.WRITE_FAILED, null, null)
+        }
+        if (!taken) {
+            payload.fill(0)
+            result.error(ExportFailure.GONE, null, null)
+        }
     }
 
     /**

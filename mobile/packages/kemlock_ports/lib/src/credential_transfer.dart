@@ -4,6 +4,8 @@
 /// the other app starts the transfer, so nothing in this port is asked there.
 library;
 
+import 'dart:typed_data';
+
 /// Why a transfer gave nothing, in the kinds the Import sheet has a message for. Closing the list
 /// is not one of them: that is a null answer.
 enum CredentialTransferProblem {
@@ -59,6 +61,9 @@ enum CredentialExportProblem {
 
   /// The phone or build can't do it.
   unavailable,
+
+  /// The request was there, but the data could not be written to the other app. Nothing was sent.
+  writeFailed,
 
   /// Anything else.
   unknown,
@@ -129,8 +134,10 @@ abstract interface class CredentialExport {
   /// Requests that arrive while the app runs.
   Stream<ExportRequest> get exportRequests;
 
-  /// Gives the CXF [json] to the importer of request [id]. Throws a [CredentialExportException].
-  Future<void> answerExport(String id, String json);
+  /// Gives the CXF JSON, as UTF-8 [payload], to the importer of request [id] and ends it. The bytes are the caller's, who
+  /// zeroes them afterwards. Throws a [CredentialExportException]: [CredentialExportProblem.gone] when the request is
+  /// over and [CredentialExportProblem.writeFailed] when the other app could not be given the data.
+  Future<void> answerExport(String id, Uint8List payload);
 
   /// Tells the importer of request [id] that nothing is coming.
   Future<void> refuseExport(String id);

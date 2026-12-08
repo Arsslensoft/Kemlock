@@ -45,6 +45,9 @@ abstract final class TransferErrorCodes {
 
   /// Export: the request being answered is closed, replaced, or gone with the process.
   static const gone = 'gone';
+
+  /// Export: the request was there, but the importer's URI refused the data or the write threw. Nothing was sent.
+  static const writeFailed = 'writeFailed';
 }
 
 /// An export request that passed the exported activity's checks and waits for the person: the
@@ -155,9 +158,12 @@ class CredentialTransferPlugin {
 
   StreamController<ExportRequestInfo>? _events;
 
-  /// Gives the CXF [json] to the importer of request [id], and ends the request. Throws a
-  /// [PlatformException] whose code is [TransferErrorCodes.gone] when the request is no longer there.
-  Future<void> answerExport(String id, String json) => channel.invokeMethod<void>('answerExport', {'id': id, 'json': json});
+  /// Gives the CXF JSON, as UTF-8 [payload], to the importer of request [id], and ends the request: bytes, not text, so that
+  /// the Kotlin side can zero its copy once the importer has it. Throws a [PlatformException] whose code is
+  /// [TransferErrorCodes.gone] when the request is no longer there and [TransferErrorCodes.writeFailed] when it was there and
+  /// the data could not be written to the importer.
+  Future<void> answerExport(String id, Uint8List payload) =>
+      channel.invokeMethod<void>('answerExport', {'id': id, 'payload': payload});
 
   /// Tells the importer of request [id] that nothing is coming. False when the request is gone.
   Future<bool> refuseExport(String id) async => await channel.invokeMethod<bool>('refuseExport', {'id': id}) ?? false;

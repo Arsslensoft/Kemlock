@@ -297,8 +297,10 @@ extension CredentialExchangeChannel {
         // nil: Kemlock has the one credential provider extension
         let options = try await manager.requestExport(for: nil)
         // The person has chosen an app and gone on: only now is the payload made
-        let json = try await Self.payload(from: channel)
-        let data = try CredentialExchangeJSON.decode(Data(json.utf8), formatVersion: options.formatVersion)
+        var json = try await Self.payload(from: channel)
+        // Best effort: Data may hold a copy the system made, which no one can reach
+        defer { json.resetBytes(in: 0..<json.count) }
+        let data = try CredentialExchangeJSON.decode(json, formatVersion: options.formatVersion)
         try await manager.exportCredentials(data)
         result(nil)
       } catch is DecodingError {
@@ -319,13 +321,14 @@ extension CredentialExchangeChannel {
   /// Dart had no payload to give: it was never asked for one, or it failed to write it.
   private struct PayloadError: Error {}
 
-  /// Asks Dart for the CXF JSON of the export under way, which it answers once.
+  /// Asks Dart for the CXF JSON of the export under way, which it answers once, as UTF-8 bytes and not as text, so that
+  /// the copy here can be zeroed once the system has the data.
   @MainActor
-  private static func payload(from channel: FlutterMethodChannel) async throws -> String {
-    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
+  private static func payload(from channel: FlutterMethodChannel) async throws -> Data {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
       channel.invokeMethod("exportJson", arguments: nil) { reply in
-        if let text = reply as? String {
-          continuation.resume(returning: text)
+        if let bytes = reply as? FlutterStandardTypedData {
+          continuation.resume(returning: bytes.data)
         } else {
           // A FlutterError, FlutterMethodNotImplemented or nil: never carried further
           continuation.resume(throwing: PayloadError())

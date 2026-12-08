@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -81,7 +82,8 @@ class ChannelIosCredentialExchange implements IosCredentialExchange {
           throw PlatformException(code: 'gone');
         }
         try {
-          return await produce();
+          // Bytes, not text, so that Swift can zero its copy once the system has the data
+          return utf8.encoder.convert(await produce());
         } on Object {
           // Never the error: it could hold what was being written
           throw PlatformException(code: 'failed');

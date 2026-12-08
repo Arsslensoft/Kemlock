@@ -2,8 +2,11 @@ package com.kemlock.credential_transfer
 
 /** What answers an export request: the exported activity, which writes the reply and ends. */
 interface ExportReplier {
-    /** Writes [json] to the importer and ends. */
-    fun answer(json: String)
+    /**
+     * Writes [payload], the CXF JSON as UTF-8, to the importer and ends, then calls [done] on the main thread with whether the
+     * write worked. The write runs off the main thread, and [payload] is zeroed when it is over, whatever it did.
+     */
+    fun answer(payload: ByteArray, done: (Boolean) -> Unit)
 
     /** Ends with a cancel: nothing is sent. */
     fun refuse()
@@ -49,12 +52,16 @@ object ExportRequests {
     /** The request waiting, if any. */
     fun pending(): PendingExport? = current?.first
 
-    /** Gives [json] to the importer of request [id]. False when [id] isn't the one waiting. */
-    fun answer(id: String, json: String): Boolean {
+    /**
+     * Gives [payload] to the importer of request [id], and calls [done] with whether it was written. False, with [done] never
+     * called and [payload] untouched for the caller to wipe, when [id] isn't the one waiting. The request is no longer
+     * waiting from here: a second answer, or a refusal, finds it gone while the write runs.
+     */
+    fun answer(id: String, payload: ByteArray, done: (Boolean) -> Unit): Boolean {
         val (request, replier) = current ?: return false
         if (request.id != id) return false
         current = null
-        replier.answer(json)
+        replier.answer(payload, done)
         return true
     }
 

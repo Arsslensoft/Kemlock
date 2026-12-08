@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:credential_transfer/credential_transfer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +22,8 @@ class _Phone {
   void close() =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(credentialTransferChannel, null);
 }
+
+Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -77,13 +82,14 @@ void main() {
       TransferErrorCodes.registerFailed: CredentialExportProblem.registerFailed,
       TransferErrorCodes.gone: CredentialExportProblem.gone,
       TransferErrorCodes.unavailable: CredentialExportProblem.unavailable,
+      TransferErrorCodes.writeFailed: CredentialExportProblem.writeFailed,
       'somethingNew': CredentialExportProblem.unknown,
     };
     for (final MapEntry(key: code, value: problem) in codes.entries) {
       phone = _Phone((call) => throw PlatformException(code: code));
 
       await expectLater(
-        export.answerExport('req', '{}'),
+        export.answerExport('req', _bytes('{}')),
         throwsA(isA<CredentialExportException>().having((e) => e.problem, 'problem', problem)),
         reason: code,
       );
@@ -95,7 +101,7 @@ void main() {
     phone = _Phone((call) => throw PlatformException(code: TransferErrorCodes.gone, message: 'secret-in-a-message'));
 
     await expectLater(
-      export.answerExport('req', '{"password":"hunter2-secret"}'),
+      export.answerExport('req', _bytes('{"password":"hunter2-secret"}')),
       throwsA(isA<CredentialExportException>().having((e) => '$e', 'text', allOf(isNot(contains('secret')), isNot(contains('hunter2'))))),
     );
   });
@@ -103,10 +109,11 @@ void main() {
   test('answers a request by its id with the JSON', () async {
     phone = _Phone((call) => null);
 
-    await export.answerExport('req-1', '{"version":1}');
+    await export.answerExport('req-1', _bytes('{"version":1}'));
 
     expect(phone.calls.single.method, 'answerExport');
-    expect(phone.calls.single.arguments, {'id': 'req-1', 'json': '{"version":1}'});
+    // The JSON goes as UTF-8 bytes, so that the Kotlin side can zero its copy
+    expect(phone.calls.single.arguments, {'id': 'req-1', 'payload': _bytes('{"version":1}')});
   });
 
   test('reads the request that waited as a request, and nothing from a malformed one', () async {

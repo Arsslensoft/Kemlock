@@ -40,9 +40,9 @@ class PlayCredentialExport implements CredentialExport {
   Stream<ExportRequest> get exportRequests => _plugin.exportRequests.map((info) => _request(info)!);
 
   @override
-  Future<void> answerExport(String id, String json) async {
+  Future<void> answerExport(String id, Uint8List payload) async {
     try {
-      await _plugin.answerExport(id, json);
+      await _plugin.answerExport(id, payload);
     } on PlatformException catch (error) {
       throw CredentialExportException(problemOf(error.code));
     } on MissingPluginException {
@@ -69,6 +69,7 @@ class PlayCredentialExport implements CredentialExport {
     TransferErrorCodes.registerFailed => CredentialExportProblem.registerFailed,
     TransferErrorCodes.gone => CredentialExportProblem.gone,
     TransferErrorCodes.unavailable => CredentialExportProblem.unavailable,
+    TransferErrorCodes.writeFailed => CredentialExportProblem.writeFailed,
     _ => CredentialExportProblem.unknown,
   };
 }

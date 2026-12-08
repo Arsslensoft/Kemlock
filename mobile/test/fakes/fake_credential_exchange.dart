@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:kemlock/features/export/credential_export.dart';
@@ -219,13 +221,17 @@ class FakeCredentialExport implements CredentialExport {
   @override
   Stream<ExportRequest> get exportRequests => _incoming.stream;
 
+  /// The payload of each answer, as it was given: the caller zeroes it afterwards.
+  final List<Uint8List> payloads = [];
+
   @override
-  Future<void> answerExport(String id, String json) async {
+  Future<void> answerExport(String id, Uint8List payload) async {
+    payloads.add(payload);
     final problem = answerProblem;
     if (problem != null) {
       throw CredentialExportException(problem);
     }
-    answers.add((id: id, json: json));
+    answers.add((id: id, json: utf8.decode(payload)));
   }
 
   @override

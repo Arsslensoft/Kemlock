@@ -68,6 +68,39 @@ void main() {
       expect(target.vaultId, 'main');
     });
 
+    test('gives the app the JSON as bytes, and zeroes them once it has them', () async {
+      final export = FakeCredentialExport();
+
+      await AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}');
+
+      expect(export.answers.single.json, '{"password":"hunter2-secret"}');
+      expect(export.payloads.single, everyElement(0), reason: 'the caller zeroes what it gave');
+    });
+
+    test('zeroes the bytes of a send that failed too', () async {
+      final export = FakeCredentialExport(answerProblem: CredentialExportProblem.writeFailed);
+
+      await expectLater(AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}'), throwsA(isA<CredentialExportFailed>()));
+
+      expect(export.payloads.single, everyElement(0));
+    });
+
+    test('tells a write that failed from a request that is gone', () async {
+      Future<CredentialExportFailed> failure(CredentialExportProblem problem) async {
+        final target = AndroidExportTarget(FakeCredentialExport(answerProblem: problem), _request);
+        try {
+          await target.send(() async => '{}');
+        } on CredentialExportFailed catch (failed) {
+          return failed;
+        }
+        fail('it should have failed');
+      }
+
+      expect((await failure(CredentialExportProblem.writeFailed)).writeFailed, isTrue);
+      expect((await failure(CredentialExportProblem.gone)).writeFailed, isFalse);
+      expect((await failure(CredentialExportProblem.unknown)).writeFailed, isFalse);
+    });
+
     test('says a request that is gone as a failure, with nothing of the data', () async {
       final export = FakeCredentialExport(answerProblem: CredentialExportProblem.gone);
 

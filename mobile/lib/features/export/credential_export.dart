@@ -252,9 +252,12 @@ class CredentialExportCancelled implements Exception {
   String toString() => 'CredentialExportCancelled';
 }
 
-/// The hand-off failed. It carries nothing of what was sent.
+/// The hand-off failed. It carries nothing of what was sent. [writeFailed] says the other app was reached and asked for the
+/// items, but could not be given them, so the sheet can tell that from a request that was gone.
 class CredentialExportFailed implements Exception {
-  const CredentialExportFailed();
+  const CredentialExportFailed({this.writeFailed = false});
+
+  final bool writeFailed;
 
   @override
   String toString() => 'CredentialExportFailed';
