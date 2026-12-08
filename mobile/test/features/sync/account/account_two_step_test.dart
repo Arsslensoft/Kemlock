@@ -79,4 +79,84 @@ void main() {
 
     expect(routes.bodies['DELETE /account/two-factor/totp'], {'proof': '654321'});
   });
+
+  group('adding a security key on the server\'s page', () {
+    AccountRoutes keyRoutes({bool twoStepOn = false}) =>
+        _routes(methods: [if (twoStepOn) {'method': 'totp', 'enabled': true}])
+          ..on('POST /account/two-factor/webauthn', {'options': {'challenge': 'Y2g', 'rp': {'name': 'Kemlock'}}})
+          ..on('POST /account/two-factor/webauthn/confirm', {
+            'keys': [
+              {'id': 1, 'name': 'Desk key'},
+            ],
+          });
+
+    Future<void> openKeyForm(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(const ValueKey('twostep-key-add')));
+      await tester.tap(find.byKey(const ValueKey('twostep-key-add')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks the page for a credential without a PRF, confirms it with its name, and says so', (tester) async {
+      final routes = keyRoutes();
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson('key-1')});
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+
+      await openKeyForm(tester);
+      await tester.enterText(find.byKey(const ValueKey('twostep-key-name')), 'Desk key');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
+      await tester.pumpAndSettle();
+
+      final params = Uri.splitQueryString(browser.opened.single.fragment);
+      expect(browser.opened.single.path, '/kem/v1/webauthn');
+      expect(params['mode'], 'create');
+      expect(params['prf'], '0', reason: 'a security key is a second step, not a way to open the vault');
+      expect(params['redirect'], 'kemlock://sso');
+      final body = routes.bodies['POST /account/two-factor/webauthn/confirm']! as Map<String, Object?>;
+      expect(body['name'], 'Desk key');
+      expect((body['credential']! as Map<String, Object?>)['id'], 'key-1');
+      expect(find.text(t('kemlock.acct.twoStep.keyAdded')), findsOneWidget);
+    });
+
+    testWidgets('a dismissed prompt confirms nothing', (tester) async {
+      final routes = keyRoutes();
+      final browser = FakeConnectorBrowser((page) => null);
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+
+      await openKeyForm(tester);
+      await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
+      await tester.pumpAndSettle();
+
+      expect(routes.count('POST /account/two-factor/webauthn/confirm'), 0);
+      expect(find.text(t('kemlock.acct.twoStep.keyAdded')), findsNothing);
+    });
+
+    testWidgets('a page that answers with an error says what went wrong', (tester) async {
+      final routes = keyRoutes();
+      final browser = FakeConnectorBrowser((page) => {'error': 'unavailable'});
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+
+      await openKeyForm(tester);
+      await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('kemlock.acct.webauthn.problem.unavailable')), findsOneWidget);
+      expect(routes.count('POST /account/two-factor/webauthn/confirm'), 0);
+    });
+
+    testWidgets('with a step already on, the make button waits for the code and sends it', (tester) async {
+      final routes = keyRoutes(twoStepOn: true);
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson('key-2')});
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [browser.asOverride]);
+
+      await openKeyForm(tester);
+      expect(button(tester, t('kemlock.acct.twoStep.addKeyMake')).onPressed, isNull);
+      await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('twostep-key-make')));
+      await tester.pumpAndSettle();
+
+      expect((routes.bodies['POST /account/two-factor/webauthn/confirm']! as Map<String, Object?>)['proof'], '654321');
+    });
+  });
 }

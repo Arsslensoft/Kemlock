@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/features/sync/account/browser_passkey_creator.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -133,3 +136,42 @@ Future<SyncSheetKit> openAccountPage(
   await kit.open(tester);
   return kit;
 }
+
+/// The system's browser sheet, as the connector page would answer it: [answer] gets the page's address and the request's own state,
+/// and returns the body the page sends back (`{credential, prf?}` or `{error}`), or null to close the sheet without one.
+class FakeConnectorBrowser implements KmBrowserAuth {
+  FakeConnectorBrowser(this.answer);
+
+  final Map<String, Object?>? Function(Uri page) answer;
+
+  /// The pages opened, in order, and how many times the sheet was cancelled.
+  final opened = <Uri>[];
+  var cancels = 0;
+
+  /// The `state` the last request carried.
+  String? lastState;
+
+  @override
+  Future<Uri?> authenticate(Uri url, {required String state}) async {
+    opened.add(url);
+    lastState = state;
+    final body = answer(url);
+    if (body == null) return null;
+    final text = b64urlEncode(utf8.encode(jsonEncode({'state': state, ...body})));
+    return Uri.parse('kemlock://sso?result=$text&state=$state');
+  }
+
+  @override
+  Future<void> cancel() async => cancels++;
+
+  Override get asOverride => kemlockPasskeyCreatorProvider.overrideWithValue(BrowserPasskeyCreator(this));
+}
+
+/// A new credential as the page's `PublicKeyCredential.toJSON()` writes it.
+Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
+  'id': id,
+  'rawId': b64urlEncode(List.generate(16, (i) => i)),
+  'type': 'public-key',
+  'response': {'attestationObject': 'YXR0', 'clientDataJSON': 'Y2xp', 'transports': ['usb']},
+  'clientExtensionResults': <String, Object?>{},
+};
