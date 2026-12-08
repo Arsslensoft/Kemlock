@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/models/item_history.dart' show restoreVersion;
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/report_settings.dart';
 import 'package:kemlock_core/vault/item_links.dart';
@@ -1549,6 +1550,29 @@ class VaultController extends Notifier<VaultState> {
       state = kind.write(state, previous);
       _toast(kind.messages.updateFailed, const {}, ToastSeverity.error);
       return false;
+    }
+  }
+
+  /// Makes version [index] (newest first) of the history of [entry] the item again (kemlock-core `restoreVersion`): what the item
+  /// holds now goes among its versions, a login's password changes the usual way, and it syncs as any change. [entry] may be a
+  /// sheet's older copy: the vault's own is restored. False, with the list as it was, when the item is not one the person may
+  /// change, has no such version, or the save fails.
+  Future<bool> restoreItemVersion(VaultEntry<Object?> entry, int index) {
+    final held = _held(entry);
+    if (!_mayWrite(held)) return Future.value(false);
+    final now = _now;
+    try {
+      return switch (held) {
+        final Login login => _updateItem(_logins, restoreVersion(login, index, now: now)),
+        final SecureNote note => _updateItem(_notes, restoreVersion(note, index, now: now)),
+        final PaymentCard card => _updateItem(_cards, restoreVersion(card, index, now: now)),
+        final Identity identity => _updateItem(_identities, restoreVersion(identity, index, now: now)),
+        final Contact contact => _updateItem(_contacts, restoreVersion(contact, index, now: now)),
+        final VaultFile file => _updateItem(_files, restoreVersion(file, index, now: now)),
+        _ => Future.value(false),
+      };
+    } on RangeError {
+      return Future.value(false);
     }
   }
 
