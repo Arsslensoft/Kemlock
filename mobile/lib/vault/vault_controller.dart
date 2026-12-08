@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/models/item_history.dart' show restoreVersion;
+import 'package:kemlock_core/models/item_history.dart' show ItemVersion, movedIntoSpace, restoreVersion, versionsOf, withVersions;
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/report_settings.dart';
 import 'package:kemlock_core/models/trash.dart';
@@ -1663,13 +1663,15 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated) async {
+  /// Saves [updated] in place of the item with its id. Its earlier versions are the vault's own ([_keepingHistory]), whatever the copy
+  /// held, unless it is [restore]: a restored version sets the history itself.
+  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated, {bool restore = false}) async {
     final session = state.session;
     if (session == null) return false;
     final previous = kind.read(state);
     final before = previous.firstWhereOrNull((item) => item.id == updated.id);
     final next = stampChanged(
-      [for (final item in previous) item.id == updated.id ? _keepingLinks(updated, item) : item],
+      [for (final item in previous) item.id == updated.id ? _keepingHistory(_keepingLinks(updated, item), item, restore) : item],
       previous,
       now: _now,
     );
@@ -1696,12 +1698,12 @@ class VaultController extends Notifier<VaultState> {
     final now = _now;
     try {
       return switch (held) {
-        final Login login => _updateItem(_logins, restoreVersion(login, index, now: now)),
-        final SecureNote note => _updateItem(_notes, restoreVersion(note, index, now: now)),
-        final PaymentCard card => _updateItem(_cards, restoreVersion(card, index, now: now)),
-        final Identity identity => _updateItem(_identities, restoreVersion(identity, index, now: now)),
-        final Contact contact => _updateItem(_contacts, restoreVersion(contact, index, now: now)),
-        final VaultFile file => _updateItem(_files, restoreVersion(file, index, now: now)),
+        final Login login => _updateItem(_logins, restoreVersion(login, index, now: now), restore: true),
+        final SecureNote note => _updateItem(_notes, restoreVersion(note, index, now: now), restore: true),
+        final PaymentCard card => _updateItem(_cards, restoreVersion(card, index, now: now), restore: true),
+        final Identity identity => _updateItem(_identities, restoreVersion(identity, index, now: now), restore: true),
+        final Contact contact => _updateItem(_contacts, restoreVersion(contact, index, now: now), restore: true),
+        final VaultFile file => _updateItem(_files, restoreVersion(file, index, now: now), restore: true),
         _ => Future.value(false),
       };
     } on RangeError {
@@ -1872,6 +1874,15 @@ class VaultController extends Notifier<VaultState> {
   /// only through [linkItems], [unlinkItems] and what deletes and merges items, never through an edit.
   T _keepingLinks<T extends VaultEntry<T>>(T updated, T? held) =>
       held == null || const ListEquality<ItemLink>().equals(held.links, updated.links) ? updated : updated.withLinks(held.links);
+
+  /// [updated] holding the earlier versions the vault [held] for it now. A sheet's copy of an item is as old as the sheet: a sync may
+  /// have added versions since (another device's edit, a conflict), and a copy that carries its older `history` among its unknown
+  /// keys would pass for a restore and take them back (kemlock-core's `keepingChange` leaves a save that sets `history` alone).
+  /// Only [restoreItemVersion] sets the history, as [restore].
+  T _keepingHistory<T extends VaultEntry<T>>(T updated, T? held, bool restore) =>
+      restore || held == null || const ListEquality<ItemVersion>().equals(versionsOf(held), versionsOf(updated))
+      ? updated
+      : withVersions(updated, versionsOf(held));
 
   /// After [updated] moved between the vault and a space (its `spaceId` is not what [before] had), the entries that named it by the
   /// item id it had name it by the one it has now: an id that is not a UUID is made into an item id for its owner, the account or

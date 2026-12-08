@@ -6,6 +6,7 @@ import 'package:kemlock/features/history/item_history_section.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock_core/models/item_history.dart';
@@ -129,5 +130,24 @@ void main() {
 
     expect(await app.container.read(vaultControllerProvider.notifier).restoreItemVersion(held(app), 0), isFalse);
     expect(versionsOf(held(app)), isEmpty);
+  });
+
+  testWidgets('a save from a sheet opened before a sync keeps the versions the sync brought (TH-H2)', (tester) async {
+    final app = await openLogin(tester);
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    final stale = held(app);
+    // Another device's edit arrives by sync after the sheet opened: the vault now holds a conflict version the sheet's copy lacks
+    final brought = withVersions(held(app), [
+      ItemVersion(at: 5, data: const {'name': 'Larkspur Mail (other phone)'}, conflict: true),
+    ]);
+    final settings = app.container.read(vaultControllerProvider).lists.settings;
+    await controller.applySynced(Lists(logins: [brought.stamped(100)], settings: settings));
+
+    await controller.updateLogin(stale.copyWith(name: 'Larkspur'));
+    await tester.pump(const Duration(seconds: 10));
+
+    final names = versionsOf(held(app)).map((v) => v.data['name']).toList();
+    expect(names, contains('Larkspur Mail (other phone)'), reason: 'the sync’s version is not lost');
+    expect(names, contains('Larkspur Mail'), reason: 'and what the save replaced is recorded');
   });
 }
