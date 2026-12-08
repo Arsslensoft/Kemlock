@@ -15,6 +15,10 @@ import '../features/backup/two_factor_directory.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/passkeys/passkey_inbox.dart';
+import '../features/spaces/hidden_passwords.dart';
+import '../features/spaces/space_policies.dart' show shortSpaceId;
+import '../features/spaces/space_policies_provider.dart';
+import '../features/sync/sync_store.dart';
 import '../features/settings/prefs.dart';
 import '../i18n/messages.dart';
 import '../models/passkey.dart';
@@ -58,6 +62,8 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     super.initState();
     ref.listenManual(vaultControllerProvider, (_, _) => _update(), fireImmediately: true);
     ref.listenManual(prefsProvider, (_, _) => _update());
+    // A space's chain that was read or changed decides which of its passkeys the phone may offer
+    ref.listenManual(hiddenPasswordsProvider, (_, _) => _update());
     // What AutoFill saved while the vault was locked comes in once it is open, and whenever the app comes back
     ref.listenManual(vaultControllerProvider.select((state) => state.session), (_, session) {
       if (session != null) _drainLater();
@@ -203,7 +209,17 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final entries = current.autofill
         ? autofillEntries(now.accounts, directory: directory, suffixes: suffixes, linkedDomains: linkedDomains)
         : const <AutofillEntry>[];
-    final passkeys = current.passkeys ? now.passkeys : const <Passkey>[];
+    // The passkeys the member may sign in with: their own, and a space's only where its verified chain lets them use it (read-only
+    // and hidden-password members included, but not while the space closed its passkeys), so the phone never holds one it shouldn't
+    // offer. A space whose chain isn't known yet is left out until it is, failing closed.
+    final access = ref.read(hiddenPasswordsProvider);
+    final passkeys = current.passkeys ? [for (final passkey in now.passkeys) if (access.canUsePasskey(passkey)) passkey] : const <Passkey>[];
+    final settings = ref.read(syncProvider).settings;
+    final policies = ref.read(spacePoliciesProvider);
+    final spaceNames = {
+      for (final passkey in passkeys)
+        if (passkey.spaceId case final id? when id.isNotEmpty) id: spaceName(settings, id) ?? policies.nameOf(id) ?? shortSpaceId(id),
+    };
     final logins = current.passwords
         ? [
             for (final login in now.logins)
@@ -219,10 +235,10 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     // The inbox key, made when passkeys or saving logins were turned on, lets the phone save new ones
     final inbox = _takesInbox(current) ? await ref.read(vaultControllerProvider.notifier).passkeyInbox() : null;
     if (!mounted) return;
-    final copy = jsonEncode(autofillCopy(vault.id, entries, passkeys: passkeys, logins: logins));
+    final copy = jsonEncode(autofillCopy(vault.id, entries, passkeys: passkeys, logins: logins, spaceNames: spaceNames));
     final names = current.autofill && current.autofillNames;
     final index = names || current.passkeys || current.passwords
-        ? jsonEncode(autofillIndex(vault.id, names ? entries : const [], passkeys: passkeys, logins: logins))
+        ? jsonEncode(autofillIndex(vault.id, names ? entries : const [], passkeys: passkeys, logins: logins, spaceNames: spaceNames))
         : null;
     final inboxKey = inbox == null ? null : b64(inbox.point);
     final takes = VaultTakes(
