@@ -24,6 +24,7 @@ import '../../vault/attachment_store.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/custom_fields_editor.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../sends/new_send_sheet.dart';
 import '../spaces/hidden_passwords.dart';
@@ -511,6 +512,7 @@ class _NotePageState extends ConsumerState<NotePage> {
                           preview: (file, size) => PictureThumb(image: _image(file), size: size),
                         ),
                         if (stored) LinkedItemsSection(entry: held),
+                        if (stored) ItemHistorySection(entry: held, onRestored: _close),
                         const SizedBox(height: 8),
                         const SizedBox(height: 8),
                         Group(

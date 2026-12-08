@@ -21,6 +21,7 @@ import '../accounts/otp.dart';
 import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
@@ -387,6 +388,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                 ),
                 CustomFieldsView(fields: login.fields, hideSecrets: hidden),
                 LinkedItemsSection(entry: login),
+                ItemHistorySection(entry: login),
                 const SizedBox(height: 16),
                 OutlinedButton(
                   style: largeButtonStyle,

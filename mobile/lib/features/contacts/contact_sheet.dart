@@ -21,6 +21,7 @@ import '../fields/custom_fields_editor.dart';
 import '../keys/key_bridge.dart';
 import '../keys/key_standing.dart';
 import '../keys/key_widgets.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
@@ -411,6 +412,7 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
                   hideSecrets: hidesSecretsOf(ref, contact),
                 ),
                 LinkedItemsSection(entry: contact),
+                ItemHistorySection(entry: contact, onRestored: () => Navigator.of(context).pop()),
                 const SizedBox(height: 8),
                 Group(
                   children: [
