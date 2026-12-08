@@ -80,7 +80,7 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
     _make();
   }
 
-  void _remember() => ref
+  void _saveChoices() => ref
       .read(keyValueStoreProvider)
       .setItem(keyGenerator, jsonEncode({'kind': _kind.name, 'random': _random.toJson(), 'passphrase': _passphrase.toJson()}));
 
@@ -99,7 +99,7 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
       update();
       _make();
     });
-    _remember();
+    _saveChoices();
   }
 
   /// Keeps a password this generator gave, once it is copied or used, with the ones AutoFill made.
@@ -109,11 +109,13 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
     unawaited(ref.read(vaultControllerProvider.notifier).rememberGenerated(GeneratedPassword(password: password, at: at)));
   }
 
-  Future<void> _copy([String? password]) async {
-    // A password from the list is already in it
-    if (password == null) _remember(_value);
-    if (await ref.read(secretClipboardProvider).copy(password ?? _value) && mounted) {
-      ref.read(toastsProvider.notifier).show(context.t('logins.copied.password'));
+  /// Copies [item] of the history, or the password on show. A username from the history says so in its toast.
+  Future<void> _copy([GeneratedPassword? item]) async {
+    // A value from the list is already in it
+    if (item == null) _remember(_value);
+    if (await ref.read(secretClipboardProvider).copy(item?.password ?? _value) && mounted) {
+      final key = item != null && item.isUsername ? 'logins.copied.username' : 'logins.copied.password';
+      ref.read(toastsProvider.notifier).show(context.t(key));
     }
   }
 
@@ -172,7 +174,7 @@ class _GeneratorSheetState extends ConsumerState<GeneratorSheet> {
                   IconButton(
                     tooltip: context.t(item.isUsername ? 'logins.copy.username' : 'logins.copy.password'),
                     icon: const Icon(Icons.copy_rounded, size: 20),
-                    onPressed: () => unawaited(_copy(item.password)),
+                    onPressed: () => unawaited(_copy(item)),
                   ),
                   if (!item.isUsername)
                     TextButton(onPressed: () => unawaited(_saveAsLogin(item)), child: Text(context.t('generator.recent.save'))),
