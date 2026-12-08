@@ -19,6 +19,9 @@ enum class WarningKind {
 
     /** The browser didn't say whether the page came over https. */
     UNVERIFIED_SCHEME,
+
+    /** The page came over plain http: what is filled in crosses the network in the clear. */
+    INSECURE,
 }
 
 data class HostWarning(val kind: WarningKind, val detail: String? = null)
