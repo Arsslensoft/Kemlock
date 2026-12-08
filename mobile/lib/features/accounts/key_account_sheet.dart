@@ -135,7 +135,8 @@ class _KeyAccountSheetState extends ConsumerState<KeyAccountSheet> {
                     foregroundColor: p.textSecondary,
                     fixedSize: const Size.square(38),
                     minimumSize: const Size.square(38),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    // Drawn at 38, answering a touch within 48
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
