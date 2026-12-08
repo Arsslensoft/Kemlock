@@ -3710,5 +3710,8 @@
   "trash.snack.restoreFailed": "Couldn’t restore it. Try again.",
   "trash.snack.deleted": "Deleted for good.",
   "trash.snack.emptied": "Trash emptied.",
-  "trash.snack.deleteFailed": "Couldn’t delete it. Try again."
+  "trash.snack.deleteFailed": "Couldn’t delete it. Try again.",
+  "export.files.include": "Include attached files",
+  "export.files.includeHint": "The files go in a .zip beside the export, each one still encrypted under its own key. Without them, the notes and File items come back showing their files as missing.",
+  "export.files.plain": "A plain export never includes attached files, because they would sit unencrypted in one place. Use the encrypted export to take them too."
 }
