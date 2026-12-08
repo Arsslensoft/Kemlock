@@ -3968,5 +3968,7 @@
   "export.files.include": "Inclure les fichiers joints",
   "export.files.includeHint": "Les fichiers vont dans un .zip à côté de l’export, chacun toujours chiffré sous sa propre clé. Sans eux, les notes et les éléments Fichier reviennent avec leurs fichiers signalés comme manquants.",
   "export.files.plain": "Un export en clair n’inclut jamais les fichiers joints, car ils se retrouveraient non chiffrés au même endroit. Utilisez l’export chiffré pour les emporter aussi.",
-  "qrExport.error.tooLarge": "Ce coffre est trop volumineux pour des codes QR. Désactivez certains types d’éléments, ou utilisez Exporter le coffre pour enregistrer un fichier."
+  "qrExport.error.tooLarge": "Ce coffre est trop volumineux pour des codes QR. Désactivez certains types d’éléments, ou utilisez Exporter le coffre pour enregistrer un fichier.",
+  "passkeys.move.keyKept": "La clé de cette clé d’accès ne peut pas quitter {space} : un accès vous masque les mots de passe, ou l’espace interdit les exports. Elle reste où elle est.",
+  "passkeys.move.closed": "{space} ne laisse pas ses membres se connecter avec ses clés d’accès : une clé d’accès déplacée là ne pourrait servir à personne. Choisissez un autre espace."
 }

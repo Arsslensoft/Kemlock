@@ -3968,5 +3968,7 @@
   "export.files.include": "Include attached files",
   "export.files.includeHint": "The files go in a .zip beside the export, each one still encrypted under its own key. Without them, the notes and File items come back showing their files as missing.",
   "export.files.plain": "A plain export never includes attached files, because they would sit unencrypted in one place. Use the encrypted export to take them too.",
-  "qrExport.error.tooLarge": "This vault is too large for QR codes. Switch some kinds of items off, or use Export vault to save a file."
+  "qrExport.error.tooLarge": "This vault is too large for QR codes. Switch some kinds of items off, or use Export vault to save a file.",
+  "passkeys.move.keyKept": "This passkey’s key can’t leave {space}: a grant hides passwords from you, or the space forbids exports. It stays where it is.",
+  "passkeys.move.closed": "{space} doesn’t let members sign in with its passkeys, so a passkey moved there couldn’t be used by anyone. Pick another space."
 }

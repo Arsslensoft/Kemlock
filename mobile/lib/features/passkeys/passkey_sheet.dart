@@ -13,8 +13,10 @@ import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_passkey_access.dart' show noPasskeyUsePolicy;
 import '../spaces/space_policies.dart' show shortSpaceId;
 import '../spaces/space_policies_provider.dart';
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/space_picker.dart';
 import '../sync/sync_store.dart';
 
@@ -50,6 +52,9 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   late var _tags = <String>[...?_initial?.tags];
   late String? _spaceId = _initial?.spaceId;
 
+  /// Why the passkey can't be saved as it is, when it can't.
+  String? _error;
+
   @override
   void initState() {
     super.initState();
@@ -79,7 +84,33 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   String _spaceLabel(String id) =>
       spaceName(ref.read(syncProvider).settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id) ?? shortSpaceId(id);
 
+  /// Whether the verified chain of the space [id] has `noPasskeyUse` on: nobody signs in with its passkeys, so one moved into it
+  /// could never be used. A space whose chain isn't read here (a WebDAV space has none) is not refused.
+  bool _closesPasskeys(String id) {
+    final spaces = ref.read(spacePoliciesProvider).spaces;
+    final hold = spaces[id] ?? spaces[serverSpaceUuidOrNull(id)];
+    return hold != null && hold.on(noPasskeyUsePolicy);
+  }
+
   Future<void> _save(Passkey passkey) async {
+    final moving = (_spaceId ?? '') != (passkey.spaceId ?? '');
+    if (moving) {
+      // A key this member may not be given must not leave its space, into the vault or another space, where it would be theirs
+      if (!ref.read(hiddenPasswordsProvider).canExportPasskeyKey(passkey)) {
+        setState(() {
+          _spaceId = passkey.spaceId;
+          _error = context.t('passkeys.move.keyKept', {'space': _spaceLabel(passkey.spaceId ?? '')});
+        });
+        return;
+      }
+      // And a space that closed its passkeys to sign-in would hold one nobody can use
+      final into = _spaceId;
+      if (into != null && into.isNotEmpty && _closesPasskeys(into)) {
+        setState(() => _error = context.t('passkeys.move.closed', {'space': _spaceLabel(into)}));
+        return;
+      }
+    }
+    if (_error != null) setState(() => _error = null);
     // Moving it into a space gives every member who can see it the right to sign in as the person: ask first
     final into = _spaceId;
     if (into != null && into.isNotEmpty && into != passkey.spaceId) {
@@ -205,10 +236,28 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 14),
                 if (editable) TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
-                // Anyone who may change the passkey may move it into a space, or take it back out
-                if (editable) ...[
+                // Anyone who may change the passkey may move it into a space, or take it back out, unless its key is one they may not be
+                // given: moving it would hand it to them
+                if (editable && access.canExportPasskeyKey(passkey)) ...[
                   const SizedBox(height: 14),
-                  SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                  SpacePicker(
+                    value: _spaceId,
+                    onChanged: (id) => setState(() {
+                      _spaceId = id;
+                      _error = null;
+                    }),
+                  ),
+                ] else if (editable && shared) ...[
+                  const SizedBox(height: 14),
+                  AppAlert(
+                    key: const ValueKey('passkey-key-kept'),
+                    severity: AlertSeverity.info,
+                    child: Text(context.t('passkeys.move.keyKept', {'space': _spaceLabel(passkey.spaceId!)})),
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  AppAlert(key: const ValueKey('passkey-move-error'), severity: AlertSeverity.error, child: Text(_error!)),
                 ],
                 LinkedItemsSection(entry: passkey),
                 const SizedBox(height: 8),
