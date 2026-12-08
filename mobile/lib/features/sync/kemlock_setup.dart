@@ -40,6 +40,9 @@ import '../security_keys/pin_forms.dart';
 import '../settings/auto_lock.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/space_policies_provider.dart';
+import 'account/account_secret_key_step.dart';
+import 'account/account_signup.dart';
+import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_account.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_approvals.dart';
@@ -47,6 +50,7 @@ import 'kemlock/km_auth_api.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
 import 'kemlock/km_move_end.dart' show kmMoveSourceOf;
 import 'kemlock/km_platform_passkey.dart';
+import 'kemlock/km_secret_key_entry.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock/km_signin.dart';
 import 'kemlock_flow.dart';
@@ -68,7 +72,7 @@ final kemlockCertificateProbeProvider = Provider<Future<String?> Function(Uri se
   };
 });
 
-enum _Step { address, ways, secondStep, certificate, open, approval }
+enum _Step { address, ways, secondStep, certificate, open, approval, secretKey, signup }
 
 /// The words for what stopped a Kemlock Server sign-in. [host] is the server the person typed, which the refused
 /// downgrade names.
@@ -79,6 +83,7 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
   KmError(problem: KmProblem.rateLimited) => context.t('kemlock.problem.rateLimited'),
   KmPlatformPasskeyError(code: 'noCredential') => context.t('kemlock.passkey.noCredential'),
   KmPlatformPasskeyError(:final code, :final message) => context.t('kemlock.passkey.failed', {'reason': message ?? code}),
+  KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
   KmKeyStepError(:final problem, :final rpId) => context.t('kemlock.key.${problem.name}', {'host': rpId ?? ''}),
   SecurityKeyError() || PinError() || CtapError() => keyErrorText(context, error) ?? '',
   _ => problemText(context, problemOf(error)),
@@ -133,13 +138,17 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   KmKeyStep? _keyStep;
   KmKeyStatus? _keyStatus;
 
+  /// The account asked for its Secret Key (`secretKeyRequired`): the key typed or scanned, until the sign-in goes through.
+  final _secretKey = TextEditingController();
+  var _scanning = false;
+
   /// Set once signed in to a server that the vault's old store can move from: the move's sheet takes this one's place.
   KemlockTarget? _moveTarget;
 
   @override
   void initState() {
     super.initState();
-    for (final controller in [_server, _email, _passwordText, _code]) {
+    for (final controller in [_server, _email, _passwordText, _code, _secretKey]) {
       controller.addListener(() => setState(() {}));
     }
   }
@@ -147,7 +156,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   @override
   void dispose() {
     _flow?.close();
-    for (final controller in [_server, _email, _passwordText, _code]) {
+    for (final controller in [_server, _email, _passwordText, _code, _secretKey]) {
       controller.dispose();
     }
     super.dispose();
@@ -182,6 +191,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _ssoOnly = true;
       _step = _Step.ways;
     }
+    if (error is KmSignInError && error.issue == KmSignInIssue.secretKeyRequired) {
+      // Asked for again after a key was given: it is the other version's. The first time, the step only asks
+      _error = _step == _Step.secretKey ? const KmSecretKeyEntryError(KmSecretKeyEntryProblem.version) : null;
+      _step = _Step.secretKey;
+      _scanning = false;
+    }
   }
 
   Future<KmSetupFlow> _newFlow() async {
@@ -194,6 +209,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       trust: ref.read(kemlockTrustProvider),
       parts: ref.read(kemlockSetupPartsProvider),
       browser: ref.read(browserAuthProvider),
+      secretKeys: VaultKmSecretKeyStore(VaultKmValues(ref.read(vaultStoreProvider), session)),
       clock: ref.read(clockProvider),
     );
   }
@@ -238,6 +254,22 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     setState(() => _deriving = true);
     await _after(await _flow!.password(_passwordText.text));
   });
+
+  /// Signs in again with the Secret Key the person typed or scanned, and the password they gave before.
+  Future<void> _withSecretKey() => _run(() async {
+    final entry = _flow!.readSecretKey(_secretKey.text);
+    setState(() => _deriving = true);
+    await _after(await _flow!.password(_passwordText.text, secretKey: entry));
+    if (mounted) _secretKey.clear();
+  });
+
+  void _scannedSecretKey(String data) {
+    setState(() {
+      _scanning = false;
+      _secretKey.text = data;
+    });
+    if (!_busy) unawaited(_withSecretKey());
+  }
 
   Future<void> _sso() => _run(() async {
     setState(() => _inBrowser = true);
@@ -476,6 +508,16 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             _Step.certificate => _certificateStep(context),
             _Step.open => _openStep(context),
             _Step.approval => _approvalStep(context),
+            _Step.secretKey => _secretKeyStep(context),
+            _Step.signup => KemlockSignUp(
+              server: _server.text,
+              email: _email.text,
+              onBack: () => setState(() => _step = _Step.address),
+              onDone: (email) => setState(() {
+                _email.text = email;
+                _step = _Step.address;
+              }),
+            ),
           },
   );
 
@@ -552,6 +594,42 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _canConnect ? _connect() : null,
         decoration: InputDecoration(labelText: context.t('kemlock.field.email')),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          key: const ValueKey('kemlock-create-account'),
+          onPressed: !_busy && _server.text.trim().isNotEmpty ? () => setState(() => _step = _Step.signup) : null,
+          child: Text(context.t('kemlock.acct.register.entry')),
+        ),
+      ),
+      if (_busy) _progress(),
+    ],
+  );
+
+  /// The account uses a Secret Key that this phone doesn't have: it is typed or scanned from the Emergency Sheet.
+  Widget _secretKeyStep(BuildContext context) => _frame(
+    context,
+    leading: _back(context, _Step.ways),
+    actions: [
+      _cancel(context),
+      FilledButton(
+        key: const ValueKey('kemlock-secret-key-continue'),
+        onPressed: !_busy && _secretKey.text.trim().isNotEmpty ? _withSecretKey : null,
+        child: Text(context.t('kemlock.signIn')),
+      ),
+    ],
+    children: [
+      Text(context.t('kemlock.signin.secretKeyRequired'), style: AppType.h6),
+      SheetText(context.t('kemlock.acct.secretKey.signInBody')),
+      ?_alert,
+      SecretKeyEntryFields(
+        controller: _secretKey,
+        enabled: !_busy,
+        scanning: _scanning,
+        onScanning: (on) => setState(() => _scanning = on),
+        onScan: _scannedSecretKey,
+        onSubmit: () => !_busy && _secretKey.text.trim().isNotEmpty ? _withSecretKey() : null,
       ),
       if (_busy) _progress(),
     ],

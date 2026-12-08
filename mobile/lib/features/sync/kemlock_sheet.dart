@@ -10,6 +10,8 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../settings/offline_alert.dart';
+import 'account/account_sheet.dart';
+import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_failover.dart';
 import 'kemlock/km_models.dart';
@@ -58,7 +60,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
       // The server can't be reached: the phone signs out anyway, and the device stays listed there until it is removed
       await ref.read(kemlockSignOutProvider)(_target).catchError((Object _) {});
       final vault = ref.read(vaultStoreProvider);
-      for (final key in const [keyKemlockSession, keyKemlockAccount, keyKemlockCache]) {
+      // The Secret Keys go with the account's keys; the downgrade pins stay
+      for (final key in const [keyKemlockSession, keyKemlockAccount, keyKemlockCache, keyKemlockSecretKeys]) {
         vault.removeEncryptedValue(key);
       }
       final store = ref.read(syncProvider.notifier);
@@ -118,6 +121,15 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               onPressed: _busy || offline ? null : () => unawaited(showKemlockDevices(context)),
               icon: const Icon(Icons.devices_rounded, size: 20),
               label: Text(context.t('kemlock.devices.open')),
+            ),
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('kemlock-account-open'),
+              onPressed: _busy || offline ? null : () => unawaited(showKemlockAccount(context)),
+              icon: const Icon(Icons.manage_accounts_rounded, size: 20),
+              label: Text(context.t('kemlock.acct.open')),
             ),
           ),
           KemlockPushSwitch(target: _target, disabled: _busy),
