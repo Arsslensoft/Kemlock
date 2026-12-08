@@ -1,0 +1,59 @@
+{
+  "about": "Card and identity inbox files, written once with the inbox key and the ephemeral key of passkeys.json, by an independent implementation (Python cryptography) of the format in lib/features/autofill/form_inbox.dart. Never regenerate: Dart and Kotlin must each seal every record here to its file, byte for byte, and open it.",
+  "cases": [
+    {
+      "name": "a card saved from a payment form",
+      "nonce": "2425262728292a2b2c2d2e2f",
+      "record": {
+        "kind": "card",
+        "id": "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f",
+        "name": "Card •••• 1111",
+        "cardholder": "Ada Larkspur",
+        "number": "4111111111111111",
+        "expMonth": 5,
+        "expYear": 2029,
+        "code": "737",
+        "at": 1795300180000
+      },
+      "file": "{\"v\":1,\"kind\":\"card\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"JCUmJygpKissLS4v\",\"ct\":\"7LyPHu6jk2yx7OkFTRE4GOD2qTza6tWeJjcDvax5r+gkAE9tpFm9TQjxufdvVFUoiIwDn619a06xFPQb8JnFTT5QY31IVGQhFcpEY9SmKEDwRNlHYEll2X3KeilSBIKVMj2/pqML5tlya2Asg1Kt68/z/GMSHiV3rmIibq2daWu1HRRuEs1DV28IDvc7nBhh4vdaH6pH9BQetFkbhJXMvOgGXlePgm8oCB5XI8IxtBzZftd5+A10vD8hlFJ9J0KWFmicd4WsG2fWNB6b0jLCcmDsiiadK3ZZfYACwttQDQ==\"}"
+    },
+    {
+      "name": "an identity saved from an address form",
+      "nonce": "303132333435363738393a3b",
+      "record": {
+        "kind": "identity",
+        "id": "9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d",
+        "name": "Ada Larkspur",
+        "title": "Dr",
+        "givenName": "Ada",
+        "familyName": "Larkspur",
+        "email": "ada@example.org",
+        "phone": "+33 1 23 45 67 89",
+        "birthDate": "1990-12-10",
+        "address": {
+          "lines": [
+            "12 rue des Lilas",
+            "Bâtiment B"
+          ],
+          "city": "Lyon",
+          "postalCode": "69003",
+          "country": "FR"
+        },
+        "at": 1795300240000
+      },
+      "file": "{\"v\":1,\"kind\":\"identity\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"MDEyMzQ1Njc4OTo7\",\"ct\":\"huGY993WltfBXJWVLioMEGPLTkvpnnM679wtnWi/6F1x1I8tAOtvKq45O0jpOXOOgHyuYJYROo6zZ10dRH91t107CMGHRgjR8gyzuK1RlgLvqHrCfqrq4kcjTmNt/jt8cKQ7kpLJIS8X6kuKs7LBAQ+Xh2KPZ60brwyn1fiBXzUBAhPA2Ryw47sgwC6PgIegvIOrOwxqDBeFrnChHgzqn4eJS69zXRB0P2Cz6ZixDazgOzQs5aCS52dWUi4wrh6rBFtUiZMU6ttkVflzMtMMIm8iO6pSuitqL7cjzMZO5Y9NKuk3olSJdQSAZwn7YGH1eIKzulp4n+HGkxrO79HjUPwq1SSzWrJotsbhmKcpzb4zoiVo8wuKkgtoiVsGc6cT/WEunlhGNMWwPMQ1+IV1uxMFeSRyQ4WBc+f/HO33IwS/r+PV4fSli/WHr+s//tHI6Fh/GhO+f9Qlxetj2Lk0EWQi29diexI=\"}"
+    },
+    {
+      "name": "a card with only a number",
+      "nonce": "3c3d3e3f4041424344454647",
+      "record": {
+        "kind": "card",
+        "id": "0f1e2d3c-4b5a-4968-8776-655443322110",
+        "name": "Card •••• 4242",
+        "number": "4242424242424242",
+        "at": 1795300300000
+      },
+      "file": "{\"v\":1,\"kind\":\"card\",\"epk\":\"BAM4SZC30WTyJsmwEUrkqzN/iDgi5g/zpj9AMN6qZVQsxSuWtReEza+eaVywxNVgVoBAseN0Sk6CrP1Dl2Y1NVE=\",\"nonce\":\"PD0+P0BBQkNERUZH\",\"ct\":\"CCZl3yvmygflPFp75IDqqUs/1PpyGGuDzt02WkR310szglv9aQYsLxEZLPiUzvemzQujMosYjX6MFo7AYHIvFLswr4rSAx+O5SE7k+M9YPzUaquVzAeBNi8QVXPOfzRFWHb2lRepiDMEO24noubvmVtFf+8M3rHCjYnOLslgzwPRbwJt4IaNCAL8caLTTAdoF/RzxxNfh2IxHg==\"}"
+    }
+  ]
+}

@@ -53,7 +53,9 @@
 		A31F0C5E9D7B4A2086C15E23 /* PushChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A31F0C5E9D7B4A2086C15E24 /* PushChannelTests.swift */; };
 		A31F0C5E9D7B4A2086C15E13 /* BrowserAuthChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A31F0C5E9D7B4A2086C15E14 /* BrowserAuthChannelTests.swift */; };
 		1916F82328515DFBDB81EF3E /* SecretPasteboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5AC3EF8FE91AABF7484D300 /* SecretPasteboard.swift */; };
+		A31F0C5E9D7B4A2086C15E31 /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A31F0C5E9D7B4A2086C15E32 /* ScreenCapture.swift */; };
 		E0CE04BAA18EEE22A9061D80 /* SecretPasteboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32D3FBECF61C62E926CAEBD1 /* SecretPasteboardTests.swift */; };
+		A31F0C5E9D7B4A2086C15E33 /* ScreenCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A31F0C5E9D7B4A2086C15E34 /* ScreenCaptureTests.swift */; };
 		6C778B5F2F7ADF7D04055BC2 /* SecurityKeyChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCD6462A713C4E8D8EDC4C5B /* SecurityKeyChannel.swift */; };
 		C7093708C306D94C3730047D /* SecurityKeyChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65D6A261FE4681F7452AB178 /* SecurityKeyChannelTests.swift */; };
 		1C6FA4FDD0614744941A71A9 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 077F9FBC30729930E1A6B6CD /* ShareViewController.swift */; };
@@ -174,7 +176,9 @@
 		A31F0C5E9D7B4A2086C15E24 /* PushChannelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushChannelTests.swift; sourceTree = "<group>"; };
 		A31F0C5E9D7B4A2086C15E14 /* BrowserAuthChannelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BrowserAuthChannelTests.swift; sourceTree = "<group>"; };
 		C5AC3EF8FE91AABF7484D300 /* SecretPasteboard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecretPasteboard.swift; sourceTree = "<group>"; };
+		A31F0C5E9D7B4A2086C15E32 /* ScreenCapture.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
 		32D3FBECF61C62E926CAEBD1 /* SecretPasteboardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecretPasteboardTests.swift; sourceTree = "<group>"; };
+		A31F0C5E9D7B4A2086C15E34 /* ScreenCaptureTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenCaptureTests.swift; sourceTree = "<group>"; };
 		BCD6462A713C4E8D8EDC4C5B /* SecurityKeyChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecurityKeyChannel.swift; sourceTree = "<group>"; };
 		65D6A261FE4681F7452AB178 /* SecurityKeyChannelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecurityKeyChannelTests.swift; sourceTree = "<group>"; };
 		077F9FBC30729930E1A6B6CD /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
@@ -241,6 +245,7 @@
 				A31F0C5E9D7B4A2086C15E24 /* PushChannelTests.swift */,
 				A31F0C5E9D7B4A2086C15E14 /* BrowserAuthChannelTests.swift */,
 				32D3FBECF61C62E926CAEBD1 /* SecretPasteboardTests.swift */,
+				A31F0C5E9D7B4A2086C15E34 /* ScreenCaptureTests.swift */,
 				65D6A261FE4681F7452AB178 /* SecurityKeyChannelTests.swift */,
 				C29CA47193768256EC21D008 /* SharedItemTests.swift */,
 				E36B58D2A7C1049F8B3E6A15 /* CredentialExchangeTests.swift */,
@@ -355,6 +360,7 @@
 				A31F0C5E9D7B4A2086C15E22 /* PushChannel.swift */,
 				A31F0C5E9D7B4A2086C15E12 /* BrowserAuthChannel.swift */,
 				C5AC3EF8FE91AABF7484D300 /* SecretPasteboard.swift */,
+				A31F0C5E9D7B4A2086C15E32 /* ScreenCapture.swift */,
 				BCD6462A713C4E8D8EDC4C5B /* SecurityKeyChannel.swift */,
 				8CAE331B1FE202C4F67A45FB /* SharedItemsChannel.swift */,
 				2D8B40F6A91E735CC5A03B18 /* CredentialExchangeChannel.swift */,
@@ -582,6 +588,7 @@
 				A31F0C5E9D7B4A2086C15E23 /* PushChannelTests.swift in Sources */,
 				A31F0C5E9D7B4A2086C15E13 /* BrowserAuthChannelTests.swift in Sources */,
 				E0CE04BAA18EEE22A9061D80 /* SecretPasteboardTests.swift in Sources */,
+				A31F0C5E9D7B4A2086C15E33 /* ScreenCaptureTests.swift in Sources */,
 				C7093708C306D94C3730047D /* SecurityKeyChannelTests.swift in Sources */,
 				D569767A8A5DEF2E669834EC /* SharedItemTests.swift in Sources */,
 				9A4F27C1E0D83B65F2A71D90 /* CredentialExchangeTests.swift in Sources */,
@@ -621,6 +628,7 @@
 				A31F0C5E9D7B4A2086C15E21 /* PushChannel.swift in Sources */,
 				A31F0C5E9D7B4A2086C15E11 /* BrowserAuthChannel.swift in Sources */,
 				1916F82328515DFBDB81EF3E /* SecretPasteboard.swift in Sources */,
+				A31F0C5E9D7B4A2086C15E31 /* ScreenCapture.swift in Sources */,
 				6C778B5F2F7ADF7D04055BC2 /* SecurityKeyChannel.swift in Sources */,
 				9711ED897D3CDAFA45208518 /* SharedItemFile.swift in Sources */,
 				BC413E05641448C0580199BB /* SharedItemsChannel.swift in Sources */,

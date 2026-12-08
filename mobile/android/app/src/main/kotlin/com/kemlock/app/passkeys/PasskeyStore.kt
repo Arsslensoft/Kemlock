@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.kemlock.app.autofill.AutofillKey
+import com.kemlock.app.autofill.FormInbox
+import com.kemlock.app.autofill.FormRecord
 import com.kemlock.app.autofill.KeyInvalidatedException
 import com.kemlock.app.autofill.PasskeyEntry
 import com.kemlock.app.passwords.LoginInbox
@@ -138,6 +140,19 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(
         val name = LoginInbox.fileName()
         inboxDir(vault).mkdirs()
         writeAtomically(File(inboxDir(vault), name), LoginInbox.seal(record, recipient))
+        return name
+    }
+
+    /**
+     * Keeps a card or identity saved from a form, sealed to [vault]'s inbox key like a login (see
+     * [FormInbox]), for the vault to take in when it is next opened. Returns the file's name.
+     * Throws when the vault has no inbox key or the file can't be written.
+     */
+    fun saveForm(vault: String, record: FormRecord): String {
+        val recipient = inboxKey(vault) ?: throw IllegalStateException("Saving is off for $vault")
+        val name = FormInbox.fileName(record.kind)
+        inboxDir(vault).mkdirs()
+        writeAtomically(File(inboxDir(vault), name), FormInbox.seal(record, recipient))
         return name
     }
 

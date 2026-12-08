@@ -206,17 +206,18 @@ object OfflineSetting {
     }
 }
 
-/** The site's asset links over HTTPS: no redirects, a short wait, and at most [MAX_BYTES]. */
-object HttpsAssetLinks : AssetLinksSource {
-    private const val MAX_BYTES = 256 * 1024
-    private const val TIMEOUT_MS = 5000
+/** The site's asset links over HTTPS: no redirects, a wait of [timeoutMs] (a fill request has less than a sign-in), and at most [MAX_BYTES]. */
+class HttpsAssetLinksSource(private val timeoutMs: Int = 5000) : AssetLinksSource {
+    private companion object {
+        const val MAX_BYTES = 256 * 1024
+    }
 
     override fun fetch(host: String): String {
         val connection = URL("https", host, "/.well-known/assetlinks.json").openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
+            connection.connectTimeout = timeoutMs
+            connection.readTimeout = timeoutMs
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/json")
             if (connection.responseCode != HttpsURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode} from $host")
@@ -236,6 +237,9 @@ object HttpsAssetLinks : AssetLinksSource {
         }
     }
 }
+
+/** The passkey provider's source: five seconds. */
+object HttpsAssetLinks : AssetLinksSource by HttpsAssetLinksSource()
 
 /**
  * The Public Suffix List (publicsuffix.org, MPL 2.0), parsed with the same algorithm as

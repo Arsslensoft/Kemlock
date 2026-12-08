@@ -13,27 +13,43 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
+import androidx.credentials.provider.BeginCreatePasswordCredentialRequest
 import androidx.credentials.provider.BeginCreatePublicKeyCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
+import androidx.credentials.provider.BeginGetPasswordOption
 import androidx.credentials.provider.BeginGetPublicKeyCredentialOption
 import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialProviderService
+import androidx.credentials.provider.CallingAppInfo
+import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import com.kemlock.app.R
+import com.kemlock.app.autofill.AppLinks
 import com.kemlock.app.autofill.AutofillStore
+import com.kemlock.app.autofill.Matching
+import com.kemlock.app.autofill.Target
+import com.kemlock.app.passwords.PasswordCreateActivity
+import com.kemlock.app.passwords.PasswordCredentials
+import com.kemlock.app.passwords.PasswordGetActivity
+import com.kemlock.app.passwords.SavingVaults
 import java.time.Instant
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Kemlock as a passkey provider (design decision 6), from Android 14. It never opens the vault
+ * Kemlock as a passkey and password provider (design decision 6), from Android 14. It never opens the vault
  * and nothing here needs biometrics: a request to save a passkey gets one entry per vault whose
  * passkeys are on, the vault used last first, and a sign-in request an entry per passkey of the
  * indexes and the provider's own records whose relying party is exactly the request's. The caller
  * is checked first ([CallerCheck]); one Kemlock doesn't answer gets no entry. Each entry opens
  * [PasskeyCreateActivity] or [PasskeyGetActivity], which ask for biometrics.
+ *
+ * Passwords go the same way for vaults whose logins are on: a sign-in request gets an entry per login
+ * of the indexes that matches the website of a trusted browser's origin (https only) or the app,
+ * with the sites whose asset links name it ([AppLinks]), opening [PasswordGetActivity]; a request to
+ * save one gets an entry per vault that saves logins, opening [PasswordCreateActivity].
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class KemlockCredentialService : CredentialProviderService() {
@@ -84,6 +100,7 @@ class KemlockCredentialService : CredentialProviderService() {
 
     private fun beginCreate(request: BeginCreateCredentialRequest): BeginCreateCredentialResponse {
         val none = BeginCreateCredentialResponse()
+        if (request is BeginCreatePasswordCredentialRequest) return beginCreatePassword(request)
         if (request !is BeginCreatePublicKeyCredentialRequest) return none
         val info = request.callingAppInfo ?: return none
         val options = try {
@@ -117,14 +134,85 @@ class KemlockCredentialService : CredentialProviderService() {
     }
 
     private fun beginGet(request: BeginGetCredentialRequest): BeginGetCredentialResponse {
-        val none = BeginGetCredentialResponse()
-        val info = request.callingAppInfo ?: return none
-        val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
-        if (options.isEmpty()) return none
-        val held = AutofillStore(this).indexPasskeys() + PasskeyStore(this).created()
-        if (held.isEmpty()) return none
-
+        val info = request.callingAppInfo ?: return BeginGetCredentialResponse()
         val response = BeginGetCredentialResponse.Builder()
+        // Biometrics changed: nothing opens until the app is opened, which the action says
+        val locked = beginGetPasskeys(request, info, response) or beginGetPasswords(request, info, response)
+        if (locked) {
+            response.addAuthenticationAction(AuthenticationAction(getString(R.string.passkeys_reopen_action), pendingIntent(PasskeyGetActivity.reopenIntent(this))))
+        }
+        return response.build()
+    }
+
+    /** Adds an entry per matching login of the vaults' indexes for a password request; true when biometrics changed and none could be offered. */
+    private fun beginGetPasswords(request: BeginGetCredentialRequest, info: CallingAppInfo, response: BeginGetCredentialResponse.Builder): Boolean {
+        val option = request.beginGetCredentialOptions.filterIsInstance<BeginGetPasswordOption>().firstOrNull() ?: return false
+        val store = AutofillStore(this)
+        val logins = store.indexLogins()
+        if (logins.isEmpty()) return false
+        val (browsers, _) = CallingApps.check(this)
+        val caller = CallingApps.caller(info, browsers)
+        if (caller.packageName == packageName) return false
+        val target = PasswordCredentials.target(caller, browsers) ?: return false
+        val linked = if (target is Target.App) {
+            val hosts = AppLinks.candidates(caller.packageName, logins.flatMap { it.domains })
+            if (hosts.isEmpty()) emptySet() else try {
+                AppLinks.forContext(this).resolve(caller, hosts)
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (_: Exception) {
+                emptySet()
+            }
+        } else {
+            emptySet()
+        }
+        val (_, picks) = store.suggestions()
+        val matches = Matching.matching(target, logins, picks, { it.vault }, { it.id }, { it.domains }, linked)
+        if (matches.isEmpty()) return false
+        if (!store.isValid()) return true
+        for (login in matches) {
+            val title = login.username ?: login.name
+            response.addCredentialEntry(
+                PasswordCredentialEntry.Builder(this, title, pendingIntent(PasswordGetActivity.intent(this, login.vault, login.id)), option)
+                    .setDisplayName(if (login.username != null) login.name else null)
+                    .setIcon(icon())
+                    .build(),
+            )
+        }
+        return false
+    }
+
+    /** One create entry per vault that saves logins, for a request to save a password from a site or app Kemlock can name. */
+    private fun beginCreatePassword(request: BeginCreatePasswordCredentialRequest): BeginCreateCredentialResponse {
+        val none = BeginCreateCredentialResponse()
+        val info = request.callingAppInfo ?: return none
+        val vaults = SavingVaults.ordered(this)
+        if (vaults.isEmpty()) return none
+        val (browsers, _) = CallingApps.check(this)
+        val caller = CallingApps.caller(info, browsers)
+        if (caller.packageName == packageName || PasswordCredentials.target(caller, browsers) == null) return none
+        val autofill = AutofillStore(this)
+        val counts = autofill.indexLogins().groupingBy { it.vault }.eachCount()
+        val response = BeginCreateCredentialResponse.Builder()
+        for (vault in vaults) {
+            response.addCreateEntry(
+                CreateEntry.Builder(SavingVaults.name(this, vault), pendingIntent(PasswordCreateActivity.intent(this, vault)))
+                    .setPasswordCredentialCount(counts[vault] ?: 0)
+                    .setLastUsedTime(autofill.lastWritten(vault)?.let(Instant::ofEpochMilli))
+                    .setIcon(icon())
+                    .build(),
+            )
+        }
+        return response.build()
+    }
+
+    /** Adds an entry per matching passkey; true when biometrics changed and none could be offered. */
+    private fun beginGetPasskeys(request: BeginGetCredentialRequest, info: CallingAppInfo, response: BeginGetCredentialResponse.Builder): Boolean {
+        val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
+        if (options.isEmpty()) return false
+        val held = AutofillStore(this).indexPasskeys() + PasskeyStore(this).created()
+        if (held.isEmpty()) return false
+
         var locked = false
         for (option in options) {
             val wanted = try {
@@ -138,7 +226,6 @@ class KemlockCredentialService : CredentialProviderService() {
             if (rpId == null || !verdict.offers) continue
             val matches = PasskeyMatching.matching(rpId, wanted.allowed, held)
             if (matches.isEmpty()) continue
-            // Biometrics changed: nothing opens until the app is opened, which the action says
             if (!AutofillStore(this).isValid()) {
                 locked = true
                 continue
@@ -152,10 +239,7 @@ class KemlockCredentialService : CredentialProviderService() {
                 )
             }
         }
-        if (locked) {
-            response.addAuthenticationAction(AuthenticationAction(getString(R.string.passkeys_reopen_action), pendingIntent(PasskeyGetActivity.reopenIntent(this))))
-        }
-        return response.build()
+        return locked
     }
 
     private fun icon(): Icon = Icon.createWithResource(this, R.mipmap.ic_launcher)

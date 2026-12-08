@@ -163,3 +163,49 @@ class MatchingTest {
         assertEquals(emptyList<String>(), loginsFor(Target.App("com.evil.app", "cc33")))
     }
 }
+
+class MatchingLinkedTest {
+    private val app = Target.App("com.netflix.mediaclient", "ab12")
+    private val web = Target.Web("netflix.com")
+
+    private fun logins(vararg domains: List<String>) = domains.mapIndexed { i, d -> LoginEntry("v", "l$i", "Login $i", null, d) }
+
+    private fun matching(target: Target?, accounts: List<LoginEntry>, picks: List<Pick> = emptyList(), linked: Set<String> = emptySet()) =
+        Matching.matching(target, accounts, picks, { it.vault }, { it.id }, { it.domains }, linked).map { it.id }
+
+    @Test
+    fun anAppGetsTheLoginsOfTheSitesThatNameIt() {
+        val all = logins(listOf("netflix.com"), listOf("github.com"), listOf("=netflix.net"))
+        assertEquals(emptyList<String>(), matching(app, all))
+        assertEquals(listOf("l0"), matching(app, all, linked = setOf("netflix.com")))
+        assertEquals(listOf("l0", "l2"), matching(app, all, linked = setOf("netflix.com", "netflix.net")))
+    }
+
+    @Test
+    fun theAppStillGetsTheLoginsPickedInIt() {
+        val all = logins(listOf("netflix.com"), listOf("github.com"))
+        val picks = listOf(Pick("v", app, "l1"))
+        assertEquals(listOf("l0", "l1"), matching(app, all, picks, setOf("netflix.com")))
+        assertEquals(listOf("l1"), matching(app, all, picks))
+    }
+
+    @Test
+    fun aLinkMakesNothingOfAWebsiteOrAnotherApp() {
+        val all = logins(listOf("github.com"))
+        assertEquals(emptyList<String>(), matching(web, all, linked = setOf("github.com")))
+        assertEquals(emptyList<String>(), matching(null, all, linked = setOf("github.com")))
+    }
+
+    @Test
+    fun aCompatModeBrowserNamesItsSiteWithNoScheme() {
+        val chrome = com.kemlock.app.passkeys.Caller("com.android.chrome", listOf(ByteArray(32)), listOf(ByteArray(32)), false, forWebsite = false, origin = null)
+        val trusting = com.kemlock.app.passkeys.TrustedBrowsers(
+            """{"apps":[{"type":"android","info":{"package_name":"com.android.chrome","signatures":[{"build":"release","cert_fingerprint_sha256":"${ByteArray(32).joinToString(":") { "%02X".format(it) }}"}]}}]}""",
+        )
+        assertEquals(null, Matching.target("github.com", null, chrome, trusting))
+        assertEquals(Target.Web("github.com"), Matching.target("github.com", null, chrome, trusting, compat = true))
+        assertEquals(Target.Web("github.com"), Matching.target("github.com", "https", chrome, trusting))
+        // Compatibility mode doesn't make an http page a known site
+        assertEquals(null, Matching.target("github.com", "http", chrome, trusting, compat = true))
+    }
+}

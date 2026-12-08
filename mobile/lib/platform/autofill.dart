@@ -91,22 +91,49 @@ typedef InboxFile = ({String name, String content});
 
 /// What the phone may do with a vault besides filling its copy (openspec:
 /// add-passwords, design decision 8): save new passkeys to it, save new and
-/// changed logins to it, and suggest strong passwords for it. Saving needs
-/// the vault's inbox key, which comes with the copy.
+/// changed logins to it, save the cards and identities forms send to it,
+/// and suggest strong passwords for it. Saving needs the vault's inbox key,
+/// which comes with the copy. [copyCode] is whether the code linked to a
+/// login is copied after the login is filled, and [clearSeconds] how long
+/// it stays on the clipboard (0 leaves it there).
 class VaultTakes {
-  const VaultTakes({this.passkeys = false, this.logins = false, this.suggest = false});
+  const VaultTakes({
+    this.passkeys = false,
+    this.logins = false,
+    this.suggest = false,
+    this.forms = false,
+    this.copyCode = true,
+    this.clearSeconds = 30,
+  });
 
   final bool passkeys;
   final bool logins;
   final bool suggest;
+  final bool forms;
+  final bool copyCode;
+  final int clearSeconds;
 
-  Map<String, bool> toMap() => {'passkeys': passkeys, 'logins': logins, 'suggest': suggest};
+  Map<String, Object> toMap() => {
+    'passkeys': passkeys,
+    'logins': logins,
+    'suggest': suggest,
+    'forms': forms,
+    'copyCode': copyCode,
+    'clearSeconds': clearSeconds,
+  };
 
   @override
-  bool operator ==(Object other) => other is VaultTakes && other.passkeys == passkeys && other.logins == logins && other.suggest == suggest;
+  bool operator ==(Object other) =>
+      other is VaultTakes &&
+      other.passkeys == passkeys &&
+      other.logins == logins &&
+      other.suggest == suggest &&
+      other.forms == forms &&
+      other.copyCode == copyCode &&
+      other.clearSeconds == clearSeconds;
 
   @override
-  int get hashCode => Object.hash(passkeys, logins, suggest);
+  int get hashCode => Object.hash(passkeys, logins, suggest, forms, copyCode, clearSeconds);
 
   @override
   String toString() => 'VaultTakes(${toMap()})';
@@ -149,6 +176,10 @@ abstract interface class AutofillPlatform {
 
   /// Deletes the inbox files [names] of [vaultId], once their passkeys are in the vault.
   Future<void> clearInbox(String vaultId, List<String> names);
+
+  /// Keeps the domains of the sites a data breach took passwords from, for
+  /// the warning before a fill (Android; iOS has no such screen). Public data.
+  Future<void> writeBreachedSites(List<String> domains);
 
   /// Removes the vault's copy, index and remembered picks.
   Future<void> removeVault(String vaultId);
@@ -215,6 +246,9 @@ class ChannelAutofillPlatform implements AutofillPlatform {
 
   @override
   Future<void> clearInbox(String vaultId, List<String> names) => _call('clearInbox', {'vault': vaultId, 'names': names});
+
+  @override
+  Future<void> writeBreachedSites(List<String> domains) => _call('writeBreachedSites', {'domains': domains});
 
   @override
   Future<void> removeVault(String vaultId) => _call('removeVault', {'vault': vaultId});

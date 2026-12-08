@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="autofill_another_card">Une autre carte</string>
+    <string name="autofill_another_identity">Une autre identité</string>
+    <string name="autofill_prompt_card_title">Remplir une carte avec Kemlock</string>
+    <string name="autofill_prompt_identity_title">Remplir une identité avec Kemlock</string>
+    <string name="autofill_search_cards">Rechercher une carte</string>
+    <string name="autofill_search_identities">Rechercher une identité</string>
+    <string name="autofill_choose_card">Choisissez une carte.</string>
+    <string name="autofill_choose_identity">Choisissez une identité.</string>
+    <string name="autofill_no_cards">Aucune carte à remplir pour l’instant. Activez les cartes pour un coffre dans les réglages AutoFill de Kemlock.</string>
+    <string name="autofill_no_identities">Aucune identité à remplir pour l’instant. Activez les identités pour un coffre dans les réglages AutoFill de Kemlock.</string>
+    <string name="autofill_failed_forms">Kemlock n’a pas pu ouvrir ses cartes et identités. Réessayez.</string>
+    <string name="autofill_reopen_forms">La biométrie de ce téléphone a changé : le remplissage des cartes et des identités est désactivé pour l’instant. Ouvrez Kemlock et déverrouillez votre coffre pour le réactiver.</string>
+    <string name="autofill_card_saved_name">Carte •••• %1$s</string>
+    <string name="autofill_identity_saved_name">Identité</string>
+    <string name="autofill_form_save_description">Enregistré dans %1$s, où vous pourrez le nommer.</string>
+
+    <string name="autofill_warn_title">Vérifiez ce site avant de remplir</string>
+    <string name="autofill_warn_intro">Kemlock a trouvé un problème avec %1$s.</string>
+    <string name="autofill_warn_mixed_script">Son adresse mélange des alphabets, comme le font les faux sites pour imiter les vrais.</string>
+    <string name="autofill_warn_confusable">Son adresse est écrite avec des lettres qui ressemblent à des lettres latines.</string>
+    <string name="autofill_warn_lookalike">Il ressemble à %1$s, un site de votre coffre, mais ce n’est pas ce site.</string>
+    <string name="autofill_warn_breached">Des mots de passe ont été volés sur ce site lors d’une fuite de données. Ne remplissez que si vous avez changé le vôtre depuis.</string>
+    <string name="autofill_warn_insecure">La page n’est pas chargée en https : toute personne sur le réseau peut lire ce que vous remplissez.</string>
+    <string name="autofill_warn_unverified">Votre navigateur ne dit pas si cette page est chargée en https : Kemlock ne peut pas le vérifier.</string>
+    <string name="autofill_warn_fill_anyway">Remplir quand même</string>
+
+    <string name="autofill_code_copied">Code de vérification copié</string>
+
+    <string name="passwords_cm_get_title">Se connecter avec Kemlock</string>
+    <string name="passwords_cm_create_title">Enregistrer un mot de passe avec Kemlock</string>
+    <string name="passwords_cm_off">Les mots de passe sont désactivés pour ce coffre. Activez-les dans les réglages AutoFill de Kemlock.</string>
+    <string name="passwords_cm_save_failed">Kemlock n’a pas pu enregistrer le mot de passe. Réessayez.</string>
+    <string name="passwords_cm_open_failed">Kemlock n’a pas pu ouvrir ses mots de passe. Réessayez.</string>
+    <string name="passwords_cm_reopen">La biométrie de ce téléphone a changé : Kemlock ne peut pas utiliser vos mots de passe pour l’instant. Ouvrez Kemlock et déverrouillez votre coffre une fois pour les utiliser de nouveau.</string>
+</resources>

@@ -36,6 +36,9 @@ class FakeAutofill implements AutofillPlatform {
   /// The inbox files waiting for each vault, by name.
   final Map<String, Map<String, String>> inbox = {};
 
+  /// The domains last handed over for the warning before a fill; not in [calls], which the host tests count.
+  List<String> breachedSites = const [];
+
   /// Every call, in order: `write <vault>`, `remove <vault>`, `removeAll`,
   /// `turnOn`, `chrome`, `passkeySettings`, `readInbox <vault>`, `clearInbox <vault> <names>`.
   final List<String> calls = [];
@@ -98,6 +101,11 @@ class FakeAutofill implements AutofillPlatform {
   Future<void> clearInbox(String vaultId, List<String> names) async {
     calls.add('clearInbox $vaultId ${names.join(',')}');
     inbox[vaultId]?.removeWhere((name, _) => names.contains(name));
+  }
+
+  @override
+  Future<void> writeBreachedSites(List<String> domains) async {
+    breachedSites = domains;
   }
 
   @override

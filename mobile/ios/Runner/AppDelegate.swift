@@ -81,6 +81,9 @@ import UserNotifications
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockClipboard") {
       SecretPasteboard.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockScreenCapture") {
+      ScreenCapture.register(with: registrar)
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KemlockSetupLinks") {
       SetupLinks.shared.register(with: registrar)
     }
