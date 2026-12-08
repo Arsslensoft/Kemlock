@@ -1815,7 +1815,8 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// The entries of [ids] among the eight lists of [lists], in the order the lists give them.
+  /// The entries of [ids] among the lists of [lists] (the eight the Trash page lists, then the services with backup codes, contacts and
+  /// key accounts the web vault can trash), in the order the lists give them.
   List<VaultEntry<Object?>> _trashable(TrashLists lists, Set<String> ids) => [
     for (final entry in <VaultEntry<Object?>>[
       ...lists.logins,
@@ -1826,6 +1827,9 @@ class VaultController extends Notifier<VaultState> {
       ...lists.passkeys,
       ...lists.files,
       ...lists.accounts,
+      ...lists.backupServices,
+      ...lists.contacts,
+      ...lists.keyAccounts,
     ])
       if (ids.contains(entry.id)) entry,
   ];
