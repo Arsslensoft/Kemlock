@@ -37,6 +37,7 @@ import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_reports_source.dart' show spaceReportPath;
+import '../sync/account/account_email_breach.dart';
 import '../vault/vault_items.dart' show LoginListing, VaultItemKind;
 import 'report_settings.dart';
 import 'security_actions.dart';
@@ -196,6 +197,7 @@ class SecurityPage extends ConsumerWidget {
               child: AppAlert(severity: AlertSeverity.success, child: Text(context.t('security.empty'))),
             ),
           ...sections,
+          const EmailBreachSection(),
           const _SpaceReportsSection(),
           const SizedBox(height: 24),
           Text(context.t('security.note'), style: AppType.caption.copyWith(color: context.bmc.faint)),

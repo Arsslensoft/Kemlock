@@ -1,0 +1,522 @@
+/// Two-step login of the Kemlock Server account, as the phone sets it up (`km_two_step_api.dart`): the authenticator app
+/// (a QR code and a secret, turned on by a code from the app), the code mailed to an address, the security keys the
+/// account holds (listed, and removed here), and the recovery code. A session alone may turn the first step on; beside a
+/// step that is on, each change takes a fresh proof: a code of a step that is on, mailed on request, or the recovery code.
+///
+/// A new security key is made on the server's own connector page, in the system's browser sheet (`browser_passkey_creator.dart`):
+/// WebAuthn binds a new credential to the origin of the page that makes it, so the app can't make one itself. YubiKey OTP and Duo
+/// are not supported by the server at all (a YubiKey is a security key, FIDO2), so an account that lists them is told so.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../../i18n/messages.dart';
+import '../../../ui/ui.dart';
+import '../kemlock/km_two_step_api.dart';
+import '../kemlock/km_webauthn_create.dart';
+import '../sync_sheet_frame.dart';
+import 'account_support.dart';
+import 'browser_passkey_creator.dart';
+
+/// The secret of an authenticator app in groups of four, easier to type from a screen.
+String groupSecret(String secret) => secret.replaceAll(RegExp(r'\s+'), '').replaceAllMapped(RegExp('.{4}'), (m) => '${m[0]} ').trim();
+
+enum _Step { list, totp, email, proof, recovery, addKey }
+
+/// What a proof is being asked for.
+enum _Proof { totpOff, emailOff, keyRemove, recovery }
+
+class KemlockTwoStepSheet extends ConsumerStatefulWidget {
+  const KemlockTwoStepSheet({super.key});
+
+  @override
+  ConsumerState<KemlockTwoStepSheet> createState() => _KemlockTwoStepSheetState();
+}
+
+class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with AccountRun<KemlockTwoStepSheet> {
+  var _step = _Step.list;
+  KmTwoStep? _list;
+  List<KmSecurityKey> _keys = const [];
+  KmTotpEnrolment? _totp;
+  _Proof? _asking;
+  int _slot = 0;
+  String? _code;
+  var _sent = false;
+  var _codeMailed = false;
+  final _input = TextEditingController();
+  final _address = TextEditingController();
+  final _proof = TextEditingController();
+  final _keyName = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    for (final controller in [_input, _address, _proof, _keyName]) {
+      controller.addListener(() => setState(() {}));
+    }
+    final email = kemlockTargetOf(ref)?.email;
+    if (email != null) _address.text = email;
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    for (final controller in [_input, _address, _proof, _keyName]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final loaded = await run((connection, account) async {
+      final api = KmTwoStepApi(connection);
+      final list = await api.list();
+      final keys = list.enabled('webauthn') || list.methods.any((m) => m.method == 'webauthn') ? (await api.securityKeys()).keys : const <KmSecurityKey>[];
+      return (list, keys);
+    });
+    if (loaded != null && mounted) {
+      setState(() {
+        _list = loaded.$1;
+        _keys = loaded.$2;
+      });
+    }
+  }
+
+  void _go(_Step step) => setState(() {
+    _step = step;
+    error = null;
+    notice = null;
+    _input.clear();
+    _proof.clear();
+  });
+
+  String? get _proofValue => _proof.text.trim().isEmpty ? null : _proof.text.trim();
+
+  // ─── The authenticator app ──────────────────────────────────────────
+
+  Future<void> _totpBegin() async {
+    final enrolment = await run((connection, account) => KmTwoStepApi(connection).totpBegin());
+    if (enrolment != null && mounted) {
+      _go(_Step.totp);
+      setState(() => _totp = enrolment);
+    }
+  }
+
+  Future<void> _totpConfirm() async {
+    final done = await run((connection, account) => KmTwoStepApi(connection).totpConfirm(_input.text, proof: _proofValue).then((_) => true));
+    if (done == true && mounted) {
+      _go(_Step.list);
+      setState(() {
+        _totp = null;
+        notice = context.t('kemlock.acct.twoStep.totpOn');
+      });
+      unawaited(_load());
+    }
+  }
+
+  // ─── The code mailed to an address ──────────────────────────────────
+
+  Future<void> _emailBegin() async {
+    final done = await run((connection, account) => KmTwoStepApi(connection).emailBegin(_address.text).then((_) => true));
+    if (done == true && mounted) setState(() => _codeMailed = true);
+  }
+
+  Future<void> _emailConfirm() async {
+    final done = await run(
+      (connection, account) => KmTwoStepApi(connection).emailConfirm(_address.text, _input.text, proof: _proofValue).then((_) => true),
+    );
+    if (done == true && mounted) {
+      _go(_Step.list);
+      setState(() {
+        _codeMailed = false;
+        notice = context.t('kemlock.acct.twoStep.emailOn');
+      });
+      unawaited(_load());
+    }
+  }
+
+  // ─── A fresh proof, for what turns a step off or shows the recovery code ───
+
+  void _ask(_Proof what, {int slot = 0}) {
+    _go(_Step.proof);
+    setState(() {
+      _asking = what;
+      _slot = slot;
+      _sent = false;
+    });
+  }
+
+  Future<void> _mailProof() async {
+    final sent = await run((connection, account) => KmTwoStepApi(connection).mailProof().then((_) => true));
+    if (sent == true && mounted) setState(() => _sent = true);
+  }
+
+  Future<void> _prove() async {
+    final what = _asking;
+    final proof = _proof.text.trim();
+    if (what == null) return;
+    final done = await run((connection, account) async {
+      final api = KmTwoStepApi(connection);
+      switch (what) {
+        case _Proof.totpOff:
+          await api.totpOff(proof);
+          return null;
+        case _Proof.emailOff:
+          await api.emailOff(proof);
+          return null;
+        case _Proof.keyRemove:
+          await api.securityKeyRemove(_slot, proof);
+          return null;
+        case _Proof.recovery:
+          return (await api.recoveryCode(proof: proof)) ?? '';
+      }
+    });
+    if (!mounted || error != null) return;
+    if (what == _Proof.recovery) {
+      setState(() => _code = done);
+      _go(_Step.recovery);
+      setState(() => _code = done);
+    } else {
+      _go(_Step.list);
+      setState(() => notice = context.t('kemlock.acct.twoStep.turnedOff'));
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _showRecovery() async {
+    final list = _list;
+    if (list != null && list.anyOn) {
+      _ask(_Proof.recovery);
+      return;
+    }
+    final code = await run((connection, account) => KmTwoStepApi(connection).recoveryCode());
+    if (code != null && mounted) {
+      _go(_Step.recovery);
+      setState(() => _code = code);
+    }
+  }
+
+  // ─── A new security key, made on the server's connector page ───────────
+
+  Future<void> _addKey() async {
+    final name = _keyName.text.trim().isEmpty ? context.t('kemlock.acct.twoStep.keyDefault') : _keyName.text.trim();
+    final made = await run((connection, account) async {
+      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
+      return (await enrol.addSecurityKey(name, proof: _proofValue),);
+    });
+    // A null answer is an error, already shown; a null key list is the person dismissing the prompt: nothing was stored
+    if (made == null || !mounted) return;
+    if (made.$1 == null) {
+      _go(_Step.list);
+      return;
+    }
+    _go(_Step.list);
+    setState(() => notice = context.t('kemlock.acct.twoStep.keyAdded'));
+    unawaited(_load());
+  }
+
+  // ─── Views ──────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final (children, actions) = switch (_step) {
+      _Step.list => (_listView(context), <Widget>[accountClose(context, busy: busy)]),
+      _Step.totp => _totpView(context),
+      _Step.email => _emailView(context),
+      _Step.proof => _proofView(context),
+      _Step.recovery => _recoveryView(context),
+      _Step.addKey => _addKeyView(context),
+    };
+    return PopScope(
+      canPop: !busy,
+      child: SyncSheetFrame(
+        icon: const Icon(Icons.verified_user_outlined),
+        title: context.t('kemlock.acct.twoStep.title'),
+        actions: actions,
+        children: [?alert, ...children, if (busy) const LinearProgressIndicator()],
+      ),
+    );
+  }
+
+  Widget _back() => TextButton(onPressed: busy ? null : () => _go(_Step.list), child: Text(context.t('kemlock.back')));
+
+  Widget _row(BuildContext context, {required String title, required String status, required List<Widget> actions}) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(title, style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600))),
+            Text(status, style: AppType.caption.copyWith(color: p.textSecondary)),
+          ],
+        ),
+        Wrap(spacing: 8, children: actions),
+      ],
+    );
+  }
+
+  List<Widget> _listView(BuildContext context) {
+    final list = _list;
+    if (list == null) return [SheetText(context.t('kemlock.acct.twoStep.body'))];
+    final p = context.palette;
+    final totp = list.enabled('totp');
+    final email = list.enabled('email');
+    final keys = list.enabled('webauthn');
+    final leftovers = [
+      for (final method in list.methods)
+        if (!method.managed && method.enabled) method.method,
+    ];
+    return [
+      SheetText(context.t('kemlock.acct.twoStep.body')),
+      _row(
+        context,
+        title: context.t('kemlock.step.totp'),
+        status: context.t(totp ? 'kemlock.acct.twoStep.statusOn' : 'kemlock.acct.twoStep.statusOff'),
+        actions: [
+          if (totp)
+            TextButton(
+              key: const ValueKey('twostep-totp-off'),
+              style: TextButton.styleFrom(foregroundColor: p.error),
+              onPressed: busy ? null : () => _ask(_Proof.totpOff),
+              child: Text(context.t('kemlock.acct.twoStep.turnOff')),
+            )
+          else
+            OutlinedButton(key: const ValueKey('twostep-totp-on'), onPressed: busy ? null : _totpBegin, child: Text(context.t('kemlock.acct.twoStep.turnOn'))),
+        ],
+      ),
+      _row(
+        context,
+        title: context.t('kemlock.step.email'),
+        status: email ? (list.email ?? context.t('kemlock.acct.twoStep.statusOn')) : context.t('kemlock.acct.twoStep.statusOff'),
+        actions: [
+          if (email)
+            TextButton(
+              key: const ValueKey('twostep-email-off'),
+              style: TextButton.styleFrom(foregroundColor: p.error),
+              onPressed: busy ? null : () => _ask(_Proof.emailOff),
+              child: Text(context.t('kemlock.acct.twoStep.turnOff')),
+            )
+          else if (list.emailOffered)
+            OutlinedButton(
+              key: const ValueKey('twostep-email-on'),
+              onPressed: busy ? null : () => _go(_Step.email),
+              child: Text(context.t('kemlock.acct.twoStep.turnOn')),
+            )
+          else
+            Text(context.t('kemlock.acct.twoStep.emailNotOffered'), style: AppType.caption.copyWith(color: p.textSecondary)),
+        ],
+      ),
+      _row(
+        context,
+        title: context.t('kemlock.step.securityKey'),
+        status: context.t(keys ? 'kemlock.acct.twoStep.statusOn' : 'kemlock.acct.twoStep.statusOff'),
+        actions: const [],
+      ),
+      for (final key in _keys)
+        Row(
+          children: [
+            Expanded(child: Text(key.name, style: AppType.body2.copyWith(color: p.text))),
+            TextButton(
+              key: ValueKey('twostep-key-remove-${key.slot}'),
+              style: TextButton.styleFrom(foregroundColor: p.error),
+              onPressed: busy ? null : () => _ask(_Proof.keyRemove, slot: key.slot),
+              child: Text(context.t('kemlock.acct.twoStep.removeKey')),
+            ),
+          ],
+        ),
+      if (_keys.length < 5)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+            key: const ValueKey('twostep-key-add'),
+            onPressed: busy ? null : () => _go(_Step.addKey),
+            child: Text(context.t('kemlock.acct.twoStep.addKey')),
+          ),
+        ),
+      if (leftovers.isNotEmpty)
+        AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.unsupported', {'methods': leftovers.join(', ')}))),
+      const Divider(),
+      _row(
+        context,
+        title: context.t('kemlock.acct.twoStep.recovery'),
+        status: context.t(list.recoveryCodes ? 'kemlock.acct.twoStep.recoveryHave' : 'kemlock.acct.twoStep.recoveryNone'),
+        actions: [
+          OutlinedButton(
+            key: const ValueKey('twostep-recovery'),
+            onPressed: busy ? null : _showRecovery,
+            child: Text(context.t(list.recoveryCodes ? 'kemlock.acct.twoStep.recoveryShow' : 'kemlock.acct.twoStep.recoveryMake')),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  (List<Widget>, List<Widget>) _totpView(BuildContext context) {
+    final totp = _totp;
+    final other = _list?.otherOn('totp') ?? false;
+    return (
+      [
+        SheetText(context.t('kemlock.acct.twoStep.totpBody')),
+        if (totp != null) ...[
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(16)),
+              child: QrImageView(
+                data: totp.uri,
+                size: 176,
+                padding: EdgeInsets.zero,
+                backgroundColor: const Color(0xFFFFFFFF),
+                semanticsLabel: context.t('kemlock.acct.twoStep.totpQr'),
+              ),
+            ),
+          ),
+          SheetText(context.t('kemlock.acct.twoStep.totpSecret')),
+          SelectableText(groupSecret(totp.secret), style: AppType.mono(fontSize: 15, color: context.palette.text)),
+        ],
+        accountField(
+          context,
+          controller: _input,
+          label: context.t('kemlock.step.code'),
+          enabled: !busy,
+          keyboard: TextInputType.number,
+          autofill: const [AutofillHints.oneTimeCode],
+          fieldKey: const ValueKey('twostep-code'),
+        ),
+        if (other) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent),
+      ],
+      [
+        _back(),
+        FilledButton(
+          key: const ValueKey('twostep-totp-confirm'),
+          onPressed: busy || _input.text.trim().isEmpty || (other && _proof.text.trim().isEmpty) ? null : _totpConfirm,
+          child: Text(context.t('kemlock.acct.twoStep.confirm')),
+        ),
+      ],
+    );
+  }
+
+  (List<Widget>, List<Widget>) _emailView(BuildContext context) {
+    final other = _list?.otherOn('email') ?? false;
+    return (
+      [
+        SheetText(context.t('kemlock.acct.twoStep.emailBody')),
+        accountField(
+          context,
+          controller: _address,
+          label: context.t('kemlock.acct.twoStep.emailAddress'),
+          enabled: !busy && !_codeMailed,
+          keyboard: TextInputType.emailAddress,
+          fieldKey: const ValueKey('twostep-address'),
+        ),
+        if (_codeMailed) ...[
+          SheetText(context.t('kemlock.acct.twoStep.emailSent', {'email': _address.text.trim()})),
+          accountField(
+            context,
+            controller: _input,
+            label: context.t('kemlock.step.code'),
+            enabled: !busy,
+            keyboard: TextInputType.number,
+            autofill: const [AutofillHints.oneTimeCode],
+            fieldKey: const ValueKey('twostep-code'),
+          ),
+          if (other) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent),
+        ],
+      ],
+      [
+        _back(),
+        if (!_codeMailed)
+          FilledButton(
+            key: const ValueKey('twostep-email-send'),
+            onPressed: busy || !_address.text.contains('@') ? null : _emailBegin,
+            child: Text(context.t('kemlock.step.send')),
+          )
+        else
+          FilledButton(
+            key: const ValueKey('twostep-email-confirm'),
+            onPressed: busy || _input.text.trim().isEmpty || (other && _proof.text.trim().isEmpty) ? null : _emailConfirm,
+            child: Text(context.t('kemlock.acct.twoStep.confirm')),
+          ),
+      ],
+    );
+  }
+
+  (List<Widget>, List<Widget>) _addKeyView(BuildContext context) {
+    final proofNeeded = _list?.anyOn ?? false;
+    return (
+      [
+        SheetText(context.t('kemlock.acct.twoStep.addKeyBody')),
+        accountField(
+          context,
+          controller: _keyName,
+          label: context.t('kemlock.acct.twoStep.keyName'),
+          helper: context.t('kemlock.acct.twoStep.keyDefault'),
+          enabled: !busy,
+          fieldKey: const ValueKey('twostep-key-name'),
+        ),
+        if (proofNeeded) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+        if (busy) SheetText(context.t('kemlock.acct.twoStep.keyWaiting')),
+      ],
+      [
+        if (busy)
+          TextButton(
+            key: const ValueKey('twostep-key-cancel'),
+            onPressed: () => unawaited(ref.read(kemlockPasskeyCreatorProvider).cancel()),
+            child: Text(context.t('changePw.cancel')),
+          )
+        else
+          _back(),
+        FilledButton(
+          key: const ValueKey('twostep-key-make'),
+          onPressed: busy || (proofNeeded && _proof.text.trim().isEmpty) ? null : _addKey,
+          child: Text(context.t('kemlock.acct.twoStep.addKeyMake')),
+        ),
+      ],
+    );
+  }
+
+  (List<Widget>, List<Widget>) _proofView(BuildContext context) => (
+    [
+      SheetText(context.t('kemlock.acct.twoStep.proofBody')),
+      ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+    ],
+    [
+      _back(),
+      FilledButton(
+        key: const ValueKey('twostep-prove'),
+        onPressed: busy || _proof.text.trim().isEmpty ? null : _prove,
+        child: Text(context.t('kemlock.continue')),
+      ),
+    ],
+  );
+
+  (List<Widget>, List<Widget>) _recoveryView(BuildContext context) {
+    final code = _code;
+    return (
+      [
+        if (code == null || code.isEmpty)
+          AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.recoverySpent')))
+        else ...[
+          SheetText(context.t('kemlock.acct.twoStep.recoveryBody')),
+          SelectableText(code, key: const ValueKey('twostep-recovery-code'), style: AppType.mono(fontSize: 18, color: context.palette.text)),
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.twoStep.recoveryWarning'))),
+        ],
+      ],
+      [
+        FilledButton(
+          onPressed: () {
+            _go(_Step.list);
+            setState(() => _code = null);
+          },
+          child: Text(context.t('kemlock.acct.twoStep.recoveryDone')),
+        ),
+      ],
+    );
+  }
+}
