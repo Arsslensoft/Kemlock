@@ -29,8 +29,6 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import com.kemlock.app.ObscuredTouches
 import com.kemlock.app.R
-import com.kemlock.app.clipboard.ClipClear
-import com.kemlock.app.clipboard.SecretClipboard
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
@@ -365,14 +363,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
         val takes = store.takes(login.vault)
         if (totp == null || takes?.copyCode == false) return then()
         val copy = Runnable {
-            try {
-                val code = Otp.code(totp, System.currentTimeMillis() / 1000)
-                val token = SecretClipboard.copy(this, code)
-                ClipClear.schedule(this, token, takes?.clearSeconds ?: 30)
-                Toast.makeText(applicationContext, R.string.autofill_code_copied, Toast.LENGTH_SHORT).show()
-            } catch (_: Exception) {
-                // The login is filled all the same
-            }
+            if (LinkedCode.copy(this, login, takes)) Toast.makeText(applicationContext, R.string.autofill_code_copied, Toast.LENGTH_SHORT).show()
             then()
         }
         if (hasWindowFocus()) return copy.run()
