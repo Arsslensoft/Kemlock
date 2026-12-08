@@ -40,7 +40,10 @@ data class IndexAccount(val vault: String, val id: String, val issuer: String, v
 
 /**
  * One passkey of a vault's copy, with its [privateKey] (PKCS#8 DER, base64), or of its index,
- * without. [credentialId] and [userHandle] are base64url without padding.
+ * without. [credentialId] and [userHandle] are base64url without padding. A passkey of a shared space
+ * carries the space's [spaceId] and [spaceName] (`autofillPasskey` in autofill_copy.dart): the app
+ * only writes the ones the member may sign in with, and the phone labels them with the space so
+ * they are told apart from the person's own. A copy from before spaces has neither.
  */
 class PasskeyEntry(
     val vault: String,
@@ -51,9 +54,21 @@ class PasskeyEntry(
     val userName: String,
     val userDisplayName: String?,
     val privateKey: String? = null,
+    val spaceId: String? = null,
+    val spaceName: String? = null,
 ) {
     /** The name the phone shows for it: the user name, else the display name, else the site. */
     val name: String get() = userName.ifEmpty { userDisplayName ?: rpId }
+
+    /**
+     * The second line the phone shows: the display name and, for a passkey of a shared space, the
+     * space's name (the start of its id when the app sent none); null when there is neither.
+     */
+    val label: String?
+        get() = listOfNotNull(
+            userDisplayName,
+            if (spaceId != null) (spaceName ?: spaceId.take(8)) else null,
+        ).joinToString(" \u00b7 ").ifEmpty { null }
 
     // Never the key, should an entry end up in a log.
     override fun toString() = "PasskeyEntry($vault, $credentialId, $rpId, $userName)"
@@ -216,6 +231,8 @@ object CopyFormat {
                 userName = optional("userName").orEmpty(),
                 userDisplayName = optional("userDisplayName"),
                 privateKey = optional("privateKey"),
+                spaceId = optional("spaceId"),
+                spaceName = optional("spaceName"),
             )
         }
     }
