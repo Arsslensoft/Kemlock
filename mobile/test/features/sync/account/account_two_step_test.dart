@@ -2,10 +2,13 @@
 // says of the second steps the server no longer supports.
 import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/argon2id.dart';
+import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/sync/account/account_two_step.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../helpers/test_app.dart';
+import '../kemlock/fake_kemlock_accounts.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
@@ -158,5 +161,55 @@ void main() {
 
       expect((routes.bodies['POST /account/two-factor/webauthn/confirm']! as Map<String, Object?>)['proof'], '654321');
     });
+  });
+
+  testWidgets('the recovery code of an account with no step on asks for the master password, and sends it as the proof (M3)', (tester) async {
+    final record = FakeKmOpaque.record(await deriveMasterKey('the password', fakeSalt, runner: cheapArgon2));
+    final routes = _routes()
+      ..on('GET /account/profile', profileJson())
+      ..on('POST /auth/prelogin', {
+        'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
+        'secretKeyVersion': 0,
+        'authProtocolVersion': 1,
+      })
+      ..on('POST /auth/opaque/start', {'response': b64urlEncode(FakeKmOpaque.response(record)), 'loginState': 'LS'})
+      ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+
+    await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('kemlock.acct.twoStep.recoveryPasswordBody')), findsOneWidget);
+    expect(routes.count('POST /account/two-factor/recovery-code'), 0, reason: 'the server is not asked without a proof');
+    expect(button(tester, t('kemlock.continue')).onPressed, isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('twostep-password')), 'the password');
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+
+    expect(routes.bodies['POST /account/two-factor/recovery-code'], {
+      'proof': {
+        'password': {'loginState': 'LS', 'finalization': b64urlEncode(FakeKmOpaque.finalization(record))},
+      },
+    });
+    expect(find.byKey(const ValueKey('twostep-recovery-code')), findsOneWidget);
+  });
+
+  testWidgets('with a step on the recovery code still asks for a code of it', (tester) async {
+    final routes = _routes(
+      methods: [
+        {'method': 'totp', 'enabled': true},
+      ],
+      recovery: true,
+    )..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+
+    await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('twostep-password')), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+    expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '123456'});
   });
 }

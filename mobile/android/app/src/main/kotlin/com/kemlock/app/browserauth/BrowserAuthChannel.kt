@@ -17,7 +17,11 @@ import java.security.MessageDigest
  * What the SSO redirect to `kemlock://sso` has to be to count: this sign-in's own. Another app can claim the
  * `kemlock` scheme, and any app can start the activity with an intent, so a redirect is taken only when its `state`
  * is the one Dart made for the sign-in in progress. The code it carries is useless without Dart's PKCE verifier and
- * the device key either way. No Android here, so a unit test runs it.
+ * the device key either way. The same callback also brings back a new security key or passkey made on the server's
+ * connector page, and a state alone does not make that one safe: the state is in the address, so any app that can read the
+ * callback has it. That answer (the attestation and the PRF output that opens the vault) is sealed by the page to a
+ * one-time key Dart made for the request, so what reaches here is ciphertext that only Dart can open (`km_webauthn_create`).
+ * No Android here, so a unit test runs it.
  */
 object SsoCallback {
     const val SCHEME = "kemlock"

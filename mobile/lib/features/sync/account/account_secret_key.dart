@@ -131,6 +131,9 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     if (store == null || server == null) throw StateError('no vault');
     final entry = parseKmSecretKeyEntry(_typed.text, expectedVersion: _profile.secretKeyVersion);
     try {
+      // A scanned sheet names its server and address: another account's key would be kept for this one, and every password
+      // change would then fail on it
+      if (!entry.namesAccount(server, _profile.email)) throw const KmSecretKeyEntryError(KmSecretKeyEntryProblem.mismatch);
       if (entry.v1 case final key?) await store.saveSecretKey(server, _profile.userId, key);
       if (entry.v2 case final key?) await store.saveSecretKeyV2(server, _profile.userId, key);
     } finally {

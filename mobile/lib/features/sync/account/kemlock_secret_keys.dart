@@ -4,9 +4,14 @@
 /// person keeps a copy of their own.
 ///
 /// "Turn off" removes the keys ([keyKemlockSecretKeys]) but leaves the downgrade pins ([keyKemlockPins]), so a server that
-/// later answers with a weaker protocol than this phone saw for the account is still refused.
+/// later answers with a weaker protocol than this phone saw for the account is still refused. The pins include the `sig2`
+/// identity key of the server's `opaque2` handshake, which the first verified sign-in leaves ([pinOpaque2ServerKey]): a server
+/// that later advertises another identity is refused as a downgrade, in a sign-in and in a password change alike.
 library;
 
+import 'dart:typed_data';
+
+import '../../../crypto/account/encoding.dart';
 import '../../../crypto/account/secret_key.dart';
 import '../kemlock/km_account_changes.dart' show KmHeldSecretKey;
 import '../kemlock/km_host.dart' show KmVaultValues;
@@ -118,6 +123,28 @@ class VaultKmSecretKeyStore implements KmSecretKeyStore {
 
   @override
   Future<void> pinAuthProtocolVersion(Uri server, String email, int version) => _setPin('auth', server, email, version, 1);
+
+  /// The server's `opaque2` identity key (2,624 bytes) the first verified sign-in saw, or null when none was seen.
+  Future<Uint8List?> opaque2ServerKey(Uri server) async {
+    final text = _section(await _read(keyKemlockPins), 'opaque2Key')[server.origin];
+    if (text is! String) return null;
+    try {
+      return b64urlDecode(text);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Keeps [key] as the server's `opaque2` identity key. The first one stays: another is a changed identity, which a sign-in
+  /// refuses, never a key to replace the pin with.
+  Future<void> pinOpaque2ServerKey(Uri server, Uint8List key) async {
+    final record = await _read(keyKemlockPins);
+    final keys = _section(record, 'opaque2Key');
+    if (keys.containsKey(server.origin)) return;
+    keys[server.origin] = b64urlEncode(key);
+    record['opaque2Key'] = keys;
+    await values.save(keyKemlockPins, record);
+  }
 
   /// Both versions of the key held for the account, for the work that needs it (a password proof, the Emergency Sheet).
   Future<KmHeldSecretKey> held(Uri server, String userId) async =>

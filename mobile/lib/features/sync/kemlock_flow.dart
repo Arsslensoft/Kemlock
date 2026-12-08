@@ -112,6 +112,18 @@ class KmSetupFlow {
   Uri get server => _server!;
   String get email => _email;
 
+  /// The certificate the person trusted for [address], when the last [connect] was to that server: what a sign-up to it goes over too,
+  /// or a server with a certificate of its own would be reached by the system's trust, which it fails.
+  String? pinFor(String address) {
+    final known = _server;
+    if (known == null) return null;
+    try {
+      return kmServerUrl(address) == known ? _pin : null;
+    } on KmError {
+      return null;
+    }
+  }
+
   /// Whether a software key, sealed in the vault, binds the tokens because the phone has no hardware key: the
   /// sheet says so.
   bool get softwareKey => _choice?.software ?? false;
@@ -128,6 +140,7 @@ class KmSetupFlow {
     _pin = pin;
     _email = email.trim();
     final keys = secretKeys;
+    final pinnedIdentity = keys == null ? null : await keys.opaque2ServerKey(url);
     final signIn = _signIn = KmSignIn(
       api: KmApi(
         client,
@@ -143,6 +156,8 @@ class KmSetupFlow {
       rememberSecretKeyVersion: keys == null ? null : (version) => keys.pinSecretKeyVersion(url, email, version),
       minAuthProtocolVersion: keys == null ? 1 : await keys.minAuthProtocolVersion(url, _email),
       rememberAuthProtocolVersion: keys == null ? null : (version) => keys.pinAuthProtocolVersion(url, email, version),
+      pinnedOpaque2ServerKey: pinnedIdentity,
+      rememberOpaque2ServerKey: keys == null ? null : (key) => keys.pinOpaque2ServerKey(url, key),
       argon2: parts.argon2,
       clock: clock,
     );

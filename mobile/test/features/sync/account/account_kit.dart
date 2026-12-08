@@ -7,6 +7,10 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/crypto/aes_gcm.dart';
+import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/crypto/hkdf.dart';
+import 'package:kemlock/crypto/p256.dart';
 import 'package:kemlock/features/sync/account/browser_passkey_creator.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
@@ -137,12 +141,31 @@ Future<SyncSheetKit> openAccountPage(
   return kit;
 }
 
+/// What the connector page sends the app's callback: [body] sealed to the one-time key `rk` of the request, as the page does
+/// (`docs/self-hosting.md` of the server): ECDH P-256 of a one-time key and `rk`, HKDF-SHA-256 with salt `epk || rk` and info
+/// `kemlock-webauthn-result-v1`, AES-256-GCM with [state] as additional data.
+Future<Uri> sealedConnectorAnswer(String rk, String state, Map<String, Object?> body) async {
+  final recipient = b64urlDecode(rk);
+  final page = newP256KeyPair();
+  final key = hkdfSha256(
+    p256SharedSecret(page.d, recipient),
+    salt: concatBytes([page.point, recipient]),
+    info: utf8.encode('kemlock-webauthn-result-v1'),
+  );
+  final box = await aesGcmEncrypt(key, utf8.encode(jsonEncode(body)), aad: utf8.encode(state));
+  return Uri.parse('kemlock://sso?epk=${b64urlEncode(page.point)}&result=${b64urlEncode(concatBytes([box.nonce, box.ct]))}&state=$state');
+}
+
 /// The system's browser sheet, as the connector page would answer it: [answer] gets the page's address and the request's own state,
-/// and returns the body the page sends back (`{credential, prf?}` or `{error}`), or null to close the sheet without one.
+/// and returns the body the page sends back (`{credential, prf?}` or `{error}`), or null to close the sheet without one. The answer
+/// is sealed to the request's `rk`, as the page does. [lastRk] is the key the address carried.
 class FakeConnectorBrowser implements KmBrowserAuth {
   FakeConnectorBrowser(this.answer);
 
   final Map<String, Object?>? Function(Uri page) answer;
+
+  /// The one-time public key the last request named, base64url.
+  String? lastRk;
 
   /// The pages opened, in order, and how many times the sheet was cancelled.
   final opened = <Uri>[];
@@ -155,10 +178,10 @@ class FakeConnectorBrowser implements KmBrowserAuth {
   Future<Uri?> authenticate(Uri url, {required String state}) async {
     opened.add(url);
     lastState = state;
+    lastRk = Uri.splitQueryString(url.fragment)['rk'];
     final body = answer(url);
     if (body == null) return null;
-    final text = b64urlEncode(utf8.encode(jsonEncode({'state': state, ...body})));
-    return Uri.parse('kemlock://sso?result=$text&state=$state');
+    return sealedConnectorAnswer(lastRk!, state, {'state': state, ...body});
   }
 
   @override

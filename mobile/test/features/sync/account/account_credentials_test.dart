@@ -3,7 +3,10 @@ import 'package:flutter/material.dart' show Builder, SizedBox, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_credentials.dart';
 import 'package:kemlock/features/sync/account/account_support.dart';
+import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
+import 'package:kemlock/features/sync/kemlock/km_api.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
@@ -100,7 +103,73 @@ void main() {
     await tapButton(tester, t('kemlock.acct.email.confirm'));
 
     expect(routes.bodies['POST /account/email/confirm'], {'token': 'tok-1'});
-    expect(find.text(t('kemlock.acct.email.confirmed', {'email': 'new@example.com'})), findsOneWidget);
+    expect(find.text(t('kemlock.acct.email.confirmedSignIn', {'email': 'new@example.com'})), findsOneWidget);
+  });
+
+  testWidgets('a confirmed address carries the downgrade pins to it and is the stored sign-in address (M4)', (tester) async {
+    final routes = AccountRoutes()..on('POST /account/email/confirm', {'email': 'new@example.com'});
+    final kit = await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockEmailSheet(profile: KmProfile(userId: accountUserId, email: accountEmail, pendingEmail: 'new@example.com')),
+      before: (kit) async {
+        final keys = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
+        await keys.pinSecretKeyVersion(Uri.parse('https://kem.example.com'), accountEmail, 2);
+        await keys.pinAuthProtocolVersion(Uri.parse('https://kem.example.com'), accountEmail, 2);
+      },
+    );
+
+    await tester.enterText(field(t('kemlock.acct.email.token')), 'tok-1');
+    await tester.pump();
+    await tapButton(tester, t('kemlock.acct.email.confirm'));
+
+    final keys = VaultKmSecretKeyStore(VaultKmValues(kit.vaultStore, kit.session));
+    final server = Uri.parse('https://kem.example.com');
+    expect(await keys.minSecretKeyVersion(server, 'new@example.com'), 2, reason: 'the pin is not lost with the old address');
+    expect(await keys.minAuthProtocolVersion(server, 'new@example.com'), 2);
+    expect(kit.settings!.kemlock!.email, 'new@example.com');
+  });
+
+  testWidgets('the server\'s refusals are told by their slug, whatever problem the answer was filed under (M2)', (tester) async {
+    final slugs = {
+      'sso-managed': 'ssoManaged',
+      'no-password': 'noPassword',
+      'email-taken': 'emailTaken',
+      'mail-off': 'mailOff',
+      'account-changed': 'accountChanged',
+      'passwordless-not-ready': 'passwordlessNotReady',
+      'key-version-stale': 'keyVersionStale',
+    };
+    final words = <String, String>{};
+    String? proof;
+    String? stale409;
+    String? other403;
+    await pumpScreen(
+      tester,
+      Builder(
+        builder: (context) {
+          for (final entry in slugs.entries) {
+            // KmApi files a 403 as auth and a 409 as stale: the slug is what tells them
+            final problem = entry.key == 'email-taken' || entry.key == 'account-changed' || entry.key == 'mail-off' ? KmProblem.stale : KmProblem.auth;
+            words[entry.key] = accountProblemText(
+              context,
+              KmError(problem, status: problem == KmProblem.stale ? 409 : 403, slug: entry.key),
+            );
+          }
+          proof = accountProblemText(context, const KmError(KmProblem.stale, status: 409, slug: 'email-proof-required'));
+          stale409 = accountProblemText(context, const KmError(KmProblem.stale, status: 409, slug: 'something-else'));
+          other403 = accountProblemText(context, const KmError(KmProblem.auth, status: 403, slug: 'something-else'));
+          return const SizedBox();
+        },
+      ),
+    );
+
+    for (final entry in slugs.entries) {
+      expect(words[entry.key], t('kemlock.acct.problem.${entry.value}'), reason: entry.key);
+    }
+    expect(proof, t('kemlock.acct.breach.proofFirst'), reason: 'the server answers it 409, which is not matched on the status');
+    expect(stale409, t('kemlock.acct.problem.refused'));
+    expect(other403, t('kemlock.acct.problem.refused'));
   });
 
   testWidgets('every account issue has its words, and a downgraded server is told apart from an unsupported one', (tester) async {

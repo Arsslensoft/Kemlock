@@ -24,6 +24,19 @@ import '../kemlock_setup.dart' show kemlockProblemText;
 import '../sync_store.dart';
 import 'kemlock_secret_keys.dart';
 
+/// The server's own refusals of an account step, by the problem's slug (the end of its `type`), and the end of the
+/// `kemlock.acct.problem.*` message id each has. [KmApi] files a 401 or 403 as `auth` and a 409 as `stale`, whatever the slug,
+/// so these are matched on the slug alone.
+const _refusalSlugs = {
+  'sso-managed': 'ssoManaged',
+  'no-password': 'noPassword',
+  'email-taken': 'emailTaken',
+  'mail-off': 'mailOff',
+  'account-changed': 'accountChanged',
+  'passwordless-not-ready': 'passwordlessNotReady',
+  'key-version-stale': 'keyVersionStale',
+};
+
 /// The words for what stopped an account step: the account's own refusals first, the sign-in and server problems as the
 /// sign-in sheet says them.
 String accountProblemText(BuildContext context, Object error) => switch (error) {
@@ -32,8 +45,10 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   KmEmergencyError(:final issue) => context.t('kemlock.acct.emergency.problem.${issue.name}'),
   KmWebauthnError(:final issue) => context.t('kemlock.acct.webauthn.problem.${issue.name}'),
   KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
-  KmError(problem: KmProblem.server, status: 403, :final slug) when slug == 'email-proof-required' => context.t('kemlock.acct.breach.proofFirst'),
-  KmError(problem: KmProblem.server, status: 400 || 401 || 403 || 409 || 422) => context.t('kemlock.acct.problem.refused'),
+  KmError(slug: 'email-proof-required') => context.t('kemlock.acct.breach.proofFirst'),
+  KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('kemlock.acct.problem.${_refusalSlugs[slug]}'),
+  KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) =>
+    context.t('kemlock.acct.problem.refused'),
   _ => kemlockProblemText(context, error),
 };
 
@@ -54,12 +69,19 @@ VaultKmSecretKeyStore? kemlockSecretKeysOf(WidgetRef ref) {
 }
 
 /// The account's own changes over [connection], with the phone's OPAQUE and key derivation.
+///
+/// The downgrade pins the sign-in left (the Secret Key version, the protocol, the server's `opaque2` identity key) are passed
+/// along, so a server that answers a password proof or a new record with less than this phone saw is refused, never trusted for
+/// the profile it says.
 KmAccountChanges kemlockAccountChanges(WidgetRef ref, KmConnection connection) {
   final parts = ref.read(kemlockSetupPartsProvider);
+  final keys = kemlockSecretKeysOf(ref);
   return KmAccountChanges(
     connection: connection,
     opaque: parts.opaque,
     opaque2: parts.opaque2,
+    pins: keys,
+    loadPinnedOpaque2ServerKey: keys?.opaque2ServerKey,
     argon2: parts.argon2,
     clock: ref.read(clockProvider),
   );

@@ -79,10 +79,16 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     final session = ref.read(vaultControllerProvider).session;
     if (keys == null || target == null || session == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
-    final erased = await run((connection, account) async {
-      await kemlockAccountChanges(ref, connection).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
-      return true;
-    });
+    final bool? erased;
+    try {
+      erased = await run((connection, account) async {
+        await kemlockAccountChanges(ref, connection).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
+        return true;
+      });
+    } finally {
+      // The keys were loaded for this erasure only
+      held.wipeKeys();
+    }
     if (erased != true) return;
     // The account is gone (or scheduled to go): this phone forgets the sign-in, as "Turn off" does, with no request to make
     final vault = ref.read(vaultStoreProvider);
