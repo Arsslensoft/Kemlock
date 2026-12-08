@@ -150,4 +150,18 @@ void main() {
     expect(names, contains('Larkspur Mail (other phone)'), reason: 'the sync’s version is not lost');
     expect(names, contains('Larkspur Mail'), reason: 'and what the save replaced is recorded');
   });
+
+  testWidgets('an item put into a shared space goes without its earlier versions (TH-H3)', (tester) async {
+    final app = await openLogin(tester);
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    await controller.updateLogin(held(app).copyWith(username: 'ada@work.example'));
+    await tester.pump(const Duration(seconds: 10));
+    expect(versionsOf(held(app)), hasLength(1));
+
+    await controller.updateLogin(held(app).copyWith(spaceId: 'space-1'));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(app.container.read(vaultControllerProvider).allLogins.single.spaceId, 'space-1');
+    expect(versionsOf(app.container.read(vaultControllerProvider).allLogins.single), isEmpty);
+  });
 }

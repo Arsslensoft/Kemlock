@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/models/item_history.dart' show ItemVersion, movedIntoSpace, restoreVersion, versionsOf, withVersions;
+import 'package:kemlock_core/models/item_history.dart' show ItemVersion, restoreVersion, versionsOf, withVersions, withoutHistory;
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/report_settings.dart';
 import 'package:kemlock_core/models/trash.dart';
@@ -1882,10 +1882,16 @@ class VaultController extends Notifier<VaultState> {
   /// have added versions since (another device's edit, a conflict), and a copy that carries its older `history` among its unknown
   /// keys would pass for a restore and take them back (kemlock-core's `keepingChange` leaves a save that sets `history` alone).
   /// Only [restoreItemVersion] sets the history, as [restore].
-  T _keepingHistory<T extends VaultEntry<T>>(T updated, T? held, bool restore) =>
-      restore || held == null || const ListEquality<ItemVersion>().equals(versionsOf(held), versionsOf(updated))
-      ? updated
-      : withVersions(updated, versionsOf(held));
+  ///
+  /// An item the person puts into a shared space it was not in goes without its versions: every member of the space could read the
+  /// secrets it had before (kemlock-core's `movedIntoSpace`, which this is for a copy already in its new space).
+  T _keepingHistory<T extends VaultEntry<T>>(T updated, T? held, bool restore) {
+    if (held != null && (updated.spaceId ?? '').isNotEmpty && updated.spaceId != held.spaceId) {
+      return withoutHistory(updated);
+    }
+    if (restore || held == null || const ListEquality<ItemVersion>().equals(versionsOf(held), versionsOf(updated))) return updated;
+    return withVersions(updated, versionsOf(held));
+  }
 
   /// After [updated] moved between the vault and a space (its `spaceId` is not what [before] had), the entries that named it by the
   /// item id it had name it by the one it has now: an id that is not a UUID is made into an item id for its owner, the account or
