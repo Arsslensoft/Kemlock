@@ -283,7 +283,7 @@ object FormFinder {
         val onSite = siteHits.filter { chosen[it.kind] === it }
         val fields = onSite.map { hit ->
             val node = hit.node
-            FormField(
+            FormField<T>(
                 id = node.id!!,
                 kind = hit.kind,
                 maxLength = node.maxLength.takeIf { it > 0 } ?: node.htmlAttributes["maxlength"]?.toIntOrNull() ?: -1,
