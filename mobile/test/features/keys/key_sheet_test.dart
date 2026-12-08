@@ -86,15 +86,15 @@ void main() {
   testWidgets('a vault with biometric unlock asks for them, and refusing them exposes nothing', (tester) async {
     final keys = await openKey(tester);
     await writeOldBiometricEntry(keys.app.store, keys.app.vaults, keys.app.container.read(vaultControllerProvider).session!);
-    keys.app.biometrics.passes = false;
+    keys.app.ownerBiometrics.passes = false;
 
     await keys.tap(find.text(t('keys.private.copy')));
     await keys.tap(keys.dialogButton('keys.private.warning.confirm'));
 
-    expect(keys.app.biometrics.prompts, [t('keys.private.biometric')]);
+    expect(keys.app.ownerBiometrics.prompts, [t('keys.private.biometric')]);
     expect(clipboard, isEmpty);
 
-    keys.app.biometrics.passes = true;
+    keys.app.ownerBiometrics.passes = true;
     await keys.tap(find.text(t('keys.private.copy')));
     await keys.tap(keys.dialogButton('keys.private.warning.confirm'));
     expect(clipboard.single, contains('BEGIN OPENSSH PRIVATE KEY'));
@@ -109,7 +109,7 @@ void main() {
     await keys.tap(keys.dialogButton('keys.private.warning.confirm'));
     expect(dialog, findsOneWidget);
     expect(find.text(t('keys.private.biometric')), findsOneWidget);
-    expect(keys.app.biometrics.prompts, isEmpty);
+    expect(keys.app.ownerBiometrics.prompts, isEmpty);
     await tester.enterText(find.descendant(of: dialog, matching: find.byType(TextField)), 'not the password');
     await tester.pump();
     await keys.tap(keys.dialogButton('confirmOwner.continue'));
