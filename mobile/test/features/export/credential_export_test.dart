@@ -935,6 +935,31 @@ void main() {
       expect(plan.counts[ExportKind.cards], 1);
     });
 
+    test('leaves out an item in the Trash by itself, with no hook to say so', () {
+      const trashed = Login(id: 'l12', name: 'Gone', username: 'ada', password: 'gone-secret', addedAt: 0, trashedAt: 5);
+      final plan = planOf(const VaultState(phase: VaultPhase.unlocked, logins: [_login, trashed], vault: VaultInfo(id: 'test')));
+
+      expect([for (final login in plan.all.logins) login.id], ['l1']);
+      expect(plan.counts[ExportKind.logins], 1);
+    });
+
+    test('hands the writer items without their version history', () {
+      const history = [
+        {
+          'at': '2026-01-01T00:00:00.000Z',
+          'data': {'password': 'earlier-secret'},
+        },
+      ];
+      const aged = Login(id: 'l13', name: 'Aged', username: 'ada', password: 'now', addedAt: 0, extra: {'history': history});
+      final plan = planOf(const VaultState(phase: VaultPhase.unlocked, logins: [aged, _login], vault: VaultInfo(id: 'test')));
+
+      expect(plan.all.logins.map((login) => login.id), ['l13', 'l1']);
+      for (final login in plan.all.logins) {
+        expect(login.toJson(), isNot(contains('history')));
+      }
+      expect(writeCxf(plan.pick(ExportKind.values.toSet()), now: 1).json, isNot(contains('earlier-secret')));
+    });
+
     test('keeps every item while nothing is trashed, the default hook', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);
