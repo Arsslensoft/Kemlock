@@ -171,6 +171,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   var iterations = 3;
   var parallelism = 4;
 
+  /// The `secretKeyVersion` prelogin answers: 0 for a password-only account, 1 or 2 for one that uses a Secret Key.
+  var secretKeyVersion = 0;
+
   /// What `GET /account/keys` answers.
   Map<String, Object?> material = {};
 
@@ -271,7 +274,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
     preloginCalls++;
     return answer({
       'kdf': {'memoryKib': memoryKib, 'iterations': iterations, 'parallelism': parallelism, 'salt': b64urlEncode(fakeSalt)},
-      'secretKeyVersion': 0,
+      'secretKeyVersion': secretKeyVersion,
       'opaqueEpoch': 1,
       'authProtocolVersion': 1,
       'oprfSuite': 1,
