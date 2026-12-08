@@ -3967,5 +3967,6 @@
   "trash.snack.deleteFailed": "Impossible de le supprimer. Réessayez.",
   "export.files.include": "Inclure les fichiers joints",
   "export.files.includeHint": "Les fichiers vont dans un .zip à côté de l’export, chacun toujours chiffré sous sa propre clé. Sans eux, les notes et les éléments Fichier reviennent avec leurs fichiers signalés comme manquants.",
-  "export.files.plain": "Un export en clair n’inclut jamais les fichiers joints, car ils se retrouveraient non chiffrés au même endroit. Utilisez l’export chiffré pour les emporter aussi."
+  "export.files.plain": "Un export en clair n’inclut jamais les fichiers joints, car ils se retrouveraient non chiffrés au même endroit. Utilisez l’export chiffré pour les emporter aussi.",
+  "qrExport.error.tooLarge": "Ce coffre est trop volumineux pour des codes QR. Désactivez certains types d’éléments, ou utilisez Exporter le coffre pour enregistrer un fichier."
 }
