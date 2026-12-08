@@ -1,0 +1,408 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/providers.dart';
+import '../../core/toasts.dart';
+import '../../i18n/messages.dart';
+import '../../models/generated_password.dart';
+import '../../platform/network.dart';
+import '../../platform/secret_clipboard.dart';
+import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
+import '../lock/gate_widgets.dart';
+import 'forwarders/forwarder.dart';
+import 'username_generator.dart';
+import 'username_settings.dart';
+import 'username_state.dart';
+import 'word_list.dart';
+
+/// The username half of the generator sheet: a random word, a plus address, a catch-all address or an alias a forwarding service
+/// makes, with the choices of each. Words and addresses are made at once and again with "Again"; an alias is made on "Create an
+/// alias" only, since each one is a new alias at the service. What the person set, tokens included, is kept encrypted in the vault
+/// ([usernameSettingsProvider]); what they copy or use, and each alias as soon as it exists, goes into the history under "Recently
+/// generated".
+class UsernamePanel extends ConsumerStatefulWidget {
+  const UsernamePanel({super.key, this.website, required this.onUse});
+
+  /// The website the username is for, as an address or a host, which an alias service shows beside the alias; null when it is not for
+  /// one.
+  final String? website;
+
+  /// Called with the username when "Use this username" is pressed, after it is in the history.
+  final ValueChanged<String> onUse;
+
+  @override
+  ConsumerState<UsernamePanel> createState() => _UsernamePanelState();
+}
+
+class _UsernamePanelState extends ConsumerState<UsernamePanel> {
+  var _value = '';
+  String? _via;
+  String? _error;
+  var _busy = false;
+  var _started = false;
+
+  @override
+  void dispose() {
+    // What was typed last is saved before the sheet goes
+    _save();
+    super.dispose();
+  }
+
+  UsernameSettings get _settings => ref.read(usernameSettingsProvider).value ?? const UsernameSettings();
+
+  void _save() {
+    try {
+      unawaited(ref.read(usernameSettingsProvider.notifier).save());
+    } catch (_) {
+      // The app is closing the sheet's scope with it: nothing is left to save to
+    }
+  }
+
+  void _apply(UsernameSettings next, {bool now = true}) {
+    unawaited(ref.read(usernameSettingsProvider.notifier).change(next, now: now));
+    // A kind that is made at once is made again with the new choices; an alias waits for its button
+    if (next.type != UsernameType.forwarded) {
+      unawaited(_make(next));
+    } else {
+      setState(() {
+        _value = '';
+        _via = null;
+        _error = null;
+      });
+    }
+  }
+
+  /// A word or an address by [settings].
+  Future<void> _make(UsernameSettings settings) async {
+    final words = ref.read(wordListProvider).value ?? const <String>[];
+    if (settings.type == UsernameType.word && words.isEmpty) {
+      // The words load once; the first word is made when they are there
+      setState(() => _value = '');
+      return;
+    }
+    try {
+      final made = await ref.read(usernameServiceProvider).generate(settings, words: words);
+      if (!mounted) return;
+      setState(() {
+        _value = made.value;
+        _via = null;
+        _error = null;
+      });
+    } on UsernameError catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _value = '';
+        _via = null;
+        _error = context.t('generator.username.error.${error.reason.name}');
+      });
+    }
+  }
+
+  /// A new alias at the chosen service, for the website; the alias is in the history as soon as it exists.
+  Future<void> _create() async {
+    final settings = _settings;
+    unawaited(ref.read(usernameSettingsProvider.notifier).save());
+    if (ref.read(networkGateProvider).offline) {
+      setState(() => _error = context.t('generator.username.error.offline'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final made = await ref.read(usernameServiceProvider).generate(settings, website: widget.website);
+      _remember(made.value, via: made.via);
+      if (!mounted) return;
+      setState(() {
+        _value = made.value;
+        _via = made.via;
+      });
+    } on ForwarderException catch (error) {
+      if (!mounted) return;
+      final said = error.detail;
+      final message = context.t('generator.username.error.${error.problem.name}');
+      setState(() => _error = said == null ? message : '$message ${context.t('generator.username.error.said', {'detail': said})}');
+    } on UsernameError catch (error) {
+      if (!mounted) return;
+      setState(() => _error = context.t('generator.username.error.${error.reason.name}'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _remember(String value, {String? via}) {
+    final site = hostOfWebsite(widget.website);
+    final at = ref.read(clockProvider)().millisecondsSinceEpoch;
+    unawaited(
+      ref
+          .read(vaultControllerProvider.notifier)
+          .rememberGenerated(GeneratedPassword(password: value, site: site, at: at, kind: GeneratedKind.username, via: via)),
+    );
+  }
+
+  Future<void> _copy() async {
+    if (_value.isEmpty) return;
+    _remember(_value, via: _via);
+    if (await ref.read(secretClipboardProvider).copy(_value) && mounted) {
+      ref.read(toastsProvider.notifier).show(context.t('logins.copied.username'));
+    }
+  }
+
+  void _use() {
+    if (_value.isEmpty) return;
+    unawaited(ref.read(usernameSettingsProvider.notifier).save());
+    // An alias was kept when it was made; the others when they are used
+    if (_via == null) _remember(_value);
+    widget.onUse(_value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final b = context.bmc;
+    final loaded = ref.watch(usernameSettingsProvider);
+    ref.listen(wordListProvider, (_, next) {
+      if (next.hasValue && _settings.type == UsernameType.word && _value.isEmpty) unawaited(_make(_settings));
+    });
+    final settings = loaded.value;
+    if (settings == null) return const Center(child: CircularProgressIndicator());
+    if (!_started) {
+      _started = true;
+      if (settings.type != UsernameType.forwarded) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_make(settings));
+        });
+      }
+    }
+    final forwarded = settings.type == UsernameType.forwarded;
+    final id = settings.forwarder ?? ForwarderId.values.first;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        GroupCard(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 18, 10, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  label: _value,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      _value.isEmpty && forwarded && !_busy ? context.t('generator.username.placeholder') : _value,
+                      style: _value.isEmpty
+                          ? AppType.body1.copyWith(color: b.faint)
+                          : AppType.mono().copyWith(fontSize: 20, height: 1.35, color: p.text),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    const Spacer(),
+                    if (forwarded)
+                      TextButton.icon(
+                        onPressed: _busy ? null : () => unawaited(_create()),
+                        icon: const Icon(Icons.alternate_email_rounded, size: 18),
+                        label: Text(context.t(_busy ? 'generator.username.creating' : 'generator.username.create')),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: () => unawaited(_make(settings)),
+                        icon: const Icon(Icons.refresh_rounded, size: 18),
+                        label: Text(context.t('generator.again')),
+                      ),
+                    TextButton(onPressed: _value.isEmpty ? null : () => unawaited(_copy()), child: Text(context.t('logins.copy'))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
+        SegmentedControl<UsernameType>(
+          options: [
+            SegmentOption(value: UsernameType.word, label: context.t('generator.username.type.word')),
+            SegmentOption(value: UsernameType.plusAddress, label: context.t('generator.username.type.plus')),
+            SegmentOption(value: UsernameType.catchAll, label: context.t('generator.username.type.catchall')),
+            SegmentOption(value: UsernameType.forwarded, label: context.t('generator.username.type.forwarded')),
+          ],
+          value: settings.type,
+          // The service shown first is the one used until another is picked
+          onChanged: (type) => _apply(settings.copyWith(type: type, forwarder: settings.forwarder ?? ForwarderId.values.first)),
+          semanticLabel: context.t('generator.username.type.label'),
+          size: SegmentSize.small,
+          scrollable: true,
+        ),
+        switch (settings.type) {
+          UsernameType.word => Group(
+            children: [
+              GroupRow(
+                first: true,
+                primary: context.t('generator.username.capitalise'),
+                control: Semantics(
+                  label: context.t('generator.username.capitalise'),
+                  child: AppSwitch(value: settings.capitalise, onChanged: (on) => _apply(settings.copyWith(capitalise: on))),
+                ),
+              ),
+              GroupRow(
+                primary: context.t('generator.username.number'),
+                control: Semantics(
+                  label: context.t('generator.username.number'),
+                  child: AppSwitch(value: settings.includeNumber, onChanged: (on) => _apply(settings.copyWith(includeNumber: on))),
+                ),
+              ),
+            ],
+          ),
+          UsernameType.plusAddress => _SettingField(
+            labelId: 'generator.username.baseEmail',
+            hintId: 'generator.username.baseEmail.hint',
+            initial: settings.baseEmail,
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (text) => _apply(settings.copyWith(baseEmail: text.trim()), now: false),
+            onDone: _save,
+          ),
+          UsernameType.catchAll => _SettingField(
+            labelId: 'generator.username.catchAll',
+            hintId: 'generator.username.catchAll.hint',
+            initial: settings.catchAllDomain,
+            keyboardType: TextInputType.url,
+            onChanged: (text) => _apply(settings.copyWith(catchAllDomain: text.trim()), now: false),
+            onDone: _save,
+          ),
+          UsernameType.forwarded => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              DropdownButtonFormField<ForwarderId>(
+                isExpanded: true,
+                initialValue: id,
+                decoration: InputDecoration(labelText: context.t('generator.username.forwarder')),
+                items: [for (final forwarder in ForwarderId.values) DropdownMenuItem(value: forwarder, child: Text(forwarder.label))],
+                onChanged: (next) => _apply(settings.copyWith(forwarder: next ?? id)),
+              ),
+              // Keyed by the service, so each has its own fields
+              _SettingField(
+                key: ValueKey('token:${id.id}'),
+                labelId: 'generator.username.token',
+                hintId: 'generator.username.token.hint',
+                initial: settings.forwarderSettings(id).token,
+                obscure: true,
+                onChanged: (text) => _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(token: text.trim())), now: false),
+            onDone: _save,
+              ),
+              if (id.needsDomain)
+                _SettingField(
+                  key: ValueKey('domain:${id.id}'),
+                  labelId: 'generator.username.domain',
+                  hintId: 'generator.username.domain.hint',
+                  initial: settings.forwarderSettings(id).domain,
+                  placeholder: id.defaultDomain,
+                  keyboardType: TextInputType.url,
+                  onChanged: (text) => _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(domain: text.trim())), now: false),
+            onDone: _save,
+                ),
+              if (id.supportsBaseUrl)
+                _SettingField(
+                  key: ValueKey('base:${id.id}'),
+                  labelId: 'generator.username.baseUrl',
+                  hintId: 'generator.username.baseUrl.hint',
+                  initial: settings.forwarderSettings(id).baseUrl,
+                  keyboardType: TextInputType.url,
+                  onChanged: (text) => _apply(settings.withForwarder(id, settings.forwarderSettings(id).copyWith(baseUrl: text.trim())), now: false),
+            onDone: _save,
+                ),
+            ],
+          ),
+        },
+        Text(context.t('generator.username.note'), style: AppType.caption.copyWith(color: b.faint)),
+        FilledButton(
+          style: largeButtonStyle,
+          onPressed: _value.isEmpty ? null : _use,
+          child: Text(context.t('generator.username.use')),
+        ),
+      ],
+    );
+  }
+}
+
+/// A text setting with its label and hint. It reads [initial] once; the owner keeps what is typed through [onChanged].
+class _SettingField extends StatefulWidget {
+  const _SettingField({
+    super.key,
+    required this.labelId,
+    required this.hintId,
+    required this.initial,
+    required this.onChanged,
+    required this.onDone,
+    this.obscure = false,
+    this.placeholder,
+    this.keyboardType,
+  });
+
+  final String labelId;
+  final String hintId;
+  final String initial;
+  final ValueChanged<String> onChanged;
+
+  /// Called when the person is done typing (the keyboard's action, or a tap elsewhere).
+  final VoidCallback onDone;
+  final bool obscure;
+  final String? placeholder;
+  final TextInputType? keyboardType;
+
+  @override
+  State<_SettingField> createState() => _SettingFieldState();
+}
+
+class _SettingFieldState extends State<_SettingField> {
+  late final _controller = TextEditingController(text: widget.initial);
+  var _hidden = true;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.bmc;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: [
+        TextField(
+          enableIMEPersonalizedLearning: false,
+          controller: _controller,
+          autocorrect: false,
+          enableSuggestions: false,
+          autofillHints: null,
+          obscureText: widget.obscure && _hidden,
+          keyboardType: widget.keyboardType,
+          onChanged: widget.onChanged,
+          onEditingComplete: () {
+            FocusScope.of(context).nextFocus();
+            widget.onDone();
+          },
+          onTapOutside: (_) => widget.onDone(),
+          decoration: InputDecoration(
+            labelText: context.t(widget.labelId),
+            hintText: widget.placeholder,
+            suffixIcon: widget.obscure
+                ? RevealPasswordButton(shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden))
+                : null,
+          ),
+        ),
+        Text(context.t(widget.hintId), style: AppType.caption.copyWith(color: b.faint)),
+      ],
+    );
+  }
+}
