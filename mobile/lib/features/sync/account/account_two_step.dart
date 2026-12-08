@@ -81,7 +81,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           ? (await api.securityKeys()).keys
           : const <KmSecurityKey>[];
       return (list, keys);
-    });
+    }, keepNotice: true);
     if (loaded != null && mounted) {
       setState(() {
         _list = loaded.$1;

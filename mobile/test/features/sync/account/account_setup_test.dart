@@ -208,9 +208,12 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const ValueKey('signup-create')));
-        for (var i = 0; i < 200 && routes.count('POST /accounts/register/start') == 0; i++) {
+        for (var i = 0; i < 600 && routes.count('POST /accounts/register/start') == 0; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
+        // The request is counted as it starts: the answer, and the sheet leaving its busy state, need real time too, or the
+        // progress bar the pump below finds never stops
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       });
       await tester.pumpAndSettle();
 
