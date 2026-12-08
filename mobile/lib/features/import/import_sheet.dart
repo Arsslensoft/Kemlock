@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/import/formats/keepass/keepass_import.dart' show detectKeePass;
 
 import '../../core/ids.dart';
 import '../../core/providers.dart';
@@ -34,6 +35,7 @@ import 'formats/import_extras.dart';
 import 'import_merge.dart';
 import 'import_widgets.dart';
 import 'importers.dart';
+import 'keepass_import_sheet.dart';
 
 /// Imports a backup file or another app's export, `ImportDialog.tsx`. With a [transfer] it opens on
 /// what another app on this phone hands over (iOS: the export that launched Kemlock) in place of a file.
@@ -214,6 +216,11 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   Future<void> _browse() async {
     final picked = await ref.read(fileServiceProvider).pickFile();
     if (picked == null || !mounted) return;
+    // A KeePass database isn't text: its own sheet opens it
+    if (detectKeePass(picked.bytes) != null) {
+      _openKeePass(picked);
+      return;
+    }
     ExportArchive? archive;
     if (isExportArchive(picked.bytes)) {
       try {
@@ -242,6 +249,13 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       _kit = found != null && !found.foreign && found.encrypted ? exportRecoveryKit(content) : null;
       if (found == null) _error = context.t('import.error.unsupported');
     });
+  }
+
+  /// Closes this sheet and opens the KeePass one, on [file] when the person already chose one.
+  void _openKeePass([PickedFile? file]) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    unawaited(showKeePassImportSheet(navigator.context, file: file));
   }
 
   /// Asks another app on this phone for its export, and opens what it sends as a Credential Exchange
@@ -548,6 +562,12 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
               onPressed: _loading ? null : _browse,
               icon: const Icon(Icons.file_upload_outlined, size: 18),
               label: Text(context.t('import.browse')),
+            ),
+            OutlinedButton.icon(
+              style: smallButtonStyle,
+              onPressed: _loading ? null : _openKeePass,
+              icon: const Icon(Icons.lock_open_outlined, size: 18),
+              label: Text(context.t('import.keepass.source')),
             ),
             if (_fileName != null) TransferTag(_fileName!, onDelete: _loading ? null : _clearFile),
             if (detected != null) TransferTag(_detectedLabel(context, detected), tone: TagTone.accent),
