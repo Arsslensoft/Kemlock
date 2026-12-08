@@ -9,10 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
+import '../kemlock/km_models.dart' show KemlockTarget;
 import '../kemlock/km_register.dart' show kmMasterPasswordMin;
+import '../sync.dart';
 import '../sync_sheet_frame.dart';
+import '../sync_store.dart';
 import 'account_support.dart';
 
 /// Whether [text] looks like an address the server may take: something before and after one `@`, and a dot after it.
@@ -85,18 +89,24 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
-    final changed = await run((connection, account) async {
-      await kemlockAccountChanges(ref, connection).changePassword(
-        profile: _profile,
-        account: account,
-        current: _current.text,
-        next: _next.text,
-        signOutOthers: _signOutOthers,
-        proof: _proof.text,
-        secretKey: held,
-      );
-      return true;
-    });
+    final bool? changed;
+    try {
+      changed = await run((connection, account) async {
+        await kemlockAccountChanges(ref, connection).changePassword(
+          profile: _profile,
+          account: account,
+          current: _current.text,
+          next: _next.text,
+          signOutOthers: _signOutOthers,
+          proof: _proof.text,
+          secretKey: held,
+        );
+        return true;
+      });
+    } finally {
+      // The keys were loaded for this change only
+      held.wipeKeys();
+    }
     if (changed == true && mounted) {
       setState(() {
         _done = true;
@@ -224,16 +234,21 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
-    final change = await run((connection, account) {
-      return kemlockAccountChanges(ref, connection).requestEmailChange(
-        profile: _profile,
-        account: account,
-        newEmail: _email.text,
-        current: _current.text,
-        proof: _proof.text,
-        secretKey: held,
-      );
-    });
+    final KmEmailChange? change;
+    try {
+      change = await run((connection, account) {
+        return kemlockAccountChanges(ref, connection).requestEmailChange(
+          profile: _profile,
+          account: account,
+          newEmail: _email.text,
+          current: _current.text,
+          proof: _proof.text,
+          secretKey: held,
+        );
+      });
+    } finally {
+      held.wipeKeys();
+    }
     if (change != null && mounted) {
       setState(() {
         _pending = change.pendingEmail;
@@ -256,13 +271,35 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     final token = emailTokenOf(_token.text);
     final email = await run((connection, account) => KmAccountChanges.confirmEmail(connection.api, connection.server, token));
     if (email != null && mounted) {
+      // The server ended every session with the change: this phone signs in again, with the new address
+      await _moveTo(target, email);
+      if (!mounted) return;
       setState(() {
         _confirmed = true;
         _pending = null;
         _token.clear();
-        notice = context.t('kemlock.acct.email.confirmed', {'email': email});
+        notice = context.t('kemlock.acct.email.confirmedSignIn', {'email': email});
       });
     }
+  }
+
+  /// Makes the phone's own record follow the address: the downgrade pins (kept by server and address) are copied to the new
+  /// address, so a server can't answer the new sign-in with less than this phone saw for the account, and the stored target names
+  /// it, so signing in again offers it.
+  Future<void> _moveTo(KemlockTarget target, String email) async {
+    final server = Uri.parse(target.home.url);
+    final keys = kemlockSecretKeysOf(ref);
+    if (keys != null) {
+      await keys.pinSecretKeyVersion(server, email, await keys.minSecretKeyVersion(server, target.email));
+      await keys.pinAuthProtocolVersion(server, email, await keys.minAuthProtocolVersion(server, target.email));
+    }
+    final session = ref.read(vaultControllerProvider).session;
+    if (session == null) return;
+    final store = ref.read(syncProvider.notifier);
+    final settings = store.snapshot.settings ?? noSync;
+    final current = settings.kemlock;
+    if (current == null) return;
+    await store.saveSettings(settings.copyWith(kemlock: current.copyWith(email: email.trim().toLowerCase())), session);
   }
 
   @override

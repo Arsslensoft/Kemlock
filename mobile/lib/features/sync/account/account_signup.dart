@@ -29,10 +29,13 @@ import 'account_credentials.dart' show looksLikeEmail, passwordProblem;
 import 'account_support.dart';
 
 class KemlockSignUp extends ConsumerStatefulWidget {
-  const KemlockSignUp({super.key, required this.server, required this.email, required this.onBack, required this.onDone});
+  const KemlockSignUp({super.key, required this.server, required this.email, required this.onBack, required this.onDone, this.pin});
 
   /// The server's address as typed.
   final String server;
+
+  /// The certificate the person trusted for the server, when the system doesn't: the sign-up goes over it as the sign-in does.
+  final String? pin;
 
   /// The address typed on the first step.
   final String email;
@@ -90,7 +93,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
       _error = null;
       _notice = null;
     });
-    final http.Client client = ref.read(kemlockClientFactoryProvider)(null);
+    final http.Client client = ref.read(kemlockClientFactoryProvider)(widget.pin);
     try {
       final server = kmServerUrl(widget.server);
       return await action(KmApi(client, clock: ref.read(clockProvider)), server);

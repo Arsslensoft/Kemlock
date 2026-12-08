@@ -511,6 +511,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             _Step.secretKey => _secretKeyStep(context),
             _Step.signup => KemlockSignUp(
               server: _server.text,
+              pin: _flow?.pinFor(_server.text),
               email: _email.text,
               onBack: () => setState(() => _step = _Step.address),
               onDone: (email) => setState(() {

@@ -9,6 +9,7 @@ import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_secret_key.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
+import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -63,6 +64,30 @@ void main() {
     expect((await _store(kit).loadSecretKey(_server, accountUserId))!.format(), key.format());
     expect(find.text(t('kemlock.acct.secretKey.stored')), findsOneWidget);
     expect(find.byKey(const ValueKey('secret-key-text')), findsOneWidget);
+  });
+
+  testWidgets('a scanned sheet of another account or server is refused and nothing is kept (L1)', (tester) async {
+    final key = KmSecretKey.generate();
+    final kit = await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
+    String sheet({String server = 'https://kem.example.com', String email = accountEmail}) =>
+        KmEmergencySheetText(serverUrl: server, email: email, formattedSecretKey: key.format(), createdAt: DateTime.utc(2026, 12, 7)).toQrUri().toString();
+
+    await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet(email: 'someone.else@example.com'));
+    await tester.pump();
+    await _tap(tester, 'secret-key-store');
+    expect(find.text(t('kemlock.acct.secretKey.problem.mismatch')), findsOneWidget);
+    expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet(server: 'https://other.example.com'));
+    await tester.pump();
+    await _tap(tester, 'secret-key-store');
+    expect(find.text(t('kemlock.acct.secretKey.problem.mismatch')), findsOneWidget);
+    expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('secret-key-field')), sheet());
+    await tester.pump();
+    await _tap(tester, 'secret-key-store');
+    expect((await _store(kit).loadSecretKey(_server, accountUserId))!.format(), key.format());
   });
 
   testWidgets('a key of the other version than the account has is refused', (tester) async {
