@@ -1808,10 +1808,13 @@ class VaultController extends Notifier<VaultState> {
     if (session == null || (from != null && !identical(session, from))) return false;
     final change = state.trash.restore(ids, _now);
     if (change.isEmpty) return true;
+    // An item of a space the person may not change stays in the Trash, and is not counted as restored
+    final restored = _trashable(change.lists, change.changed).where(_mayWrite).toList();
+    if (restored.isEmpty) return true;
     try {
-      await _applyEntries(session, put: _trashable(change.lists, change.changed).where(_mayWrite).toList());
+      await _applyEntries(session, put: restored);
       _bump();
-      if (!quiet) _toast('trash.snack.restored', {'count': change.changed.length});
+      if (!quiet) _toast('trash.snack.restored', {'count': restored.length});
       return true;
     } catch (_) {
       _toast('trash.snack.restoreFailed', const {}, ToastSeverity.error);
