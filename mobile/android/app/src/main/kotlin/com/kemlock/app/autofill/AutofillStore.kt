@@ -17,6 +17,9 @@ import javax.crypto.Cipher
  * - `<vault>.picks.json`: the same picks in the clear, for suggestions: a code's only beside an index that names
  *   accounts, a login's beside one that holds the logins.
  * - `<vault>.nocodes`: empty, beside a copy that holds passkeys and no codes.
+ * - `<vault>.index.json` also names the vault's cards (name, brand, last four digits) and identities (name) while
+ *   they are on; their details are in the copy alone.
+ * - `breached.json`: the domains of sites whose breach took passwords, for the warning at fill time ([BreachedSites]).
  * - `<vault>.takes.json`: what the app lets the phone do with the vault besides filling it
  *   ([VaultTakes]): save passkeys, save logins, suggest passwords. A vault written before passwords
  *   has none, and its inbox key means passkeys alone.
@@ -47,6 +50,21 @@ class AutofillStore(context: Context) {
         val index = file(vault, INDEX)
         index.exists() && CopyFormat.holdsLogins(index.readText())
     }
+
+    /** Whether any vault's index holds cards to offer on payment forms. */
+    fun fillsCards(): Boolean = vaults().any { vault ->
+        val index = file(vault, INDEX)
+        index.exists() && FormFormat.holdsCards(index.readText())
+    }
+
+    /** Whether any vault's index holds identities to offer on contact and address forms. */
+    fun fillsIdentities(): Boolean = vaults().any { vault ->
+        val index = file(vault, INDEX)
+        index.exists() && FormFormat.holdsIdentities(index.readText())
+    }
+
+    /** Whether the phone may save the cards and identities forms send to [vault], given it has an inbox key. */
+    fun takesForms(vault: String): Boolean = takes(vault)?.forms ?: false
 
     /** What the app lets the phone do with [vault]; null for a vault written before passwords, or with no copy. */
     fun takes(vault: String): VaultTakes? = file(vault, TAKES).takeIf { it.exists() }?.let { VaultTakes.parse(it.readText()) }
@@ -133,7 +151,13 @@ class AutofillStore(context: Context) {
     }
 
     /** What every vault's copy and picks hold, once opened. */
-    class Opened(val accounts: List<CopyAccount>, val logins: List<LoginEntry>, val picks: List<Pick>)
+    class Opened(
+        val accounts: List<CopyAccount>,
+        val logins: List<LoginEntry>,
+        val picks: List<Pick>,
+        val cards: List<CardEntry> = emptyList(),
+        val identities: List<IdentityEntry> = emptyList(),
+    )
 
     /** Every vault's copy and picks, opened using a `CryptoObject`-authorized [cipher] off the main thread. */
     fun open(cipher: Cipher): Opened = unlockDek(cipher).use { dek -> openWith(dek) }
@@ -143,10 +167,14 @@ class AutofillStore(context: Context) {
         val accounts = mutableListOf<CopyAccount>()
         val logins = mutableListOf<LoginEntry>()
         val picks = mutableListOf<Pick>()
+        val cards = mutableListOf<CardEntry>()
+        val identities = mutableListOf<IdentityEntry>()
         for (vault in vaults()) {
             val copy = String(dek.open(file(vault, COPY).readText()))
             accounts += CopyFormat.parseCopy(copy)
             logins += CopyFormat.parseLogins(copy)
+            cards += FormFormat.parseCards(copy)
+            identities += FormFormat.parseIdentities(copy)
             val sealed = file(vault, PICKS)
             if (sealed.exists()) {
                 val rawLines = sealed.readLines().filter { it.isNotBlank() }
@@ -170,7 +198,7 @@ class AutofillStore(context: Context) {
                 }
             }
         }
-        return Opened(accounts, logins, picks)
+        return Opened(accounts, logins, picks, cards, identities)
     }
 
     /** The passkeys of every vault's index, without keys: what the passkey provider offers before biometrics. */
@@ -193,6 +221,36 @@ class AutofillStore(context: Context) {
             // Another version's index: the app writes it again when opened.
             emptyList()
         }
+    }
+
+    /** The cards of every vault's index, without numbers: what suggestions name before biometrics. */
+    fun indexCards(): List<CardEntry> = vaults().flatMap { vault ->
+        val index = file(vault, INDEX)
+        try {
+            if (index.exists()) FormFormat.parseCards(index.readText()) else emptyList()
+        } catch (_: Exception) {
+            // Another version's index: the app writes it again when opened.
+            emptyList()
+        }
+    }
+
+    /** The identities of every vault's index, by name alone. */
+    fun indexIdentities(): List<IdentityEntry> = vaults().flatMap { vault ->
+        val index = file(vault, INDEX)
+        try {
+            if (index.exists()) FormFormat.parseIdentities(index.readText()) else emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** The domains of the sites a breach took passwords from, as the app last wrote them; none before it did. */
+    fun breachedSites(): BreachedSites = BreachedSites.read(File(dir, BREACHED))
+
+    /** Keeps [domains], the breach list's, for the warning at fill time. Public data, so in the clear. */
+    fun writeBreachedSites(domains: List<String>) {
+        dir.mkdirs()
+        writeAtomically(File(dir, BREACHED), BreachedSites.toJson(domains))
     }
 
     /** The passkeys of [vault]'s copy, with their keys, opened with [dek]. */
@@ -262,6 +320,7 @@ class AutofillStore(context: Context) {
         private const val PLAIN_PICKS = ".picks.json"
         private const val NO_CODES = ".nocodes"
         private const val TAKES = ".takes.json"
+        private const val BREACHED = "breached.json"
         private val validVault = Regex("^[A-Za-z0-9_-]{1,64}$")
 
         /** Deduplicates [picks] by `(target, account)` keeping the newest occurrence, capped at [limit]. */
