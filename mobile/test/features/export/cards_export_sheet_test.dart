@@ -61,15 +61,15 @@ void main() {
     expect(find.text(t('export.chip.cards', {'count': 0})), findsNothing);
   });
 
-  testWidgets('the QR transfer sheet lists cards and identities among what is not included', (tester) async {
+  testWidgets('the QR transfer sheet carries cards and identities, each with a switch', (tester) async {
     await openSheet(
       tester,
       showQrExportSheet,
       vault: RecordingVault(accounts: const [_account], cards: const [_card], identities: const [_identity]),
     );
 
-    final items = '${t('export.chip.cards', {'count': 1})}, ${t('export.chip.identities', {'count': 1})}';
-    expect(find.text(t('qrExport.leftOut', {'items': items})), findsOneWidget);
-    expect(items, '1 card, 1 identity');
+    expect(find.text(t('export.chip.cards', {'count': 1})), findsOneWidget);
+    expect(find.text(t('export.chip.identities', {'count': 1})), findsOneWidget);
+    expect(find.text(t('qrExport.chip.items', {'count': 2})), findsOneWidget);
   });
 }

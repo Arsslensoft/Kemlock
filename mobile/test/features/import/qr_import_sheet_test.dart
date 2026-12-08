@@ -1,7 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/import/qr_import_sheet.dart';
 import 'package:kemlock/models/backup_service.dart';
+import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/passkey.dart';
+import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/vault/qr_transfer.dart';
 
 import '../../fakes/fake_files.dart';
@@ -205,5 +210,87 @@ void main() {
     expect(find.text(t('qrImport.title')), findsNothing);
     expect(sheet.scanner.sources.single.disposed, isTrue);
     expect(sheet.vault.imports, isEmpty);
+  });
+
+  group('a transfer that carries items', () {
+    const login = Login(id: 'login-1', name: 'GitHub', username: 'octocat', password: 'hunter2', accountId: 'gh', addedAt: 0);
+    const card = PaymentCard(id: 'card-1', name: 'Visa', addedAt: 0);
+    const note = SecureNote(id: 'note-1', title: 'Wi-Fi', text: 'x', addedAt: 0);
+    const key = VaultKey(
+      id: 'key-1',
+      name: 'laptop',
+      kind: KeyKind.ssh,
+      algorithm: 'ed25519',
+      privateKey: 'cHJpdmF0ZQ==',
+      publicKey: 'cHVibGlj',
+      origin: KeyOrigin.generated,
+      addedAt: 0,
+    );
+    const passkey = Passkey(
+      id: 'pk-1',
+      credentialId: 'Y3JlZA',
+      rpId: 'example.com',
+      userHandle: 'dXNlcg',
+      userName: 'ada',
+      privateKey: 'cGs=',
+      addedAt: 0,
+    );
+
+    testWidgets('lists the items, warns about private keys and adds what the vault lacks, the login still naming its code', (tester) async {
+      final sheet = await _open(tester);
+      final codes = await tester.runAsync(
+        () => exportVaultQr(
+          const [github],
+          const [],
+          'pw',
+          items: const QrItems(logins: [login], cards: [card], notes: [note], keys: [key], passkeys: [passkey]),
+        ),
+      );
+      await sheet.startCamera();
+      await sheet.scan(codes!.single);
+      await tester.enterText(fieldLabelled('import.field.password'), 'pw');
+      await tester.pump();
+      await tapOn(tester, find.text(t('qrImport.decrypt')));
+      await pumpUntilFound(tester, find.text(t('qrImport.preview.items', {'count': 5})));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('qrImport.preview.keys')), findsOneWidget);
+      // One new account and five new items
+      await tapOn(tester, find.text(t('import.confirm', {'count': 6})));
+
+      expect(sheet.vault.loginImports.single.single.password, 'hunter2');
+      expect(sheet.vault.loginImports.single.single.accountId, 'gh');
+      expect(sheet.vault.imports.single.accounts.map((a) => a.id), contains('gh'));
+      expect(sheet.vault.itemImports.single.keys.single.name, 'laptop');
+      expect(sheet.vault.itemImports.single.notes.single.title, 'Wi-Fi');
+      expect(sheet.vault.passkeyImports.single.single.rpId, 'example.com');
+    });
+
+    testWidgets('skips an item the vault holds already, so scanning twice adds nothing twice', (tester) async {
+      final vault = RecordingVault(accounts: const [github], logins: const [login], cards: const [card]);
+      final scanner = FakeScanner();
+      await openSheet(tester, showQrImportSheet, vault: vault, overrides: [scanner.asOverride, FakeQrImageReader().asOverride]);
+      await tapOn(tester, find.text(t('qrImport.startCamera')));
+      await scanner.emitScan(
+        tester,
+        exportVaultQrPlaintext(const [github], const [], items: const QrItems(logins: [login], cards: [card], notes: [note])).single,
+      );
+      await tester.pumpAndSettle();
+
+      // Only the note is new
+      await tapOn(tester, find.text(t('import.confirm', {'count': 1})));
+
+      expect(vault.loginImports.single, isEmpty);
+      expect(vault.itemImports.single.notes.single.id, 'note-1');
+    });
+
+    testWidgets('shows no private key warning for a transfer of logins', (tester) async {
+      final sheet = await _open(tester);
+      await sheet.startCamera();
+      await sheet.scan(exportVaultQrPlaintext(const [github], const [], items: const QrItems(logins: [login])).single);
+
+      expect(find.text(t('qrImport.preview.items', {'count': 1})), findsOneWidget);
+      expect(find.text(t('qrImport.preview.keys')), findsNothing);
+    });
   });
 }
