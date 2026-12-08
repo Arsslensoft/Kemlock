@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/app/shell_page.dart';
+import 'package:kemlock/app/tab_bar.dart';
+import 'package:kemlock/app/two_pane.dart';
+import 'package:kemlock/features/logins/login_sheet.dart';
+import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/ui/ui.dart';
+
+import '../fakes/fake_scanner.dart';
+import '../flows/flow_kit.dart';
+import '../helpers/app_harness.dart';
+import '../helpers/test_app.dart';
+
+const _github = OtpAccount(id: 'gh', issuer: 'GitHub', label: 'octocat', secret: rfcSecret, addedAt: 0);
+const _gitlab = OtpAccount(id: 'gl', issuer: 'GitLab', label: 'me', secret: rfcSecret, addedAt: 0);
+const _login = Login(id: 'l1', name: 'Larkspur Mail', username: 'ada@example.org', password: 'hunter2', addedAt: 0);
+
+void main() {
+  /// The app with a vault open, on a window [size] logical pixels wide and tall.
+  Future<TestApp> startOn(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = TestApp();
+    await app.pump(tester, overrides: [FakeScanner().asOverride]);
+    await createVault(tester);
+    return app;
+  }
+
+  const wide = Size(1200, 900);
+
+  group('the breakpoint', () {
+    test('starts at 840', () {
+      expect(isWideWidth(839.9), isFalse);
+      expect(isWideWidth(840), isTrue);
+      expect(wideBreakpoint, 840);
+    });
+
+    test('gives the list a share of the window kept between 380 and 480', () {
+      expect(listPaneWidth(840), 380);
+      expect(listPaneWidth(1100), closeTo(418, 0.1));
+      expect(listPaneWidth(2400), 480);
+    });
+  });
+
+  testWidgets('a phone keeps the floating tab bar and no rail', (tester) async {
+    await startOn(tester, const Size(393, 852));
+
+    expect(find.byType(AppTabBar), findsOneWidget);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(TwoPane), findsNothing);
+  });
+
+  testWidgets('a window of 840 or more has a rail with the four tabs and the Add button, and no tab bar', (tester) async {
+    await startOn(tester, const Size(840, 700));
+
+    expect(find.byType(AppTabBar), findsNothing);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    for (final tab in AppTab.values) {
+      expect(find.descendant(of: find.byType(NavigationRail), matching: find.text(t(tab.labelId))), findsOneWidget, reason: tab.name);
+    }
+    expect(find.byTooltip(t('nav.addAccount')), findsOneWidget);
+  });
+
+  testWidgets('the rail changes tab, and only the Codes and Vault tabs have two panes', (tester) async {
+    await startOn(tester, wide);
+    expect(find.byType(TwoPane), findsOneWidget);
+
+    for (final (tab, twoPane) in [(AppTab.settings, false), (AppTab.vault, true), (AppTab.backup, false), (AppTab.codes, true)]) {
+      await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t(tab.labelId))));
+      expect(find.byType(TwoPane), twoPane ? findsOneWidget : findsNothing, reason: tab.name);
+    }
+  });
+
+  testWidgets('an account opens in the right pane, not a sheet, and closing it brings the placeholder back', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addAccounts([_github, _gitlab]);
+    await tester.pumpAndSettle();
+    expect(find.text(t('app.detail.empty.title')), findsOneWidget);
+
+    await tapOn(tester, accountRow('GitHub'));
+
+    expect(accountSheet, findsOneWidget);
+    expect(find.byType(AppBottomSheet), findsNothing);
+    expect(find.text(t('app.detail.empty.title')), findsNothing);
+    // Beside the list, which stays where it was
+    expect(tester.getTopLeft(accountSheet).dx, greaterThan(listPaneWidth(wide.width - 89)));
+    expect(accountRow('GitLab'), findsOneWidget);
+
+    await tapOn(tester, find.byTooltip(MaterialLocalizations.of(tester.element(find.byType(TwoPane))).closeButtonTooltip));
+    expect(accountSheet, findsNothing);
+    expect(find.text(t('app.detail.empty.title')), findsOneWidget);
+  });
+
+  testWidgets('choosing another account puts it in the pane in place of the first', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addAccounts([_github, _gitlab]);
+    await tester.pumpAndSettle();
+
+    await tapOn(tester, accountRow('GitHub'));
+    await tapOn(tester, accountRow('GitLab'));
+
+    expect(accountSheet, findsOneWidget);
+    expect(find.descendant(of: accountSheet, matching: find.textContaining('GitLab')), findsWidgets);
+    expect(find.descendant(of: accountSheet, matching: find.textContaining('octocat')), findsNothing);
+  });
+
+  testWidgets('a login on the Vault tab opens in the pane too', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addLogin(_login);
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.vault'))));
+
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(find.byType(LoginSheet), findsOneWidget);
+    expect(find.byType(AppBottomSheet), findsNothing);
+    expect(tester.getTopLeft(find.byType(LoginSheet)).dx, greaterThan(listPaneWidth(wide.width - 89)));
+  });
+
+  testWidgets('the Add button of the rail still opens its sheet over everything', (tester) async {
+    await startOn(tester, wide);
+
+    await tapOn(tester, find.byTooltip(t('nav.addAccount')));
+
+    expect(find.byType(AppBottomSheet), findsOneWidget);
+  });
+
+  testWidgets('the page is laid out for the width of its pane', (tester) async {
+    await startOn(tester, wide);
+
+    final list = tester.getRect(find.byType(ShellPage).first);
+    expect(list.width, listPaneWidth(wide.width - 89));
+  });
+
+  testWidgets('a page under the wide layout leaves less room for the tab bar it does not have', (tester) async {
+    late EdgeInsets inWide;
+    late EdgeInsets onPhone;
+    await pumpOnPage(
+      tester,
+      Builder(
+        builder: (context) {
+          onPhone = ShellPage.padding(context);
+          return WideLayout(
+            child: Builder(
+              builder: (context) {
+                inWide = ShellPage.padding(context);
+                return const SizedBox();
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    expect(onPhone.bottom - inWide.bottom, ShellPage.bottomClearance - 32);
+  });
+}
