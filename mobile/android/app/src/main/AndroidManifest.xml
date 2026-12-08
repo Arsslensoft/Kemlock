@@ -132,6 +132,25 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
             android:theme="@style/AutofillTheme"
             tools:targetApi="34" />
+        <!-- What a password entry of Credential Manager opens: biometrics, then the login, or the save of one. Android 14 and up. -->
+        <activity
+            android:name=".passwords.PasswordGetActivity"
+            android:enabled="@bool/passkeys_supported"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/AutofillTheme"
+            tools:targetApi="34" />
+        <activity
+            android:name=".passwords.PasswordCreateActivity"
+            android:enabled="@bool/passkeys_supported"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/AutofillTheme"
+            tools:targetApi="34" />
         <activity
             android:name=".passkeys.PasskeyGetActivity"
             android:enabled="@bool/passkeys_supported"
