@@ -132,7 +132,12 @@ class _AppShellState extends ConsumerState<AppShell> {
         final taken = requests.take();
         if (taken != null) {
           // The request's five minutes run on while the sheet has it, and stop when the sheet sends or cancels
-          final target = AndroidExportTarget(ref.read(credentialExportProvider), taken, onSettled: requests.settled);
+          final target = AndroidExportTarget(
+            ref.read(credentialExportProvider),
+            taken,
+            onSettled: requests.settled,
+            expired: requests.expired,
+          );
           unawaited(showCredentialExportSheet(context, target: target));
         }
       });

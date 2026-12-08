@@ -30,11 +30,13 @@ void main() {
     final keys = KeysApp(tester);
     await keys.openPgpKey(_protected);
     await writeOldBiometricEntry(keys.app.store, keys.app.vaults, keys.app.container.read(vaultControllerProvider).session!);
-    keys.app.biometrics.passes = false;
+    keys.app.ownerBiometrics.passes = false;
 
     await saveExpiry(keys);
 
-    expect(keys.app.biometrics.prompts, [t('keys.change.biometric')]);
+    expect(keys.app.ownerBiometrics.prompts, [t('keys.change.biometric')]);
+    // The weaker prompt, which a Class 2 biometric can pass, is never shown
+    expect(keys.app.biometrics.prompts, isEmpty);
     expect(passphraseDialog(), findsNothing);
     expect(keys.changes, isEmpty);
   });
@@ -45,6 +47,7 @@ void main() {
 
     await saveExpiry(keys);
 
+    expect(keys.app.ownerBiometrics.prompts, isEmpty);
     expect(keys.app.biometrics.prompts, isEmpty);
     expect(passphraseDialog(), findsNothing);
     expect(keys.changes.single.request, isA<crypto.PgpChangeRequest>().having((r) => r.passphrase, 'passphrase', isNull));

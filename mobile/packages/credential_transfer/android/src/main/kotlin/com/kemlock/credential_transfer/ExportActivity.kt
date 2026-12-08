@@ -162,11 +162,12 @@ class ExportActivity : Activity(), ExportReplier {
         if (requestCode == REQUEST_SCREEN && !ended) refuse()
     }
 
-    override fun answer(payload: ByteArray, done: (Boolean) -> Unit) {
+    override fun answer(payload: ByteArray, done: (Boolean) -> Unit): Boolean {
         val request = asked
         if (ended || request == null) {
+            // Already over: the request is gone, which Dart is told as such and not as a write that failed
             payload.fill(0)
-            return done(false)
+            return false
         }
         ended = true
         // A fresh intent, never the incoming one: its flags are the caller's to set, and a result that carried
@@ -201,6 +202,7 @@ class ExportActivity : Activity(), ExportReplier {
                 done(written)
             },
         )
+        return true
     }
 
     override fun refuse() {

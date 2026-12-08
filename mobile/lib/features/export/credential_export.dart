@@ -9,7 +9,9 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/models/item_history.dart' show historyKey, withoutHistory;
 import 'package:kemlock_core/models/trash.dart' show Trashable;
+import 'package:kemlock_core/models/vault_entry.dart' show VaultEntry;
 
 import '../../models/identity.dart';
 import '../../models/login.dart';
@@ -174,8 +176,9 @@ class CredentialExportPlan {
 /// it. An item of a space in [blockedSpaces] stays out, and the plan counts it under the space's name ([spaceName]). A
 /// login for which [hidesPassword] says a space hides its password from the member stays out too, uncounted, as does a passkey for
 /// which [hidesKey] says its private key may not be given to the member. This reads each item's kind and space, never a secret. An
-/// item for which [isTrashed] says it is in the Trash stays out without being counted. [asked] is what the receiving app asked
-/// for, which the counts follow.
+/// item in the Trash ([Trashable.trashedAt]) stays out without being counted, whatever [isTrashed] says; [isTrashed] can only
+/// add to that. An item that leaves holds no version history ([withoutHistory]): the old versions hold the secrets it had
+/// before. [asked] is what the receiving app asked for, which the counts follow.
 CredentialExportPlan planCredentialExport(
   VaultState vault, {
   required bool Function(String spaceId) inServerSpace,
@@ -191,7 +194,7 @@ CredentialExportPlan planCredentialExport(
   List<T> allowed<T>(List<T> items, String? Function(T item) spaceOf) {
     final kept = <T>[];
     for (final item in items) {
-      if (isTrashed?.call(item as Object) ?? false) {
+      if ((item is Trashable && item.trashedAt != null) || (isTrashed?.call(item as Object) ?? false)) {
         continue;
       }
       final space = spaceOf(item);
@@ -214,16 +217,16 @@ CredentialExportPlan planCredentialExport(
     // space checks come first, so a server space's login, hidden until its chain reports, is still counted as left out
     logins: [
       for (final login in allowed<Login>(vault.logins, (item) => item.spaceId))
-        if (!(hidesPassword?.call(login) ?? false)) login,
+        if (!(hidesPassword?.call(login) ?? false)) _bare(login, login.extra),
     ],
     codes: allowed<OtpAccount>(vault.accounts, (item) => item.spaceId),
     passkeys: [
       for (final passkey in allowed<Passkey>(vault.passkeys, (item) => item.spaceId))
         if (!(hidesKey?.call(passkey) ?? false)) passkey,
     ],
-    notes: allowed<SecureNote>(vault.notes, (item) => item.spaceId),
-    cards: allowed<PaymentCard>(vault.cards, (item) => item.spaceId),
-    identities: allowed<Identity>(vault.identities, (item) => item.spaceId),
+    notes: [for (final note in allowed<SecureNote>(vault.notes, (item) => item.spaceId)) _bare(note, note.extra)],
+    cards: [for (final card in allowed<PaymentCard>(vault.cards, (item) => item.spaceId)) _bare(card, card.extra)],
+    identities: [for (final identity in allowed<Identity>(vault.identities, (item) => item.spaceId)) _bare(identity, identity.extra)],
     keys: allowed<VaultKey>(vault.keys, (item) => item.spaceId),
   );
   return CredentialExportPlan._(
@@ -248,6 +251,9 @@ CredentialExportPlan planCredentialExport(
     asked: asked,
   );
 }
+
+/// [item] without its version history, which sits among the keys the model doesn't know ([extra]); the same item when it has none.
+T _bare<T extends VaultEntry<T>>(T item, Map<String, Object?> extra) => extra.containsKey(historyKey) ? withoutHistory(item) : item;
 
 /// The person closed the system's list of apps without choosing one, or the other app gave up.
 class CredentialExportCancelled implements Exception {

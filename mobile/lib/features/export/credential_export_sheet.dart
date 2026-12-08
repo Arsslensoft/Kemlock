@@ -55,10 +55,26 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
     // The other app's request ended without us (Back on its screen, its task gone, a newer request): nothing here can be
     // answered any more, so the sheet goes, and with it a password dialog that may be up over it
     _closedWatch = widget.target.closed.listen((_) {
-      if (mounted) {
-        unawaited(Navigator.of(context).maybePop());
+      if (!mounted) {
+        return;
       }
+      final navigator = Navigator.of(context);
+      final route = _route;
+      if (route != null && route.isActive) {
+        // Down to the sheet's own route, then the sheet: a maybePop alone closes only the dialog on top of it
+        navigator.popUntil((candidate) => identical(candidate, route));
+      }
+      unawaited(navigator.maybePop());
     });
+  }
+
+  /// The route that holds this sheet, which a request that ends pops back to.
+  ModalRoute<Object?>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   @override

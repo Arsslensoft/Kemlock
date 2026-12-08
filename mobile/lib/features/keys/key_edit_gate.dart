@@ -24,7 +24,7 @@ import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
-import '../settings/auto_lock.dart';
+import '../vault/owner_check.dart';
 
 /// Opens the primary key of [secretKey] with [passphrase], off the UI
 /// isolate, to check the passphrase; throws [PgpException]. Tests replace
@@ -42,14 +42,16 @@ final pgpChangerProvider = Provider<crypto.KeyGeneration Function(crypto.KeyRequ
 /// keeps none.
 typedef PgpEditPass = ({String? passphrase});
 
-/// Biometrics when the vault has them, without the warning showing the
+/// The owner check ([ownerCheckProvider]: strong biometrics, or the vault's
+/// password when they can't run) when the vault has biometrics, without the warning showing the
 /// private half gives, then the passphrase dialog for a key that keeps its
 /// own passphrase, unless the change [needsSecret] not (applying a
 /// certificate). Null when the person refused or cancelled.
 Future<PgpEditPass?> passPgpEditGate(BuildContext context, WidgetRef ref, VaultKey key, {bool needsSecret = true}) async {
   if (ref.read(vaultStoreProvider).hasBiometricUnlock()) {
     final reason = context.t('keys.change.biometric');
-    final confirmed = await ref.read(autoLockHoldsProvider).withHeld(() => ref.read(biometricsProvider).authenticate(reason));
+    // The strong prompt ([checkOwner]), never the weaker one a Class 2 biometric can pass; the vault's password when it can't run
+    final confirmed = await ref.read(ownerCheckProvider)(context, ref, reason);
     if (!confirmed || !context.mounted) return null;
   }
   if (!needsSecret) return (passphrase: null);

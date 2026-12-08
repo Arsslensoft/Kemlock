@@ -13,9 +13,10 @@ class ExportRequestsTest {
         val answers = mutableListOf<String>()
         var refused = 0
 
-        override fun answer(payload: ByteArray, done: (Boolean) -> Unit) {
+        override fun answer(payload: ByteArray, done: (Boolean) -> Unit): Boolean {
             answers += String(payload, Charsets.UTF_8)
             done(writes)
+            return true
         }
 
         override fun refuse() {
@@ -149,8 +150,9 @@ class ExportRequestsTest {
     fun aRequestBeingWrittenIsNoLongerWaitingSoItCanNotBeAnsweredOrRefusedAgain() {
         var finish: (Boolean) -> Unit = {}
         val replier = object : ExportReplier {
-            override fun answer(payload: ByteArray, done: (Boolean) -> Unit) {
+            override fun answer(payload: ByteArray, done: (Boolean) -> Unit): Boolean {
                 finish = done
+                return true
             }
 
             override fun refuse() = error("a write under way is not cancelled")
@@ -166,6 +168,24 @@ class ExportRequestsTest {
         assertTrue(results.isEmpty())
         finish(true)
         assertEquals(listOf(true), results)
+    }
+
+    @Test
+    fun reportsARequestWhoseReplierAlreadyEndedAsGoneNotAsAFailedWrite() {
+        val replier = object : ExportReplier {
+            override fun answer(payload: ByteArray, done: (Boolean) -> Unit): Boolean {
+                payload.fill(0)
+                return false
+            }
+
+            override fun refuse() {}
+        }
+        ExportRequests.open(request("a"), replier)
+        var called = false
+
+        assertFalse(answer("a", "{}") { called = true })
+
+        assertFalse(called)
     }
 
     @Test
