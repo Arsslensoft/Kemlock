@@ -416,16 +416,13 @@ class VaultController extends Notifier<VaultState> {
       final reportSettings = await _store
           .loadSettings(session)
           .then<List<ReportSettings>>((list) => list, onError: (Object _) => const <ReportSettings>[]);
-      // Generated passwords are kept a month, and until a login holds them; the others go as the vault opens
+      // Generated passwords are kept a month, and until a login holds them, usernames three; the others go as the vault opens
       final stored = await _store
           .loadGenerated(session)
           .then<List<GeneratedPassword>>((list) => list, onError: (Object _) => const <GeneratedPassword>[]);
-      final since = _now - const Duration(days: generatedPasswordDays).inMilliseconds;
       final held = {for (final login in logins) ?login.password};
-      final generated = [
-        for (final item in stored)
-          if (item.at >= since && !held.contains(item.password)) item,
-      ];
+      // A username is kept 90 days and whatever a login's password is; a password 30 days and until a login holds it
+      final generated = keptGenerated(stored, nowMs: _now, heldPasswords: held);
       if (generated.length != stored.length) unawaited(_store.saveGenerated(generated, session).catchError((Object _) {}));
       // What is known about its key pair; a value that won't open doesn't keep the vault shut
       final keyInfo = await _store.loadKeyInfo(session).then<KeyInfo?>((info) => info, onError: (Object _) => null);
@@ -1266,6 +1263,22 @@ class VaultController extends Notifier<VaultState> {
     state = state.copyWith(logins: next, generated: generated);
     if (added > 0 || updated > 0) _bump();
     return (added: added, updated: updated);
+  }
+
+  /// Keeps a value the app's own generator gave and the person copied or used, or a username or an alias a service made, in the
+  /// history under "Recently generated" (the same one AutoFill's passwords are in). A value already there is moved to the end. True
+  /// once saved; false when no vault is open or the save failed, which the person is not told of: the value is theirs either way.
+  Future<bool> rememberGenerated(GeneratedPassword item) async {
+    final session = state.session;
+    if (session == null || item.password.isEmpty) return false;
+    final next = withGenerated(state.generated, item);
+    try {
+      await _store.saveGenerated(next, session);
+    } catch (_) {
+      return false;
+    }
+    state = state.copyWith(generated: next);
+    return true;
   }
 
   /// Forgets a generated password; true once saved.
