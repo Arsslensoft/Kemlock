@@ -40,7 +40,8 @@ void main() {
     expect(app.container.read(lastUsedProvider), {'login-one': now.millisecondsSinceEpoch});
     final stored = app.store.getItem(app.vaults.vaultKey(keyLastUsed))!;
     expect(stored, isNot(contains('login-one')));
-    expect(app.store.getItem(keyLastUsed), isNull);
+    // Sealed to the vault's key, not a plain value (the first vault's key is the base key itself)
+    expect(jsonDecode(stored), containsPair('kemCT', isA<String>()));
   });
 
   testWidgets('writes an item again only after a little while, so two copies in a row write once', (tester) async {
