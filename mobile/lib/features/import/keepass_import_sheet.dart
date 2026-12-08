@@ -171,6 +171,7 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
       for (final file in newFiles(preview, vault.files))
         if (file.links.any((link) => owners.contains(link.key))) file,
     ];
+    final trashed = trashedImportIds(preview, logins: vault.allLogins, notes: vault.allNotes, files: vault.allFiles);
     final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(attachmentStoreProvider);
     final vaultId = vault.vault.id;
@@ -192,6 +193,8 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
       for (final link in links)
         if (!result.files.any((file) => file.id == link.key) || held.contains(link.key)) link,
     ];
+    // An item of the database that the Trash holds comes back from it; `imported` doesn't add a second with its id
+    if (trashed.isNotEmpty) await controller.restoreFromTrash(trashed, quiet: true);
     await controller.imported(
       merged.accounts,
       merged.backupServices,

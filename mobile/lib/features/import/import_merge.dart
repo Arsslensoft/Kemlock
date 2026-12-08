@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:kemlock_core/models/trash.dart' show TrashableItem;
 
 import '../../core/ids.dart';
 import '../../models/backup_service.dart';
@@ -283,6 +284,42 @@ List<Login> newLogins(
       if (held.add(login.id) && !loginCredKeys(login, resolver).any(heldCredentials.contains))
         linked(login.accountId) == login.accountId ? login : login.copyWith(accountId: linked(login.accountId)),
   ];
+}
+
+/// The ids of the logins, notes, cards, identities and files of [preview] that the vault holds in its Trash ([logins], [notes], ...
+/// are everything the vault holds, the Trash included). Such an item isn't added again, which would make two with one id: the
+/// import takes it out of the Trash as it is, so what the person deleted comes back with the rest of the file.
+Set<String> trashedImportIds(
+  ImportPreview preview, {
+  List<Login> logins = const [],
+  List<SecureNote> notes = const [],
+  List<PaymentCard> cards = const [],
+  List<Identity> identities = const [],
+  List<VaultFile> files = const [],
+}) {
+  final trashed = {
+    for (final item in logins)
+      if (item.isTrashed) item.id,
+    for (final item in notes)
+      if (item.isTrashed) item.id,
+    for (final item in cards)
+      if (item.isTrashed) item.id,
+    for (final item in identities)
+      if (item.isTrashed) item.id,
+    for (final item in files)
+      if (item.isTrashed) item.id,
+  };
+  if (trashed.isEmpty) return const {};
+  return {
+    for (final id in [
+      for (final item in preview.logins) item.id,
+      for (final item in preview.notes) item.id,
+      for (final item in preview.cards) item.id,
+      for (final item in preview.identities) item.id,
+      for (final item in preview.files) item.id,
+    ])
+      if (trashed.contains(id)) id,
+  };
 }
 
 /// The cards of [preview] that [current] doesn't hold, by id, each once. An
