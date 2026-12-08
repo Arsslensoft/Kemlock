@@ -312,7 +312,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     foregroundColor: p.textSecondary,
                     fixedSize: const Size.square(40),
                     minimumSize: const Size.square(40),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    // A 40 circle that answers a touch within 48
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     shape: CircleBorder(side: BorderSide(color: p.divider)),
                   ),
                   icon: const Icon(Icons.lock_rounded, size: 18),
@@ -383,9 +384,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                           style: IconButton.styleFrom(
                             backgroundColor: p.paper,
                             foregroundColor: p.textSecondary,
-                            fixedSize: const Size.square(46),
-                            minimumSize: const Size.square(46),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            fixedSize: const Size.square(48),
+                            minimumSize: const Size.square(48),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(15),
                               side: BorderSide(color: p.divider),
@@ -699,7 +699,6 @@ class _BackupNudge extends StatelessWidget {
               onPressed: onDismiss,
               tooltip: context.t('accounts.backupNudge.dismiss'),
               color: p.textSecondary,
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close_rounded, size: 20),
             ),
           ],

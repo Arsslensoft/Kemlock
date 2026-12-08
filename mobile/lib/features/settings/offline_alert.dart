@@ -32,8 +32,7 @@ class OfflineAlert extends StatelessWidget {
             style: TextButton.styleFrom(
               foregroundColor: p.warning,
               padding: EdgeInsets.zero,
-              minimumSize: const Size(0, 36),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size(0, 48),
               alignment: AlignmentDirectional.centerStart,
             ),
             onPressed: () => openNetworkSettings(context),

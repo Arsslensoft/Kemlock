@@ -178,7 +178,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     foregroundColor: p.textSecondary,
                     fixedSize: const Size.square(38),
                     minimumSize: const Size.square(38),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    // A 38 circle that answers a touch within 48
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
@@ -891,7 +892,6 @@ class _SecretPanelState extends ConsumerState<_SecretPanel> {
                       },
                       tooltip: context.t(copied ? 'viewQr.secret.copied' : 'viewQr.secret.copy'),
                       color: copied ? b.accentText : p.textSecondary,
-                      visualDensity: VisualDensity.compact,
                       icon: Icon(
                         copied ? Icons.check_rounded : Icons.content_copy_rounded,
                         size: 20,
@@ -903,7 +903,6 @@ class _SecretPanelState extends ConsumerState<_SecretPanel> {
                     onPressed: () => setState(() => _revealed = false),
                     tooltip: context.t('viewQr.secret.hide'),
                     color: p.textSecondary,
-                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.visibility_off_rounded, size: 20),
                   ),
                 ],
@@ -1088,8 +1087,6 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
                       Checkbox(
                         value: _noCodes,
                         onChanged: (value) => setState(() => _noCodes = value ?? false),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
                       ),
                       const SizedBox(width: 8),
                       Expanded(

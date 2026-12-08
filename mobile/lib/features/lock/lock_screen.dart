@@ -691,14 +691,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     IconButton(
                       onPressed: canSubmit ? _unlock : null,
                       style: IconButton.styleFrom(
-                        fixedSize: const Size.square(46),
-                        minimumSize: const Size.square(46),
+                        fixedSize: const Size.square(48),
+                        minimumSize: const Size.square(48),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                         backgroundColor: p.primary,
                         foregroundColor: p.onPrimary,
                         disabledBackgroundColor: b.raised,
                         disabledForegroundColor: b.faint,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       icon: Icon(Icons.arrow_forward_rounded, semanticLabel: context.t('unlock.button')),
                     ),
@@ -794,14 +793,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               child: IconButton(
                 onPressed: idle ? _readKey : null,
                 style: IconButton.styleFrom(
-                  fixedSize: const Size.square(46),
-                  minimumSize: const Size.square(46),
+                  fixedSize: const Size.square(48),
+                  minimumSize: const Size.square(48),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                   backgroundColor: p.primary,
                   foregroundColor: p.onPrimary,
                   disabledBackgroundColor: b.raised,
                   disabledForegroundColor: b.faint,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 icon: Icon(Icons.arrow_forward_rounded, semanticLabel: context.t('lock.key.read')),
               ),

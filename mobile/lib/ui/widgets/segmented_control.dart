@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
@@ -109,6 +110,8 @@ class SegmentedControl<T> extends StatelessWidget {
     final b = context.bmc;
     final small = size == SegmentSize.small;
     final height = small ? 34.0 : 44.0;
+    final hit = math.max(height, 48.0);
+    final inset = (hit - height) / 2;
     final pad = small ? 3.0 : 4.0;
     final index = _index;
     final tabs = semantics == SegmentSemantics.tabs;
@@ -123,11 +126,22 @@ class SegmentedControl<T> extends StatelessWidget {
       child: Focus(
         includeSemantics: false,
         onKeyEvent: _onKey,
-        child: Container(
-          height: height,
-          padding: EdgeInsets.all(pad),
-          decoration: BoxDecoration(color: b.raised, borderRadius: BorderRadius.circular(small ? 11 : 14)),
-          child: LayoutBuilder(
+        // The pill is drawn [height] tall and centred in a box 48 tall, which the options fill from top to bottom: each answers a touch
+        // within 48
+        child: SizedBox(
+          height: hit,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                top: inset,
+                bottom: inset,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: b.raised, borderRadius: BorderRadius.circular(small ? 11 : 14)),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: LayoutBuilder(
             builder: (context, constraints) {
               final widths = _widths(context, constraints.maxWidth, small);
               final left = widths.take(index).fold(0.0, (sum, width) => sum + width);
@@ -137,8 +151,8 @@ class SegmentedControl<T> extends StatelessWidget {
                     duration: reduced ? Duration.zero : Motion.thumb,
                     curve: Ease.sheet,
                     left: left,
-                    top: 0,
-                    bottom: 0,
+                    top: inset + pad,
+                    bottom: inset + pad,
                     width: widths[index],
                     child: ExcludeSemantics(
                       child: DecoratedBox(
@@ -183,6 +197,9 @@ class SegmentedControl<T> extends StatelessWidget {
                 child: stack,
               );
             },
+                ),
+              ),
+            ],
           ),
         ),
       ),
