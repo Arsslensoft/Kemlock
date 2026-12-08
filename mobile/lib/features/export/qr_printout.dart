@@ -18,6 +18,7 @@ class QrPrintout {
     required this.encrypted,
     required this.accounts,
     required this.services,
+    this.items = 0,
     required this.exportedAt,
   });
 
@@ -25,6 +26,9 @@ class QrPrintout {
   final bool encrypted;
   final int accounts;
   final int services;
+
+  /// How many logins, cards, notes and other items the codes carry beside the accounts.
+  final int items;
   final DateTime exportedAt;
 }
 
@@ -53,7 +57,9 @@ String qrPrintTitle(QrPrintout printout) => 'Kemlock — ${printout.encrypted ? 
 /// When it was made and what it holds. A plain export doesn't claim to be encrypted, as the print area did.
 String qrPrintMeta(QrPrintout printout) {
   final date = DateFormat('M/d/yyyy, h:mm:ss a', 'en_US').format(printout.exportedAt.toLocal());
-  final services = printout.services > 0 ? ' + ${_plural(printout.services, 'backup service')}' : '';
+  final services =
+      '${printout.services > 0 ? ' + ${_plural(printout.services, 'backup service')}' : ''}'
+      '${printout.items > 0 ? ' + ${_plural(printout.items, 'item')}' : ''}';
   final scheme = printout.encrypted ? ' · Encrypted with AES-256-GCM + PBKDF2' : '';
   return 'Exported $date · ${_plural(printout.accounts, 'account')}$services · ${_plural(printout.chunks.length, 'QR code')}$scheme';
 }
