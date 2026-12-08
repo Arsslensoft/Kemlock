@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
@@ -10,6 +11,7 @@ import 'package:kemlock/features/export/android_export.dart';
 import 'package:kemlock/features/export/credential_export.dart';
 import 'package:kemlock/features/export/credential_export_sheet.dart';
 import 'package:kemlock/features/import/credential_exchange.dart';
+import 'package:kemlock/features/vault/owner_check.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/vault/vault_providers.dart';
@@ -162,6 +164,30 @@ void main() {
       expect(export.refused, isEmpty, reason: 'the request is gone: there is nothing to refuse');
     });
 
+    test('closes when its request’s time ran out, which the phone does not report back as closed', () async {
+      final export = FakeCredentialExport();
+      final expired = StreamController<String>.broadcast();
+      addTearDown(expired.close);
+      final settled = <String>[];
+      final target = AndroidExportTarget(export, _request, onSettled: settled.add, expired: expired.stream);
+      var told = 0;
+      target.closed.listen((_) => told++);
+
+      expired.add('req-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(told, 0);
+      expect(target.isOpen, isTrue);
+
+      expired.add('req-1');
+      await Future<void>.delayed(Duration.zero);
+      await target.cancel();
+
+      expect(told, 1);
+      expect(target.isOpen, isFalse);
+      expect(settled, ['req-1']);
+      expect(export.refused, isEmpty);
+    });
+
     test('tells the app nothing is coming when cancelled', () async {
       final export = FakeCredentialExport();
 
@@ -304,6 +330,21 @@ void main() {
 
         expect(export.refused, ['req-1']);
         expect(container.read(pendingExportRequestProvider), isNull);
+      });
+    });
+
+    test('tell the sheet that holds the request, which closes', () {
+      inTime((async, container, export) {
+        final requests = container.read(pendingExportRequestProvider.notifier);
+        final target = AndroidExportTarget(export, requests.take()!, onSettled: requests.settled, expired: requests.expired);
+        var closed = 0;
+        target.closed.listen((_) => closed++);
+
+        async.elapse(exportRequestLife + const Duration(seconds: 1));
+        async.flushMicrotasks();
+
+        expect(closed, 1);
+        expect(target.isOpen, isFalse);
       });
     });
 
@@ -463,6 +504,32 @@ void main() {
       expect(export.answers.single.id, 'req-1');
       expect(export.answers.single.json, contains('Larkspur'));
       expect(export.refused, isEmpty);
+    });
+
+    testWidgets('a request that ends while the owner check is up closes the check and the sheet under it', (tester) async {
+      final export = FakeCredentialExport();
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: AndroidExportTarget(export, _forOpenVault)),
+        vault: RecordingVault(logins: const [_login]),
+        overrides: [
+          // A dialog over the sheet, as the master password's is
+          ownerCheckProvider.overrideWithValue(
+            (context, ref, reason) async =>
+                await showDialog<bool>(context: context, builder: (_) => const AlertDialog(content: Text('Owner check'))) ?? false,
+          ),
+        ],
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await tapOn(tester, find.text(t('export.cxf.button')));
+      expect(find.text('Owner check'), findsOneWidget);
+
+      export.close('req-1');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Owner check'), findsNothing);
+      expect(find.text(t('export.cxf.body.named', {'app': '1Password'})), findsNothing);
+      expect(export.answers, isEmpty);
     });
 
     testWidgets('a cancelled owner check refuses the request and answers nothing', (tester) async {
