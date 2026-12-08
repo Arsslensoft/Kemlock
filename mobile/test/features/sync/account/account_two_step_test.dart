@@ -193,6 +193,7 @@ void main() {
       ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
     await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
 
+    await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
     await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
     await tester.pumpAndSettle();
     expect(find.text(t('kemlock.acct.twoStep.recoveryPasswordBody')), findsOneWidget);
@@ -220,6 +221,7 @@ void main() {
     )..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
     await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
 
+    await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
     await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
     await tester.pumpAndSettle();
 

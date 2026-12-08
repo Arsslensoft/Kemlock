@@ -11,6 +11,7 @@ import 'account_kit.dart';
 
 AccountRoutes _routes(List<Map<String, Object?>> passkeys) => AccountRoutes()..on('GET /account/passkeys', (_) => {'passkeys': passkeys});
 
+// The sheet scrolls: the add form's button can be below the fold of the test window, where a tap would miss it
 void main() {
   setUpAll(makeAccountOwner);
 
@@ -96,6 +97,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('passkey-new-name')), 'Work phone');
       await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
@@ -121,6 +123,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
@@ -143,6 +146,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
@@ -161,6 +165,7 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
       await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
