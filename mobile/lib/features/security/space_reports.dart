@@ -87,8 +87,10 @@ final spaceReportProvider = Provider.autoDispose.family<SpaceReportView?, SpaceR
   for (final candidate in ref.watch(reportableSpacesProvider)) {
     if (candidate.id == space) target = candidate;
   }
-  final (unlocked, logins, accounts, cards, identities, keys) = ref.watch(
-    vaultControllerProvider.select((state) => (state.isUnlocked, state.logins, state.accounts, state.cards, state.identities, state.keys)),
+  final (unlocked, logins, accounts, cards, identities, keys, passkeys) = ref.watch(
+    vaultControllerProvider.select(
+      (state) => (state.isUnlocked, state.logins, state.accounts, state.cards, state.identities, state.keys, state.passkeys),
+    ),
   );
   final data = ref.watch(reportDataProvider);
   final strength = ref.watch(strengthDataProvider).value;
@@ -100,7 +102,7 @@ final spaceReportProvider = Provider.autoDispose.family<SpaceReportView?, SpaceR
     member: target.account,
     itemCollections: collections,
     itemIds: [
-      for (final entry in <VaultEntry<Object?>>[...logins, ...accounts, ...cards, ...identities, ...keys])
+      for (final entry in <VaultEntry<Object?>>[...logins, ...accounts, ...cards, ...identities, ...keys, ...passkeys])
         if (inSpace(entry)) entry.id,
     ],
   );
@@ -121,6 +123,8 @@ final spaceReportProvider = Provider.autoDispose.family<SpaceReportView?, SpaceR
   };
   final input = reportInputFromVault(
     logins: spaceLogins,
+    // A passkey of the space counts as it does in the vault's own report: its site is one the space's logins could sign in to with it
+    passkeys: covered(passkeys),
     accounts: covered(accounts),
     cards: spaceCards,
     identities: spaceIdentities,
