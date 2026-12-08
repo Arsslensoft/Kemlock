@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../../core/time.dart';
 import '../../crypto/attachment_format.dart';
 import '../../crypto/bytes.dart';
 import '../../i18n/messages.dart';
+import '../../models/secure_note.dart' show NoteAttachment;
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_store.dart';
@@ -52,10 +54,13 @@ typedef ExportedCounts = ({int accounts, int services, int keys, int notes, int 
 
 /// The export sheet: encrypted by default, under an export password typed
 /// twice (and, when the vault has a Recovery Kit, also openable with the
-/// kit), or plain JSON. It holds the codes, keys, notes and passkeys; an
-/// encrypted export of a vault with attached files exports as a `.zip` of
-/// the export and the files when the person chooses to include them (a
-/// plain export never carries files). Before it is made the person shows it is them ([checkOwner]).
+/// kit), or plain JSON. It holds the codes, keys, notes and passkeys; a vault with
+/// attached files exports as a `.zip` of the export and the files when they are
+/// included: in an encrypted export (on at first, when the vault has files) each
+/// file stays encrypted under its own key, and in a plain export (off at first,
+/// behind the plain warning) the files are in the clear. An export that leaves
+/// files out is not counted as a backup. Before it is made the person shows it is
+/// them ([checkOwner]).
 /// The file goes through the system's save dialog or share sheet;
 /// an encrypted one counts as the vault's latest backup, and the sheet then
 /// offers to prove it opens with the password retyped, files and all.
@@ -75,8 +80,16 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   bool _done = false;
   String? _savedPath;
 
-  /// Whether an encrypted export carries the attached files. Off at first: the archive is bigger, and the person chooses.
-  bool _includeFiles = false;
+  /// Whether an encrypted export carries the attached files; null while the person hasn't chosen, which is on, so a backup has
+  /// everything (the archive is bigger, and they may switch it off).
+  bool? _includeFiles;
+
+  /// Whether a plain export carries the attached files, decrypted. Off at first: they would sit in the clear in one place.
+  bool _includePlainFiles = false;
+
+  /// What the backup just saved left out of its archive: the attached files, or the ones that weren't on this phone. Such a backup
+  /// isn't counted.
+  ({bool all, int missing})? _filesLeftOut;
 
   /// Whether the encrypted backup just saved left out items of server spaces whose policy isn't known: a partial backup,
   /// which Vault health doesn't count.
@@ -115,6 +128,10 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   late final bool _hasKit = ref.read(vaultControllerProvider).session != null && ref.read(vaultStoreProvider).recoveryKitInfo() != null;
 
   bool get _encrypted => _mode == ExportMode.encrypted;
+
+  /// Whether the person wants the attached files in the export of this mode, for a vault that has [hasFiles].
+  bool _wantsFiles(bool hasFiles) => _encrypted ? (_includeFiles ?? hasFiles) : _includePlainFiles;
+
   bool get _mismatch => _confirm.isNotEmpty && _password != _confirm;
   bool get _canExport => !_encrypted || (_password.isNotEmpty && _confirm.isNotEmpty && !_mismatch);
 
@@ -192,10 +209,16 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         );
       }
       final attached = attachedFiles(notes: exportable.notes, files: exportable.files);
+      final carries = attached.isNotEmpty && exportCarriesFiles(encrypted: encrypted, includeFiles: _wantsFiles(attached.isNotEmpty));
+      // An archive a reader would refuse (over 512 MiB) isn't written
+      if (carries && !archiveFits(attached, encrypted: encrypted, exportBytes: utf8.encode(json).length)) {
+        if (mounted) setState(() => _error = context.t('export.files.tooLarge'));
+        return;
+      }
       final SaveResult result;
       String? archive;
-      // Only an encrypted export carries files, and only when the person chose to: a plain one would put every file in the clear
-      if (attached.isEmpty || !exportCarriesFiles(encrypted: encrypted, includeFiles: _includeFiles)) {
+      var missing = const <String>[];
+      if (!carries) {
         result = await files.saveFile(exportFileName(now), utf8.encode(json));
       } else {
         final attachments = ref.read(attachmentStoreProvider);
@@ -204,10 +227,13 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         // One archive at a time: what an earlier try left goes before the next is built
         _dropScratch();
         final scratch = _scratch = File('${(await ref.read(exportScratchProvider)()).path}${Platform.pathSeparator}$name');
-        await writeExportArchive(
+        // An encrypted export holds each file as the phone keeps it; a plain one holds them decrypted
+        missing = await writeExportArchive(
           scratch.path,
           exportJson: json,
-          files: sealedArchiveFiles(attached, (id) => attachments.readSealed(vaultId, id)),
+          files: encrypted
+              ? sealedArchiveFiles(attached, (id) => attachments.readSealed(vaultId, id))
+              : plainArchiveFiles(attached, (file) => _plainOrNull(attachments, vaultId, file)),
         );
         archive = scratch.path;
         result = await files.saveFileFrom(scratch.path, name, mimeType: 'application/zip');
@@ -217,12 +243,19 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         _dropScratch();
         return;
       }
-      // Feeds the "Encrypted backup" item of Vault health, unless the backup left items out that it couldn't read the rules of
-      if (encrypted && !partial) prefs.recordBackup();
+      // A plain archive holds every file in the clear, and nothing reads it again
+      if (!encrypted) _dropScratch();
+      // What the file left out of the vault's files: all of them, or the ones this phone no longer held
+      final leftOut = attached.isNotEmpty && (!carries || missing.isNotEmpty);
+      // Feeds the "Encrypted backup" item of Vault health, unless the backup left something out: items of spaces whose rules it
+      // couldn't read, or attached files
+      if (encrypted && !partial && !leftOut) prefs.recordBackup();
       if (!mounted) return;
       setState(() {
         _done = true;
         _partial = partial;
+        // A plain export is no backup, so it only says when files it should have carried weren't there
+        _filesLeftOut = leftOut && (encrypted || carries) ? (all: !carries, missing: missing.length) : null;
         _savedPath = result is Saved ? result.location : null;
         _password = '';
         _confirm = '';
@@ -250,6 +283,29 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     }
   }
 
+  /// An attached file decrypted for a plain export, or null when it isn't on this phone or doesn't open.
+  static Future<Uint8List?> _plainOrNull(AttachmentStore store, String vaultId, NoteAttachment file) async {
+    try {
+      return await store.read(vaultId, file.id, unb64(file.key));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The switch for the attached files of an export of this mode.
+  Widget _filesTile(BuildContext context, {required bool value, required ValueChanged<bool> onChanged, required String hint}) {
+    final p = context.palette;
+    return CheckboxListTile(
+      value: value,
+      onChanged: _loading ? null : (on) => onChanged(on ?? false),
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      title: Text(context.t('export.files.include'), style: AppType.body1.copyWith(color: p.text)),
+      subtitle: Text(hint, style: AppType.caption.copyWith(color: p.textSecondary)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -264,8 +320,11 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     final logins = ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length;
     final cards = exportable.cards.length;
     final identities = exportable.identities.length;
-    final attached = attachedFiles(notes: exportable.notes, files: exportable.files).length;
-    final carriesFiles = exportCarriesFiles(encrypted: _encrypted, includeFiles: _includeFiles);
+    final attachedList = attachedFiles(notes: exportable.notes, files: exportable.files);
+    final attached = attachedList.length;
+    final carriesFiles = attached > 0 && exportCarriesFiles(encrypted: _encrypted, includeFiles: _wantsFiles(attached > 0));
+    // The archive would be over what a reader takes (the JSON itself is small beside it)
+    final tooLarge = carriesFiles && !archiveFits(attachedList, encrypted: _encrypted);
     final items = keys + notes + passkeys > 0;
 
     return TransferSheet(
@@ -275,7 +334,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         SheetCloseButton(label: context.t(_done ? 'export.close' : 'export.cancel')),
         if (!_done)
           FilledButton.icon(
-            onPressed: _loading || !_canExport ? null : _export,
+            onPressed: _loading || !_canExport || tooLarge ? null : _export,
             icon: const Icon(Icons.file_download_outlined, size: 20),
             label: Text(context.t(_encrypted ? 'export.button' : 'export.plaintext.button')),
           ),
@@ -311,23 +370,18 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           Text(context.t('export.onKey', {'count': vault.keyAccounts.length}), style: AppType.caption.copyWith(color: p.textSecondary)),
         if (items && !_done)
           Text(
-            context.t(attached > 0 && carriesFiles ? 'export.items.archive' : 'export.items.older'),
+            context.t(carriesFiles ? (_encrypted ? 'export.items.archive' : 'export.items.archivePlain') : 'export.items.older'),
             style: AppType.caption.copyWith(color: p.textSecondary),
           ),
-        // Attached files go in an encrypted export when the person says so; a plain export never carries them
-        if (attached > 0 && !_done)
-          if (_encrypted)
-            CheckboxListTile(
-              value: _includeFiles,
-              onChanged: _loading ? null : (value) => setState(() => _includeFiles = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              title: Text(context.t('export.files.include'), style: AppType.body1.copyWith(color: p.text)),
-              subtitle: Text(context.t('export.files.includeHint'), style: AppType.caption.copyWith(color: p.textSecondary)),
-            )
-          else
-            Text(context.t('export.files.plain'), style: AppType.caption.copyWith(color: p.textSecondary)),
+        // Attached files go in an encrypted export unless the person switches them off; a plain export's switch is below its warning
+        if (attached > 0 && !_done && _encrypted)
+          _filesTile(
+            context,
+            value: _wantsFiles(true),
+            onChanged: (on) => setState(() => _includeFiles = on),
+            hint: context.t('export.files.includeHint'),
+          ),
+        if (tooLarge && !_done) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.files.tooLarge'))),
         // A version from before logins reads the rest of the file, and passes them over
         if (logins > 0 && !_done) Text(context.t('export.logins.older'), style: AppType.caption.copyWith(color: p.textSecondary)),
         // The same for cards and identities, and a plain file shows their numbers and codes
@@ -375,16 +429,36 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
             ),
           ),
           if (_partial) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.space.partial'))),
+          if (_filesLeftOut case final left?)
+            AppAlert(
+              severity: AlertSeverity.warning,
+              child: Text(
+                left.all ? context.t('export.files.leftOut') : context.t('export.files.missing', {'count': left.missing}),
+              ),
+            ),
           if (_exported case final exported?) VerifyBackup(exported: exported.json, archive: exported.archive, counts: exported.counts),
         ] else if (!_encrypted)
-          AppAlert(
-            severity: AlertSeverity.warning,
-            icon: const Icon(Icons.lock_open_rounded, size: 20),
-            child: Text(
-              items
-                  ? context.t('export.plaintext.warning.items', {'keys': keys, 'passkeys': passkeys, 'files': 0})
-                  : context.t('export.plaintext.warning'),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: spaced([
+              AppAlert(
+                severity: AlertSeverity.warning,
+                icon: const Icon(Icons.lock_open_rounded, size: 20),
+                child: Text(
+                  items || carriesFiles
+                      ? context.t('export.plaintext.warning.items', {'keys': keys, 'passkeys': passkeys, 'files': carriesFiles ? attached : 0})
+                      : context.t('export.plaintext.warning'),
+                ),
+              ),
+              // Behind the warning: the files would sit in the clear in one archive
+              if (attached > 0)
+                _filesTile(
+                  context,
+                  value: _includePlainFiles,
+                  onChanged: (on) => setState(() => _includePlainFiles = on),
+                  hint: context.t('export.files.plain'),
+                ),
+            ]),
           )
         else
           Column(

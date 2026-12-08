@@ -3967,8 +3967,12 @@
   "trash.snack.deleteFailed": "Couldn’t delete it. Try again.",
   "export.files.include": "Include attached files",
   "export.files.includeHint": "The files go in a .zip beside the export, each one still encrypted under its own key. Without them, the notes and File items come back showing their files as missing.",
-  "export.files.plain": "A plain export never includes attached files, because they would sit unencrypted in one place. Use the encrypted export to take them too.",
+  "export.files.plain": "The files go in the .zip beside the export, decrypted: anyone who gets the .zip can open every file in it. Without them, the notes and File items come back showing their files as missing.",
   "qrExport.error.tooLarge": "This vault is too large for QR codes. Switch some kinds of items off, or use Export vault to save a file.",
   "passkeys.move.keyKept": "This passkey’s key can’t leave {space}: a grant hides passwords from you, or the space forbids exports. It stays where it is.",
-  "passkeys.move.closed": "{space} doesn’t let members sign in with its passkeys, so a passkey moved there couldn’t be used by anyone. Pick another space."
+  "passkeys.move.closed": "{space} doesn’t let members sign in with its passkeys, so a passkey moved there couldn’t be used by anyone. Pick another space.",
+  "export.items.archivePlain": "The vault has attached files and you chose to include them, so the export is a .zip holding the export file and the files, decrypted. Versions of Kemlock from before keys, notes and passkeys import the codes of the export file inside it.",
+  "export.files.tooLarge": "The attached files add up to more than 512 MiB, the most an archive can hold and still be imported. Switch Include attached files off, or remove some files.",
+  "export.files.leftOut": "The attached files were left out, so this export isn’t counted as a backup. Switch Include attached files on for one that is.",
+  "export.files.missing": "{count, plural, one {# attached file isn’t on this phone, so it’s not in the archive.} other {# attached files aren’t on this phone, so they’re not in the archive.}} An export that leaves files out isn’t counted as a backup."
 }
