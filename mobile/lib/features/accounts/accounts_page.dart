@@ -281,7 +281,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       children: [
         // Status and lock
         SizedBox(
-          height: 40,
+          // 48, so the lock button's touch area is not cut at 40
+          height: 48,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
