@@ -17,6 +17,7 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/sig1.dart';
 import 'package:kemlock/crypto/bytes.dart' show constantTimeEquals;
+import 'package:kemlock/features/spaces/chain_body.dart' show optionalPolicyFlags;
 import 'package:kemlock/features/spaces/space_chain.dart';
 import 'package:kemlock/features/spaces/space_keys.dart';
 import 'package:kemlock/features/spaces/space_seals.dart';
@@ -430,7 +431,8 @@ class ChainBuilder {
 
   /// A `policies` record: the defaults with [changes] over the top-level members.
   SignedChainEntry policies(Person by, Map<String, Object?> changes) => add(by, ChainKind.policies, {
-    'policies': {...state.policies, ...changes},
+    // An optional flag (`noPasskeyUse`) is written only while it is on: a record that holds it as false is malformed
+    'policies': {...state.policies, ...changes}..removeWhere((key, value) => optionalPolicyFlags.contains(key) && value == false),
   });
 
   SignedChainEntry recoveryKey(Person by) => add(by, ChainKind.recoveryKey, {'key': b64urlEncode(_fill(Kx1.publicKeyLength, 99))});
