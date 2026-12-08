@@ -146,7 +146,7 @@ class KemlockCredentialService : CredentialProviderService() {
             for (passkey in matches) {
                 response.addCredentialEntry(
                     PublicKeyCredentialEntry.Builder(this, passkey.name, pendingIntent(PasskeyGetActivity.intent(this, passkey.vault, passkey.credentialId)), option)
-                        .setDisplayName(passkey.userDisplayName)
+                        .setDisplayName(passkey.label)
                         .setIcon(icon())
                         .build(),
                 )

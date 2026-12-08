@@ -12,6 +12,11 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../links/linked_items_section.dart';
+import '../spaces/hidden_passwords.dart';
+import '../spaces/space_policies.dart' show shortSpaceId;
+import '../spaces/space_policies_provider.dart';
+import '../sync/space_picker.dart';
+import '../sync/sync_store.dart';
 
 /// Opens a passkey from the Vault tab.
 Future<void> showPasskeySheet(BuildContext context, Passkey passkey) => showAppBottomSheet<void>(
@@ -24,6 +29,10 @@ Future<void> showPasskeySheet(BuildContext context, Passkey passkey) => showAppB
 /// which can't change, and a label, note and tags that can. Its key is
 /// never shown, and nothing here offers it. Deleting it warns first, and
 /// the toast that follows has Undo.
+///
+/// A passkey may be moved into a shared space like any other item, after a warning that everyone in the space who can see it can sign
+/// in as the person on the site. In a space it follows the member's rights: a read-only member can use it and not change it, and
+/// where the space closed its passkeys it is listed and not offered to sign in.
 class PasskeySheet extends ConsumerStatefulWidget {
   const PasskeySheet({super.key, required this.passkeyId});
 
@@ -38,6 +47,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   late final _label = TextEditingController(text: _initial?.label ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
   late var _tags = <String>[...?_initial?.tags];
+  late String? _spaceId = _initial?.spaceId;
 
   @override
   void initState() {
@@ -56,14 +66,32 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   Passkey _edited(Passkey passkey) {
     final label = _label.text.trim();
     final note = _note.text.trim();
-    return passkey.copyWith(
+    final edited = passkey.copyWith(
       label: label.isEmpty ? unset : label,
       note: note.isEmpty ? unset : note,
       tags: _tags.isEmpty ? unset : [..._tags],
     );
+    return (_spaceId ?? '') == (passkey.spaceId ?? '') ? edited : edited.inSpace(_spaceId);
   }
 
+  /// What to call the space [id]: its name, or the start of its id.
+  String _spaceLabel(String id) =>
+      spaceName(ref.read(syncProvider).settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id) ?? shortSpaceId(id);
+
   Future<void> _save(Passkey passkey) async {
+    // Moving it into a space gives every member who can see it the right to sign in as the person: ask first
+    final into = _spaceId;
+    if (into != null && into.isNotEmpty && into != passkey.spaceId) {
+      final confirmed = await showConfirmDialog(
+        context,
+        icon: const Icon(Icons.group_outlined),
+        title: context.t('passkeys.share.title'),
+        body: Text(context.t('passkeys.share.body', {'site': passkey.rpId, 'space': _spaceLabel(into)})),
+        confirmLabel: context.t('passkeys.share.confirm'),
+        cancelLabel: context.t('export.cancel'),
+      );
+      if (!confirmed || !mounted) return;
+    }
     if (await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey)) && mounted) Navigator.of(context).pop();
   }
 
@@ -93,6 +121,11 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
     }
     final locale = Localizations.localeOf(context).toLanguageTag();
     final changed = _edited(passkey) != passkey;
+    final access = ref.watch(hiddenPasswordsProvider);
+    // A member who may only use a space's passkey can't change or delete it
+    final editable = access.canEdit(passkey);
+    final shared = passkey.spaceId != null && passkey.spaceId!.isNotEmpty;
+    final usable = access.canUsePasskey(passkey);
     final allTags = {for (final other in ref.watch(vaultControllerProvider.select((state) => state.passkeys))) ...?other.tags}.toList()
       ..sort();
 
@@ -131,8 +164,29 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 8),
                 Text(context.t('passkeys.keyHidden'), style: AppType.caption.copyWith(color: p.textSecondary)),
+                if (shared) ...[
+                  const SizedBox(height: 12),
+                  AppAlert(
+                    key: const ValueKey('passkey-shared'),
+                    severity: usable ? AlertSeverity.warning : AlertSeverity.info,
+                    child: Text(
+                      usable
+                          ? context.t('passkeys.shared', {'space': _spaceLabel(passkey.spaceId!), 'site': passkey.rpId})
+                          : context.t('passkeys.shared.closed', {'space': _spaceLabel(passkey.spaceId!)}),
+                    ),
+                  ),
+                  if (!editable) ...[
+                    const SizedBox(height: 8),
+                    AppAlert(
+                      key: const ValueKey('passkey-read-only'),
+                      severity: AlertSeverity.info,
+                      child: Text(context.t('passkeys.shared.readOnly')),
+                    ),
+                  ],
+                ],
                 const SizedBox(height: 18),
                 TextField(
+                  enabled: editable,
                   enableIMEPersonalizedLearning: false,
                   controller: _label,
                   textCapitalization: TextCapitalization.sentences,
@@ -140,6 +194,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 14),
                 TextField(
+                  enabled: editable,
                   enableIMEPersonalizedLearning: false,
                   controller: _note,
                   minLines: 2,
@@ -148,24 +203,30 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                   decoration: InputDecoration(labelText: context.t('passkeys.note'), alignLabelWithHint: true),
                 ),
                 const SizedBox(height: 14),
-                TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                if (editable) TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                // Anyone who may change the passkey may move it into a space, or take it back out
+                if (editable) ...[
+                  const SizedBox(height: 14),
+                  SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                ],
                 LinkedItemsSection(entry: passkey),
                 const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('passkeys.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(passkey)),
-                    ),
-                  ],
-                ),
+                if (editable)
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('passkeys.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(passkey)),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 16),
                 FilledButton(
                   style: largeButtonStyle,
-                  onPressed: changed ? () => unawaited(_save(passkey)) : null,
+                  onPressed: changed && editable ? () => unawaited(_save(passkey)) : null,
                   child: Text(context.t('passkeys.save')),
                 ),
               ],

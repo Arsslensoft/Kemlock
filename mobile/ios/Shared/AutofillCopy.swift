@@ -52,11 +52,17 @@ struct AutofillPasskey: Equatable {
   let userDisplayName: String?
   /// PKCS#8 DER; nil where only names are kept.
   let privateKey: Data?
+  /// The shared space the passkey is in and its name, which the app writes only for a passkey the member may sign in with; nil for the
+  /// vault's own passkeys and in every copy from before spaces.
+  let spaceId: String?
+  let spaceName: String?
 
   init(
     credentialId: Data, rpId: String, rpName: String? = nil, userHandle: Data, userName: String, userDisplayName: String? = nil,
-    privateKey: Data?
+    privateKey: Data?, spaceId: String? = nil, spaceName: String? = nil
   ) {
+    self.spaceId = spaceId
+    self.spaceName = spaceName
     self.credentialId = credentialId
     self.rpId = rpId
     self.rpName = rpName
@@ -84,6 +90,9 @@ struct AutofillPasskey: Equatable {
     self.userHandle = userHandle
     userName = item["userName"] as? String ?? ""
     userDisplayName = item["userDisplayName"] as? String
+    let space = (item["spaceId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    spaceId = space
+    spaceName = space == nil ? nil : (item["spaceName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
   }
 
   /// A record the extension made, with its key.
@@ -103,14 +112,22 @@ struct AutofillPasskey: Equatable {
   var withoutKey: AutofillPasskey {
     AutofillPasskey(
       credentialId: credentialId, rpId: rpId, rpName: rpName, userHandle: userHandle, userName: userName, userDisplayName: userDisplayName,
-      privateKey: nil)
+      privateKey: nil, spaceId: spaceId, spaceName: spaceName)
   }
+
+  /// What the list shows beside the name for a passkey of a shared space: the space's name (the start of its id when the app sent
+  /// none); nil for the vault's own.
+  var spaceLabel: String? { spaceId.map { spaceName ?? String($0.prefix(8)) } }
 
   /// The entry an index keeps of it: everything but the key.
   var indexItem: [String: Any] {
     var item: [String: Any] = ["credentialId": credentialId.base64URL, "rpId": rpId, "userHandle": userHandle.base64URL, "userName": userName]
     if let rpName { item["rpName"] = rpName }
     if let userDisplayName { item["userDisplayName"] = userDisplayName }
+    if let spaceId {
+      item["spaceId"] = spaceId
+      if let spaceName { item["spaceName"] = spaceName }
+    }
     return item
   }
 }

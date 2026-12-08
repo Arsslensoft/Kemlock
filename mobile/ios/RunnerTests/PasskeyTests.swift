@@ -376,6 +376,23 @@ final class PasskeyTests: XCTestCase {
     XCTAssertEqual(IdentitySync.identities(in: store).count, 0)
   }
 
+  func testAPasskeyOfASharedSpaceCarriesTheSpacesNameAndKeepsItInTheIndex() throws {
+    let item: [String: Any] = [
+      "credentialId": "AAECAwQFBgcICQoLDA0ODw", "rpId": "example.com", "userHandle": "AQ", "userName": "team", "spaceId": "5a5a5a5a-0000",
+      "spaceName": "Family",
+    ]
+    let shared = try AutofillPasskey(item: item, withKey: false)
+    let own = try AutofillPasskey(item: item.filter { $0.key != "spaceId" && $0.key != "spaceName" }, withKey: false)
+
+    XCTAssertEqual(shared.spaceLabel, "Family")
+    XCTAssertNil(own.spaceLabel)
+    // A name with no space is none: the vault's own passkeys read as they did
+    XCTAssertNil(try AutofillPasskey(item: item.filter { $0.key != "spaceId" }, withKey: false).spaceName)
+    XCTAssertEqual(try AutofillPasskey(item: shared.indexItem, withKey: false), shared)
+    XCTAssertEqual(shared.withoutKey.spaceName, "Family")
+    XCTAssertNil(own.indexItem["spaceId"])
+  }
+
   func testSuggestsNoPasskeyOfAVaultWithoutACopy() throws {
     guard #available(iOS 18.0, *) else { throw XCTSkip("The identities are synced from iOS 18") }
     let (store, base) = Self.temporaryStore()

@@ -16,6 +16,7 @@ import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../sync/sync_sheet_frame.dart';
 import 'space_actions.dart';
+import 'space_passkey_access.dart' show noPasskeyUsePolicy;
 import 'space_records.dart';
 import 'space_state.dart';
 
@@ -363,7 +364,8 @@ class PoliciesSection extends StatelessWidget {
     final policies = state.policies;
     final on = [
       for (final flag in policies.keys)
-        if (policies[flag] == true) flag,
+        // `noPasskeyUse` is shown as its own switch below: it is the one policy whose default is "on" for members
+        if (policies[flag] == true && flag != noPasskeyUsePolicy) flag,
     ]..sort();
     final master = policies['masterPassword'];
     final minLength = master is Map<String, Object?> && master['minLength'] is int ? master['minLength']! as int : 0;
@@ -379,6 +381,12 @@ class PoliciesSection extends StatelessWidget {
             key: actionKey('policy', flag),
           ),
         if (minLength > 0) Text(context.t('space.policy.minLength', {'length': minLength})),
+        // Members can use the space's passkeys unless an Owner or Admin closed them; read-only here, as every policy is (the web vault
+        // edits them)
+        Text(
+          '${context.t('space.policy.passkeyUse')} · ${context.t('space.policy.state', {'on': policies[noPasskeyUsePolicy] == true ? 'no' : 'yes'})}',
+          key: actionKey('policy', 'passkeyUse'),
+        ),
       ],
     );
   }

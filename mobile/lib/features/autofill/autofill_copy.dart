@@ -221,18 +221,20 @@ String registrableDomain(String host, {PublicSuffixList? suffixes}) {
 }
 
 /// The vault's autofill copy: the [entries] its accounts gave, and its
-/// [passkeys] while passkeys are on, with their keys. A copy without
+/// [passkeys] while passkeys are on, with their keys; [spaceNames] names the spaces the shared ones are in, by id. A copy without
 /// `passkeys`, as every one before them, holds none; the version stays.
 Map<String, Object?> autofillCopy(
   String vaultId,
   List<AutofillEntry> entries, {
   List<Passkey> passkeys = const [],
   List<AutofillLogin> logins = const [],
+  Map<String, String> spaceNames = const {},
 }) => {
   'v': autofillFormatVersion,
   'vault': vaultId,
   'accounts': [for (final entry in entries) entry.toJson()],
-  if (passkeys.isNotEmpty) 'passkeys': [for (final passkey in passkeys) autofillPasskey(passkey, withKey: true)],
+  if (passkeys.isNotEmpty)
+    'passkeys': [for (final passkey in passkeys) autofillPasskey(passkey, withKey: true, spaceName: spaceNames[passkey.spaceId])],
   if (logins.isNotEmpty) 'logins': [for (final login in logins) login.toJson()],
 };
 
@@ -244,11 +246,13 @@ Map<String, Object?> autofillIndex(
   List<AutofillEntry> entries, {
   List<Passkey> passkeys = const [],
   List<AutofillLogin> logins = const [],
+  Map<String, String> spaceNames = const {},
 }) => {
   'v': autofillFormatVersion,
   'vault': vaultId,
   'accounts': [for (final entry in entries) entry.toIndexJson()],
-  if (passkeys.isNotEmpty) 'passkeys': [for (final passkey in passkeys) autofillPasskey(passkey, withKey: false)],
+  if (passkeys.isNotEmpty)
+    'passkeys': [for (final passkey in passkeys) autofillPasskey(passkey, withKey: false, spaceName: spaceNames[passkey.spaceId])],
   if (logins.isNotEmpty) 'logins': [for (final login in logins) login.toIndexJson()],
 };
 
@@ -271,14 +275,18 @@ class AutofillLogin {
   Map<String, Object?> toIndexJson() => {'id': id, 'name': name, 'username': ?username, 'domains': domains};
 }
 
-/// [passkey] as the provider reads it; its key only in the copy.
-Map<String, Object?> autofillPasskey(Passkey passkey, {required bool withKey}) => {
+/// [passkey] as the provider reads it; its key only in the copy. A passkey of a shared space carries its `spaceId` and the space's
+/// name as [spaceName] (`spaceName`, which the provider shows beside the site so it is told apart from the person's own); the
+/// ones the member may not use are left out by the caller (`HiddenPasswords.canUsePasskey`), so the provider never sees them. An
+/// older provider ignores both keys. A copy of a passkey is never written to carry a sign count: it stays 0.
+Map<String, Object?> autofillPasskey(Passkey passkey, {required bool withKey, String? spaceName}) => {
   'credentialId': passkey.credentialId,
   'rpId': passkey.rpId,
   'rpName': ?passkey.rpName,
   'userHandle': passkey.userHandle,
   'userName': passkey.userName,
   'userDisplayName': ?passkey.userDisplayName,
+  if (passkey.spaceId case final space? when space.isNotEmpty) ...{'spaceId': space, 'spaceName': ?spaceName},
   if (withKey) 'privateKey': passkey.privateKey,
 };
 

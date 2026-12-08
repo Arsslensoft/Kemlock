@@ -148,7 +148,8 @@ class CredentialExportPlan {
 /// Plans an export of [vault]. An item for which [inServerSpace] says it is in a shared server space stays out, and
 /// the plan counts it ([CredentialExportPlan.serverSpaceItems]); the function has no default, so a caller can't forget
 /// it. An item of a space in [blockedSpaces] stays out, and the plan counts it under the space's name ([spaceName]). A
-/// login for which [hidesPassword] says a space hides its password from the member stays out too, uncounted. This
+/// login for which [hidesPassword] says a space hides its password from the member stays out too, uncounted, as does a passkey for
+/// which [hidesKey] says its private key may not be given to the member. This
 /// reads each item's kind and space, never a secret.
 CredentialExportPlan planCredentialExport(
   VaultState vault, {
@@ -156,6 +157,7 @@ CredentialExportPlan planCredentialExport(
   Set<String> blockedSpaces = const {},
   String? Function(String spaceId)? spaceName,
   bool Function(Login login)? hidesPassword,
+  bool Function(Passkey passkey)? hidesKey,
 }) {
   final blocked = <String, int>{};
   var serverSpaceItems = 0;
@@ -185,7 +187,10 @@ CredentialExportPlan planCredentialExport(
         if (!(hidesPassword?.call(login) ?? false)) login,
     ],
     codes: allowed<OtpAccount>(vault.accounts, (item) => item.spaceId),
-    passkeys: allowed<Passkey>(vault.passkeys, (item) => item.spaceId),
+    passkeys: [
+      for (final passkey in allowed<Passkey>(vault.passkeys, (item) => item.spaceId))
+        if (!(hidesKey?.call(passkey) ?? false)) passkey,
+    ],
     notes: allowed<SecureNote>(vault.notes, (item) => item.spaceId),
     cards: allowed<PaymentCard>(vault.cards, (item) => item.spaceId),
     identities: allowed<Identity>(vault.identities, (item) => item.spaceId),

@@ -93,26 +93,60 @@ void main() {
     expect((saved.privateKey, saved.publicKey), (key.privateKey, key.publicKey));
   });
 
-  testWidgets('a passkey offers no space, even with spaces to pick', (tester) async {
+  const github = Passkey(
+    id: 'p1',
+    credentialId: 'AAECAwQFBgcICQoLDA0ODw',
+    rpId: 'github.com',
+    rpName: 'GitHub',
+    userHandle: 'dXNlcg',
+    userName: 'octocat@example.com',
+    privateKey: 'AA==',
+    addedAt: 0,
+  );
+
+  Future<TestApp> openPasskey(WidgetTester tester, Passkey passkey) async {
     final app = await open(tester);
-    await app.controller.addPasskeys(const [
-      Passkey(
-        id: 'p1',
-        credentialId: 'AAECAwQFBgcICQoLDA0ODw',
-        rpId: 'github.com',
-        rpName: 'GitHub',
-        userHandle: 'dXNlcg',
-        userName: 'octocat@example.com',
-        privateKey: 'AA==',
-        addedAt: 0,
-      ),
-    ]);
+    await app.controller.addPasskeys([passkey]);
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
     await tapOn(tester, find.text('GitHub'));
+    return app;
+  }
 
-    expect(find.text(t('passkeys.label')), findsOneWidget, reason: 'the sheet is open');
-    expect(_picker, findsNothing);
-    expect(find.text('Family'), findsNothing);
+  testWidgets('a passkey is offered the spaces to move into, and is not moved before the warning is answered', (tester) async {
+    final app = await openPasskey(tester, github);
+
+    expect(_picker, findsOneWidget);
+    await pick(tester, 'Family');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, t('passkeys.save')));
+    await tapOn(tester, find.widgetWithText(FilledButton, t('passkeys.save')));
+
+    // The warning names the space and the site, and says that everyone who can see the passkey can sign in as the person
+    expect(find.text(t('passkeys.share.title')), findsOneWidget);
+    expect(find.textContaining('Everyone in Family who can see this item can sign in as you on github.com'), findsOneWidget);
+    await tapOn(tester, find.text(t('export.cancel')));
+    expect(app.state.passkeys.single.spaceId, isNull);
+
+    await tapOn(tester, find.widgetWithText(FilledButton, t('passkeys.save')));
+    await tapOn(tester, find.text(t('passkeys.share.confirm')));
+
+    final saved = app.state.passkeys.single;
+    expect(saved.spaceId, 'fam');
+    expect((saved.privateKey, saved.credentialId, saved.userHandle), (github.privateKey, github.credentialId, github.userHandle));
+  });
+
+  testWidgets('a passkey of a space says who can use it, and can be taken back out without a warning', (tester) async {
+    final app = await openPasskey(tester, github.inSpace('fam'));
+
+    expect(find.byKey(const ValueKey('passkey-shared')), findsOneWidget);
+    expect(find.byKey(const ValueKey('passkey-read-only')), findsNothing);
+    await tester.ensureVisible(find.text('Family'));
+    await tapOn(tester, find.text('Family'));
+    await tapOn(tester, find.text(t('spaces.picker.mine')).last);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, t('passkeys.save')));
+    await tapOn(tester, find.widgetWithText(FilledButton, t('passkeys.save')));
+
+    expect(find.text(t('passkeys.share.title')), findsNothing);
+    expect(app.state.passkeys.single.spaceId, isNull);
   });
 }

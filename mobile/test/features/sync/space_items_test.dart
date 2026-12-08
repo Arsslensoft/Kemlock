@@ -173,15 +173,36 @@ void main() {
     expect(bob.fetched.single.ids, ['lease']);
   });
 
-  test('a passkey never goes to a space, even one marked with it', () async {
-    final alice = await _member(server);
-    // Passkeys stay the vault's own: one carrying a space id is still not shared
-    alice.lists = Lists(passkeys: [_passkey.inSpace(_spaceId)]);
+  test('a passkey in the space reaches the other member through the space, and one in the vault stays in the vault', () async {
+    final alice = await _member(server, personal: true);
+    final bob = await _member(server);
+    alice.lists = Lists(passkeys: [_passkey.inSpace(_spaceId), _passkey.copyWith(id: 'pk2', userName: 'mine').stamped(2)]);
 
     await alice.run();
 
+    // The space's document holds the passkey that is in it, with its key and its space, and not the other
+    final shared = await spaceDoc();
+    expect([for (final passkey in shared.passkeys) (passkey.id, passkey.spaceId, passkey.privateKey)], [('pk1', _spaceId, 'AA==')]);
+    expect([for (final passkey in alice.lists.passkeys) (passkey.id, passkey.spaceId)], [('pk1', _spaceId), ('pk2', null)]);
+
+    await bob.run();
+
+    expect([for (final passkey in bob.lists.passkeys) (passkey.id, passkey.spaceId)], [('pk1', _spaceId)]);
+  });
+
+  test('a passkey taken out of the space leaves its document, and stays on the phone', () async {
+    final alice = await _member(server, personal: true);
+    final bob = await _member(server);
+    alice.lists = Lists(passkeys: [_passkey.inSpace(_spaceId)]);
+    await alice.run();
+    await bob.run();
+    expect(bob.lists.passkeys, hasLength(1));
+
+    alice.lists = Lists(passkeys: [alice.lists.passkeys.single.inSpace(null).stamped(5)]);
+    await alice.run();
+
     expect((await spaceDoc()).passkeys, isEmpty);
-    expect(alice.lists.passkeys.single.id, 'pk1');
+    expect([for (final passkey in alice.lists.passkeys) (passkey.id, passkey.spaceId)], [('pk1', null)]);
   });
 
   test('a note taken out of the space leaves its document, and stays on the phone', () async {

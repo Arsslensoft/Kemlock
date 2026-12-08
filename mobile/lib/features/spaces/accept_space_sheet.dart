@@ -44,7 +44,7 @@ const acceptDeclineKey = ValueKey('accept-decline');
 const acceptLeaveFirstKey = ValueKey('accept-leave-first');
 
 /// The policy flags whose effect a member is told of before they accept, beside account recovery's own notice.
-const _noticeFlags = ['centralOwnership', 'disableExport'];
+const _noticeFlags = ['centralOwnership', 'disableExport', 'noPasskeyUse'];
 
 /// The key of the Scan button, for tests.
 const acceptScanKey = ValueKey('accept-scan');

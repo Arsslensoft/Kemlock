@@ -112,8 +112,9 @@ Decided by the owner on 2026-11-21: every recommendation below, as the tasks ass
   whole file; there is no member list, role or removal. Since 3f8017e7, `isSpaceId` refuses the ids
   `personal` and `vaultwarden`.
 - **Scopes in the merge.** Entries carry `spaceId`, and `sync_merge.dart` syncs one scope at a time
-  (`scopeLists`, `mergeScope`, `applyScope`, `heldElsewhere`). Passkeys, on-key accounts and contacts
-  never leave the vault's own scope, and logins follow their accounts. `_placeScope` lets an entry change
+  (`scopeLists`, `mergeScope`, `applyScope`, `heldElsewhere`). On-key accounts and contacts
+  never leave the vault's own scope, and logins follow their accounts. Passkeys followed them on 2026-12-07
+  (Kemlock-core `docs/space-passkeys.md`). `_placeScope` lets an entry change
   scope only when the incoming copy equals it but for `spaceId` and `updatedAt`; that is the fix for
   audit finding 6. Server spaces reuse all of this: a server space is one more scope.
 - **What other plans provide.**
