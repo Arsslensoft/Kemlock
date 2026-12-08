@@ -3,8 +3,8 @@
 /// account holds (listed, and removed here), and the recovery code. A session alone may turn the first step on; beside a
 /// step that is on, each change takes a fresh proof: a code of a step that is on, mailed on request, or the recovery code.
 ///
-/// Not here, and why: a new security key or passkey is made by a WebAuthn creation that needs the server's own address as
-/// its relying party, which this app's security-key code can't do yet (it only asks a key to sign); YubiKey OTP and Duo
+/// A new security key is made on the server's own connector page, in the system's browser sheet (`browser_passkey_creator.dart`):
+/// WebAuthn binds a new credential to the origin of the page that makes it, so the app can't make one itself. YubiKey OTP and Duo
 /// are not supported by the server at all (a YubiKey is a security key, FIDO2), so an account that lists them is told so.
 library;
 
@@ -17,13 +17,15 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../kemlock/km_two_step_api.dart';
+import '../kemlock/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
 import 'account_support.dart';
+import 'browser_passkey_creator.dart';
 
 /// The secret of an authenticator app in groups of four, easier to type from a screen.
 String groupSecret(String secret) => secret.replaceAll(RegExp(r'\s+'), '').replaceAllMapped(RegExp('.{4}'), (m) => '${m[0]} ').trim();
 
-enum _Step { list, totp, email, proof, recovery }
+enum _Step { list, totp, email, proof, recovery, addKey }
 
 /// What a proof is being asked for.
 enum _Proof { totpOff, emailOff, keyRemove, recovery }
@@ -48,11 +50,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   final _input = TextEditingController();
   final _address = TextEditingController();
   final _proof = TextEditingController();
+  final _keyName = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    for (final controller in [_input, _address, _proof]) {
+    for (final controller in [_input, _address, _proof, _keyName]) {
       controller.addListener(() => setState(() {}));
     }
     final email = kemlockTargetOf(ref)?.email;
@@ -62,7 +65,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   @override
   void dispose() {
-    for (final controller in [_input, _address, _proof]) {
+    for (final controller in [_input, _address, _proof, _keyName]) {
       controller.dispose();
     }
     super.dispose();
@@ -197,6 +200,25 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     }
   }
 
+  // ─── A new security key, made on the server's connector page ───────────
+
+  Future<void> _addKey() async {
+    final name = _keyName.text.trim().isEmpty ? context.t('kemlock.acct.twoStep.keyDefault') : _keyName.text.trim();
+    final made = await run((connection, account) async {
+      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
+      return (await enrol.addSecurityKey(name, proof: _proofValue),);
+    });
+    // A null answer is an error, already shown; a null key list is the person dismissing the prompt: nothing was stored
+    if (made == null || !mounted) return;
+    if (made.$1 == null) {
+      _go(_Step.list);
+      return;
+    }
+    _go(_Step.list);
+    setState(() => notice = context.t('kemlock.acct.twoStep.keyAdded'));
+    unawaited(_load());
+  }
+
   // ─── Views ──────────────────────────────────────────────────────────
 
   @override
@@ -207,6 +229,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       _Step.email => _emailView(context),
       _Step.proof => _proofView(context),
       _Step.recovery => _recoveryView(context),
+      _Step.addKey => _addKeyView(context),
     };
     return PopScope(
       canPop: !busy,
@@ -307,7 +330,15 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             ),
           ],
         ),
-      SheetText(context.t('kemlock.acct.twoStep.keysElsewhere')),
+      if (_keys.length < 5)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+            key: const ValueKey('twostep-key-add'),
+            onPressed: busy ? null : () => _go(_Step.addKey),
+            child: Text(context.t('kemlock.acct.twoStep.addKey')),
+          ),
+        ),
       if (leftovers.isNotEmpty)
         AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.unsupported', {'methods': leftovers.join(', ')}))),
       const Divider(),
@@ -412,6 +443,40 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             onPressed: busy || _input.text.trim().isEmpty || (other && _proof.text.trim().isEmpty) ? null : _emailConfirm,
             child: Text(context.t('kemlock.acct.twoStep.confirm')),
           ),
+      ],
+    );
+  }
+
+  (List<Widget>, List<Widget>) _addKeyView(BuildContext context) {
+    final proofNeeded = _list?.anyOn ?? false;
+    return (
+      [
+        SheetText(context.t('kemlock.acct.twoStep.addKeyBody')),
+        accountField(
+          context,
+          controller: _keyName,
+          label: context.t('kemlock.acct.twoStep.keyName'),
+          helper: context.t('kemlock.acct.twoStep.keyDefault'),
+          enabled: !busy,
+          fieldKey: const ValueKey('twostep-key-name'),
+        ),
+        if (proofNeeded) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+        if (busy) SheetText(context.t('kemlock.acct.twoStep.keyWaiting')),
+      ],
+      [
+        if (busy)
+          TextButton(
+            key: const ValueKey('twostep-key-cancel'),
+            onPressed: () => unawaited(ref.read(kemlockPasskeyCreatorProvider).cancel()),
+            child: Text(context.t('changePw.cancel')),
+          )
+        else
+          _back(),
+        FilledButton(
+          key: const ValueKey('twostep-key-make'),
+          onPressed: busy || (proofNeeded && _proof.text.trim().isEmpty) ? null : _addKey,
+          child: Text(context.t('kemlock.acct.twoStep.addKeyMake')),
+        ),
       ],
     );
   }

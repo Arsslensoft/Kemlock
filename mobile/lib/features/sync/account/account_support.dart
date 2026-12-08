@@ -17,6 +17,7 @@ import '../kemlock/km_emergency_access.dart';
 import '../kemlock/km_models.dart';
 import '../kemlock/km_register.dart';
 import '../kemlock/km_secret_key_entry.dart';
+import '../kemlock/km_webauthn_create.dart';
 import '../kemlock_flow.dart';
 import '../kemlock_host_factory.dart';
 import '../kemlock_setup.dart' show kemlockProblemText;
@@ -29,6 +30,7 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   KmAccountError(:final issue) => context.t('kemlock.acct.problem.${issue.name}'),
   KmRegisterError(:final issue) => context.t('kemlock.acct.register.problem.${issue.name}'),
   KmEmergencyError(:final issue) => context.t('kemlock.acct.emergency.problem.${issue.name}'),
+  KmWebauthnError(:final issue) => context.t('kemlock.acct.webauthn.problem.${issue.name}'),
   KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
   KmError(problem: KmProblem.server, status: 403, :final slug) when slug == 'email-proof-required' => context.t('kemlock.acct.breach.proofFirst'),
   KmError(problem: KmProblem.server, status: 400 || 401 || 403 || 409 || 422) => context.t('kemlock.acct.problem.refused'),
