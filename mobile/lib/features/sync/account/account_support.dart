@@ -98,12 +98,13 @@ mixin AccountRun<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Object? error;
   String? notice;
 
-  /// Runs [action] with the open account. Returns its result, or null after showing what failed.
-  Future<R?> run<R>(Future<R> Function(KmConnection connection, KmAccount account) action, {String? done}) async {
+  /// Runs [action] with the open account. Returns its result, or null after showing what failed. A [keepNotice] run, such as
+  /// the list read again behind a step that just went well, leaves what the sheet said of that step on screen.
+  Future<R?> run<R>(Future<R> Function(KmConnection connection, KmAccount account) action, {String? done, bool keepNotice = false}) async {
     setState(() {
       busy = true;
       error = null;
-      notice = null;
+      if (!keepNotice) notice = null;
     });
     try {
       final result = await kemlockAccountRun(ref, action);
