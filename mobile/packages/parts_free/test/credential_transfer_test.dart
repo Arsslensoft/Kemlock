@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock_parts/kemlock_parts.dart' as parts;
 import 'package:kemlock_ports/kemlock_ports.dart';
@@ -17,6 +19,6 @@ void main() {
     expect(await export.pendingExport(), isNull);
     expect(await export.exportRequests.isEmpty, isTrue);
     await export.refuseExport('any');
-    await expectLater(export.answerExport('any', '{}'), throwsA(isA<NotInThisBuild>()));
+    await expectLater(export.answerExport('any', Uint8List.fromList(const [123, 125])), throwsA(isA<NotInThisBuild>()));
   });
 }

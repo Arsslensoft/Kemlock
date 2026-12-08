@@ -12,7 +12,10 @@ import UIKit
 /// by that type's own coding: the names Dart reads (`version`, `exporterRpId`) are the
 /// specification's, and Apple's page says only that the accounts, items and credentials are CXF's.
 /// Byte strings are encoded as base64url without padding, which is how CXF writes them, if Apple's
-/// types leave the encoding to the encoder.
+/// types leave the encoding to the encoder, except one: a time-based code's `totp.secret` is base32
+/// text in CXF (the text an authenticator app shows, which Kemlock's writer and reader pass as it is)
+/// and `Data` in `ASImportableCredential.TOTP`, so the coders turn it from base32 to bytes on the
+/// way to Apple's types and from bytes to base32 on the way back.
 @available(iOS 26.0, *)
 enum CredentialExchangeJSON {
   /// The header of a CXF 1.0 payload, with the specification's member names.
@@ -61,12 +64,28 @@ enum CredentialExchangeJSON {
     }
   }
 
+  /// [value] as the coders write it: the same JSON as [encode] writes for a whole payload.
+  static func encodeValue<T: Encodable>(_ value: T) throws -> Data {
+    try encoder().encode(value)
+  }
+
+  /// A [T] read from [json] as the coders read it: what [decode] does for a whole payload.
+  static func decodeValue<T: Decodable>(_ type: T.Type, from json: Data) throws -> T {
+    try decoder().decode(type, from: json)
+  }
+
+  /// Whether the value being coded at [path] is a time-based code's secret: the CXF member `secret` is the one place
+  /// whose bytes are base32 text. No other credential of the format has a member of that name.
+  private static func isTotpSecret(_ path: [CodingKey]) -> Bool {
+    path.last?.stringValue == "secret"
+  }
+
   private static func encoder() -> JSONEncoder {
     let encoder = JSONEncoder()
     encoder.dateEncodingStrategy = .secondsSince1970
     encoder.dataEncodingStrategy = .custom { data, encoder in
       var container = encoder.singleValueContainer()
-      try container.encode(base64url(data))
+      try container.encode(isTotpSecret(encoder.codingPath) ? base32(data) : base64url(data))
     }
     return encoder
   }
@@ -76,13 +95,57 @@ enum CredentialExchangeJSON {
     decoder.dateDecodingStrategy = .secondsSince1970
     decoder.dataDecodingStrategy = .custom { decoder in
       let text = try decoder.singleValueContainer().decode(String.self)
-      guard let data = bytes(fromBase64url: text) else {
+      let totp = isTotpSecret(decoder.codingPath)
+      guard let data = totp ? bytes(fromBase32: text) : bytes(fromBase64url: text) else {
         throw DecodingError.dataCorrupted(
-          DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Not base64url"))
+          DecodingError.Context(
+            codingPath: decoder.codingPath, debugDescription: totp ? "Not base32" : "Not base64url"))
       }
       return data
     }
     return decoder
+  }
+
+  private static let base32Alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+
+  /// [data] as base32 (RFC 4648), in capitals and without padding: the text of a time-based code's secret, as
+  /// Kemlock keeps it and CXF writes it.
+  static func base32(_ data: Data) -> String {
+    var text = ""
+    var buffer: UInt32 = 0
+    var bits: UInt32 = 0
+    for byte in data {
+      buffer = (buffer << 8) | UInt32(byte)
+      bits += 8
+      while bits >= 5 {
+        bits -= 5
+        text.append(base32Alphabet[Int((buffer >> bits) & 31)])
+      }
+      buffer &= (UInt32(1) << bits) - 1
+    }
+    if bits > 0 {
+      text.append(base32Alphabet[Int((buffer << (5 - bits)) & 31)])
+    }
+    return text
+  }
+
+  /// The bytes of [text], base32 in either case, with or without padding, spaces or dashes between the groups; nil
+  /// when it holds a character that isn't base32.
+  static func bytes(fromBase32 text: String) -> Data? {
+    var data = Data()
+    var buffer: UInt32 = 0
+    var bits: UInt32 = 0
+    for character in text.uppercased() where character != " " && character != "-" && character != "=" {
+      guard let index = base32Alphabet.firstIndex(of: character) else { return nil }
+      buffer = (buffer << 5) | UInt32(index)
+      bits += 5
+      if bits >= 8 {
+        bits -= 8
+        data.append(UInt8((buffer >> bits) & 0xff))
+      }
+      buffer &= (UInt32(1) << bits) - 1
+    }
+    return data
   }
 
   /// [data] as base64url, without padding.
@@ -234,8 +297,10 @@ extension CredentialExchangeChannel {
         // nil: Kemlock has the one credential provider extension
         let options = try await manager.requestExport(for: nil)
         // The person has chosen an app and gone on: only now is the payload made
-        let json = try await Self.payload(from: channel)
-        let data = try CredentialExchangeJSON.decode(Data(json.utf8), formatVersion: options.formatVersion)
+        var json = try await Self.payload(from: channel)
+        // Best effort: Data may hold a copy the system made, which no one can reach
+        defer { json.resetBytes(in: 0..<json.count) }
+        let data = try CredentialExchangeJSON.decode(json, formatVersion: options.formatVersion)
         try await manager.exportCredentials(data)
         result(nil)
       } catch is DecodingError {
@@ -256,13 +321,14 @@ extension CredentialExchangeChannel {
   /// Dart had no payload to give: it was never asked for one, or it failed to write it.
   private struct PayloadError: Error {}
 
-  /// Asks Dart for the CXF JSON of the export under way, which it answers once.
+  /// Asks Dart for the CXF JSON of the export under way, which it answers once, as UTF-8 bytes and not as text, so that
+  /// the copy here can be zeroed once the system has the data.
   @MainActor
-  private static func payload(from channel: FlutterMethodChannel) async throws -> String {
-    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
+  private static func payload(from channel: FlutterMethodChannel) async throws -> Data {
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
       channel.invokeMethod("exportJson", arguments: nil) { reply in
-        if let text = reply as? String {
-          continuation.resume(returning: text)
+        if let bytes = reply as? FlutterStandardTypedData {
+          continuation.resume(returning: bytes.data)
         } else {
           // A FlutterError, FlutterMethodNotImplemented or nil: never carried further
           continuation.resume(throwing: PayloadError())

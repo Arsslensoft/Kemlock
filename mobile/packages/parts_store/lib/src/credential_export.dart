@@ -37,12 +37,20 @@ class PlayCredentialExport implements CredentialExport {
   Future<ExportRequest?> pendingExport() async => _request(await _plugin.pendingExport());
 
   @override
-  Stream<ExportRequest> get exportRequests => _plugin.exportRequests.map((info) => _request(info)!);
+  Stream<ExportRequest> get exportRequests => _plugin.exportRequests.expand((info) {
+    // A request that can't be read is skipped: one bad message must not end the stream with an error, which would stop
+    // every request after it
+    final request = _request(info);
+    return request == null ? const <ExportRequest>[] : [request];
+  });
 
   @override
-  Future<void> answerExport(String id, String json) async {
+  Stream<String> get exportClosed => _plugin.exportClosed;
+
+  @override
+  Future<void> answerExport(String id, Uint8List payload) async {
     try {
-      await _plugin.answerExport(id, json);
+      await _plugin.answerExport(id, payload);
     } on PlatformException catch (error) {
       throw CredentialExportException(problemOf(error.code));
     } on MissingPluginException {
@@ -62,13 +70,24 @@ class PlayCredentialExport implements CredentialExport {
   }
 
   static ExportRequest? _request(ExportRequestInfo? info) =>
-      info == null ? null : ExportRequest(id: info.id, vaultId: info.vaultId, app: info.app, package: info.package, types: info.types);
+      info == null
+      ? null
+      : ExportRequest(
+          id: info.id,
+          vaultId: info.vaultId,
+          app: info.app,
+          package: info.package,
+          types: info.types,
+          fromStore: info.fromStore,
+          provider: info.provider,
+        );
 
   /// What a plugin error [code] means. A code this version doesn't know is [CredentialExportProblem.unknown].
   static CredentialExportProblem problemOf(String code) => switch (code) {
     TransferErrorCodes.registerFailed => CredentialExportProblem.registerFailed,
     TransferErrorCodes.gone => CredentialExportProblem.gone,
     TransferErrorCodes.unavailable => CredentialExportProblem.unavailable,
+    TransferErrorCodes.writeFailed => CredentialExportProblem.writeFailed,
     _ => CredentialExportProblem.unknown,
   };
 }

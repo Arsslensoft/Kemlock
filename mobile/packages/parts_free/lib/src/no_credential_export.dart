@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:kemlock_ports/kemlock_ports.dart';
 
 /// The free build's export to another app, which is none: Credential Manager's transfer runs on Google
@@ -19,7 +21,10 @@ class NoCredentialExport implements CredentialExport {
   Stream<ExportRequest> get exportRequests => const Stream.empty();
 
   @override
-  Future<void> answerExport(String id, String json) async => throw const NotInThisBuild();
+  Stream<String> get exportClosed => const Stream.empty();
+
+  @override
+  Future<void> answerExport(String id, Uint8List payload) async => throw const NotInThisBuild();
 
   @override
   Future<void> refuseExport(String id) async {}

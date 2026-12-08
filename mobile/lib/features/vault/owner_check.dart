@@ -11,8 +11,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/messages.dart';
+import '../../platform/owner_biometrics.dart';
+import '../../platform/unlock_keys_interface.dart';
 import '../../ui/ui.dart';
-import '../../vault/biometrics.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
@@ -54,19 +55,19 @@ class OwnerCheckMisses extends Notifier<int> {
   void reset() => state = 0;
 }
 
-/// Biometrics when the open vault opens with them, as showing a private
-/// key always asked. Otherwise, or when the prompt can't run (biometrics
-/// gone from the phone, or locked out after failed tries), what opens the
-/// vault: its master password, typed in a dialog that checks it, and for a
-/// vault that needs a security key that key too, or the key alone.
-/// Cancelling any of them is a no.
+/// Strong biometrics when the open vault opens with them: a Class 3 prompt bound to a hardware key ([OwnerBiometrics]),
+/// never the weaker prompt `local_auth` may show, which can accept Class 2 biometrics and returns a yes with nothing behind
+/// it. Otherwise, or when the prompt can't run (no strong biometrics on the phone, biometrics changed, or locked out after
+/// failed tries), what opens the vault: its master password, typed in a dialog that checks it, and for a vault that needs a
+/// security key that key too, or the key alone. Cancelling any of them is a no. This stands in front of every export, the
+/// plain, the file and the Credential Exchange one.
 Future<bool> checkOwner(BuildContext context, WidgetRef ref, String reason) async {
   final store = ref.read(vaultStoreProvider);
   if (store.hasBiometricUnlock()) {
     try {
-      return await ref.read(autoLockHoldsProvider).withHeld(() => ref.read(biometricsProvider).authenticate(reason));
-    } on BiometricError {
-      // The prompt can't run now: the password does instead
+      return await ref.read(autoLockHoldsProvider).withHeld(() => ref.read(ownerBiometricsProvider).confirm(reason));
+    } on UnlockKeyError {
+      // The strong prompt can't run now: the password does instead
     }
     if (!context.mounted) return false;
   }

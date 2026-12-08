@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:kemlock/features/export/credential_export.dart';
@@ -122,7 +124,10 @@ class FakeIosCredentialExchange implements IosCredentialExchange {
 /// Stands in for the other app an export goes to: what it asked for, what it was sent, and whether it
 /// was told nothing is coming.
 class FakeExportTarget implements CredentialExportTarget {
-  FakeExportTarget({this.appName, this.appPackage, this.askedTypes, this.vaultId, this.outcome});
+  FakeExportTarget({this.appName, this.appPackage, this.askedTypes, this.vaultId, this.outcome, this.warnings = const {}});
+
+  @override
+  final Set<ExportWarning> warnings;
 
   @override
   final String? appName;
@@ -138,6 +143,21 @@ class FakeExportTarget implements CredentialExportTarget {
 
   /// What [send] throws instead of taking the data.
   Object? outcome;
+
+  /// Whether the other app can still be answered; a test sets it false as its request ending on its own does.
+  @override
+  bool isOpen = true;
+
+  final _closed = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get closed => _closed.stream;
+
+  /// The other app's request ends without us: [isOpen] turns false and the sheet is told.
+  void end() {
+    isOpen = false;
+    _closed.add(null);
+  }
 
   /// The CXF JSON of each send.
   final List<String> sent = [];
@@ -188,11 +208,18 @@ class FakeCredentialExport implements CredentialExport {
   int asked = 0;
 
   final _incoming = StreamController<ExportRequest>.broadcast();
+  final _closed = StreamController<String>.broadcast();
 
   Override get asOverride => credentialExportProvider.overrideWithValue(this);
 
   /// Another app's request arrives while the app runs.
   void send(ExportRequest request) => _incoming.add(request);
+
+  /// The other app's screen ends the request [id] on its own (Back, its task going away, a newer request).
+  void close(String id) => _closed.add(id);
+
+  @override
+  Stream<String> get exportClosed => _closed.stream;
 
   @override
   Future<void> registerExports(List<ExportVault> vaults, Set<String> types) async {
@@ -219,13 +246,17 @@ class FakeCredentialExport implements CredentialExport {
   @override
   Stream<ExportRequest> get exportRequests => _incoming.stream;
 
+  /// The payload of each answer, as it was given: the caller zeroes it afterwards.
+  final List<Uint8List> payloads = [];
+
   @override
-  Future<void> answerExport(String id, String json) async {
+  Future<void> answerExport(String id, Uint8List payload) async {
+    payloads.add(payload);
     final problem = answerProblem;
     if (problem != null) {
       throw CredentialExportException(problem);
     }
-    answers.add((id: id, json: json));
+    answers.add((id: id, json: utf8.decode(payload)));
   }
 
   @override

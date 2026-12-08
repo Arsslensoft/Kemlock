@@ -3,12 +3,13 @@
 /// would be left out and why, and where the JSON goes. The sheet that asks
 /// (`credential_export_sheet.dart`) shows all of it before anything is read.
 ///
-/// Export is built but switched off. [credentialExportEnabledProvider] is false until the
-/// security review of task 8.6 passes, and while it is false no row, no registration and no
-/// request is answered anywhere in the app.
+/// Export is built but switched off, a platform at a time. [credentialExportAndroidEnabledProvider] and
+/// [credentialExportIosEnabledProvider] are false until the owner has checked that platform on a phone (tasks 8.5
+/// and 8.7), and while a platform's is false no row, no registration and no request is answered for it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/models/trash.dart' show Trashable;
 
 import '../../models/identity.dart';
 import '../../models/login.dart';
@@ -27,13 +28,32 @@ import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/sync.dart' show Space;
 import '../sync/sync_store.dart';
 
-/// The build-time switch. It stays off until task 8.6's review passes; a release that turns export
-/// on builds with `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`. The Android component's `credential_export_enabled`
-/// resource is made from that same define by the plugin's build.gradle.kts, so the two can't differ.
+/// The build-time switches, one for each platform, because each is checked on its own phones: a release turns on
+/// Android's with `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_ANDROID=true` and iOS's with
+/// `--dart-define=KEMLOCK_CREDENTIAL_EXPORT_IOS=true`. Both are off by default. The Android component's
+/// `credential_export_enabled` resource is made from Android's define (and the old one below) by the plugin's
+/// build.gradle.kts, so Dart and the manifest can't differ.
+const bool credentialExportAndroidBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT_ANDROID');
+const bool credentialExportIosBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT_IOS');
+
+/// The first switch, `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`, kept for builds that already pass it: it turns on
+/// both platforms.
 const bool credentialExportBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPORT');
 
-/// Whether export is on. Tests turn it on to see the sheet.
+/// Whether both platforms are on, by the old switch. Tests turn it on to see the sheet; the two providers below read it.
 final credentialExportEnabledProvider = Provider<bool>((ref) => credentialExportBuilt);
+
+/// Whether Android's export is on: the hand-off from another app's import, the entries Kemlock lists, and the requests it
+/// answers.
+final credentialExportAndroidEnabledProvider = Provider<bool>(
+  (ref) => credentialExportAndroidBuilt || ref.watch(credentialExportEnabledProvider),
+);
+
+/// Whether iOS 26's export is on: the row that opens the system's sheet of apps.
+final credentialExportIosEnabledProvider = Provider<bool>((ref) => credentialExportIosBuilt || ref.watch(credentialExportEnabledProvider));
+
+/// Whether an item stays out of every export because it is in the Trash.
+final exportItemTrashedProvider = Provider<bool Function(Object item)>((ref) => (item) => item is Trashable && item.trashedAt != null);
 
 /// The ids of the spaces whose rules forbid exporting their items (add-server-spaces, task 7.4): the
 /// spaces whose verified chain has the no-export policy on (`SpacePolicies.noExport`). WebDAV spaces
@@ -87,12 +107,13 @@ enum ExportNotCarried { backupServices, contacts, onKey, files }
 
 /// What an export of the open vault could hold, and what it could not.
 class CredentialExportPlan {
-  const CredentialExportPlan._({
+  CredentialExportPlan._({
     required this.all,
     required this.counts,
     required this.blocked,
     required this.serverSpaceItems,
     required this.notCarried,
+    required this.asked,
   });
 
   /// Every item that may leave: the vault's, less what a space forbids.
@@ -110,6 +131,16 @@ class CredentialExportPlan {
   /// What no Credential Exchange type carries, by kind, with its count.
   final Map<ExportNotCarried, int> notCarried;
 
+  /// The credential types the receiving app asked for; null when it asked for any. The counts below are the writer's own for
+  /// them.
+  final Set<String>? asked;
+
+  /// What the writer makes of each set of kinds, found once: building it is the writer's whole work minus the JSON.
+  final _written = <String, ({int items, List<CxfLeftOut> leftOut})>{};
+
+  ({int items, List<CxfLeftOut> leftOut}) _writerOn(Set<ExportKind> kinds) =>
+      _written.putIfAbsent((kinds.map((kind) => kind.index).toList()..sort()).join(','), () => cxfPlan(pick(kinds), asked: asked));
+
   /// [all] cut to the [kinds] picked.
   CxfExportItems pick(Set<ExportKind> kinds) => CxfExportItems(
     logins: kinds.contains(ExportKind.logins) ? all.logins : const [],
@@ -121,24 +152,17 @@ class CredentialExportPlan {
     keys: kinds.contains(ExportKind.keys) ? all.keys : const [],
   );
 
-  /// How many items of [kind] the writer would write: all of them, less the codes, passkeys and keys it leaves out.
-  int sendable(ExportKind kind) {
-    final count = counts[kind] ?? 0;
-    return switch (kind) {
-      ExportKind.codes => count - cxfLeftOut(CxfExportItems(codes: all.codes)).length,
-      ExportKind.passkeys => count - cxfLeftOut(CxfExportItems(passkeys: all.passkeys)).length,
-      ExportKind.keys => count - cxfLeftOut(CxfExportItems(keys: all.keys)).length,
-      _ => count,
-    };
-  }
+  /// How many items of [kind] the writer writes when it is the only kind: the writer's own rules, which leave out the
+  /// codes, passkeys and keys it can't carry, and any item with nothing left that the receiving app asked for.
+  int sendable(ExportKind kind) => _writerOn({kind}).items;
 
-  /// How many items go for [kinds].
-  int sending(Set<ExportKind> kinds) => kinds.fold(0, (sum, kind) => sum + sendable(kind));
+  /// How many items go for [kinds], by the writer's own count: a code that goes inside its login's item is not one more.
+  int sending(Set<ExportKind> kinds) => kinds.isEmpty ? 0 : _writerOn(kinds).items;
 
   /// What the writer would leave out of [kinds], by reason, with each count.
   Map<CxfLeftOutReason, int> leftOut(Set<ExportKind> kinds) {
     final counts = <CxfLeftOutReason, int>{};
-    for (final item in cxfLeftOut(pick(kinds))) {
+    for (final item in kinds.isEmpty ? const <CxfLeftOut>[] : _writerOn(kinds).leftOut) {
       counts[item.reason] = (counts[item.reason] ?? 0) + 1;
     }
     return counts;
@@ -149,8 +173,9 @@ class CredentialExportPlan {
 /// the plan counts it ([CredentialExportPlan.serverSpaceItems]); the function has no default, so a caller can't forget
 /// it. An item of a space in [blockedSpaces] stays out, and the plan counts it under the space's name ([spaceName]). A
 /// login for which [hidesPassword] says a space hides its password from the member stays out too, uncounted, as does a passkey for
-/// which [hidesKey] says its private key may not be given to the member. This
-/// reads each item's kind and space, never a secret.
+/// which [hidesKey] says its private key may not be given to the member. This reads each item's kind and space, never a secret. An
+/// item for which [isTrashed] says it is in the Trash stays out without being counted. [asked] is what the receiving app asked
+/// for, which the counts follow.
 CredentialExportPlan planCredentialExport(
   VaultState vault, {
   required bool Function(String spaceId) inServerSpace,
@@ -158,12 +183,17 @@ CredentialExportPlan planCredentialExport(
   String? Function(String spaceId)? spaceName,
   bool Function(Login login)? hidesPassword,
   bool Function(Passkey passkey)? hidesKey,
+  bool Function(Object item)? isTrashed,
+  Set<String>? asked,
 }) {
   final blocked = <String, int>{};
   var serverSpaceItems = 0;
   List<T> allowed<T>(List<T> items, String? Function(T item) spaceOf) {
     final kept = <T>[];
     for (final item in items) {
+      if (isTrashed?.call(item as Object) ?? false) {
+        continue;
+      }
       final space = spaceOf(item);
       // A space that forbids export comes first, so the sheet names it; the rest of a server space's items are counted
       // A moved WebDAV space keeps its WebDAV id here, and its chain is reported under its server UUID, so both are looked up
@@ -215,6 +245,7 @@ CredentialExportPlan planCredentialExport(
       ExportNotCarried.onKey: vault.keyAccounts.length,
       ExportNotCarried.files: allowed<VaultFile>(vault.files, (item) => item.spaceId).length,
     },
+    asked: asked,
   );
 }
 
@@ -226,12 +257,25 @@ class CredentialExportCancelled implements Exception {
   String toString() => 'CredentialExportCancelled';
 }
 
-/// The hand-off failed. It carries nothing of what was sent.
+/// The hand-off failed. It carries nothing of what was sent. [writeFailed] says the other app was reached and asked for the
+/// items, but could not be given them, so the sheet can tell that from a request that was gone.
 class CredentialExportFailed implements Exception {
-  const CredentialExportFailed();
+  const CredentialExportFailed({this.writeFailed = false});
+
+  final bool writeFailed;
 
   @override
   String toString() => 'CredentialExportFailed';
+}
+
+/// What the sheet warns about the app that will receive the items, beyond its name and package.
+enum ExportWarning {
+  /// It was not installed from an app store and is not part of the phone.
+  source,
+
+  /// It is not set up on the phone as a credential or autofill service, as an app that takes a password manager's export
+  /// usually is.
+  provider,
 }
 
 /// Where an export's JSON goes, and who asked for it.
@@ -247,6 +291,10 @@ abstract interface class CredentialExportTarget {
   /// The credential types the receiving app asked for; null when it asked for any.
   Set<String>? get askedTypes;
 
+  /// What is odd about the receiving app, which the sheet says before the person sends: empty for iOS, where the system
+  /// names no app until the data is handed over.
+  Set<ExportWarning> get warnings;
+
   /// The vault the receiving app was sent to, when it named one; null for any.
   String? get vaultId;
 
@@ -258,6 +306,14 @@ abstract interface class CredentialExportTarget {
 
   /// Tells the receiving app nothing is coming. Safe to call more than once, and after [send].
   Future<void> cancel();
+
+  /// Whether the receiving app can still be answered. False once its request ended without Kemlock's say (the app's screen
+  /// closed, its task went away, or a newer request replaced it) and once [send] or [cancel] has run; the payload is not
+  /// built for a target that is not open. Always true on iOS, where the system's sheet is the one to say.
+  bool get isOpen;
+
+  /// Fires when the receiving app's request ends on its own, which closes the sheet that holds it. Never on iOS.
+  Stream<void> get closed;
 }
 
 /// iOS 26: the system asks which app, and takes the JSON (`ASCredentialExportManager`).
@@ -276,7 +332,16 @@ class IosExportTarget implements CredentialExportTarget {
   Set<String>? get askedTypes => null;
 
   @override
+  Set<ExportWarning> get warnings => const {};
+
+  @override
   String? get vaultId => null;
+
+  @override
+  bool get isOpen => true;
+
+  @override
+  Stream<void> get closed => const Stream.empty();
 
   @override
   Future<void> send(Future<String> Function() json) async {
@@ -305,13 +370,16 @@ enum ExportRow {
   androidSteps,
 }
 
-/// Which row applies: none while the switch is off.
+/// Which row applies: none while the switch of the platform it would be for is off.
 final exportRowProvider = FutureProvider<ExportRow>((ref) async {
-  if (!ref.watch(credentialExportEnabledProvider)) {
+  final ios = ref.watch(credentialExportIosEnabledProvider);
+  final android = ref.watch(credentialExportAndroidEnabledProvider);
+  if (!ios && !android) {
     return ExportRow.none;
   }
-  if (await ref.read(iosCredentialExchangeProvider).supported()) {
+  // Each platform is asked only if its own switch is on
+  if (ios && await ref.read(iosCredentialExchangeProvider).supported()) {
     return ExportRow.iosStart;
   }
-  return await ref.read(credentialTransferProvider).isAvailable() ? ExportRow.androidSteps : ExportRow.none;
+  return android && await ref.read(credentialTransferProvider).isAvailable() ? ExportRow.androidSteps : ExportRow.none;
 });

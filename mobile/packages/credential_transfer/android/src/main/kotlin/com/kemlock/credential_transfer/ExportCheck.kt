@@ -30,7 +30,10 @@ sealed class ExportVerdict {
  *    turned away. A package name alone proves nothing: on a phone without Play services any app
  *    can be installed under `com.google.android.gms`, so the package must also be part of the
  *    system image ([isSystemApp]), as Play services is, updated or not.
- * 2. The entry's secret id must be one Kemlock registered ([ExportNonces]). An app can't guess it.
+ * 2. From Android 14 (API 34), the app that launched the activity, `Activity.getLaunchedFromPackage()`, and its uid,
+ *    `getLaunchedFromUid()`, must be the same system selector ([launcherTrusted]): the calling package is only what the
+ *    system says for a start for a result, and this is a second word from the system, about who started the activity.
+ * 3. The entry's secret id must be one Kemlock registered ([ExportNonces]). An app can't guess it.
  *
  * And the URI the export is written to must not be one of Kemlock's own providers ([targetAllowed]).
  * The manifest's `requireContentUriPermissionFromCaller` makes the system check that the caller can
@@ -65,6 +68,29 @@ object ExportCheck {
         val name = authority?.substringAfterLast('@')?.substringBefore(':')?.lowercase()
         if (name.isNullOrEmpty()) return false
         return ownAuthorities.none { it.lowercase() == name }
+    }
+
+    /** The first Android that tells an activity who launched it, `Activity.getLaunchedFromUid()` and `getLaunchedFromPackage()`. */
+    const val LAUNCHER_API = 34
+
+    /**
+     * Whether the app that launched the activity is the system's selector, on Android 14 and later: [launchedFromPackage] must be
+     * in [trusted] and a system app, and [launchedFromUid] the uid that package runs as ([uidOf] answers -1 for a package it can't
+     * look up). Before API [LAUNCHER_API] the phone doesn't say, so [sdk] below it is true and the calling package is the only
+     * word there is.
+     */
+    fun launcherTrusted(
+        sdk: Int,
+        launchedFromPackage: String?,
+        launchedFromUid: Int,
+        uidOf: (String) -> Int,
+        systemApp: (String) -> Boolean,
+        trusted: Set<String> = TRUSTED_SELECTORS,
+    ): Boolean {
+        if (sdk < LAUNCHER_API) return true
+        if (launchedFromPackage == null || launchedFromPackage !in trusted || !systemApp(launchedFromPackage)) return false
+        val uid = uidOf(launchedFromPackage)
+        return uid >= 0 && uid == launchedFromUid
     }
 
     fun verdict(

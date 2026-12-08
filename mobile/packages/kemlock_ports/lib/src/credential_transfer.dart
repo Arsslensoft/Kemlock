@@ -4,6 +4,8 @@
 /// the other app starts the transfer, so nothing in this port is asked there.
 library;
 
+import 'dart:typed_data';
+
 /// Why a transfer gave nothing, in the kinds the Import sheet has a message for. Closing the list
 /// is not one of them: that is a null answer.
 enum CredentialTransferProblem {
@@ -60,6 +62,9 @@ enum CredentialExportProblem {
   /// The phone or build can't do it.
   unavailable,
 
+  /// The request was there, but the data could not be written to the other app. Nothing was sent.
+  writeFailed,
+
   /// Anything else.
   unknown,
 }
@@ -87,7 +92,15 @@ class ExportVault {
 /// Another app's request for an export, which passed the checks that the system started it and that
 /// the person picked Kemlock, and waits for the vault to open.
 class ExportRequest {
-  const ExportRequest({required this.id, required this.vaultId, required this.app, required this.package, required this.types});
+  const ExportRequest({
+    required this.id,
+    required this.vaultId,
+    required this.app,
+    required this.package,
+    required this.types,
+    this.fromStore = true,
+    this.provider,
+  });
 
   /// Made for this request; the answer carries it.
   final String id;
@@ -104,6 +117,13 @@ class ExportRequest {
 
   /// The credential types it asked for.
   final Set<String> types;
+
+  /// Whether the importer was installed from an app store, or is part of the phone. False is shown as a warning.
+  final bool fromStore;
+
+  /// Whether the importer is set up on the phone as a credential or autofill service, as an app that takes a password
+  /// manager's export usually is; null when the phone doesn't say, which is no warning.
+  final bool? provider;
 
   @override
   String toString() => 'ExportRequest($app)';
@@ -129,8 +149,14 @@ abstract interface class CredentialExport {
   /// Requests that arrive while the app runs.
   Stream<ExportRequest> get exportRequests;
 
-  /// Gives the CXF [json] to the importer of request [id]. Throws a [CredentialExportException].
-  Future<void> answerExport(String id, String json);
+  /// The id of each request that ended without Dart's say: the other app's screen was closed (Back, its task going away) or a
+  /// newer request replaced it. Not told of one Dart answered or refused itself.
+  Stream<String> get exportClosed;
+
+  /// Gives the CXF JSON, as UTF-8 [payload], to the importer of request [id] and ends it. The bytes are the caller's, who
+  /// zeroes them afterwards. Throws a [CredentialExportException]: [CredentialExportProblem.gone] when the request is
+  /// over and [CredentialExportProblem.writeFailed] when the other app could not be given the data.
+  Future<void> answerExport(String id, Uint8List payload);
 
   /// Tells the importer of request [id] that nothing is coming.
   Future<void> refuseExport(String id);

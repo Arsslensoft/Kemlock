@@ -49,6 +49,9 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
         }
     private val main = Handler(Looper.getMainLooper())
 
+    /** Registrations and clears, one at a time and in the order Dart asked: see [SerialQueue]. */
+    private val entries = SerialQueue()
+
     private var context: Context? = null
     private val background = Executors.newSingleThreadExecutor()
 
@@ -58,12 +61,15 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
         channel = made
         // A request that arrives while Dart runs is pushed; one that arrived before is asked for
         ExportRequests.onRequest = { request -> made.invokeMethod("exportRequested", request.toMap()) }
+        // A request that ends without Dart's say (Back, the importer gone, a newer one) is told by its id
+        ExportRequests.onClosed = { id -> made.invokeMethod("exportClosed", id) }
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
         ExportRequests.onRequest = null
+        ExportRequests.onClosed = null
         context = null
     }
 
@@ -92,18 +98,33 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
             "clearRegisteredExports" -> clearRegisteredExports(result)
             "pendingExport" -> result.success(ExportRequests.pending()?.toMap())
             "answerExport" -> {
-                // The JSON is handed on and not kept; a call without both is refused
+                // The payload, the JSON as UTF-8 bytes, is handed on and not kept; a call without both is refused
                 val id = call.argument<String>("id")
-                val json = call.argument<String>("json")
-                if (id == null || json == null) result.error(ExportFailure.BAD_REQUEST, null, null) else answerExport(id, json, result)
+                val payload = call.argument<ByteArray>("payload")
+                if (id == null || payload == null) {
+                    payload?.fill(0)
+                    result.error(ExportFailure.BAD_REQUEST, null, null)
+                } else {
+                    answerExport(id, payload, result)
+                }
             }
             "refuseExport" -> result.success(call.argument<String>("id")?.let { ExportRequests.refuse(it) } ?: false)
             else -> result.notImplemented()
         }
     }
 
-    private fun answerExport(id: String, json: String, result: MethodChannel.Result) {
-        if (ExportRequests.answer(id, json)) result.success(null) else result.error(ExportFailure.GONE, null, null)
+    /**
+     * Gives the payload to the importer of request [id]. Dart is told when the write is over: success, or `writeFailed` when
+     * the importer's URI refused it or the write threw, and `gone` at once when the request is not there any more.
+     */
+    private fun answerExport(id: String, payload: ByteArray, result: MethodChannel.Result) {
+        val taken = ExportRequests.answer(id, payload) { written ->
+            if (written) result.success(null) else result.error(ExportFailure.WRITE_FAILED, null, null)
+        }
+        if (!taken) {
+            payload.fill(0)
+            result.error(ExportFailure.GONE, null, null)
+        }
     }
 
     /**
@@ -116,13 +137,24 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
     private fun registerExports(call: MethodCall, reply: MethodChannel.Result) {
         val app = context ?: return reply.error(ExportFailure.NO_CONTEXT, null, null)
         if (Build.VERSION.SDK_INT < ExportActivity.MIN_API) return reply.error(ImportFailure.UNAVAILABLE, null, null)
-        val entries = call.argument<List<Map<String, Any?>>>("entries").orEmpty()
+        val given = call.argument<List<Map<String, Any?>>>("entries").orEmpty()
         val types = call.argument<List<String>>("types").orEmpty().toSet()
-        val vaults = entries.mapNotNull { entry -> (entry["vaultId"] as? String)?.takeIf { VaultIds.valid(it) }?.let { it to entry["account"] as? String } }
+        val vaults = given.mapNotNull { entry -> (entry["vaultId"] as? String)?.takeIf { VaultIds.valid(it) }?.let { it to entry["account"] as? String } }
         if (vaults.isEmpty()) return clearExports(reply)
         if (types.isEmpty()) return reply.error(ExportFailure.BAD_REQUEST, null, null)
+        // One at a time: a second call waits for the first to be committed or to fail, so ids are never saved out of order
+        entries.enqueue { done -> register(app, vaults, types, reply, done) }
+    }
+
+    /** The registration itself, once its turn has come; [done] is called when it has ended, whichever way. */
+    private fun register(app: Context, vaults: List<Pair<String, String?>>, types: Set<String>, reply: MethodChannel.Result, done: () -> Unit) {
         val nonces = ExportNonces(PreferencesNonceStore(app))
-        val issued = nonces.issue(vaults.map { it.first })
+        val issued = try {
+            nonces.issue(vaults.map { it.first })
+        } catch (_: Exception) {
+            reply.error(ExportFailure.REGISTER, null, null)
+            return done()
+        }
         val label = app.applicationInfo.loadLabel(app.packageManager)
         // create() reads the library's assets: off the main thread
         background.execute {
@@ -144,16 +176,21 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
                         override fun onResult(result: RegisterExportResponse) {
                             nonces.commit(issued)
                             reply.success(null)
+                            done()
                         }
 
                         override fun onError(e: RegisterExportException) {
                             // The exception's message is left out: only that it failed is told
                             reply.error(ExportFailure.REGISTER, null, null)
+                            done()
                         }
                     },
                 )
-            } catch (_: RuntimeException) {
-                main.post { reply.error(ExportFailure.REGISTER, null, null) }
+            } catch (_: Exception) {
+                main.post {
+                    reply.error(ExportFailure.REGISTER, null, null)
+                    done()
+                }
             }
         }
     }
@@ -166,14 +203,25 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
      */
     private fun clearRegisteredExports(reply: MethodChannel.Result) {
         val app = context ?: return reply.error(ExportFailure.NO_CONTEXT, null, null)
-        if (!ExportNonces(PreferencesNonceStore(app)).any()) return reply.success(false)
-        clearExports(reply)
+        // Asked in its turn: whether anything is registered is known only once the registrations before it have ended
+        entries.enqueue { done ->
+            if (!ExportNonces(PreferencesNonceStore(app)).any()) {
+                reply.success(false)
+                done()
+            } else {
+                clearNow(app, reply, done)
+            }
+        }
     }
 
-    /** Takes Kemlock out of other apps' lists, and forgets every secret id. */
+    /** Takes Kemlock out of other apps' lists, and forgets every secret id, after the registrations before it. */
     private fun clearExports(reply: MethodChannel.Result) {
         val app = context ?: return reply.error(ExportFailure.NO_CONTEXT, null, null)
         if (Build.VERSION.SDK_INT < ExportActivity.MIN_API) return reply.success(null)
+        entries.enqueue { done -> clearNow(app, reply, done) }
+    }
+
+    private fun clearNow(app: Context, reply: MethodChannel.Result, done: () -> Unit) {
         // Forgotten first: whatever the system still lists is answered by nothing
         ExportNonces(PreferencesNonceStore(app)).clear()
         try {
@@ -181,13 +229,20 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
                 ClearExportRequest(),
                 Executor { main.post(it) },
                 object : CredentialManagerCallback<ClearExportResponse, ClearExportException> {
-                    override fun onResult(result: ClearExportResponse) = reply.success(null)
+                    override fun onResult(result: ClearExportResponse) {
+                        reply.success(null)
+                        done()
+                    }
 
-                    override fun onError(e: ClearExportException) = reply.error(ExportFailure.REGISTER, null, null)
+                    override fun onError(e: ClearExportException) {
+                        reply.error(ExportFailure.REGISTER, null, null)
+                        done()
+                    }
                 },
             )
-        } catch (_: RuntimeException) {
+        } catch (_: Exception) {
             reply.error(ExportFailure.REGISTER, null, null)
+            done()
         }
     }
 
