@@ -25,7 +25,7 @@ class PhishingGuardTest {
     fun decodesPunycodeBeforeLooking() {
         // "аррӏе.com", in Cyrillic letters that look like apple's
         val unicode = "аррӏе.com"
-        val punycode = java.net.IDN.toASCII(unicode)
+        val punycode = java.net.IDN.toASCII(unicode, java.net.IDN.ALLOW_UNASSIGNED)
         assertTrue(punycode.startsWith("xn--"))
         assertEquals(unicode, PhishingGuard.unicodeHost(punycode))
         assertEquals(listOf(WarningKind.CONFUSABLE_SCRIPT), kinds(punycode))
