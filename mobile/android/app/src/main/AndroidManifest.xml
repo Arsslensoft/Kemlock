@@ -216,6 +216,10 @@
             android:name="com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver"
             tools:ignore="MissingClass"
             tools:node="remove" />
+        <!-- Clears a copied login code a while after the autofill screen that copied it has gone (ClipClear). -->
+        <receiver
+            android:name=".clipboard.ClipClearReceiver"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
