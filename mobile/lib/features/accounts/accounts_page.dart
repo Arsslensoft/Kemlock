@@ -541,7 +541,8 @@ class _TagFilter extends StatelessWidget {
     label: context.t('accounts.tagFilter'),
     child: LayoutBuilder(
       builder: (context, constraints) => SizedBox(
-        height: 32,
+        // Tall enough for a chip's 48 touch area
+        height: TagChip.minTapSize,
         // Out to the screen's edges, as the web app's negative margin did
         child: OverflowBox(
           minWidth: constraints.maxWidth + 32,

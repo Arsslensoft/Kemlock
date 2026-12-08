@@ -149,6 +149,9 @@ class TagChip extends StatelessWidget {
     this.onDelete,
   });
 
+  /// The least height of the touch area of a chip with a tap.
+  static const minTapSize = 48.0;
+
   final String label;
   final bool medium;
   final bool outlined;
@@ -209,16 +212,27 @@ class TagChip extends StatelessWidget {
       ),
     );
 
+    final chip = Material(
+      color: background,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? content : InkWell(onTap: onTap, highlightColor: p.hover, child: content),
+    );
     return Semantics(
       container: true,
       button: onTap != null,
       selected: onTap != null ? selected : null,
-      child: Material(
-        color: background,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, highlightColor: p.hover, child: content),
-      ),
+      // A chip that can be tapped answers a touch within [minTapSize] of its centre, however small the pill is drawn
+      child: onTap == null
+          ? chip
+          : GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: minTapSize),
+                child: Center(widthFactor: 1, child: chip),
+              ),
+            ),
     );
   }
 }
