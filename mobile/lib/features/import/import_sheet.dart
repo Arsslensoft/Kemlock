@@ -15,7 +15,6 @@ import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/contact.dart';
 import '../../models/otp_account.dart';
-import '../../models/secure_note.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_store.dart';

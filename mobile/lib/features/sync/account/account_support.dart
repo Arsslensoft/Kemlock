@@ -21,6 +21,7 @@ import '../kemlock/km_webauthn_create.dart';
 import '../kemlock_flow.dart';
 import '../kemlock_host_factory.dart';
 import '../kemlock_setup.dart' show kemlockProblemText;
+import '../sync_sheet_frame.dart' show SheetText;
 import '../sync_store.dart';
 import 'kemlock_secret_keys.dart';
 

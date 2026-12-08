@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/history/item_history_section.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';

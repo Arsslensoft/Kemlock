@@ -121,10 +121,8 @@ void main() {
     await _tap(tester, 'secret-key-toggle');
 
     expect(find.text(key.format()), findsOneWidget);
-    final qr = tester.widget<QrImageView>(find.byType(QrImageView));
-    final uri = Uri.parse(qr.data);
-    expect(uri.scheme, 'kemlock-sk');
-    expect(uri.queryParameters, {'server': 'https://kem.example.com', 'email': accountEmail, 'sk': key.format()});
+    // QrImageView keeps its data private: the payload itself is KmSecretKeySheet.toQrUri's, which kemlock-core tests
+    expect(find.byKey(const ValueKey('secret-key-qr')), findsOneWidget);
   });
 
   testWidgets('saving writes the sheet as text through the file service', (tester) async {

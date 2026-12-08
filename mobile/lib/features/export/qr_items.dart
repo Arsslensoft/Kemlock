@@ -33,7 +33,7 @@ enum QrItemKind {
     notes => exportable.notes.length,
     keys => exportable.keys.length,
     passkeys => hidden.withoutHiddenKeys(exportable.passkeys).length,
-    contacts => contacts.length,
+    QrItemKind.contacts => contacts.length,
   };
 }
 

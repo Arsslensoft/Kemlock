@@ -11,10 +11,8 @@ import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart';
-import '../kemlock/km_api.dart';
 import '../kemlock/km_models.dart' show KemlockTarget;
 import '../kemlock/km_register.dart' show kmMasterPasswordMin;
-import '../sync.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_support.dart';
@@ -262,10 +260,11 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     } finally {
       held.wipeKeys();
     }
-    if (change != null && mounted) {
+    final done = change;
+    if (done != null && mounted) {
       setState(() {
-        _pending = change.pendingEmail;
-        notice = context.t('kemlock.acct.email.sent', {'email': change.pendingEmail});
+        _pending = done.pendingEmail;
+        notice = context.t('kemlock.acct.email.sent', {'email': done.pendingEmail});
         _current.clear();
         _proof.clear();
         _email.clear();

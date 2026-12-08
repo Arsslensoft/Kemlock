@@ -106,16 +106,16 @@ void main() {
       expect(state().generated.single.isUsername, isTrue);
     });
 
-    test('keeps the newest ${VaultController.generatedKept} and drops the oldest', () async {
+    test('keeps the newest $generatedHistoryLimit and drops the oldest', () async {
       await openNew();
 
-      for (var i = 0; i < VaultController.generatedKept + 3; i++) {
+      for (var i = 0; i < generatedHistoryLimit + 3; i++) {
         await controller().recordGenerated('password-$i');
       }
 
-      expect(state().generated, hasLength(VaultController.generatedKept));
+      expect(state().generated, hasLength(generatedHistoryLimit));
       expect(state().generated.first.password, 'password-3');
-      expect(state().generated.last.password, 'password-${VaultController.generatedKept + 2}');
+      expect(state().generated.last.password, 'password-${generatedHistoryLimit + 2}');
     });
 
     test('is gone after 30 days, as the vault opens', () async {

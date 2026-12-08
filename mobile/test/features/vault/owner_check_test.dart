@@ -7,7 +7,6 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/vault/owner_check.dart';
 import 'package:kemlock/platform/owner_biometrics.dart';
 import 'package:kemlock/platform/unlock_keys_interface.dart';
-import 'package:kemlock/vault/biometrics.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';

@@ -25,9 +25,8 @@ import '../kemlock/km_webauthn_create.dart';
 
 /// [KmPasskeyCreator] over the system's browser sheet.
 class BrowserPasskeyCreator implements KmPasskeyCreator {
-  BrowserPasskeyCreator(this.browser, {Uint8List Function(int length) random = randomBytes, this.holds, KmConnectorKey Function()? makeKey})
-    : _random = random,
-      _makeKey = makeKey ?? KmConnectorKey.new;
+  BrowserPasskeyCreator(this.browser, {this._random = randomBytes, this.holds, KmConnectorKey Function()? makeKey})
+    : _makeKey = makeKey ?? KmConnectorKey.new;
 
   final KmBrowserAuth browser;
 

@@ -73,7 +73,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   }
 
   /// Runs a step on one grant, then reads the overview again.
-  Future<void> _step(Future<Object?> Function(KmEmergencyAccess access) action, String done) async {
+  Future<void> _step(Future<void> Function(KmEmergencyAccess access) action, String done) async {
     final ok = await run((connection, account) async {
       await action(KmEmergencyAccess(connection: connection, account: account));
       return true;

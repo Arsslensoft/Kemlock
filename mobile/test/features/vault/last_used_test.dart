@@ -5,7 +5,6 @@ import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/models/login.dart';
 
 import '../../helpers/app_harness.dart';
-import '../../helpers/test_app.dart';
 
 Login _login(String id) => Login(id: id, name: id, password: 'p', addedAt: 0);
 

@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/import/import_merge.dart' show addingImported;
 import 'package:kemlock_core/models/item_history.dart' show ItemVersion, restoreVersion, versionsOf, withVersions, withoutHistory;
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/report_settings.dart';
-import 'package:kemlock_core/features/import/import_merge.dart' show addingImported;
 import 'package:kemlock_core/models/trash.dart';
 import 'package:kemlock_core/vault/item_links.dart';
 import 'package:kemlock_core/vault/trash.dart';
@@ -1895,10 +1895,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _removeEntries(session, removed);
       // The sync dates each deletion when the item was trashed, so a restore made elsewhere since outlives it
-      ref.read(pendingDeletionsProvider).record({
-        for (final item in removed)
-          if (change.removedAt[item.id] case final at?) item.id: at,
-      });
+      ref.read(pendingDeletionsProvider).record({for (final item in removed) item.id: ?change.removedAt[item.id]});
       _bump();
       if (message != null) _toast(message, {'count': removed.length});
       return true;
