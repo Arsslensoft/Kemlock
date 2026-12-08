@@ -51,6 +51,10 @@ final credentialExportAndroidEnabledProvider = Provider<bool>(
 /// Whether iOS 26's export is on: the row that opens the system's sheet of apps.
 final credentialExportIosEnabledProvider = Provider<bool>((ref) => credentialExportIosBuilt || ref.watch(credentialExportEnabledProvider));
 
+/// Whether an item stays out of every export because it is in the Trash. Nothing is trashed until the Trash lands, so the
+/// default says no; whoever wires the Trash makes it say `item.trashedAt != null` here, and no export reads a trashed item.
+final exportItemTrashedProvider = Provider<bool Function(Object item)>((ref) => (item) => false);
+
 /// The ids of the spaces whose rules forbid exporting their items (add-server-spaces, task 7.4): the
 /// spaces whose verified chain has the no-export policy on (`SpacePolicies.noExport`). WebDAV spaces
 /// have no rules. Whatever it names is left out of every export, and the sheet says which space, by
@@ -103,12 +107,13 @@ enum ExportNotCarried { backupServices, contacts, onKey, files }
 
 /// What an export of the open vault could hold, and what it could not.
 class CredentialExportPlan {
-  const CredentialExportPlan._({
+  CredentialExportPlan._({
     required this.all,
     required this.counts,
     required this.blocked,
     required this.serverSpaceItems,
     required this.notCarried,
+    required this.asked,
   });
 
   /// Every item that may leave: the vault's, less what a space forbids.
@@ -126,6 +131,16 @@ class CredentialExportPlan {
   /// What no Credential Exchange type carries, by kind, with its count.
   final Map<ExportNotCarried, int> notCarried;
 
+  /// The credential types the receiving app asked for; null when it asked for any. The counts below are the writer's own for
+  /// them.
+  final Set<String>? asked;
+
+  /// What the writer makes of each set of kinds, found once: building it is the writer's whole work minus the JSON.
+  final _written = <String, ({int items, List<CxfLeftOut> leftOut})>{};
+
+  ({int items, List<CxfLeftOut> leftOut}) _writerOn(Set<ExportKind> kinds) =>
+      _written.putIfAbsent((kinds.map((kind) => kind.index).toList()..sort()).join(','), () => cxfPlan(pick(kinds), asked: asked));
+
   /// [all] cut to the [kinds] picked.
   CxfExportItems pick(Set<ExportKind> kinds) => CxfExportItems(
     logins: kinds.contains(ExportKind.logins) ? all.logins : const [],
@@ -137,24 +152,17 @@ class CredentialExportPlan {
     keys: kinds.contains(ExportKind.keys) ? all.keys : const [],
   );
 
-  /// How many items of [kind] the writer would write: all of them, less the codes, passkeys and keys it leaves out.
-  int sendable(ExportKind kind) {
-    final count = counts[kind] ?? 0;
-    return switch (kind) {
-      ExportKind.codes => count - cxfLeftOut(CxfExportItems(codes: all.codes)).length,
-      ExportKind.passkeys => count - cxfLeftOut(CxfExportItems(passkeys: all.passkeys)).length,
-      ExportKind.keys => count - cxfLeftOut(CxfExportItems(keys: all.keys)).length,
-      _ => count,
-    };
-  }
+  /// How many items of [kind] the writer writes when it is the only kind: the writer's own rules, which leave out the
+  /// codes, passkeys and keys it can't carry, and any item with nothing left that the receiving app asked for.
+  int sendable(ExportKind kind) => _writerOn({kind}).items;
 
-  /// How many items go for [kinds].
-  int sending(Set<ExportKind> kinds) => kinds.fold(0, (sum, kind) => sum + sendable(kind));
+  /// How many items go for [kinds], by the writer's own count: a code that goes inside its login's item is not one more.
+  int sending(Set<ExportKind> kinds) => kinds.isEmpty ? 0 : _writerOn(kinds).items;
 
   /// What the writer would leave out of [kinds], by reason, with each count.
   Map<CxfLeftOutReason, int> leftOut(Set<ExportKind> kinds) {
     final counts = <CxfLeftOutReason, int>{};
-    for (final item in cxfLeftOut(pick(kinds))) {
+    for (final item in kinds.isEmpty ? const <CxfLeftOut>[] : _writerOn(kinds).leftOut) {
       counts[item.reason] = (counts[item.reason] ?? 0) + 1;
     }
     return counts;
@@ -165,19 +173,25 @@ class CredentialExportPlan {
 /// the plan counts it ([CredentialExportPlan.serverSpaceItems]); the function has no default, so a caller can't forget
 /// it. An item of a space in [blockedSpaces] stays out, and the plan counts it under the space's name ([spaceName]). A
 /// login for which [hidesPassword] says a space hides its password from the member stays out too, uncounted. This
-/// reads each item's kind and space, never a secret.
+/// reads each item's kind and space, never a secret. An item for which [isTrashed] says it is in the Trash stays out
+/// without being counted. [asked] is what the receiving app asked for, which the counts follow.
 CredentialExportPlan planCredentialExport(
   VaultState vault, {
   required bool Function(String spaceId) inServerSpace,
   Set<String> blockedSpaces = const {},
   String? Function(String spaceId)? spaceName,
   bool Function(Login login)? hidesPassword,
+  bool Function(Object item)? isTrashed,
+  Set<String>? asked,
 }) {
   final blocked = <String, int>{};
   var serverSpaceItems = 0;
   List<T> allowed<T>(List<T> items, String? Function(T item) spaceOf) {
     final kept = <T>[];
     for (final item in items) {
+      if (isTrashed?.call(item as Object) ?? false) {
+        continue;
+      }
       final space = spaceOf(item);
       // A space that forbids export comes first, so the sheet names it; the rest of a server space's items are counted
       // A moved WebDAV space keeps its WebDAV id here, and its chain is reported under its server UUID, so both are looked up
@@ -226,6 +240,7 @@ CredentialExportPlan planCredentialExport(
       ExportNotCarried.onKey: vault.keyAccounts.length,
       ExportNotCarried.files: allowed<VaultFile>(vault.files, (item) => item.spaceId).length,
     },
+    asked: asked,
   );
 }
 

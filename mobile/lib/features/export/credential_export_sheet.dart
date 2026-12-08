@@ -71,6 +71,8 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
     blockedSpaces: blockedSpaces,
     spaceName: (id) => spaceName(settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id),
     hidesPassword: hidden.hides,
+    isTrashed: ref.read(exportItemTrashedProvider),
+    asked: widget.target.askedTypes,
   );
 
   /// The kinds on for [plan]: each with something to send that the other app asked for and the person left on.

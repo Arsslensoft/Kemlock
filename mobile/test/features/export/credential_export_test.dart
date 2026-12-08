@@ -14,11 +14,14 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/backup_service.dart';
+import 'package:kemlock/models/custom_field.dart';
+import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/vault_entry.dart';
+import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 
@@ -784,6 +787,101 @@ void main() {
       final leftOut = cxfLeftOut(const CxfExportItems(codes: [_code, _hotp]));
 
       expect([for (final item in leftOut) (item.title, item.reason)], [('Bank', CxfLeftOutReason.notTotp)]);
+    });
+
+    CredentialExportPlan planOf(VaultState vault, {Set<String>? asked, bool Function(Object item)? isTrashed}) =>
+        planCredentialExport(vault, inServerSpace: (id) => false, asked: asked, isTrashed: isTrashed);
+
+    test('counts only the items the writer writes: a login with nothing in it is not sent', () {
+      const empty = Login(id: 'l9', name: 'Nothing to send', addedAt: 0);
+      const blankIdentity = Identity(id: 'i1', name: 'Blank', addedAt: 0);
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_login, empty],
+          identities: [blankIdentity],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
+
+      expect(plan.counts[ExportKind.logins], 2);
+      expect(plan.sendable(ExportKind.logins), 1);
+      expect(plan.sendable(ExportKind.identities), 0);
+      expect(plan.sending(ExportKind.values.toSet()), 1);
+    });
+
+    test('does not count a code that goes inside its login’s item as another item', () {
+      const linked = Login(id: 'l8', name: 'GitHub', username: 'octocat', password: 'p', accountId: 'o1', addedAt: 0);
+      final plan = planOf(
+        const VaultState(phase: VaultPhase.unlocked, logins: [linked], accounts: [_code], vault: VaultInfo(id: 'test')),
+      );
+
+      expect(plan.sendable(ExportKind.logins), 1);
+      expect(plan.sendable(ExportKind.codes), 1);
+      expect(plan.sending({ExportKind.logins, ExportKind.codes}), 1);
+      expect(plan.sending({ExportKind.codes}), 1);
+    });
+
+    test('counts what an importer that asked for less gets: the login’s note is not an item, and a login of only a note is none', () {
+      final plan = planOf(
+        const VaultState(phase: VaultPhase.unlocked, logins: [_noted], vault: VaultInfo(id: 'test')),
+        asked: const {'basic-auth'},
+      );
+      const onlyNote = Login(id: 'l10', name: 'Only a note', note: 'something', addedAt: 0);
+      final noteOnly = planOf(
+        const VaultState(phase: VaultPhase.unlocked, logins: [onlyNote], vault: VaultInfo(id: 'test')),
+        asked: const {'basic-auth'},
+      );
+
+      expect(plan.sendable(ExportKind.logins), 1);
+      expect(noteOnly.counts[ExportKind.logins], 1);
+      expect(noteOnly.sendable(ExportKind.logins), 0);
+      expect(noteOnly.sending({ExportKind.logins}), 0);
+    });
+
+    test('lists what the writer leaves out of an item that goes: custom fields, earlier passwords, links and rules', () {
+      const busy = Login(
+        id: 'l11',
+        name: 'Busy',
+        username: 'ada',
+        password: 'p',
+        fields: [CustomField(name: 'Room', value: '12', kind: CustomFieldKind.text)],
+        previousPasswords: [PreviousPassword(password: 'old', until: 1)],
+        uris: [WebsiteRule(r'^https://x\.', match: WebsiteMatch.regularExpression)],
+        addedAt: 0,
+      );
+      const vault = VaultState(phase: VaultPhase.unlocked, logins: [busy], vault: VaultInfo(id: 'test'));
+
+      expect(planOf(vault).leftOut({ExportKind.logins}), {CxfLeftOutReason.passwordHistory: 1, CxfLeftOutReason.websiteRules: 1});
+      // An importer that did not ask for custom fields doesn't get them, and the sheet says so
+      expect(planOf(vault, asked: const {'basic-auth'}).leftOut({ExportKind.logins}), {
+        CxfLeftOutReason.customFields: 1,
+        CxfLeftOutReason.passwordHistory: 1,
+        CxfLeftOutReason.websiteRules: 1,
+      });
+    });
+
+    test('leaves out an item the trash hook says is trashed, and counts nothing of it', () {
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_login, _removed],
+          cards: [_card],
+          vault: VaultInfo(id: 'test'),
+        ),
+        isTrashed: (item) => item is VaultEntry && item.id == 'l3',
+      );
+
+      expect([for (final login in plan.all.logins) login.id], ['l1']);
+      expect(plan.counts[ExportKind.logins], 1);
+      expect(plan.counts[ExportKind.cards], 1);
+    });
+
+    test('keeps every item while nothing is trashed, the default hook', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(exportItemTrashedProvider)(_login), isFalse);
     });
   });
 }
