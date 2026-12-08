@@ -43,6 +43,8 @@ class ExportActivity : Activity(), ExportReplier {
         // The caller first: the intent is whatever the caller made it, so it is not even parsed for one that
         // isn't the system's selector
         if (!ExportCheck.callerTrusted(callingPackage, ::isSystemApp)) return refuse()
+        // From Android 14 the phone also says who launched the activity: that must be the selector too
+        if (!launcherTrusted()) return refuse()
         // Whatever the parse or the reads of its result throw, the request is refused, never crashed on
         val pending = try {
             accept()
@@ -52,6 +54,27 @@ class ExportActivity : Activity(), ExportReplier {
         if (pending == null) return refuse()
         ExportRequests.open(pending, this)
         startActivityForResult(Intent().setClassName(packageName, SCREEN).putExtra(EXTRA_REQUEST, pending.id), REQUEST_SCREEN)
+    }
+
+    /** [ExportCheck.launcherTrusted] for this activity: who launched it, as the phone says from Android 14. */
+    private fun launcherTrusted(): Boolean {
+        if (Build.VERSION.SDK_INT < ExportCheck.LAUNCHER_API) return true
+        return ExportCheck.launcherTrusted(
+            sdk = Build.VERSION.SDK_INT,
+            launchedFromPackage = launchedFromPackage,
+            launchedFromUid = launchedFromUid,
+            uidOf = ::uidOfPackage,
+            systemApp = ::isSystemApp,
+        )
+    }
+
+    /** The uid [pkg] runs as, or -1 for a package that can't be looked up. */
+    private fun uidOfPackage(pkg: String): Int = try {
+        packageManager.getPackageUid(pkg, 0)
+    } catch (_: PackageManager.NameNotFoundException) {
+        -1
+    } catch (_: RuntimeException) {
+        -1
     }
 
     /**

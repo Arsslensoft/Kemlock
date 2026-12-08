@@ -69,6 +69,41 @@ class ExportCheckTest {
         assertEquals(ExportVerdict.Refused(ExportRefusal.UNKNOWN_ENTRY), ExportCheck.verdict("com.google.android.gms", "anything", nonces, system))
     }
 
+    private val selector = "com.google.android.gms"
+
+    @Test
+    fun trustsWhoLaunchedItBeforeAndroid14WhenThePhoneDoesNotSay() {
+        // Nothing to check on API 33: the launcher is unknown, whatever is passed
+        assertTrue(ExportCheck.launcherTrusted(33, null, -1, { -1 }, { false }))
+        assertTrue(ExportCheck.launcherTrusted(26, "com.evil.app", 1, { 2 }, { false }))
+    }
+
+    @Test
+    fun trustsTheSelectorThatLaunchedItFromAndroid14() {
+        assertTrue(ExportCheck.launcherTrusted(34, selector, 10042, { 10042 }, system))
+        assertTrue(ExportCheck.launcherTrusted(36, selector, 10042, { 10042 }, system))
+    }
+
+    @Test
+    fun refusesAnyOtherLauncherFromAndroid14() {
+        // A forwarded start: the calling package is the selector's, but another app launched the activity
+        for (launcher in listOf("com.evil.app", "com.google.android.gms.fake", "com.kemlock.app", "android", "")) {
+            assertFalse(launcher, ExportCheck.launcherTrusted(34, launcher, 10042, { 10042 }, system))
+        }
+        assertFalse(ExportCheck.launcherTrusted(34, null, 10042, { 10042 }, system))
+    }
+
+    @Test
+    fun refusesALauncherThatIsNotASystemAppOrWhoseUidDoesNotMatch() {
+        // The package name taken by an app on a phone without Play services
+        assertFalse(ExportCheck.launcherTrusted(34, selector, 10042, { 10042 }, { false }))
+        // The uid the activity was launched from is not the one the selector's package runs as
+        assertFalse(ExportCheck.launcherTrusted(34, selector, 10099, { 10042 }, system))
+        // A package the phone can't look up
+        assertFalse(ExportCheck.launcherTrusted(35, selector, -1, { -1 }, system))
+        assertFalse(ExportCheck.launcherTrusted(35, selector, 10042, { -1 }, system))
+    }
+
     @Test
     fun checksTheCallerBeforeTheId() {
         // A wrong caller is told apart from a wrong id: the id is never looked up for it
