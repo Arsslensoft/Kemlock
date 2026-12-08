@@ -16,6 +16,7 @@ import 'features/sends/sends_page.dart';
 import 'features/settings/about_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/settings/terms_page.dart';
+import 'features/trash/trash_page.dart';
 import 'features/vault/vault_page.dart';
 import 'ui/ui.dart';
 import 'vault/vault_controller.dart';
@@ -77,6 +78,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, state) => _rise(state, const VaultPage()),
             routes: [
               GoRoute(path: 'sends', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const SendsPage())),
+              // The Trash: what was deleted in the last 30 days, over the tab bar like Sends
+              GoRoute(path: 'trash', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const TrashPage())),
               // The Security hub: every report on the vault's logins and services, over the tab bar like Sends
               GoRoute(
                 path: 'security',

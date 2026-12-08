@@ -39,6 +39,7 @@ import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_policies_provider.dart';
+import '../trash/trash_page.dart' show TrashEntryRow;
 import 'add_to_vault_sheet.dart';
 import 'vault_items.dart';
 
@@ -320,6 +321,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             ),
           ],
         ),
+        // What was deleted stays 30 days on a page of its own, where it can be restored
+        const SizedBox(height: 26),
+        const Group(key: ValueKey('trash-entry'), children: [TrashEntryRow()]),
       ],
     );
   }
