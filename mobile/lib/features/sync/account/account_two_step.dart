@@ -16,6 +16,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../kemlock/km_api.dart';
 import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
@@ -27,8 +28,9 @@ String groupSecret(String secret) => secret.replaceAll(RegExp(r'\s+'), '').repla
 
 enum _Step { list, totp, email, proof, recovery, addKey }
 
-/// What a proof is being asked for.
-enum _Proof { totpOff, emailOff, keyRemove, recovery }
+/// What a proof is being asked for. [recoveryPassword] is the recovery code while no second step is on: the server wants a fresh
+/// proof then too, and the master password proved again is the one there is.
+enum _Proof { totpOff, emailOff, keyRemove, recovery, recoveryPassword }
 
 class KemlockTwoStepSheet extends ConsumerStatefulWidget {
   const KemlockTwoStepSheet({super.key});
@@ -157,7 +159,8 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   Future<void> _prove() async {
     final what = _asking;
-    final proof = _proof.text.trim();
+    // A password is never trimmed: it is taken as typed
+    final proof = what == _Proof.recoveryPassword ? _proof.text : _proof.text.trim();
     if (what == null) return;
     final done = await run((connection, account) async {
       final api = KmTwoStepApi(connection);
@@ -173,10 +176,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           return null;
         case _Proof.recovery:
           return (await api.recoveryCode(proof: proof)) ?? '';
+        case _Proof.recoveryPassword:
+          return (await _recoveryWithPassword(api, connection, proof)) ?? '';
       }
     });
     if (!mounted || error != null) return;
-    if (what == _Proof.recovery) {
+    if (what == _Proof.recovery || what == _Proof.recoveryPassword) {
       setState(() => _code = done);
       _go(_Step.recovery);
       setState(() => _code = done);
@@ -187,17 +192,27 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     }
   }
 
+  /// The recovery code with the master password proved again (`proveCurrent`, with the Secret Key this phone holds), for an account
+  /// with no second step on: the server's `require_proof_for_recovery_code` always wants a fresh proof.
+  Future<String?> _recoveryWithPassword(KmTwoStepApi api, KmConnection connection, String password) async {
+    final keys = kemlockSecretKeysOf(ref);
+    final target = kemlockTargetOf(ref);
+    if (keys == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
+    final changes = kemlockAccountChanges(ref, connection);
+    final profile = await changes.profile();
+    final held = await keys.held(Uri.parse(target.home.url), profile.userId);
+    try {
+      final proved = await changes.proveCurrent(profile, password, secretKey: held);
+      return await api.recoveryCode(passwordProof: proved.body);
+    } finally {
+      held.wipeKeys();
+    }
+  }
+
   Future<void> _showRecovery() async {
     final list = _list;
-    if (list != null && list.anyOn) {
-      _ask(_Proof.recovery);
-      return;
-    }
-    final code = await run((connection, account) => KmTwoStepApi(connection).recoveryCode());
-    if (code != null && mounted) {
-      _go(_Step.recovery);
-      setState(() => _code = code);
-    }
+    // Either way a fresh proof is asked: a code of a step that is on, else the master password
+    _ask(list != null && list.anyOn ? _Proof.recovery : _Proof.recoveryPassword);
   }
 
   // ─── A new security key, made on the server's connector page ───────────
@@ -483,8 +498,21 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   (List<Widget>, List<Widget>) _proofView(BuildContext context) => (
     [
-      SheetText(context.t('kemlock.acct.twoStep.proofBody')),
-      ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+      if (_asking == _Proof.recoveryPassword) ...[
+        SheetText(context.t('kemlock.acct.twoStep.recoveryPasswordBody')),
+        accountField(
+          context,
+          controller: _proof,
+          label: context.t('kemlock.acct.password.current'),
+          enabled: !busy,
+          obscure: true,
+          autofill: const [AutofillHints.password],
+          fieldKey: const ValueKey('twostep-password'),
+        ),
+      ] else ...[
+        SheetText(context.t('kemlock.acct.twoStep.proofBody')),
+        ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+      ],
     ],
     [
       _back(),
