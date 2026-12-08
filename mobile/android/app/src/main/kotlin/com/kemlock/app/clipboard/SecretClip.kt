@@ -26,9 +26,14 @@ object SecretClip {
 
     /**
      * Whether `clearIfOurs` clears the clipboard. It leaves a clip it can read and that isn't the
-     * copy [token] names; it clears Kemlock's own copy, and blindly, as before, when Android won't
-     * say what is there ([readable] false, as in the background from Android 10), or there is no token.
+     * copy [token] names, nor a copy that something else was seen to [replaced] meanwhile; it
+     * clears Kemlock's own copy, and blindly, as before, only when Android won't say what is there
+     * ([readable] false, as in the background from Android 10) and nothing was seen to replace
+     * it, or there is no token. Android 10 and later give a background app no way to read the
+     * clipboard, so a replacement made while Kemlock was not on screen can't be told apart.
      */
-    fun shouldClear(token: String, readable: Boolean, timestamp: Long?): Boolean =
-        !readable || token.isEmpty() || timestamp?.toString() == token
+    fun shouldClear(token: String, readable: Boolean, timestamp: Long?, replaced: Boolean = false): Boolean {
+        if (replaced) return false
+        return !readable || token.isEmpty() || timestamp?.toString() == token
+    }
 }

@@ -12,8 +12,11 @@ import android.os.SystemClock
 /**
  * Clears a copy after a while when no Dart timer can: the autofill screen copies a login's linked
  * code and closes at once, so the clear is the process's own handler (on the dot, while the process
- * lives) and an inexact alarm that [ClipClearReceiver] answers (when it was killed). Android sets
- * no expiry on a clip, and an alarm may be late; this is the same best effort as the app's timer.
+ * lives) and an alarm that [ClipClearReceiver] answers (when it was killed): inexact, which needs no
+ * permission, and allowed while the device dozes, which may still make it minutes late. Android sets
+ * no expiry on a clip, and from Android 10 a background app can't read the clipboard, so a copy the
+ * person replaced after Kemlock left the screen can't be told from its own and is cleared blind; one
+ * they replaced while it could see is left alone ([SecretClipboard]). The same best effort as the app's timer.
  */
 object ClipClear {
     private const val ACTION = "com.kemlock.app.clipboard.CLEAR"
@@ -28,8 +31,8 @@ object ClipClear {
             val alarms = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val intent = Intent(app, ClipClearReceiver::class.java).setAction(ACTION).putExtra(EXTRA_TOKEN, token)
             val pending = PendingIntent.getBroadcast(app, token.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            // Inexact: needs no permission, and fires a little after the time
-            alarms.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + seconds * 1000L + 2000L, pending)
+            // Inexact, so no permission; wakes the device and runs in Doze too, a little after the time
+            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + seconds * 1000L + 2000L, pending)
         } catch (_: Exception) {
             // The handler stands as the only clear
         }
