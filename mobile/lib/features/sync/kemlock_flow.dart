@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import '../../crypto/account/argon2id.dart';
 import '../../crypto/account/prf_wrap.dart' show prfEvalInput;
 import '../../platform/device_keys.dart';
+import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_account.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_approvals.dart';
@@ -25,6 +26,7 @@ import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_passkey.dart';
 import 'kemlock/km_platform_passkey.dart';
+import 'kemlock/km_secret_key_entry.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock/km_signin.dart';
 import 'kemlock/km_sso.dart';
@@ -71,6 +73,7 @@ class KmSetupFlow {
     required this.trust,
     required this.parts,
     required this.browser,
+    this.secretKeys,
     this.clock = DateTime.now,
   });
 
@@ -82,6 +85,9 @@ class KmSetupFlow {
   final KmSetupParts parts;
   final KmBrowserAuth browser;
 
+  /// Where an account's Secret Key and the downgrade pins are kept, when the vault has somewhere to keep them.
+  final VaultKmSecretKeyStore? secretKeys;
+
   final DateTime Function() clock;
 
   http.Client? _client;
@@ -90,6 +96,7 @@ class KmSetupFlow {
   Uri? _server;
   String? _pin;
   var _email = '';
+  KmSecretKeyEntry? _entry;
 
   /// The sign-in attempt, once [connect] ran.
   KmSignIn get signIn => _signIn!;
@@ -111,6 +118,7 @@ class KmSetupFlow {
     _server = url;
     _pin = pin;
     _email = email.trim();
+    final keys = secretKeys;
     final signIn = _signIn = KmSignIn(
       api: KmApi(
         client,
@@ -121,14 +129,28 @@ class KmSetupFlow {
       device: KmDeviceInfo(name: parts.deviceName, kind: parts.deviceKind),
       opaque: parts.opaque,
       deviceKey: choice.reference,
+      minSecretKeyVersion: keys == null ? 0 : await keys.minSecretKeyVersion(url, _email),
+      rememberSecretKeyVersion: keys == null ? null : (version) => keys.pinSecretKeyVersion(url, email, version),
+      minAuthProtocolVersion: keys == null ? 1 : await keys.minAuthProtocolVersion(url, _email),
+      rememberAuthProtocolVersion: keys == null ? null : (version) => keys.pinAuthProtocolVersion(url, email, version),
       argon2: parts.argon2,
       clock: clock,
     );
     return signIn.ways(_email);
   }
 
-  /// The master password through OPAQUE.
-  Future<KmSignInStep> password(String password) => signIn.password(_email, password);
+  /// The master password through OPAQUE. An account that uses 2SKD also needs its Secret Key: [secretKey] is what the person
+  /// typed or scanned, kept for the rest of this attempt, and stored on this phone once the sign-in finishes.
+  Future<KmSignInStep> password(String password, {KmSecretKeyEntry? secretKey}) {
+    if (secretKey != null) {
+      _entry?.wipeKey();
+      _entry = secretKey;
+    }
+    return signIn.password(_email, password, secretKey: _entry?.v1, secretKeyV2: _entry?.v2);
+  }
+
+  /// The Secret Key the account asks for, from the version the server named; refuses a key of the other version.
+  KmSecretKeyEntry readSecretKey(String text, {int? version}) => parseKmSecretKeyEntry(text, expectedVersion: version);
 
   /// A code for the second step the server owes: an authenticator code, an emailed code or the recovery code.
   Future<KmSignInStep> secondStep(String method, String code) => signIn.secondStep(method, code);
@@ -195,6 +217,7 @@ class KmSetupFlow {
   /// that refuses, is left untrusted and the sign-in stands.
   Future<({KemlockTarget target, bool trusted})> finish(KmSession session, KmAccount account, {required bool trustPhone}) async {
     await kmKeepSignIn(values, KmSignedIn(session: session, account: account));
+    await _keepSecretKey(session);
     var trusted = false;
     if (trustPhone) {
       try {
@@ -216,8 +239,21 @@ class KmSetupFlow {
     return (target: target, trusted: trusted);
   }
 
+  /// Stores the Secret Key the person gave for the account that just signed in, by its server and id.
+  Future<void> _keepSecretKey(KmSession session) async {
+    final entry = _entry;
+    final keys = secretKeys;
+    if (entry == null || keys == null) return;
+    final v1 = entry.v1;
+    final v2 = entry.v2;
+    if (v1 != null) await keys.saveSecretKey(server, session.userId, v1);
+    if (v2 != null) await keys.saveSecretKeyV2(server, session.userId, v2);
+  }
+
   /// Lets go of the attempt: wipes what it holds and closes its client.
   void close() {
+    _entry?.wipeKey();
+    _entry = null;
     _signIn?.close();
     _signIn = null;
     _client?.close();
