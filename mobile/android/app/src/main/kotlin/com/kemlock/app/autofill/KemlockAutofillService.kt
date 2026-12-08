@@ -72,6 +72,10 @@ class KemlockAutofillService : AutofillService() {
         val job = worker.submit {
             val response = try {
                 respond(request)
+            } catch (_: InterruptedException) {
+                // Cancelled (or the service going away): the system no longer waits for an answer
+                Thread.currentThread().interrupt()
+                return@submit
             } catch (_: Exception) {
                 null
             }
