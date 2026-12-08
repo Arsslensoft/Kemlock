@@ -99,7 +99,7 @@ dependencies {
     // local_auth's biometric prompt needs an AppCompat activity theme, or it crashes on Android 8 and below.
     implementation("androidx.appcompat:appcompat:1.8.0")
     // Autofill: the biometric prompt of the fill screen, and the keyboard's inline suggestions.
-    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.autofill:autofill:1.3.0")
     // The passkey provider: Credential Manager's provider service and requests, from Android 14.
     implementation("androidx.credentials:credentials:1.6.0")
