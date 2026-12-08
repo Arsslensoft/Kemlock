@@ -12,6 +12,7 @@ import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_view.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
@@ -216,6 +217,7 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                   ),
                 CustomFieldsView(fields: card.fields, hideSecrets: hidesSecretsOf(ref, card)),
                 LinkedItemsSection(entry: card),
+                ItemHistorySection(entry: card),
                 const SizedBox(height: 16),
                 OutlinedButton(
                   style: largeButtonStyle,
