@@ -143,6 +143,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     final partial = encrypted && exportable.unknown > 0;
     // A login whose password a space hides from this member stays out: the file would carry the password
     final logins = ref.read(hiddenPasswordsProvider).withoutHidden(exportable.logins);
+    // And a passkey of a space whose grants hide passwords from this member, or that closed its passkeys: the file would carry the key
+    final passkeys = ref.read(hiddenPasswordsProvider).withoutHiddenKeys(exportable.passkeys);
     final store = ref.read(vaultStoreProvider);
     final deriveKey = ref.read(exportDeriveKeyProvider);
     final files = ref.read(fileServiceProvider);
@@ -159,7 +161,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           _password,
           keys: exportable.keys,
           notes: exportable.notes,
-          passkeys: exportable.passkeys,
+          passkeys: passkeys,
           keyAccounts: vault.keyAccounts,
           contacts: vault.contacts,
           logins: logins,
@@ -176,7 +178,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           exportable.backupServices,
           keys: exportable.keys,
           notes: exportable.notes,
-          passkeys: exportable.passkeys,
+          passkeys: passkeys,
           keyAccounts: vault.keyAccounts,
           contacts: vault.contacts,
           logins: logins,
@@ -236,7 +238,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               services: exportable.backupServices.length,
               keys: exportable.keys.length,
               notes: exportable.notes.length,
-              passkeys: exportable.passkeys.length,
+              passkeys: passkeys.length,
               files: attached.length,
               contacts: vault.contacts.length,
             ),
@@ -270,7 +272,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     final services = exportable.backupServices.length;
     final keys = exportable.keys.length;
     final notes = exportable.notes.length;
-    final passkeys = exportable.passkeys.length;
+    final passkeys = ref.watch(hiddenPasswordsProvider).withoutHiddenKeys(exportable.passkeys).length;
     final contacts = vault.contacts.length;
     final logins = ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length;
     final cards = exportable.cards.length;
