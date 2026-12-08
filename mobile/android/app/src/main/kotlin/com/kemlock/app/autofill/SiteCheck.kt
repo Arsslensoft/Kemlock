@@ -20,7 +20,7 @@ object SiteCheck {
      */
     fun of(webDomain: String?, webScheme: String?, app: Caller?, browsers: TrustedBrowsers): Site? {
         if (app == null || !browsers.trusts(app)) return null
-        val host = webDomain?.lowercase()?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: return null
+        val host = webDomain?.trim()?.lowercase()?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: return null
         val notice = when {
             webScheme.isNullOrBlank() -> WarningKind.UNVERIFIED_SCHEME
             webScheme.equals("https", ignoreCase = true) -> null
