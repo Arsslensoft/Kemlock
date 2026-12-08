@@ -42,6 +42,8 @@ import com.kemlock.app.passwords.SavingVaults
 import com.kemlock.app.passwords.SiteRules
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.regex.Pattern
 
 /**
@@ -53,16 +55,29 @@ import java.util.regex.Pattern
  * trusted browsers, and only over https ([Matching.target]): a page of anything else gets no
  * code or login by name, no remembered pick and no offer to save. Every suggestion opens
  * [AutofillUnlockActivity], which asks for biometrics before any code or password is filled.
+ *
+ * On a payment form it suggests the vault's cards by name, and on a contact or address form its
+ * identities, with one "Another card" or "Another identity"; the form's expiry, birthday and
+ * country are filled as the form asks for them ([FormFinder], [FormValues]). A form sent with a card
+ * or identity of its own is offered for saving into the vault ([FormSave]). An app matches the
+ * logins of the sites whose Digital Asset Links name it ([AppLinks]), and a request in
+ * compatibility mode (browsers that don't say the page's address or scheme) is taken for a website
+ * only in a trusted browser, with a warning that the scheme is unknown. The fill screen warns
+ * about a lookalike, mixed-alphabet, breached or http site before filling ([PhishingGuard]).
  */
 @RequiresApi(Build.VERSION_CODES.O)
 class KemlockAutofillService : AutofillService() {
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
-        val response = try {
-            respond(request)
-        } catch (_: Exception) {
-            null
+        // Off the main thread: an app's asset links may be asked of the network, for a moment
+        val job = worker.submit {
+            val response = try {
+                respond(request)
+            } catch (_: Exception) {
+                null
+            }
+            if (!Thread.currentThread().isInterrupted) callback.onSuccess(response)
         }
-        callback.onSuccess(response)
+        cancellationSignal.setOnCancelListener { job.cancel(true) }
     }
 
     /**
@@ -82,6 +97,7 @@ class KemlockAutofillService : AutofillService() {
 
     private fun save(request: SaveRequest) {
         val state = request.clientState ?: return
+        state.getString(STATE_FORM)?.let { return saveForm(request, state, it) }
         val target = state.getString(STATE_TARGET)?.let(Target::parse) ?: return
         val vault = state.getString(STATE_VAULT) ?: return
         @Suppress("DEPRECATION")
@@ -126,30 +142,37 @@ class KemlockAutofillService : AutofillService() {
         // A vault whose copy holds passkeys alone has neither a code nor a login to offer
         val codes = store.fillsCodes()
         val logins = store.fillsLogins()
-        if (!codes && !logins) return null
+        // Cards and identities: to fill, or to save from a form that is sent
+        val forms = store.fillsCards() || store.fillsIdentities() || SavingVaults.forms(this).isNotEmpty()
+        if (!codes && !logins && !forms) return null
         val roots = (0 until structure.windowNodeCount).map { ViewNodeField(structure.getWindowNodeAt(it).rootViewNode) }
         // Asked for from a field's menu: that field is filled even when nothing says it wants a code
         val manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0
+        val compat = request.flags and COMPAT_FLAG != 0
         val login = if (logins) FieldFinder.findLogin(roots) else null
         val found = if (codes) FieldFinder.find(roots, manual) else FoundFields(emptyList(), null)
         // The field the person is in decides; with none, a code field before a login form
         if (login != null && !login.isEmpty && (login.focused != null || found.fields.isEmpty())) {
-            return loginResponse(request, store, login, packageName)
+            return loginResponse(request, store, login, packageName, compat)
         }
-        if (found.fields.isEmpty()) return null
+        if (found.fields.isEmpty()) return if (forms) formResponse(request, store, roots, packageName, manual, compat) else null
 
         // A website only from a trusted browser; any other app is matched as itself, whatever site it names
-        val target = Matching.target(found.webDomain, found.webScheme, signers(this, packageName), BundledBrowsers.get(this))
+        val caller = signers(this, packageName)
+        val browsers = BundledBrowsers.get(this)
+        val target = Matching.target(found.webDomain, found.webScheme, caller, browsers, compat)
+        val site = SiteCheck.of(found.webDomain, found.webScheme, caller, browsers)
         val (index, picks) = store.suggestions()
-        val matches = Matching.matching(target, index, picks, { it.vault }, { it.id }, { it.domains })
+        val linked = linkedHosts(target, packageName, index.flatMap { it.domains })
+        val matches = Matching.matching(target, index, picks, { it.vault }, { it.id }, { it.domains }, linked)
 
         // The keyboard's strip holds so many suggestions; one is kept for picking any account.
         val limit = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) inlineLimit(request) else MAX_SUGGESTIONS + 1
         val response = FillResponse.Builder()
         val shown = matches.take(minOf(MAX_SUGGESTIONS, limit - 1).coerceAtLeast(0))
-        shown.forEachIndexed { i, account -> response.addDataset(dataset(request, found, target, account, i)) }
+        shown.forEachIndexed { i, account -> response.addDataset(dataset(request, found, target, site, linked, account, i)) }
         // Always one more, to pick any account once biometrics pass.
-        response.addDataset(dataset(request, found, target, null, shown.size))
+        response.addDataset(dataset(request, found, target, site, linked, null, shown.size))
         return response.build()
     }
 
@@ -159,11 +182,14 @@ class KemlockAutofillService : AutofillService() {
      * on, "Suggest a strong password" too, first when the new password is the focused field. A
      * sign-up form, with no current password to fill, gets no login.
      */
-    private fun loginResponse(request: FillRequest, store: AutofillStore, login: LoginFields<AutofillId>, packageName: String): FillResponse? {
+    private fun loginResponse(request: FillRequest, store: AutofillStore, login: LoginFields<AutofillId>, packageName: String, compat: Boolean): FillResponse? {
         val signsIn = login.password != null || (login.username != null && !login.asksNewPassword)
         val suggests = login.asksNewPassword && store.vaults().any(store::suggestsPasswords)
         // As for codes: a site not loaded over https is no target, so no login by name, no pick and no save
-        val target = Matching.target(login.webDomain, login.webScheme, signers(this, packageName), BundledBrowsers.get(this))
+        val caller = signers(this, packageName)
+        val browsers = BundledBrowsers.get(this)
+        val target = Matching.target(login.webDomain, login.webScheme, caller, browsers, compat)
+        val site = SiteCheck.of(login.webDomain, login.webScheme, caller, browsers)
         // The vault a sent form's login goes into, while one saves logins: the one opened last
         val saving = if (target != null && (login.password != null || login.asksNewPassword)) SavingVaults.ordered(this).firstOrNull() else null
         if (!signsIn && !suggests && saving == null) return null
@@ -174,12 +200,14 @@ class KemlockAutofillService : AutofillService() {
         if (suggestFirst) response.addDataset(suggestDataset(request, login, target, position++))
         if (signsIn) {
             val (_, picks) = store.suggestions()
-            val matches = Matching.matching(target, store.indexLogins(), picks, { it.vault }, { it.id }, { it.domains })
+            val indexed = store.indexLogins()
+            val linked = linkedHosts(target, packageName, indexed.flatMap { it.domains })
+            val matches = Matching.matching(target, indexed, picks, { it.vault }, { it.id }, { it.domains }, linked)
             val room = limit - position - 1 - (if (suggests && !suggestFirst) 1 else 0)
             val shown = matches.take(minOf(MAX_SUGGESTIONS, room).coerceAtLeast(0))
-            shown.forEach { entry -> response.addDataset(loginDataset(request, login, target, entry, position++)) }
+            shown.forEach { entry -> response.addDataset(loginDataset(request, login, target, site, linked, entry, position++)) }
             // Always one more, to pick any login once biometrics pass.
-            response.addDataset(loginDataset(request, login, target, null, position++))
+            response.addDataset(loginDataset(request, login, target, site, linked, null, position++))
         }
         if (suggests && !suggestFirst) response.addDataset(suggestDataset(request, login, target, position))
         if (saving != null && target != null) {
@@ -279,12 +307,20 @@ class KemlockAutofillService : AutofillService() {
         return builder.build()
     }
 
-    private fun loginDataset(request: FillRequest, login: LoginFields<AutofillId>, target: Target?, entry: LoginEntry?, position: Int): Dataset {
+    private fun loginDataset(
+        request: FillRequest,
+        login: LoginFields<AutofillId>,
+        target: Target?,
+        site: SiteCheck.Site?,
+        linked: Set<String>,
+        entry: LoginEntry?,
+        position: Int,
+    ): Dataset {
         // Named by its username with the login's name: "ada@example.org", "Larkspur Mail"
         val title = entry?.let { it.username ?: it.name } ?: getString(R.string.autofill_another_login)
         val subtitle = entry?.takeIf { it.username != null }?.name ?: getString(R.string.autofill_app_name)
         val presentation = presentation(this, title, subtitle)
-        val unlock = AutofillUnlockActivity.loginIntent(this, login.username, login.password, target, entry?.vault, entry?.id)
+        val unlock = AutofillUnlockActivity.loginIntent(this, login.username, login.password, target, entry?.vault, entry?.id, site, linked)
         val sender = PendingIntent.getActivity(this, nextRequestCode(), unlock, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender
         @Suppress("DEPRECATION")
         val builder = Dataset.Builder(presentation)
@@ -302,13 +338,182 @@ class KemlockAutofillService : AutofillService() {
         return builder.build()
     }
 
+    /**
+     * The hosts of [domains] (the vault's logins' sites) whose Digital Asset Links name this app,
+     * for an app that isn't a browser: the answers kept, and a few sites asked of the network for a
+     * moment ([AppLinks]). None for a website, or when nothing in the vault looks like the app's.
+     */
+    private fun linkedHosts(target: Target?, packageName: String, domains: Collection<String>): Set<String> {
+        if (target !is Target.App) return emptySet()
+        val hosts = AppLinks.candidates(packageName, domains)
+        if (hosts.isEmpty()) return emptySet()
+        val app = signers(this, packageName) ?: return emptySet()
+        return try {
+            AppLinks.forContext(this).resolve(app, hosts)
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    /**
+     * A payment or contact form's suggestions: each card of the vault by name, "Another card", the
+     * same for identities, and, when a vault saves forms, the offer to save the card or identity
+     * once the form is sent. A card or identity is never matched to a site: the person picks it.
+     */
+    private fun formResponse(request: FillRequest, store: AutofillStore, roots: List<FieldNode<AutofillId>>, packageName: String, manual: Boolean, compat: Boolean): FillResponse? {
+        fun offered(group: FormGroup) = FormFinder.find(roots, group).takeIf { !it.isEmpty && (manual || it.worthOffering(group)) }
+        val cardForm = offered(FormGroup.CARD)
+        val identityForm = offered(FormGroup.IDENTITY)
+        if (cardForm == null && identityForm == null) return null
+        val caller = signers(this, packageName)
+        val browsers = BundledBrowsers.get(this)
+        val first = cardForm ?: identityForm!!
+        val target = Matching.target(first.webDomain, first.webScheme, caller, browsers, compat)
+        val site = SiteCheck.of(first.webDomain, first.webScheme, caller, browsers)
+        val cards = if (cardForm != null) store.indexCards() else emptyList()
+        val identities = if (identityForm != null) store.indexIdentities() else emptyList()
+        val groups = listOf(cards.isNotEmpty(), identities.isNotEmpty()).count { it }
+        val limit = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) inlineLimit(request) else MAX_SUGGESTIONS + 1
+        val room = if (groups == 0) 0 else (limit / groups - 1).coerceIn(0, MAX_SUGGESTIONS)
+        val response = FillResponse.Builder()
+        var position = 0
+        var datasets = 0
+        if (cardForm != null && cards.isNotEmpty()) {
+            for (card in cards.take(room)) {
+                response.addDataset(formDataset(request, FormGroup.CARD, cardForm, target, site, card.name.ifEmpty { card.masked }, card.masked.takeIf { card.name.isNotEmpty() }, card.vault, card.id, position++))
+                datasets++
+            }
+            response.addDataset(formDataset(request, FormGroup.CARD, cardForm, target, site, getString(R.string.autofill_another_card), null, null, null, position++))
+            datasets++
+        }
+        if (identityForm != null && identities.isNotEmpty()) {
+            for (identity in identities.take(room)) {
+                response.addDataset(formDataset(request, FormGroup.IDENTITY, identityForm, target, site, identity.name, null, identity.vault, identity.id, position++))
+                datasets++
+            }
+            response.addDataset(formDataset(request, FormGroup.IDENTITY, identityForm, target, site, getString(R.string.autofill_another_identity), null, null, null, position++))
+            datasets++
+        }
+        // Saving a card or identity the form sends, in the vault opened last that saves them
+        val vault = SavingVaults.forms(this).firstOrNull()
+        var saves = false
+        if (vault != null) {
+            val saved = formSaveInfo(cardForm, identityForm, vault)
+            if (saved != null) {
+                response.setSaveInfo(saved.first)
+                response.setClientState(saved.second)
+                saves = true
+            }
+        }
+        return if (datasets == 0 && !saves) null else response.build()
+    }
+
+    private fun formDataset(
+        request: FillRequest,
+        group: FormGroup,
+        form: FoundForm<AutofillId>,
+        target: Target?,
+        site: SiteCheck.Site?,
+        title: String,
+        subtitle: String?,
+        vault: String?,
+        id: String?,
+        position: Int,
+    ): Dataset {
+        val sub = subtitle ?: getString(R.string.autofill_app_name)
+        val presentation = presentation(this, title, sub)
+        val unlock = AutofillUnlockActivity.formIntent(this, group, form.fields, target, site, vault, id)
+        val sender = PendingIntent.getActivity(this, nextRequestCode(), unlock, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender
+        @Suppress("DEPRECATION")
+        val builder = Dataset.Builder(presentation)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            inlinePresentation(request, title, position, sub)?.let {
+                @Suppress("DEPRECATION")
+                builder.setInlinePresentation(it)
+            }
+        }
+        for (field in form.fields) {
+            @Suppress("DEPRECATION")
+            builder.setValue(field.id, null, presentation)
+        }
+        builder.setAuthentication(sender)
+        return builder.build()
+    }
+
+    /**
+     * Asks Android to offer saving the form once it is sent: a card when there is a card number
+     * field, else an identity; the number (or one detail) required, the rest optional. The client
+     * state carries the fields and the vault to [saveForm].
+     */
+    private fun formSaveInfo(card: FoundForm<AutofillId>?, identity: FoundForm<AutofillId>?, vault: String): Pair<SaveInfo, Bundle>? {
+        val number = card?.fields?.firstOrNull { it.kind == FormKind.CARD_NUMBER }
+        val group: String
+        val fields: List<FormField<AutofillId>>
+        val required: AutofillId
+        val type: Int
+        if (card != null && number != null) {
+            group = FormInbox.CARD
+            fields = card.fields
+            required = number.id
+            type = SaveInfo.SAVE_DATA_TYPE_CREDIT_CARD
+        } else if (identity != null) {
+            group = FormInbox.IDENTITY
+            fields = identity.fields
+            required = (identity.fields.firstOrNull { it.kind in IDENTITY_REQUIRED } ?: identity.fields.firstOrNull() ?: return null).id
+            type = SaveInfo.SAVE_DATA_TYPE_ADDRESS
+        } else {
+            return null
+        }
+        val builder = SaveInfo.Builder(type, arrayOf(required))
+            .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+            .setDescription(getString(R.string.autofill_form_save_description, SavingVaults.name(this, vault)))
+        val optional = fields.map { it.id }.filter { it != required }
+        if (optional.isNotEmpty()) builder.setOptionalIds(optional.toTypedArray())
+        val state = Bundle().apply {
+            putString(STATE_FORM, group)
+            putString(STATE_VAULT, vault)
+            putParcelableArrayList(STATE_FORM_IDS, ArrayList(fields.map { it.id }))
+            putStringArray(STATE_FORM_KINDS, fields.map { it.kind.name }.toTypedArray())
+        }
+        return builder.build() to state
+    }
+
+    /** Keeps the card or identity a sent form holds, sealed to the vault's inbox key, for the app to take in. */
+    private fun saveForm(request: SaveRequest, state: Bundle, group: String) {
+        val vault = state.getString(STATE_VAULT) ?: return
+        @Suppress("DEPRECATION")
+        val ids = state.getParcelableArrayList<AutofillId>(STATE_FORM_IDS).orEmpty()
+        val kinds = state.getStringArray(STATE_FORM_KINDS) ?: return
+        val fields = ids.zip(kinds).mapNotNull { (id, name) -> FormKind.entries.firstOrNull { it.name == name }?.let { id to it } }
+        val roots = request.fillContexts.flatMap { context ->
+            (0 until context.structure.windowNodeCount).map { ViewNodeField(context.structure.getWindowNodeAt(it).rootViewNode) }
+        }
+        val now = System.currentTimeMillis()
+        val record = when (group) {
+            FormInbox.CARD -> FormSave.card(roots, fields, UUID.randomUUID().toString(), { getString(R.string.autofill_card_saved_name, it) }, now)
+            FormInbox.IDENTITY -> FormSave.identity(roots, fields, UUID.randomUUID().toString(), getString(R.string.autofill_identity_saved_name), now)
+            else -> null
+        } ?: return
+        PasskeyStore(this).saveForm(vault, record)
+    }
+
     @RequiresApi(Build.VERSION_CODES.R)
     private fun inlineLimit(request: FillRequest): Int = request.inlineSuggestionsRequest?.maxSuggestionCount?.coerceAtLeast(1) ?: (MAX_SUGGESTIONS + 1)
 
-    private fun dataset(request: FillRequest, found: FoundFields<AutofillId>, target: Target?, account: IndexAccount?, position: Int): Dataset {
+    private fun dataset(
+        request: FillRequest,
+        found: FoundFields<AutofillId>,
+        target: Target?,
+        site: SiteCheck.Site?,
+        linked: Set<String>,
+        account: IndexAccount?,
+        position: Int,
+    ): Dataset {
         val title = account?.issuer?.ifEmpty { null } ?: getString(R.string.autofill_fill_code)
         val presentation = presentation(this, title, getString(R.string.autofill_app_name))
-        val unlock = AutofillUnlockActivity.intent(this, found.fields, target, account?.vault, account?.id)
+        val unlock = AutofillUnlockActivity.intent(this, found.fields, target, account?.vault, account?.id, site, linked)
         val sender = PendingIntent.getActivity(this, nextRequestCode(), unlock, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender
         @Suppress("DEPRECATION")
         val builder = Dataset.Builder(presentation)
@@ -346,8 +551,22 @@ class KemlockAutofillService : AutofillService() {
         return InlinePresentation(slice, spec, false)
     }
 
+    private val worker: ExecutorService = Executors.newCachedThreadPool()
+
+    override fun onDestroy() {
+        worker.shutdownNow()
+        super.onDestroy()
+    }
+
     companion object {
         private const val MAX_SUGGESTIONS = 4
+
+        // FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST, whose constant newer SDKs expose than the lowest this app supports
+        private const val COMPAT_FLAG = 0x2
+        private const val STATE_FORM = "com.kemlock.app.autofill.FORM"
+        private const val STATE_FORM_IDS = "com.kemlock.app.autofill.FORM_IDS"
+        private const val STATE_FORM_KINDS = "com.kemlock.app.autofill.FORM_KINDS"
+        private val IDENTITY_REQUIRED = setOf(FormKind.NAME_FULL, FormKind.NAME_GIVEN, FormKind.EMAIL, FormKind.ADDRESS_LINE1, FormKind.ADDRESS_STREET)
         private const val STATE_TARGET = "com.kemlock.app.autofill.TARGET"
         private const val STATE_VAULT = "com.kemlock.app.autofill.VAULT"
         private const val STATE_USERNAME = "com.kemlock.app.autofill.USERNAME"
@@ -420,7 +639,15 @@ private class ViewNodeField(private val node: AssistStructure.ViewNode) : FieldN
     override val webDomain: String? get() = node.webDomain
     override val webScheme: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null
     override val children: List<FieldNode<AutofillId>> get() = (0 until node.childCount).map { ViewNodeField(node.getChildAt(it)) }
-    override val value: String? get() = node.autofillValue?.takeIf { it.isText }?.textValue?.toString()
+    override val value: String?
+        get() = node.autofillValue?.let { v ->
+            when {
+                v.isText -> v.textValue.toString()
+                // A list field (a month, a country): the option picked, as the form words it
+                v.isList -> node.autofillOptions?.getOrNull(v.listValue)?.toString()
+                else -> null
+            }
+        }
     override val autofillOptions: List<String> get() = node.autofillOptions?.map { it.toString() }.orEmpty()
     override val isList: Boolean get() = node.autofillType == View.AUTOFILL_TYPE_LIST
 }

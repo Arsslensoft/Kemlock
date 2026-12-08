@@ -13,6 +13,7 @@
     <string name="autofill_failed_forms">Kemlock n’a pas pu ouvrir ses cartes et identités. Réessayez.</string>
     <string name="autofill_reopen_forms">La biométrie de ce téléphone a changé : le remplissage des cartes et des identités est désactivé pour l’instant. Ouvrez Kemlock et déverrouillez votre coffre pour le réactiver.</string>
     <string name="autofill_card_saved_name">Carte •••• %1$s</string>
+    <string name="autofill_identity_saved_name">Identité</string>
     <string name="autofill_form_save_description">Enregistré dans %1$s, où vous pourrez le nommer.</string>
 
     <string name="autofill_warn_title">Vérifiez ce site avant de remplir</string>

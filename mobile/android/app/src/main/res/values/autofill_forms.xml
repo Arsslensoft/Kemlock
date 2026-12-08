@@ -16,6 +16,7 @@
     <string name="autofill_reopen_forms">Biometrics changed on this phone, so filling cards and identities is off for now. Open Kemlock and unlock your vault to turn it back on.</string>
     <!-- The name a card saved from a form gets: its last four digits. -->
     <string name="autofill_card_saved_name">Card •••• %1$s</string>
+    <string name="autofill_identity_saved_name">Identity</string>
     <string name="autofill_form_save_description">Saved into %1$s, where you can name it.</string>
 
     <!-- The warning before a fill: %1$s is the site, as its address reads decoded. -->
