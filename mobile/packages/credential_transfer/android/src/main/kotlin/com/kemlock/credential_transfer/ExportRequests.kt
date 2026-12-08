@@ -23,8 +23,20 @@ class PendingExport(
     val label: String,
     /** The credential types it asked for. */
     val types: Set<String>,
+    /** Whether it came from an app store or is part of the phone ([ImporterVetting.fromStore]); false is a warning. */
+    val fromStore: Boolean = true,
+    /** Whether it is an enabled credential or autofill service ([ImporterVetting.isProvider]); null when the phone doesn't say. */
+    val provider: Boolean? = null,
 ) {
-    fun toMap(): Map<String, Any?> = mapOf("id" to id, "vaultId" to vaultId, "package" to packageName, "app" to label, "types" to types.toList())
+    fun toMap(): Map<String, Any?> = mapOf(
+        "id" to id,
+        "vaultId" to vaultId,
+        "package" to packageName,
+        "app" to label,
+        "types" to types.toList(),
+        "fromStore" to fromStore,
+        "provider" to provider,
+    )
 
     /** Never the types' contents; the id is a handle only. */
     override fun toString() = "PendingExport($packageName)"

@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.credentials.providerevents.IntentHandler
 import androidx.credentials.providerevents.exception.ImportCredentialsSystemErrorException
 import androidx.credentials.providerevents.transfer.ImportCredentialsResponse
@@ -95,6 +96,8 @@ class ExportActivity : Activity(), ExportReplier {
             packageName = importer,
             label = labelOf(importer),
             types = request.request.credentialTypes,
+            fromStore = ImporterVetting.fromStore(installerOf(importer), isSystemApp(importer)),
+            provider = ImporterVetting.isProvider(importer, PROVIDER_SETTINGS.map(::secureSetting)),
         )
         asked = request
         return pending
@@ -117,6 +120,30 @@ class ExportActivity : Activity(), ExportReplier {
         false
     } catch (_: RuntimeException) {
         false
+    }
+
+    /**
+     * The package that installed [pkg], or null when the phone doesn't say or [pkg] can't be looked up (the plugin's `<queries>`
+     * make the apps that are credential or autofill services visible). Android 11 and later tell the installing package and,
+     * apart from it, the one that started the install.
+     */
+    private fun installerOf(pkg: String): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val source = packageManager.getInstallSourceInfo(pkg)
+            source.installingPackageName ?: source.initiatingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getInstallerPackageName(pkg)
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** A secure setting as text, or null when the phone keeps it from apps. */
+    private fun secureSetting(name: String): String? = try {
+        Settings.Secure.getString(contentResolver, name)
+    } catch (_: Exception) {
+        null
     }
 
     /** The importer's name as the phone shows it; its package name when that can't be read. */
@@ -210,6 +237,9 @@ class ExportActivity : Activity(), ExportReplier {
         const val SCREEN = "com.kemlock.app.exchange.ExportRequestActivity"
 
         const val EXTRA_REQUEST = "com.kemlock.app.extra.EXPORT_REQUEST"
+
+        /** The secure settings that name the enabled credential providers and autofill service. */
+        private val PROVIDER_SETTINGS = listOf("credential_service", "credential_service_primary", "autofill_service")
         private const val REQUEST_SCREEN = 41
         private const val REQUEST_ID_BYTES = 16
 

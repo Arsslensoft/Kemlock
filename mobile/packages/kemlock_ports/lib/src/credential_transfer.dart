@@ -92,7 +92,15 @@ class ExportVault {
 /// Another app's request for an export, which passed the checks that the system started it and that
 /// the person picked Kemlock, and waits for the vault to open.
 class ExportRequest {
-  const ExportRequest({required this.id, required this.vaultId, required this.app, required this.package, required this.types});
+  const ExportRequest({
+    required this.id,
+    required this.vaultId,
+    required this.app,
+    required this.package,
+    required this.types,
+    this.fromStore = true,
+    this.provider,
+  });
 
   /// Made for this request; the answer carries it.
   final String id;
@@ -109,6 +117,13 @@ class ExportRequest {
 
   /// The credential types it asked for.
   final Set<String> types;
+
+  /// Whether the importer was installed from an app store, or is part of the phone. False is shown as a warning.
+  final bool fromStore;
+
+  /// Whether the importer is set up on the phone as a credential or autofill service, as an app that takes a password
+  /// manager's export usually is; null when the phone doesn't say, which is no warning.
+  final bool? provider;
 
   @override
   String toString() => 'ExportRequest($app)';

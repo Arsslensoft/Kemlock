@@ -1,9 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The activity looks up the selector's package to check that it is a system app (ExportCheck), which
-         Android 11's package visibility allows only for a package named here -->
+         Android 11's package visibility allows only for a package named here, and the importer's, for where it came from -->
     <queries>
         <package android:name="com.google.android.gms" />
+        <!-- The apps that are credential or autofill services, which are the ones that import from a password manager: so that
+             the sheet can tell where the importer came from and show its name (ImporterVetting) -->
+        <intent>
+            <action android:name="android.service.credentials.CredentialProviderService" />
+        </intent>
+        <intent>
+            <action android:name="android.service.autofill.AutofillService" />
+        </intent>
     </queries>
     <application>
         <!-- What the system's selector opens when the person picks Kemlock in another app's import

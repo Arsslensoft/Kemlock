@@ -263,6 +263,16 @@ class CredentialExportFailed implements Exception {
   String toString() => 'CredentialExportFailed';
 }
 
+/// What the sheet warns about the app that will receive the items, beyond its name and package.
+enum ExportWarning {
+  /// It was not installed from an app store and is not part of the phone.
+  source,
+
+  /// It is not set up on the phone as a credential or autofill service, as an app that takes a password manager's export
+  /// usually is.
+  provider,
+}
+
 /// Where an export's JSON goes, and who asked for it.
 abstract interface class CredentialExportTarget {
   /// The receiving app, when it is known before anything is sent (an Android request names it); null on
@@ -275,6 +285,10 @@ abstract interface class CredentialExportTarget {
 
   /// The credential types the receiving app asked for; null when it asked for any.
   Set<String>? get askedTypes;
+
+  /// What is odd about the receiving app, which the sheet says before the person sends: empty for iOS, where the system
+  /// names no app until the data is handed over.
+  Set<ExportWarning> get warnings;
 
   /// The vault the receiving app was sent to, when it named one; null for any.
   String? get vaultId;
@@ -311,6 +325,9 @@ class IosExportTarget implements CredentialExportTarget {
 
   @override
   Set<String>? get askedTypes => null;
+
+  @override
+  Set<ExportWarning> get warnings => const {};
 
   @override
   String? get vaultId => null;

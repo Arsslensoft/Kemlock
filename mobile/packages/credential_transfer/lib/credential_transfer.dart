@@ -54,7 +54,15 @@ abstract final class TransferErrorCodes {
 /// importer, the vault it was sent to and the credential types it asked for. Never the entry's
 /// secret id, which Dart doesn't see.
 class ExportRequestInfo {
-  const ExportRequestInfo({required this.id, required this.vaultId, required this.app, required this.package, required this.types});
+  const ExportRequestInfo({
+    required this.id,
+    required this.vaultId,
+    required this.app,
+    required this.package,
+    required this.types,
+    this.fromStore = true,
+    this.provider,
+  });
 
   /// Made for this request; the answer carries it.
   final String id;
@@ -64,6 +72,13 @@ class ExportRequestInfo {
   final String app;
   final String package;
   final Set<String> types;
+
+  /// Whether the importer came from an app store or is part of the phone. False is a warning; a plugin that doesn't say
+  /// is taken as true, since nothing was found against the app.
+  final bool fromStore;
+
+  /// Whether the importer is an enabled credential or autofill service; null when the phone didn't say.
+  final bool? provider;
 
   static ExportRequestInfo? fromMap(Object? map) {
     if (map is! Map) {
@@ -82,6 +97,8 @@ class ExportRequestInfo {
       app: app,
       package: package,
       types: {if (map['types'] case final List<Object?> types) ...types.whereType<String>()},
+      fromStore: map['fromStore'] != false,
+      provider: map['provider'] is bool ? map['provider'] as bool : null,
     );
   }
 

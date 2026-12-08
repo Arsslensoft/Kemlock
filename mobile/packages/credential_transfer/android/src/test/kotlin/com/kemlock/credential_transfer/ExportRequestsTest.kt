@@ -119,6 +119,18 @@ class ExportRequestsTest {
     }
 
     @Test
+    fun tellsDartWhereTheImporterCameFromAndWhetherItIsAProvider() {
+        val plain = request("a").toMap()
+        assertEquals(true, plain["fromStore"])
+        assertNull(plain["provider"])
+
+        val warned = PendingExport("b", "main", "com.example.importer", "Importer", setOf("totp"), fromStore = false, provider = false).toMap()
+        assertEquals(false, warned["fromStore"])
+        assertEquals(false, warned["provider"])
+        assertEquals(setOf("id", "vaultId", "package", "app", "types", "fromStore", "provider"), warned.keys)
+    }
+
+    @Test
     fun saysNothingOfTheDataWhenPrinted() {
         assertEquals("PendingExport(com.example.importer)", request("a").toString())
     }

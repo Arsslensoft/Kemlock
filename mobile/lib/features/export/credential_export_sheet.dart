@@ -237,6 +237,12 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
           // The label is the other app's own to choose; the package name is the system's
           if (target.appPackage case final package?)
             Text(context.t('export.cxf.package', {'package': package}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          // Where the other app came from, and whether it is set up as a password or autofill service
+          for (final warning in target.warnings)
+            AppAlert(
+              severity: AlertSeverity.warning,
+              child: Text(context.t('export.cxf.warn.${warning.name}', {'app': app ?? ''})),
+            ),
           for (final kind in offered)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,

@@ -475,6 +475,30 @@ void main() {
       expect(find.text(t('export.cxf.error.cancelled')), findsOneWidget);
     });
 
+    testWidgets('warns about an importer from no store and one that is no password or autofill service', (tester) async {
+      final target = FakeExportTarget(appName: 'Sketchy', warnings: const {ExportWarning.source, ExportWarning.provider});
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+      );
+
+      expect(find.text(t('export.cxf.warn.source', {'app': 'Sketchy'})), findsOneWidget);
+      expect(find.text(t('export.cxf.warn.provider', {'app': 'Sketchy'})), findsOneWidget);
+    });
+
+    testWidgets('warns about nothing for an importer that is as it should be', (tester) async {
+      final target = FakeExportTarget(appName: '1Password');
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+      );
+
+      expect(find.textContaining('installed from an app store'), findsNothing);
+      expect(find.textContaining('isn’t set up on this phone'), findsNothing);
+    });
+
     testWidgets('closes itself when the other app’s request ends on its own', (tester) async {
       final target = FakeExportTarget(appName: '1Password');
       await openSheet(

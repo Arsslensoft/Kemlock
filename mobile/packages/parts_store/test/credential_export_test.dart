@@ -143,6 +143,45 @@ void main() {
     expect(await export.pendingExport(), isNull);
   });
 
+  test('reads where the importer came from and whether it is a provider; a plugin that says nothing gives no warning', () async {
+    phone = _Phone(
+      (call) => {
+        'id': 'req-1',
+        'vaultId': 'main',
+        'app': 'Importer',
+        'package': 'com.example.importer',
+        'types': ['basic-auth'],
+        'fromStore': false,
+        'provider': false,
+      },
+    );
+    var request = (await export.pendingExport())!;
+    expect(request.fromStore, isFalse);
+    expect(request.provider, isFalse);
+    phone.close();
+
+    phone = _Phone(
+      (call) => {
+        'id': 'req-2',
+        'vaultId': 'main',
+        'app': 'Importer',
+        'package': 'com.example.importer',
+        'types': ['basic-auth'],
+        'fromStore': true,
+        'provider': null,
+      },
+    );
+    request = (await export.pendingExport())!;
+    expect(request.fromStore, isTrue);
+    expect(request.provider, isNull, reason: 'the phone did not say, which is no warning');
+    phone.close();
+
+    phone = _Phone((call) => {'id': 'req-3', 'vaultId': 'main', 'app': 'Importer', 'package': 'com.example.importer', 'types': <String>[]});
+    request = (await export.pendingExport())!;
+    expect(request.fromStore, isTrue);
+    expect(request.provider, isNull);
+  });
+
   test('refusing a request that is gone is not an error, and no plugin is no request', () async {
     phone = _Phone((call) => throw PlatformException(code: TransferErrorCodes.gone));
     await export.refuseExport('req');
@@ -179,5 +218,22 @@ void main() {
     expect(request.id, 'req-9');
     expect(request.vaultId, 'work');
     expect(request.types, {'totp'});
+  });
+
+  test('hands on the id of a request that ended on its own, and nothing for an id that is not text', () async {
+    phone = _Phone((call) => null);
+    final ended = export.exportClosed.take(1).toList();
+    Future<void> push(Object? id) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      credentialTransferChannel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('exportClosed', id)),
+      (_) {},
+    );
+
+    await push(null);
+    await push(42);
+    await push('');
+    await push('req-9');
+
+    expect(await ended, ['req-9']);
   });
 }

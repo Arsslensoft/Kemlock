@@ -124,7 +124,10 @@ class FakeIosCredentialExchange implements IosCredentialExchange {
 /// Stands in for the other app an export goes to: what it asked for, what it was sent, and whether it
 /// was told nothing is coming.
 class FakeExportTarget implements CredentialExportTarget {
-  FakeExportTarget({this.appName, this.appPackage, this.askedTypes, this.vaultId, this.outcome});
+  FakeExportTarget({this.appName, this.appPackage, this.askedTypes, this.vaultId, this.outcome, this.warnings = const {}});
+
+  @override
+  final Set<ExportWarning> warnings;
 
   @override
   final String? appName;

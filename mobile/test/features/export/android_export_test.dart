@@ -110,6 +110,21 @@ void main() {
       );
     });
 
+    test('warns of an importer from no store or no provider, and of nothing otherwise', () {
+      final export = FakeCredentialExport();
+      const plain = _request;
+      const unknownSource = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, fromStore: false);
+      const notProvider = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, provider: false);
+      const both = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, fromStore: false, provider: false);
+      const unsaid = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, provider: null);
+
+      expect(AndroidExportTarget(export, plain).warnings, isEmpty);
+      expect(AndroidExportTarget(export, unknownSource).warnings, {ExportWarning.source});
+      expect(AndroidExportTarget(export, notProvider).warnings, {ExportWarning.provider});
+      expect(AndroidExportTarget(export, both).warnings, {ExportWarning.source, ExportWarning.provider});
+      expect(AndroidExportTarget(export, unsaid).warnings, isEmpty, reason: 'a phone that does not say is no warning');
+    });
+
     test('is open until the request ends on its own, is sent, or is cancelled', () async {
       final export = FakeCredentialExport();
       final ended = AndroidExportTarget(export, _request);

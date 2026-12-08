@@ -65,7 +65,17 @@ class PlayCredentialExport implements CredentialExport {
   }
 
   static ExportRequest? _request(ExportRequestInfo? info) =>
-      info == null ? null : ExportRequest(id: info.id, vaultId: info.vaultId, app: info.app, package: info.package, types: info.types);
+      info == null
+      ? null
+      : ExportRequest(
+          id: info.id,
+          vaultId: info.vaultId,
+          app: info.app,
+          package: info.package,
+          types: info.types,
+          fromStore: info.fromStore,
+          provider: info.provider,
+        );
 
   /// What a plugin error [code] means. A code this version doesn't know is [CredentialExportProblem.unknown].
   static CredentialExportProblem problemOf(String code) => switch (code) {

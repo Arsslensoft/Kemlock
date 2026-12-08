@@ -68,6 +68,12 @@ class AndroidExportTarget implements CredentialExportTarget {
   Set<String>? get askedTypes => request.types;
 
   @override
+  Set<ExportWarning> get warnings => {
+    if (!request.fromStore) ExportWarning.source,
+    if (request.provider == false) ExportWarning.provider,
+  };
+
+  @override
   String? get vaultId => request.vaultId;
 
   @override
