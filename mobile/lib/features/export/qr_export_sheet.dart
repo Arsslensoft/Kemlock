@@ -16,6 +16,7 @@ import '../../vault/qr_transfer.dart';
 import '../../vault/vault_controller.dart';
 import '../settings/auto_lock.dart';
 import '../settings/prefs.dart';
+import '../spaces/hidden_passwords.dart';
 import '../spaces/remembered_export_policies.dart';
 import '../vault/owner_check.dart';
 import 'qr_items.dart';
@@ -92,7 +93,8 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
     // The items of a space that forbids export, or of a server space whose rules aren't known, stay out
     final scoped = qrScoped(vault, _kinds);
     final exportable = ExportableVault.of(scoped, ref.read(spaceExportRuleProvider));
-    final items = qrItemsOf(exportable, scoped.contacts).forTransfer(encrypted: encrypted);
+    // A login whose password a space hides from this member stays out, and so does a passkey whose key a space keeps
+    final items = qrItemsOf(exportable, scoped.contacts, ref.read(hiddenPasswordsProvider)).forTransfer(encrypted: encrypted);
     // Codes that leave items out for want of their rules are a partial backup, and no full backup was made
     final partial = encrypted && exportable.unknown > 0;
     final prefs = ref.read(prefsProvider.notifier);
@@ -119,6 +121,9 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
         _password = '';
         _confirm = '';
       });
+    } on QrTransferTooLarge {
+      // Nothing was made, so it is no backup either
+      if (mounted) setState(() => _error = context.t('qrExport.error.tooLarge'));
     } catch (error) {
       if (mounted) setState(() => _error = '$error');
     } finally {
@@ -184,13 +189,17 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
   List<Widget> _passwordStep(BuildContext context) {
     final p = context.palette;
     final vault = ref.watch(vaultControllerProvider);
+    final rule = ref.watch(spaceExportRuleProvider);
+    final hidden = ref.watch(hiddenPasswordsProvider);
     final scoped = qrScoped(vault, _kinds);
-    final exportable = ExportableVault.of(scoped, ref.watch(spaceExportRuleProvider));
-    final items = qrItemsOf(exportable, scoped.contacts).forTransfer(encrypted: _encrypted);
-    // The kinds the vault holds, each a switch with how many it has
+    final exportable = ExportableVault.of(scoped, rule);
+    final items = qrItemsOf(exportable, scoped.contacts, hidden).forTransfer(encrypted: _encrypted);
+    // The kinds the vault holds that the codes could carry, each a switch with how many it has
+    final carriable = ExportableVault.of(vault, rule);
+    int countOf(QrItemKind kind) => kind.countIn(carriable, hidden, vault.contacts);
     final held = [
       for (final kind in QrItemKind.values)
-        if (kind.countIn(vault) > 0 && (kind != QrItemKind.passkeys || _encrypted)) kind,
+        if (countOf(kind) > 0 && (kind != QrItemKind.passkeys || _encrypted)) kind,
     ];
     final accounts = exportable.accounts.length;
     final services = exportable.backupServices.length;
@@ -231,9 +240,9 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
             for (final (i, kind) in held.indexed)
               GroupRow(
                 first: i == 0,
-                primary: context.t(kind.chipId, {'count': kind.countIn(vault)}),
+                primary: context.t(kind.chipId, {'count': countOf(kind)}),
                 control: Semantics(
-                  label: context.t(kind.chipId, {'count': kind.countIn(vault)}),
+                  label: context.t(kind.chipId, {'count': countOf(kind)}),
                   child: AppSwitch(
                     value: _kinds.contains(kind),
                     onChanged: _loading ? null : (on) => setState(() => on ? _kinds.add(kind) : _kinds.remove(kind)),
@@ -248,8 +257,8 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
           severity: AlertSeverity.warning,
           child: Text(context.t(_encrypted ? 'qrExport.privateKeys.encrypted' : 'qrExport.privateKeys.plain')),
         ),
-      if (!_encrypted && vault.passkeys.isNotEmpty && _kinds.contains(QrItemKind.passkeys))
-        AppAlert(severity: AlertSeverity.info, child: Text(context.t('qrExport.passkeysPlain', {'count': vault.passkeys.length}))),
+      if (!_encrypted && countOf(QrItemKind.passkeys) > 0 && _kinds.contains(QrItemKind.passkeys))
+        AppAlert(severity: AlertSeverity.info, child: Text(context.t('qrExport.passkeysPlain', {'count': countOf(QrItemKind.passkeys)}))),
       // Attached files and the accounts kept on a security key never travel by QR code; the rest of the vault needs a file export
       if (vault.files.isNotEmpty || vault.notes.any((note) => note.files.isNotEmpty) || vault.keyAccounts.isNotEmpty)
         AppAlert(severity: AlertSeverity.info, child: Text(context.t('qrExport.leftOut'))),

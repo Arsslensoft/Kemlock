@@ -26,6 +26,7 @@ import '../export/transfer_widgets.dart';
 import '../scan/qr_viewfinder.dart';
 import 'import_merge.dart';
 import 'import_widgets.dart';
+import 'qr_transfer_ids.dart';
 
 /// Imports a vault shown as QR codes on another phone, `QRImportDialog.tsx`.
 Future<void> showQrImportSheet(BuildContext context) =>
@@ -207,9 +208,12 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
   }
 
   Future<void> _import() async {
-    final preview = _preview;
-    if (preview == null) return;
+    final scanned = _preview;
+    if (scanned == null) return;
     final vault = ref.read(vaultControllerProvider);
+    // A transfer keeps the ids it was made with: a code the vault holds under that id for another code, or a code it holds already
+    // under another id, must not end up twice under one id (replace brings the lists in whole)
+    final preview = _mode == ImportMode.merge ? withIdsFor(scanned, accounts: vault.accounts, services: vault.backupServices) : scanned;
     final merged = mergeImport(
       ImportPreview(accounts: preview.accounts, backupServices: preview.backupServices),
       accounts: vault.accounts,

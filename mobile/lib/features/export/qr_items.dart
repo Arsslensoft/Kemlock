@@ -6,6 +6,7 @@ library;
 import '../../models/contact.dart';
 import '../../vault/qr_transfer.dart';
 import '../../vault/vault_controller.dart';
+import '../spaces/hidden_passwords.dart';
 import 'space_export.dart';
 
 /// A kind of item a QR transfer can carry.
@@ -23,15 +24,16 @@ enum QrItemKind {
   /// The message that counts the items of the kind ("3 logins"), which is also what the switch says.
   final String chipId;
 
-  /// How many items of this kind [vault] holds.
-  int countIn(VaultState vault) => switch (this) {
-    logins => vault.logins.length,
-    cards => vault.cards.length,
-    identities => vault.identities.length,
-    notes => vault.notes.length,
-    keys => vault.keys.length,
-    passkeys => vault.passkeys.length,
-    contacts => vault.contacts.length,
+  /// How many items of this kind the codes could carry: those of [exportable] (less what a space's rules keep out) that [hidden]
+  /// lets this member have (a login whose password a space hides, a passkey whose key it keeps), and the vault's [contacts].
+  int countIn(ExportableVault exportable, HiddenPasswords hidden, List<Contact> contacts) => switch (this) {
+    logins => hidden.withoutHidden(exportable.logins).length,
+    cards => exportable.cards.length,
+    identities => exportable.identities.length,
+    notes => exportable.notes.length,
+    keys => exportable.keys.length,
+    passkeys => hidden.withoutHiddenKeys(exportable.passkeys).length,
+    contacts => contacts.length,
   };
 }
 
@@ -47,13 +49,15 @@ VaultState qrScoped(VaultState vault, Set<QrItemKind> kinds) => vault.copyWith(
   files: const [],
 );
 
-/// The items of [exportable] and the [contacts] of the scoped vault (always its own, never in a space) as the transfer takes them.
-QrItems qrItemsOf(ExportableVault exportable, List<Contact> contacts) => QrItems(
-  logins: exportable.logins,
+/// The items of [exportable] and the [contacts] of the scoped vault (always its own, never in a space) as the transfer takes them:
+/// a login whose password a space hides from this member stays out, and so does a passkey whose private key it keeps ([hidden]),
+/// as in the file exports, since the codes would carry both.
+QrItems qrItemsOf(ExportableVault exportable, List<Contact> contacts, HiddenPasswords hidden) => QrItems(
+  logins: hidden.withoutHidden(exportable.logins),
   cards: exportable.cards,
   identities: exportable.identities,
   notes: exportable.notes,
   keys: exportable.keys,
-  passkeys: exportable.passkeys,
+  passkeys: hidden.withoutHiddenKeys(exportable.passkeys),
   contacts: contacts,
 );
