@@ -4,9 +4,11 @@ package com.kemlock.credential_transfer
 interface ExportReplier {
     /**
      * Writes [payload], the CXF JSON as UTF-8, to the importer and ends, then calls [done] on the main thread with whether the
-     * write worked. The write runs off the main thread, and [payload] is zeroed when it is over, whatever it did.
+     * write worked. The write runs off the main thread, and [payload] is zeroed when it is over, whatever it did. Returns false,
+     * with [done] never called and [payload] zeroed, when the replier has already ended and there is no one to write to: the
+     * request is gone, which is not a failed write.
      */
-    fun answer(payload: ByteArray, done: (Boolean) -> Unit)
+    fun answer(payload: ByteArray, done: (Boolean) -> Unit): Boolean
 
     /** Ends with a cancel: nothing is sent. */
     fun refuse()
@@ -77,15 +79,14 @@ object ExportRequests {
 
     /**
      * Gives [payload] to the importer of request [id], and calls [done] with whether it was written. False, with [done] never
-     * called and [payload] untouched for the caller to wipe, when [id] isn't the one waiting. The request is no longer
-     * waiting from here: a second answer, or a refusal, finds it gone while the write runs.
+     * called and [payload] untouched for the caller to wipe, when [id] isn't the one waiting or its replier had already ended.
+     * The request is no longer waiting from here: a second answer, or a refusal, finds it gone while the write runs.
      */
     fun answer(id: String, payload: ByteArray, done: (Boolean) -> Unit): Boolean {
         val (request, replier) = current ?: return false
         if (request.id != id) return false
         current = null
-        replier.answer(payload, done)
-        return true
+        return replier.answer(payload, done)
     }
 
     /** Cancels request [id]. False when it isn't the one waiting. */
