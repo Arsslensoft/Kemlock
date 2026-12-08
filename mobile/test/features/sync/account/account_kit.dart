@@ -1,0 +1,135 @@
+// What the widget tests of the Kemlock Server account sheets share: a signed-in phone over a table of routes, the sheet
+// under test opened over it, and the account the routes belong to.
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock_flow.dart';
+import 'package:kemlock/features/sync/sync.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/ui/ui.dart';
+
+import '../kemlock/fake_kemlock_accounts.dart';
+import '../kemlock/fake_kemlock_server.dart';
+import '../kemlock/km_phone_kit.dart';
+import '../sync_screen_kit.dart';
+
+const accountUserId = '00000000-0000-4000-8000-000000000001';
+const accountEmail = 'me@example.com';
+
+const accountTarget = KemlockTarget(
+  accountId: accountUserId,
+  email: accountEmail,
+  servers: [KemlockServer(url: 'https://kem.example.com')],
+  deviceId: FakeKemlockServer.deviceId,
+);
+
+/// A table of the server's routes, keyed `METHOD /route` (without `/kem/v1`): each answers JSON, or a response, and the table
+/// remembers the requests it got.
+class AccountRoutes {
+  final _handlers = <String, Object? Function(http.Request request)>{};
+
+  /// The keys of the requests, in order, and the last JSON body each carried.
+  final calls = <String>[];
+  final bodies = <String, Object?>{};
+
+  /// Answers `[key]` with [answer]: JSON to send, an [http.Response], or a function of the request returning either.
+  void on(String key, Object? answer) => _handlers[key] = answer is Object? Function(http.Request) ? answer : (_) => answer;
+
+  int count(String key) => calls.where((call) => call == key).length;
+
+  Future<http.Response> respond(http.Request request) async {
+    final key = '${request.method} ${request.url.path.replaceFirst('/kem/v1', '')}';
+    calls.add(key);
+    if (request.body.isNotEmpty) bodies[key] = jsonDecode(request.body);
+    final handler = _handlers[key];
+    if (handler == null) {
+      return http.Response(
+        jsonEncode({'type': 'urn:kemlock:problem:not-found', 'title': 'not-found', 'status': 404}),
+        404,
+        headers: {'content-type': 'application/problem+json'},
+      );
+    }
+    final out = handler(request);
+    if (out is http.Response) return out;
+    return http.Response(jsonEncode(out ?? <String, Object?>{}), 200, headers: {'content-type': 'application/json'});
+  }
+}
+
+http.Response problemResponse(int status, String slug) => http.Response(
+  jsonEncode({'type': 'urn:kemlock:problem:$slug', 'title': slug, 'status': status}),
+  status,
+  headers: {'content-type': 'application/problem+json'},
+);
+
+/// What `GET /account/profile` answers, with [overrides] over a password account with no second step.
+Map<String, Object?> profileJson([Map<String, Object?> overrides = const {}]) => {
+  'userId': accountUserId,
+  'email': accountEmail,
+  'name': 'Me',
+  'sso': false,
+  'hasPassword': true,
+  'twoStep': false,
+  'mail': true,
+  'secretKeyVersion': 0,
+  'opaqueEpoch': 1,
+  'authProtocolVersion': 1,
+  ...overrides,
+};
+
+late KmTestAccount accountOwner;
+
+Future<void> makeAccountOwner() async => accountOwner = await KmTestAccount.create(accountUserId);
+
+/// Opens [sheet] over a signed-in phone whose server is [routes], as a bottom sheet of a page with a button.
+Future<SyncSheetKit> openAccountWidget(
+  WidgetTester tester,
+  AccountRoutes routes,
+  Widget Function() sheet, {
+  List<Override> overrides = const [],
+  bool signedIn = true,
+  Future<void> Function(SyncSheetKit kit)? before,
+}) {
+  return openAccountPage(
+    tester,
+    routes,
+    (context) => showAppBottomSheet<void>(context, label: 'account', builder: (_) => sheet()),
+    overrides: overrides,
+    signedIn: signedIn,
+    before: before,
+  );
+}
+
+/// Like [openAccountWidget], with the page's button calling [show].
+Future<SyncSheetKit> openAccountPage(
+  WidgetTester tester,
+  AccountRoutes routes,
+  Future<void> Function(BuildContext context) show, {
+  List<Override> overrides = const [],
+  bool signedIn = true,
+  Future<void> Function(SyncSheetKit kit)? before,
+}) async {
+  final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
+  final host = await signedInHost(server, accountOwner);
+  final kit = SyncSheetKit();
+  await kit.pump(
+    tester,
+    show,
+    clock: DateTime.now,
+    overrides: [
+      kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
+      kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+      kemlockSetupPartsProvider.overrideWithValue(
+        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+      ),
+      ...overrides,
+    ],
+  );
+  if (signedIn) await kit.save(const SyncSettings(kemlock: accountTarget));
+  await before?.call(kit);
+  await kit.open(tester);
+  return kit;
+}
