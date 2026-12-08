@@ -167,6 +167,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   ],
                 ),
               ),
+              // The detail pane has a close button of its own
+              if (!InDetailPane.of(context)) ...[
               const SizedBox(width: 14),
               PressScale(
                 scale: 0.94,
@@ -185,6 +187,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
               ),
+              ],
             ],
           ),
 
