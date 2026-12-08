@@ -43,8 +43,11 @@ void main() {
 
     await tester.enterText(find.byKey(const ValueKey('emergency-email')), 'friend@example.com');
     await tester.pump();
+    // The sheet scrolls: a control below the test window's fold is out of reach until it is scrolled into view
+    await tester.ensureVisible(find.text(t('kemlock.acct.emergency.kind.takeover')));
     await tester.tap(find.text(t('kemlock.acct.emergency.kind.takeover')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('emergency-invite')));
     await tester.tap(find.byKey(const ValueKey('emergency-invite')));
     await tester.pumpAndSettle();
 
@@ -98,6 +101,7 @@ void main() {
     await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
 
     expect(find.text('boss@example.com'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('emergency-accept-g-2')));
     await tester.tap(find.byKey(const ValueKey('emergency-accept-g-2')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('emergency-initiate-g-3')));
