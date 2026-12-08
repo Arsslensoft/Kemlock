@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'app/capture_shield.dart';
 import 'app/kemlock_approvals_host.dart';
 import 'app/share_host.dart';
 import 'app/theme_choice.dart';
@@ -50,11 +51,13 @@ class KemlockApp extends ConsumerWidget {
       supportedLocales: supportedLocales,
       localizationsDelegates: localizationsDelegates(catalog),
       builder: (context, child) => _SystemBars(
-        child: ToastHost(
-          child: _ToastBridge(
-            child: _AutoLockScope(
-              child: ShareHost(
-                child: EffectsScope(child: MailRequestHost(child: child!)),
+        child: CaptureShield(
+          child: ToastHost(
+            child: _ToastBridge(
+              child: _AutoLockScope(
+                child: ShareHost(
+                  child: EffectsScope(child: MailRequestHost(child: child!)),
+                ),
               ),
             ),
           ),

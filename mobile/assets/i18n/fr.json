@@ -1883,6 +1883,8 @@
   "autofill.formSaving.detail": "Après l’envoi d’un formulaire de paiement ou d’adresse",
   "autofill.forms.kept": "Les cartes et identités que vous activez sont copiées pour le remplissage automatique, chiffrées pour une clé que seul le matériel sécurisé de ce téléphone détient et qui ne s’ouvre qu’avec {label}. Avant que vous confirmiez, une suggestion affiche le nom d’une carte et ses quatre derniers chiffres, ou le nom d’une identité ; le numéro et le code de sécurité restent dans la copie chiffrée. Une carte ou une identité enregistrée pendant que le coffre est verrouillé attend, chiffrée, que vous l’ouvriez. Les désactiver supprime la copie.",
   "autofill.forms.unsupported.ios": "iOS ne donne aux apps comme Kemlock aucun moyen de remplir des cartes ou des adresses dans un formulaire : sur un iPhone, Kemlock remplit les identifiants, les clés d’accès et les codes.",
+  "capture.hidden.title": "Masqué pendant l’enregistrement de l’écran",
+  "capture.hidden.body": "Kemlock masque vos codes, vos identifiants et vos secrets pendant que cet écran est enregistré ou diffusé. Arrêtez l’enregistrement ou la diffusion pour les revoir.",
   "forms.inbox.cards": "{count, plural, one {# carte enregistrée par le remplissage automatique a été ajoutée.} other {# cartes enregistrées par le remplissage automatique ont été ajoutées.}}",
   "forms.inbox.identities": "{count, plural, one {# identité enregistrée par le remplissage automatique a été ajoutée.} other {# identités enregistrées par le remplissage automatique ont été ajoutées.}}",
   "autofill.passkeys.section": "Clés d’accès",
