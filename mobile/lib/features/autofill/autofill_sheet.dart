@@ -86,6 +86,71 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
     ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(passwordSaving: on));
   }
 
+  /// Turns filling this vault's cards (or identities) on or off. On, with saving on, makes
+  /// the vault's inbox key first, which saved ones wait sealed to, then asks the phone to fill from Kemlock.
+  Future<void> _setForm({required bool on, required AutofillStatus status, required bool cards}) async {
+    final prefs = ref.read(prefsProvider);
+    if (on && prefs.formSaving && await ref.read(vaultControllerProvider.notifier).passkeyInbox(create: true) == null) return;
+    ref.read(prefsProvider.notifier).update((prefs) => cards ? prefs.copyWith(autofillCards: on) : prefs.copyWith(autofillIdentities: on));
+    if (on && !status.enabled) await _turnOn();
+  }
+
+  /// Turns offering to save new cards and identities on or off; on makes the inbox key first.
+  Future<void> _setFormSaving(bool on) async {
+    if (on && await ref.read(vaultControllerProvider.notifier).passkeyInbox(create: true) == null) return;
+    ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(formSaving: on));
+  }
+
+  /// The Cards and identities group: Android only, as iOS has no way for an app to fill them. Filling each,
+  /// and while one is on, offering to save new ones, then what is kept outside the vault.
+  List<Widget> _forms(BuildContext context, Prefs prefs, AutofillStatus status, String label) {
+    final b = context.bmc;
+    Widget toggle(String id, IconData icon, bool value, ValueChanged<bool>? onChanged, {bool first = false}) => GroupRow(
+      first: first,
+      icon: Icon(icon),
+      primary: context.t(id),
+      secondary: context.t('$id.detail'),
+      control: Semantics(
+        label: context.t(id),
+        child: AppSwitch(value: value, onChanged: onChanged),
+      ),
+    );
+    return [
+      SectionLabel(context.t('autofill.forms.section'), padding: const EdgeInsets.fromLTRB(6, 8, 6, 0)),
+      if (_ios)
+        AppAlert(severity: AlertSeverity.info, child: Text(context.t('autofill.forms.unsupported.ios')))
+      else ...[
+        GroupCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              toggle(
+                'autofill.cards',
+                Icons.credit_card_rounded,
+                prefs.autofillCards,
+                (on) => unawaited(_setForm(on: on, status: status, cards: true)),
+                first: true,
+              ),
+              toggle(
+                'autofill.identities',
+                Icons.badge_outlined,
+                prefs.autofillIdentities,
+                (on) => unawaited(_setForm(on: on, status: status, cards: false)),
+              ),
+              toggle(
+                'autofill.formSaving',
+                Icons.save_alt_rounded,
+                prefs.formSaving,
+                prefs.autofillCards || prefs.autofillIdentities ? (on) => unawaited(_setFormSaving(on)) : null,
+              ),
+            ],
+          ),
+        ),
+        Text(context.t('autofill.forms.kept', {'label': label}), style: AppType.caption.copyWith(color: b.faint)),
+      ],
+    ];
+  }
+
   /// The Passwords group (openspec: password-autofill; the approved mockup
   /// `AutofillSettings`): filling the vault's logins, and while it is on,
   /// offering to save new ones and suggesting strong passwords, then what
@@ -134,6 +199,14 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
                   ? (on) => ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(passwordSuggesting: on))
                   : null,
             ),
+            if (!_ios)
+              toggle(
+                'autofill.copyCode',
+                'autofill.copyCode.detail',
+                Icons.content_copy_rounded,
+                prefs.copyLinkedCode,
+                prefs.passwords ? (on) => ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(copyLinkedCode: on)) : null,
+              ),
           ],
         ),
       ),
@@ -220,8 +293,8 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
     } else if (hidden) {
       body = [AppAlert(severity: AlertSeverity.info, child: Text(context.t('autofill.hidden')))];
     } else {
-      // Filling codes or passwords both need Kemlock on in the phone's AutoFill
-      final fills = prefs.autofill || prefs.passwords;
+      // Filling codes, passwords, cards or identities all need Kemlock on in the phone's AutoFill
+      final fills = prefs.autofill || prefs.passwords || prefs.autofillCards || prefs.autofillIdentities;
       body = [
         if (fills && !status.biometrics)
           AppAlert(severity: AlertSeverity.warning, child: Text(context.t('autofill.noBiometrics', {'label': label})))
@@ -259,6 +332,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
             ),
         ],
         ..._passwords(context, prefs, status, label),
+        ..._forms(context, prefs, status, label),
         SectionLabel(context.t('autofill.codes.section'), padding: const EdgeInsets.fromLTRB(6, 8, 6, 0)),
         GroupCard(
           child: Column(
