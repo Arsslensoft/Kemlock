@@ -90,7 +90,17 @@ class ExportCheckTest {
         for (launcher in listOf("com.evil.app", "com.google.android.gms.fake", "com.kemlock.app", "android", "")) {
             assertFalse(launcher, ExportCheck.launcherTrusted(34, launcher, 10042, { 10042 }, system))
         }
-        assertFalse(ExportCheck.launcherTrusted(34, null, 10042, { 10042 }, system))
+    }
+
+    @Test
+    fun fallsBackToTheCallingPackageWhenThePhoneDoesNotSayWhoLaunchedIt() {
+        // Android 14 and later give the launcher only to one that shares its identity: no package, no uid
+        assertTrue(ExportCheck.launcherTrusted(34, null, -1, { -1 }, system))
+        assertTrue(ExportCheck.launcherTrusted(36, null, -1, { -1 }, { false }))
+        // A package and no uid: the package must still be the selector, a system app
+        assertTrue(ExportCheck.launcherTrusted(34, selector, -1, { 10042 }, system))
+        assertFalse(ExportCheck.launcherTrusted(34, "com.evil.app", -1, { 10042 }, system))
+        assertFalse(ExportCheck.launcherTrusted(34, selector, -1, { 10042 }, { false }))
     }
 
     @Test
@@ -99,8 +109,7 @@ class ExportCheckTest {
         assertFalse(ExportCheck.launcherTrusted(34, selector, 10042, { 10042 }, { false }))
         // The uid the activity was launched from is not the one the selector's package runs as
         assertFalse(ExportCheck.launcherTrusted(34, selector, 10099, { 10042 }, system))
-        // A package the phone can't look up
-        assertFalse(ExportCheck.launcherTrusted(35, selector, -1, { -1 }, system))
+        // A uid the phone names for a package it can't look up
         assertFalse(ExportCheck.launcherTrusted(35, selector, 10042, { -1 }, system))
     }
 
