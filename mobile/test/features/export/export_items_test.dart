@@ -2,10 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive_io.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kemlock/crypto/attachment_format.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/export/export_sheet.dart';
 import 'package:kemlock/models/json.dart';
@@ -96,7 +94,11 @@ void main() {
     overrides: [attachmentStoreProvider.overrideWithValue(attachments), exportScratchProvider.overrideWithValue(() async => scratch)],
   );
 
-  Future<void> exportEncrypted(WidgetTester tester) async {
+  /// Ticks Include attached files, which an encrypted export offers when the vault has files.
+  Future<void> includeFiles(WidgetTester tester) => tapOn(tester, find.text(t('export.files.include')));
+
+  Future<void> exportEncrypted(WidgetTester tester, {bool withFiles = false}) async {
+    if (withFiles) await includeFiles(tester);
     await tester.enterText(fieldLabelled('export.field.password'), 'export password');
     await tester.enterText(fieldLabelled('export.field.confirm'), 'export password');
     await tester.pump();
@@ -137,13 +139,54 @@ void main() {
     ]) {
       expect(find.text(t(id, {'count': count})), findsOneWidget, reason: id);
     }
+    // The files stay out until the person includes them
+    expect(find.text(t('export.items.older')), findsOneWidget);
+    expect(find.text(t('export.items.archive')), findsNothing);
+    await includeFiles(tester);
     expect(find.text(t('export.items.archive')), findsOneWidget);
   });
 
-  testWidgets('exports a vault with attached files as a zip, from a path, with every item', (tester) async {
+  testWidgets('offers to include the files in an encrypted export, off at first, and says a plain one never does', (tester) async {
+    await open(tester);
+
+    final box = find.ancestor(of: find.text(t('export.files.include')), matching: find.byType(CheckboxListTile));
+    expect(find.text(t('export.files.include')), findsOneWidget);
+    expect(find.text(t('export.files.includeHint')), findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    expect(find.text(t('export.files.plain')), findsNothing);
+
+    await tapOn(tester, find.text(t('export.mode.plaintext')));
+
+    expect(find.text(t('export.files.include')), findsNothing);
+    expect(find.text(t('export.files.plain')), findsOneWidget);
+  });
+
+  testWidgets('offers no choice of files in a vault that has none', (tester) async {
+    await open(tester, notes: [note.copyWith(attachments: unset)]);
+
+    expect(find.text(t('export.files.include')), findsNothing);
+    await tapOn(tester, find.text(t('export.mode.plaintext')));
+    expect(find.text(t('export.files.plain')), findsNothing);
+  });
+
+  testWidgets('exports an encrypted vault with attached files as JSON, with no files, unless they are included', (tester) async {
     await open(tester);
 
     await exportEncrypted(tester);
+
+    final saved = files.saved.single;
+    expect(saved.name, endsWith('.json'));
+    expect(files.fromPath, isEmpty);
+    expect(scratch.listSync(), isEmpty);
+    // The note still names its files, which come in missing where nothing carries them
+    final payload = await importVault(utf8.decode(saved.bytes), 'export password', deriveKey: fastKdf);
+    expect(payload.notes.single, note);
+  });
+
+  testWidgets('exports a vault with attached files as a zip, from a path, with every item, when they are included', (tester) async {
+    await open(tester);
+
+    await exportEncrypted(tester, withFiles: true);
 
     final saved = files.saved.single;
     expect(saved.name, endsWith('.zip'));
@@ -172,7 +215,7 @@ void main() {
 
   testWidgets('the check counts every kind and every file', (tester) async {
     await open(tester);
-    await exportEncrypted(tester);
+    await exportEncrypted(tester, withFiles: true);
 
     await verify(tester);
 
@@ -184,19 +227,19 @@ void main() {
   testWidgets('the check fails, by name, for a file missing from the archive', (tester) async {
     await attachments.delete('test', 'f2');
     await open(tester);
-    await exportEncrypted(tester);
+    await exportEncrypted(tester, withFiles: true);
 
     await verify(tester);
 
     expect(find.text(t('export.verify.missingFile', {'note': 'Passport', 'file': 'photo.jpg'})), findsOneWidget);
   });
 
-  testWidgets('a plain export warns about private keys, passkeys and files, and holds the files decrypted', (tester) async {
+  testWidgets('a plain export warns about private keys and passkeys, and never carries the files', (tester) async {
     await open(tester);
     await tapOn(tester, find.text(t('export.mode.plaintext')));
 
-    expect(find.text(t('export.plaintext.warning.items', {'keys': 1, 'passkeys': 1, 'files': 2})), findsOneWidget);
-    expect(t('export.plaintext.warning.items', {'keys': 1, 'passkeys': 1, 'files': 2}), contains('1 private key'));
+    expect(find.text(t('export.plaintext.warning.items', {'keys': 1, 'passkeys': 1, 'files': 0})), findsOneWidget);
+    expect(t('export.plaintext.warning.items', {'keys': 1, 'passkeys': 1, 'files': 0}), contains('1 private key'));
     expect(files.saved, isEmpty);
     await tester.ensureVisible(find.text(t('export.plaintext.button')));
     await tester.pumpAndSettle();
@@ -207,15 +250,29 @@ void main() {
     await tester.pumpAndSettle();
 
     final saved = files.saved.single;
-    final names = [for (final entry in ZipDecoder().decodeBytes(saved.bytes)) entry.name];
-    expect(names, ['export.json', 'files/f1/scan.pdf', 'files/f2/photo.jpg']);
-    final archive = readExportArchive(saved.bytes);
-    expect(archive.files['f1']!(), _scan);
-    expect(importVaultPlaintext(archive.exportJson).keys.single.privateKey, _key.privateKey);
-    // The archive is the plain file; nothing there is KMA1
-    expect(archive.files['f2']!().take(4), isNot(kma1Magic));
-    // Saved, it leaves no plain copy of every secret in the cache
+    // A JSON file, not an archive: no file leaves in the clear, and nothing is built in the cache
+    expect(saved.name, endsWith('.json'));
+    expect(isExportArchive(saved.bytes), isFalse);
+    expect(files.fromPath, isEmpty);
+    expect(importVaultPlaintext(utf8.decode(saved.bytes)).keys.single.privateKey, _key.privateKey);
     expect(scratch.listSync(), isEmpty);
+  });
+
+  testWidgets('a plain export leaves the files out even when they were ticked before switching', (tester) async {
+    await open(tester);
+    await includeFiles(tester);
+    await tapOn(tester, find.text(t('export.mode.plaintext')));
+    await tester.ensureVisible(find.text(t('export.plaintext.button')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text(t('export.plaintext.button')));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+
+    final saved = files.saved.single;
+    expect(saved.name, endsWith('.json'));
+    expect(isExportArchive(saved.bytes), isFalse);
   });
 
   group('the archive built in the cache', () {
@@ -243,20 +300,24 @@ void main() {
 
     testWidgets('is gone when the save is cancelled, and a second try builds one again', (tester) async {
       await open(tester);
-      await tapOn(tester, find.text(t('export.mode.plaintext')));
+      await includeFiles(tester);
+      await tester.enterText(fieldLabelled('export.field.password'), 'export password');
+      await tester.enterText(fieldLabelled('export.field.confirm'), 'export password');
+      await tester.pump();
 
       files.nextSave = const SaveCancelled();
-      await tapExport(tester, 'export.plaintext.button');
+      await tapExport(tester, 'export.button');
       expect(files.saved, isEmpty);
       expect(scratch.listSync(), isEmpty);
 
-      await tapExport(tester, 'export.plaintext.button');
+      await tapExport(tester, 'export.button');
       expect(files.saved.single.name, endsWith('.zip'));
-      expect(scratch.listSync(), isEmpty);
+      expect(scratch.listSync(), hasLength(1));
     });
 
     testWidgets('is gone when an encrypted save is cancelled', (tester) async {
       await open(tester);
+      await includeFiles(tester);
       files.nextSave = const SaveCancelled();
       await tester.enterText(fieldLabelled('export.field.password'), 'export password');
       await tester.enterText(fieldLabelled('export.field.confirm'), 'export password');
@@ -270,7 +331,7 @@ void main() {
 
     testWidgets('stays, encrypted, for the check that it opens', (tester) async {
       await open(tester);
-      await exportEncrypted(tester);
+      await exportEncrypted(tester, withFiles: true);
 
       expect(scratch.listSync(), hasLength(1));
       await verify(tester);
