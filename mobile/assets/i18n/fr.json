@@ -337,7 +337,7 @@
   "import.keepass.attachments.detail": "Chaque pièce jointe devient un élément fichier lié à son identifiant. Les pièces jointes de plus de 50 Mo sont laissées de côté.",
   "import.keepass.open": "Ouvrir la base",
   "import.keepass.loading": "Calcul de la clé. Une base réglée pour être coûteuse peut prendre un moment…",
-  "import.keepass.info": "{newCount, plural, =0 {Aucun nouvel identifiant ni note} one {# nouvel identifiant ou note} other {# nouveaux identifiants et notes}} seront ajoutés{dupCount, plural, =0 {} other {; # déjà dans le coffre}}. Ils sont toujours ajoutés, jamais remplacés.",
+  "import.keepass.info": "{newCount, plural, =0 {Aucun nouvel identifiant ni note ne sera ajouté} one {# nouvel identifiant ou note sera ajouté} other {# nouveaux identifiants et notes seront ajoutés}}{dupCount, plural, =0 {} other {; # déjà dans le coffre}}. Ils sont toujours ajoutés, jamais remplacés.",
   "import.keepass.recycled": "{count, plural, one {# entrée de la corbeille a été laissée de côté.} other {# entrées de la corbeille ont été laissées de côté.}}",
   "import.keepass.expiry": "{count, plural, one {# entrée a une date d’expiration, que Kemlock ne conserve pas pour les identifiants.} other {# entrées ont une date d’expiration, que Kemlock ne conserve pas pour les identifiants.}}",
   "import.keepass.skip.file": "pièce jointe non importée (vide, de plus de 50 Mo, ou pièces jointes désactivées)",
