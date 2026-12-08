@@ -105,11 +105,11 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
   /// and while one is on, offering to save new ones, then what is kept outside the vault.
   List<Widget> _forms(BuildContext context, Prefs prefs, AutofillStatus status, String label) {
     final b = context.bmc;
-    Widget toggle(String id, IconData icon, bool value, ValueChanged<bool>? onChanged, {bool first = false}) => GroupRow(
+    Widget toggle(String id, String detailId, IconData icon, bool value, ValueChanged<bool>? onChanged, {bool first = false}) => GroupRow(
       first: first,
       icon: Icon(icon),
       primary: context.t(id),
-      secondary: context.t('$id.detail'),
+      secondary: context.t(detailId),
       control: Semantics(
         label: context.t(id),
         child: AppSwitch(value: value, onChanged: onChanged),
@@ -126,6 +126,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
             children: [
               toggle(
                 'autofill.cards',
+                'autofill.cards.detail',
                 Icons.credit_card_rounded,
                 prefs.autofillCards,
                 (on) => unawaited(_setForm(on: on, status: status, cards: true)),
@@ -133,12 +134,14 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
               ),
               toggle(
                 'autofill.identities',
+                'autofill.identities.detail',
                 Icons.badge_outlined,
                 prefs.autofillIdentities,
                 (on) => unawaited(_setForm(on: on, status: status, cards: false)),
               ),
               toggle(
                 'autofill.formSaving',
+                'autofill.formSaving.detail',
                 Icons.save_alt_rounded,
                 prefs.formSaving,
                 prefs.autofillCards || prefs.autofillIdentities ? (on) => unawaited(_setFormSaving(on)) : null,
