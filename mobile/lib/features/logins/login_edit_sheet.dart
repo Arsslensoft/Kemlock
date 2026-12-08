@@ -183,6 +183,14 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     });
   }
 
+  /// Opens the generator on its username tab, for the first website of the login, and puts the username picked there in the field.
+  Future<void> _generateUsername() async {
+    final website = _rules.map((rule) => rule.uri.trim()).firstWhereOrNull((uri) => uri.isNotEmpty);
+    final username = await showGeneratorSheet(context, mode: GeneratorMode.username, website: website);
+    if (username == null || !mounted) return;
+    setState(() => _username.text = username);
+  }
+
   /// Shows or hides the password. Showing the saved one asks first who it
   /// is when Settings says so, as the login's sheet does; what the person
   /// typed, or the generator made, shows at once.
@@ -292,7 +300,15 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                   // Null, as for the website: kept from the phone's password manager
                   autofillHints: null,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(labelText: context.t('logins.field.username')),
+                  decoration: InputDecoration(
+                    labelText: context.t('logins.field.username'),
+                    suffixIcon: IconButton(
+                      tooltip: context.t('generator.username.action'),
+                      style: IconButton.styleFrom(foregroundColor: b.faint),
+                      icon: const Icon(Icons.casino_outlined, size: 20),
+                      onPressed: () => unawaited(_generateUsername()),
+                    ),
+                  ),
                 ),
                 if (hidden)
                   Padding(
