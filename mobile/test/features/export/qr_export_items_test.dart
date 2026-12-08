@@ -50,7 +50,7 @@ void main() {
       vault: RecordingVault(accounts: const [_account], notes: const [_note, _note], logins: const [_login], contacts: const [_contact]),
     );
 
-    expect(find.text(t('qrExport.items')), findsOneWidget);
+    expect(find.text(t('qrExport.items').toUpperCase()), findsOneWidget);
     for (final label in [
       t('export.chip.notes', {'count': 2}),
       t('export.chip.logins', {'count': 1}),
@@ -139,7 +139,7 @@ void main() {
   testWidgets('says nothing of the kind for a vault of codes alone', (tester) async {
     await openSheet(tester, showQrExportSheet, vault: RecordingVault(accounts: const [_account]));
 
-    expect(find.text(t('qrExport.items')), findsNothing);
+    expect(find.text(t('qrExport.items').toUpperCase()), findsNothing);
     expect(find.text(t('qrExport.leftOut')), findsNothing);
   });
 }
