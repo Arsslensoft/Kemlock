@@ -29,6 +29,13 @@ object SavingVaults {
         return ordered(inbox.vaults(), autofill::takesLogins, { inbox.inboxKey(it) != null }, autofill::lastWritten)
     }
 
+    /** The vaults that save cards and identities from forms, the one written last first. */
+    fun forms(context: Context): List<String> {
+        val autofill = AutofillStore(context)
+        val inbox = PasskeyStore(context)
+        return ordered(inbox.vaults(), autofill::takesForms, { inbox.inboxKey(it) != null }, autofill::lastWritten)
+    }
+
     /** The name [vault] has in the app, or the one a vault has before it is named. */
     fun name(context: Context, vault: String): String =
         PasskeyMatching.vaultName(context.getSharedPreferences(APP_PREFERENCES, Context.MODE_PRIVATE).getString(PasskeyMatching.configKey(vault), null))
