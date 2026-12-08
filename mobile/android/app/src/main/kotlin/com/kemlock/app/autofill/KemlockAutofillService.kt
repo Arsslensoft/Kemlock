@@ -421,4 +421,6 @@ private class ViewNodeField(private val node: AssistStructure.ViewNode) : FieldN
     override val webScheme: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null
     override val children: List<FieldNode<AutofillId>> get() = (0 until node.childCount).map { ViewNodeField(node.getChildAt(it)) }
     override val value: String? get() = node.autofillValue?.takeIf { it.isText }?.textValue?.toString()
+    override val autofillOptions: List<String> get() = node.autofillOptions?.map { it.toString() }.orEmpty()
+    override val isList: Boolean get() = node.autofillType == View.AUTOFILL_TYPE_LIST
 }

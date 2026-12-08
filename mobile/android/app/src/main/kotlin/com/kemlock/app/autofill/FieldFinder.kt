@@ -26,6 +26,12 @@ interface FieldNode<T> {
 
     /** The text the field holds, which a save request reads once the form is sent. */
     val value: String? get() = null
+
+    /** The choices of a list field (a `<select>`, a spinner) as the form shows them; empty for any other field. */
+    val autofillOptions: List<String> get() = emptyList()
+
+    /** Whether the field is filled by picking one of [autofillOptions], not by text. */
+    val isList: Boolean get() = false
 }
 
 /** A field to fill: the whole code, or the code's character at [character] for a row of one-character boxes. */
