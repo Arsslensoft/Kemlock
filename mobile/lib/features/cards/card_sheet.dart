@@ -30,6 +30,7 @@ Future<void> showCardSheet(BuildContext context, PaymentCard card) => showAppBot
   context,
   label: card.name,
   builder: (_) => CardSheet(cardId: card.id),
+  inDetailPane: true,
 );
 
 /// A card (the add-cards-identities-and-websites plan): its cardholder, its

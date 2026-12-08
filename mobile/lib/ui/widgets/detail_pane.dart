@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 /// tab bar, and, on the Vault and Codes tabs, the list beside the detail of the item chosen.
 const wideBreakpoint = 840.0;
 
-/// Whether the window is wide enough for the wide layout. A phone, and a tablet held upright, are not.
-bool isWideWidth(double width) => width >= wideBreakpoint;
+/// The shortest side a window needs for the wide layout: a phone held sideways is wider than [wideBreakpoint] but not this tall.
+const wideShortestSide = 600.0;
+
+/// Whether a window of [width] and [shortestSide] is wide enough for the wide layout. A phone, even held sideways, and a tablet
+/// held upright, are not.
+bool isWideWidth(double width, {double? shortestSide}) => width >= wideBreakpoint && (shortestSide ?? width) >= wideShortestSide;
 
 /// Marks a subtree laid out inside the wide layout, where the page is not under a floating tab bar. The width a page reads from its
 /// [MediaQuery] is then the width of the pane it sits in.
@@ -19,8 +23,8 @@ class WideLayout extends InheritedWidget {
   bool updateShouldNotify(WideLayout oldWidget) => false;
 }
 
-/// The detail pane of the wide layout, as seen from the list beside it. [showAppBottomSheet] asks for it: where there is one, what
-/// would open as a sheet opens in the pane instead.
+/// The detail pane of the wide layout, as seen from the list beside it. [showAppBottomSheet] asks for it, for an item's sheet
+/// (`inDetailPane`): where there is one, it opens in the pane instead.
 class DetailPaneScope extends InheritedWidget {
   const DetailPaneScope({super.key, required this.open, required super.child});
 

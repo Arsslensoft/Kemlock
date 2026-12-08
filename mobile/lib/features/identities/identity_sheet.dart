@@ -40,6 +40,7 @@ Future<void> showIdentitySheet(BuildContext context, Identity identity) => showA
   context,
   label: identity.name,
   builder: (_) => IdentitySheet(identityId: identity.id),
+  inDetailPane: true,
 );
 
 /// An identity (the add-cards-identities-and-websites plan): the person's

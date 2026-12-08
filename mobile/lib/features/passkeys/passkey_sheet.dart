@@ -23,6 +23,7 @@ Future<void> showPasskeySheet(BuildContext context, Passkey passkey) => showAppB
   context,
   label: passkey.displayName,
   builder: (_) => PasskeySheet(passkeyId: passkey.id),
+  inDetailPane: true,
 );
 
 /// A passkey: the site and account it signs in to and when it was made,

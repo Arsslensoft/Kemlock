@@ -24,6 +24,7 @@ Future<void> showKeyAccountSheet(BuildContext context, {required KeyAccount acco
       context,
       label: keyAccountTitle(context, account),
       builder: (_) => KeyAccountSheet(account: account, allTags: allTags),
+      inDetailPane: true,
     );
 
 /// What the vault knows of an on-key account: its issuer and name, which

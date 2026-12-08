@@ -46,6 +46,7 @@ Future<void> showKeySheet(BuildContext context, VaultKey key) => showAppBottomSh
   context,
   label: key.name,
   builder: (_) => KeySheet(keyId: key.id),
+  inDetailPane: true,
 );
 
 /// Writes a key's private half out; tests replace it with one that needs no isolate.

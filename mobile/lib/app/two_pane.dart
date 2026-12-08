@@ -7,7 +7,7 @@ import '../ui/ui.dart';
 double listPaneWidth(double width) => (width * 0.38).clamp(380.0, 480.0);
 
 /// The wide layout's two panes (window at least [wideBreakpoint] wide): [list], the page of a tab, beside the detail of the item
-/// chosen in it. What the list would open as a bottom sheet opens in the detail pane instead (see [DetailPaneScope]), over a
+/// chosen in it. What the list would open as an item's bottom sheet opens in the detail pane instead (see [DetailPaneScope]), over a
 /// placeholder; closing it, deleting the item or going Back shows the placeholder again. Phones don't build this.
 class TwoPane extends StatefulWidget {
   const TwoPane({super.key, required this.list});
@@ -57,10 +57,14 @@ class _TwoPaneState extends State<TwoPane> {
         Expanded(
           child: MediaQuery(
             data: media.copyWith(size: Size(size.width - listWidth - 1, size.height)),
-            child: Navigator(
-              key: _navigator,
-              onGenerateRoute: (_) => PageRouteBuilder<void>(
-                pageBuilder: (context, _, _) => const Material(type: MaterialType.transparency, child: _Placeholder()),
+            // Android's Back closes the detail first, and leaves the page only once the placeholder shows
+            child: NavigatorPopHandler(
+              onPopWithResult: (_) => _navigator.currentState?.maybePop(),
+              child: Navigator(
+                key: _navigator,
+                onGenerateRoute: (_) => PageRouteBuilder<void>(
+                  pageBuilder: (context, _, _) => const Material(type: MaterialType.transparency, child: _Placeholder()),
+                ),
               ),
             ),
           ),
@@ -100,8 +104,10 @@ class _Detail extends StatelessWidget {
     final p = context.palette;
     final b = context.bmc;
     final safe = MediaQuery.paddingOf(context);
+    // The keyboard pushes the detail up as it does a sheet: its fields stay in view
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, safe.top + 16, 16, safe.bottom + 16),
+      padding: EdgeInsets.fromLTRB(16, safe.top + 16, 16, safe.bottom + 16 + keyboard),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

@@ -224,7 +224,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final tab = AppTab.of(widget.location);
     final safe = MediaQuery.paddingOf(context);
-    if (isWideWidth(MediaQuery.sizeOf(context).width)) return _wide(context, tab);
+    final window = MediaQuery.sizeOf(context);
+    if (isWideWidth(window.width, shortestSide: window.shortestSide)) return _wide(context, tab);
     return SyncHost(
       child: Scaffold(
         backgroundColor: context.palette.background,

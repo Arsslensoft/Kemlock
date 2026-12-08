@@ -46,6 +46,7 @@ Future<void> showLoginSheet(BuildContext context, Login login) => showAppBottomS
   context,
   label: login.name,
   builder: (_) => LoginSheet(loginId: login.id),
+  inDetailPane: true,
 );
 
 /// A login (openspec: logins; the approved mockup `Login`): its websites,
