@@ -8,7 +8,9 @@ import 'dart:typed_data';
 
 import '../../core/public_suffixes.dart';
 import '../../core/website_rules.dart';
+import '../../models/identity.dart';
 import '../../models/otp_account.dart';
+import '../../models/payment_card.dart';
 import '../../models/passkey.dart';
 import '../../models/website_rule.dart';
 import '../accounts/otp.dart';
@@ -223,49 +225,71 @@ String registrableDomain(String host, {PublicSuffixList? suffixes}) {
 /// The vault's autofill copy: the [entries] its accounts gave, and its
 /// [passkeys] while passkeys are on, with their keys. A copy without
 /// `passkeys`, as every one before them, holds none; the version stays.
+/// [cards] and [identities], while those are on, come with every detail;
+/// a copy without them, as every one before, holds none.
 Map<String, Object?> autofillCopy(
   String vaultId,
   List<AutofillEntry> entries, {
   List<Passkey> passkeys = const [],
   List<AutofillLogin> logins = const [],
+  List<AutofillCard> cards = const [],
+  List<AutofillIdentity> identities = const [],
 }) => {
   'v': autofillFormatVersion,
   'vault': vaultId,
   'accounts': [for (final entry in entries) entry.toJson()],
   if (passkeys.isNotEmpty) 'passkeys': [for (final passkey in passkeys) autofillPasskey(passkey, withKey: true)],
   if (logins.isNotEmpty) 'logins': [for (final login in logins) login.toJson()],
+  if (cards.isNotEmpty) 'cards': [for (final card in cards) card.toJson()],
+  if (identities.isNotEmpty) 'identities': [for (final identity in identities) identity.toJson()],
 };
 
 /// The vault's index, for suggestions shown before biometrics: ids, issuers
-/// and domains, each passkey's site and account, never its key, and each
-/// login's name, username and domains, never its password.
+/// and domains, each passkey's site and account, never its key, each
+/// login's name, username and domains, never its password or linked code,
+/// each card's name, brand and last four digits, never its number, and each
+/// identity's name alone.
 Map<String, Object?> autofillIndex(
   String vaultId,
   List<AutofillEntry> entries, {
   List<Passkey> passkeys = const [],
   List<AutofillLogin> logins = const [],
+  List<AutofillCard> cards = const [],
+  List<AutofillIdentity> identities = const [],
 }) => {
   'v': autofillFormatVersion,
   'vault': vaultId,
   'accounts': [for (final entry in entries) entry.toIndexJson()],
   if (passkeys.isNotEmpty) 'passkeys': [for (final passkey in passkeys) autofillPasskey(passkey, withKey: false)],
   if (logins.isNotEmpty) 'logins': [for (final login in logins) login.toIndexJson()],
+  if (cards.isNotEmpty) 'cards': [for (final card in cards) card.toIndexJson()],
+  if (identities.isNotEmpty) 'identities': [for (final identity in identities) identity.toIndexJson()],
 };
 
 /// A login as the autofill side fills it (openspec: password-autofill): its
 /// id, name, username and password, and the [domains] it is filled on, as
 /// `loginDomains` works them out. A copy without `logins`, as every one
-/// before them, holds none; the version stays.
+/// before them, holds none; the version stays. [totp] is the account linked
+/// to the login, which the phone copies after the login is filled: only in
+/// the copy, as an account of its own is, and only while that is on.
 class AutofillLogin {
-  const AutofillLogin({required this.id, required this.name, this.username, this.password, required this.domains});
+  const AutofillLogin({required this.id, required this.name, this.username, this.password, required this.domains, this.totp});
 
   final String id;
   final String name;
   final String? username;
   final String? password;
   final List<String> domains;
+  final AutofillEntry? totp;
 
-  Map<String, Object?> toJson() => {'id': id, 'name': name, 'username': ?username, 'password': ?password, 'domains': domains};
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'username': ?username,
+    'password': ?password,
+    'domains': domains,
+    'totp': ?totp?.toJson(),
+  };
 
   /// What the index keeps of it: never the password.
   Map<String, Object?> toIndexJson() => {'id': id, 'name': name, 'username': ?username, 'domains': domains};
@@ -292,3 +316,128 @@ List<AutofillEntry> autofillEntries(
   for (final account in accounts)
     ?autofillEntry(account, directory: directory, suffixes: suffixes, linkedDomains: linkedDomains[account.id] ?? const []),
 ];
+
+/// A payment card as the autofill side fills it into a payment form: every
+/// detail in the copy, and in the index only what names it before
+/// biometrics ([name], [brand] and the last four digits).
+class AutofillCard {
+  const AutofillCard({
+    required this.id,
+    required this.name,
+    this.cardholder,
+    this.number,
+    this.brand,
+    this.expMonth,
+    this.expYear,
+    this.code,
+  });
+
+  /// The card [card] gives; its number as digits. The PIN and the "valid from" month are never handed over.
+  factory AutofillCard.of(PaymentCard card) => AutofillCard(
+    id: card.id,
+    name: card.name,
+    cardholder: _text(card.cardholder),
+    number: _text(card.number == null ? null : cardDigits(card.number!)),
+    brand: _text(card.brand),
+    expMonth: card.expMonth,
+    expYear: cardYear(card.expYear),
+    code: _text(card.code),
+  );
+
+  final String id;
+  final String name;
+  final String? cardholder;
+  final String? number;
+  final String? brand;
+  final int? expMonth;
+  final int? expYear;
+  final String? code;
+
+  /// The last four digits of the number, or all of a shorter one.
+  String? get lastFour => number == null ? null : (number!.length <= 4 ? number : number!.substring(number!.length - 4));
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'cardholder': ?cardholder,
+    'number': ?number,
+    'brand': ?brand,
+    'expMonth': ?expMonth,
+    'expYear': ?expYear,
+    'code': ?code,
+  };
+
+  Map<String, Object?> toIndexJson() => {'id': id, 'name': name, 'brand': ?brand, 'lastFour': ?lastFour};
+}
+
+/// An identity as the autofill side fills it into a contact or address form:
+/// its names, company, email, phone, birth date and address. Its documents
+/// and note are never handed over; the index holds the name alone.
+class AutofillIdentity {
+  const AutofillIdentity({
+    required this.id,
+    required this.name,
+    this.title,
+    this.givenName,
+    this.middleName,
+    this.familyName,
+    this.company,
+    this.email,
+    this.phone,
+    this.birthDate,
+    this.address,
+  });
+
+  factory AutofillIdentity.of(Identity identity) => AutofillIdentity(
+    id: identity.id,
+    name: identity.name,
+    title: _text(identity.title),
+    givenName: _text(identity.givenName),
+    middleName: _text(identity.middleName),
+    familyName: _text(identity.familyName),
+    company: _text(identity.company),
+    email: _text(identity.email),
+    phone: _text(identity.phone),
+    birthDate: _text(identity.birthDate),
+    address: identity.address == null || identity.address!.isEmpty ? null : identity.address,
+  );
+
+  final String id;
+  final String name;
+  final String? title;
+  final String? givenName;
+  final String? middleName;
+  final String? familyName;
+  final String? company;
+  final String? email;
+  final String? phone;
+
+  /// `YYYY-MM-DD`, as the vault keeps it.
+  final String? birthDate;
+  final IdentityAddress? address;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'title': ?title,
+    'givenName': ?givenName,
+    'middleName': ?middleName,
+    'familyName': ?familyName,
+    'company': ?company,
+    'email': ?email,
+    'phone': ?phone,
+    'birthDate': ?birthDate,
+    if (address != null)
+      'address': {
+        if (address!.lines?.isNotEmpty ?? false) 'lines': address!.lines,
+        'city': ?address!.city,
+        'region': ?address!.region,
+        'postalCode': ?address!.postalCode,
+        'country': ?address!.country,
+      },
+  };
+
+  Map<String, Object?> toIndexJson() => {'id': id, 'name': name};
+}
+
+String? _text(String? value) => value == null || value.trim().isEmpty ? null : value.trim();
