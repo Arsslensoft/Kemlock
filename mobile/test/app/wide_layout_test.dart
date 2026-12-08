@@ -60,7 +60,9 @@ void main() {
   });
 
   testWidgets('a window of 840 or more has a rail with the four tabs and the Add button, and no tab bar', (tester) async {
-    await startOn(tester, const Size(840, 700));
+    // As narrow as the layout gets; the window is tall enough for the setup screen, which makes the vault first and is
+    // not what this test is about
+    await startOn(tester, const Size(840, 900));
 
     expect(find.byType(AppTabBar), findsNothing);
     expect(find.byType(NavigationRail), findsOneWidget);
@@ -99,7 +101,10 @@ void main() {
     expect(tester.getTopLeft(accountSheet).dx, greaterThan(listPaneWidth(wide.width - 89)));
     expect(accountRow('GitLab'), findsOneWidget);
 
-    await tapOn(tester, find.byTooltip(MaterialLocalizations.of(tester.element(find.byType(TwoPane))).closeButtonTooltip));
+    // One close button, the pane's: the account's own is left out in the pane
+    final close = find.byTooltip(MaterialLocalizations.of(tester.element(find.byType(TwoPane))).closeButtonTooltip);
+    expect(close, findsOneWidget);
+    await tapOn(tester, close);
     expect(accountSheet, findsNothing);
     expect(find.text(t('app.detail.empty.title')), findsOneWidget);
   });
@@ -141,7 +146,7 @@ void main() {
     await startOn(tester, wide);
 
     final list = tester.getRect(find.byType(ShellPage).first);
-    expect(list.width, listPaneWidth(wide.width - 89));
+    expect(list.width, closeTo(listPaneWidth(wide.width - 89), 0.001));
   });
 
   testWidgets('a page under the wide layout leaves less room for the tab bar it does not have', (tester) async {
