@@ -25,3 +25,11 @@ description = "zxcvbn's frequency lists of common passwords and words, which the
 paths = [
   '''mobile/assets/data/reports/strength_data\.json$''',
 ]
+
+[[allowlists]]
+description = "Sample secrets in the tests: RFC 6238's SHA-1 test secret in base32, and values the tests make up"
+regexes = [
+  '''^GEZDGNBVGY3TQOJQ(GEZDGNBVGY3TQOJQ)?$''',
+  '''^fixture-pass-\d+$''',
+  '''^SGVsbG8h3q2\+7w==$''',
+]

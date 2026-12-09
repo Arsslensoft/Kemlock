@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
@@ -10,6 +12,7 @@ import 'package:kemlock/features/export/android_export.dart';
 import 'package:kemlock/features/export/credential_export.dart';
 import 'package:kemlock/features/export/credential_export_sheet.dart';
 import 'package:kemlock/features/import/credential_exchange.dart';
+import 'package:kemlock/features/vault/owner_check.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/vault/vault_providers.dart';
@@ -68,6 +71,42 @@ void main() {
       expect(target.vaultId, 'main');
     });
 
+    test('gives the app the JSON as bytes, and zeroes them once it has them', () async {
+      final export = FakeCredentialExport();
+
+      await AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}');
+
+      expect(export.answers.single.json, '{"password":"hunter2-secret"}');
+      expect(export.payloads.single, everyElement(0), reason: 'the caller zeroes what it gave');
+    });
+
+    test('zeroes the bytes of a send that failed too', () async {
+      final export = FakeCredentialExport(answerProblem: CredentialExportProblem.writeFailed);
+
+      await expectLater(
+        AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}'),
+        throwsA(isA<CredentialExportFailed>()),
+      );
+
+      expect(export.payloads.single, everyElement(0));
+    });
+
+    test('tells a write that failed from a request that is gone', () async {
+      Future<CredentialExportFailed> failure(CredentialExportProblem problem) async {
+        final target = AndroidExportTarget(FakeCredentialExport(answerProblem: problem), _request);
+        try {
+          await target.send(() async => '{}');
+        } on CredentialExportFailed catch (failed) {
+          return failed;
+        }
+        fail('it should have failed');
+      }
+
+      expect((await failure(CredentialExportProblem.writeFailed)).writeFailed, isTrue);
+      expect((await failure(CredentialExportProblem.gone)).writeFailed, isFalse);
+      expect((await failure(CredentialExportProblem.unknown)).writeFailed, isFalse);
+    });
+
     test('says a request that is gone as a failure, with nothing of the data', () async {
       final export = FakeCredentialExport(answerProblem: CredentialExportProblem.gone);
 
@@ -75,6 +114,85 @@ void main() {
         AndroidExportTarget(export, _request).send(() async => '{"password":"hunter2-secret"}'),
         throwsA(isA<CredentialExportFailed>().having((e) => '$e', 'text', isNot(contains('hunter2')))),
       );
+    });
+
+    test('warns of an importer from no store or no provider, and of nothing otherwise', () {
+      final export = FakeCredentialExport();
+      const plain = _request;
+      const unknownSource = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, fromStore: false);
+      const notProvider = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, provider: false);
+      const both = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, fromStore: false, provider: false);
+      const unsaid = ExportRequest(id: 'r', vaultId: 'main', app: 'A', package: 'com.a', types: {'totp'}, provider: null);
+
+      expect(AndroidExportTarget(export, plain).warnings, isEmpty);
+      expect(AndroidExportTarget(export, unknownSource).warnings, {ExportWarning.source});
+      expect(AndroidExportTarget(export, notProvider).warnings, {ExportWarning.provider});
+      expect(AndroidExportTarget(export, both).warnings, {ExportWarning.source, ExportWarning.provider});
+      expect(AndroidExportTarget(export, unsaid).warnings, isEmpty, reason: 'a phone that does not say is no warning');
+    });
+
+    test('is open until the request ends on its own, is sent, or is cancelled', () async {
+      final export = FakeCredentialExport();
+      final ended = AndroidExportTarget(export, _request);
+      final sent = AndroidExportTarget(export, _newer);
+      final cancelled = AndroidExportTarget(
+        export,
+        const ExportRequest(id: 'req-3', vaultId: 'main', app: 'Dashlane', package: 'com.dashlane', types: {'totp'}),
+      );
+      expect([ended.isOpen, sent.isOpen, cancelled.isOpen], [true, true, true]);
+
+      export.close('req-1');
+      await Future<void>.delayed(Duration.zero);
+      await sent.send(() async => '{}');
+      await cancelled.cancel();
+
+      expect([ended.isOpen, sent.isOpen, cancelled.isOpen], [false, false, false]);
+    });
+
+    test('says when its request ended on its own, tells the request’s time to stop, and refuses nothing afterwards', () async {
+      final export = FakeCredentialExport();
+      final settled = <String>[];
+      final target = AndroidExportTarget(export, _request, onSettled: settled.add);
+      var told = 0;
+      target.closed.listen((_) => told++);
+
+      // Another request's end is not this one's
+      export.close('req-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(told, 0);
+      expect(target.isOpen, isTrue);
+
+      export.close('req-1');
+      await Future<void>.delayed(Duration.zero);
+      await target.cancel();
+
+      expect(told, 1);
+      expect(settled, ['req-1']);
+      expect(export.refused, isEmpty, reason: 'the request is gone: there is nothing to refuse');
+    });
+
+    test('closes when its request’s time ran out, which the phone does not report back as closed', () async {
+      final export = FakeCredentialExport();
+      final expired = StreamController<String>.broadcast();
+      addTearDown(expired.close);
+      final settled = <String>[];
+      final target = AndroidExportTarget(export, _request, onSettled: settled.add, expired: expired.stream);
+      var told = 0;
+      target.closed.listen((_) => told++);
+
+      expired.add('req-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(told, 0);
+      expect(target.isOpen, isTrue);
+
+      expired.add('req-1');
+      await Future<void>.delayed(Duration.zero);
+      await target.cancel();
+
+      expect(told, 1);
+      expect(target.isOpen, isFalse);
+      expect(settled, ['req-1']);
+      expect(export.refused, isEmpty);
     });
 
     test('tells the app nothing is coming when cancelled', () async {
@@ -114,6 +232,41 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(container.read(pendingExportRequestProvider)?.id, 'req-2');
+    });
+
+    test('goes from the lock screen when its request ends on its own, and refuses nothing', () async {
+      final export = FakeCredentialExport(waiting: _request);
+      final container = _container(export);
+      container.listen(pendingExportRequestProvider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(pendingExportRequestProvider)?.id, 'req-1');
+
+      export.close('req-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(pendingExportRequestProvider)?.id, 'req-1', reason: 'another request’s end is not this one’s');
+
+      export.close('req-1');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(pendingExportRequestProvider), isNull);
+      expect(export.refused, isEmpty);
+    });
+
+    test('stops the time of a request a sheet holds when it ends on its own', () {
+      fakeAsync((async) {
+        final export = FakeCredentialExport(waiting: _request);
+        final container = _container(export);
+        container.listen(pendingExportRequestProvider, (_, _) {});
+        async.flushMicrotasks();
+        container.read(pendingExportRequestProvider.notifier).take();
+
+        export.close('req-1');
+        async.flushMicrotasks();
+        async.elapse(exportRequestLife + const Duration(seconds: 1));
+
+        // Nothing is refused when the five minutes pass: the request was already over
+        expect(export.refused, isEmpty);
+      });
     });
 
     test('a newer request tells the older app nothing is coming', () async {
@@ -184,6 +337,21 @@ void main() {
 
         expect(export.refused, ['req-1']);
         expect(container.read(pendingExportRequestProvider), isNull);
+      });
+    });
+
+    test('tell the sheet that holds the request, which closes', () {
+      inTime((async, container, export) {
+        final requests = container.read(pendingExportRequestProvider.notifier);
+        final target = AndroidExportTarget(export, requests.take()!, onSettled: requests.settled, expired: requests.expired);
+        var closed = 0;
+        target.closed.listen((_) => closed++);
+
+        async.elapse(exportRequestLife + const Duration(seconds: 1));
+        async.flushMicrotasks();
+
+        expect(closed, 1);
+        expect(target.isOpen, isFalse);
       });
     });
 
@@ -345,6 +513,27 @@ void main() {
       expect(export.refused, isEmpty);
     });
 
+    testWidgets('a request that ends while the owner check is up closes the check and the sheet under it', (tester) async {
+      final export = FakeCredentialExport();
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: AndroidExportTarget(export, _forOpenVault)),
+        vault: RecordingVault(logins: const [_login]),
+        // A dialog over the sheet, as the master password's is
+        ownerCheck: _DialogOwnerCheck(),
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await tapOn(tester, find.text(t('export.cxf.button')));
+      expect(find.text('Owner check'), findsOneWidget);
+
+      export.close('req-1');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Owner check'), findsNothing);
+      expect(find.text(t('export.cxf.body.named', {'app': '1Password'})), findsNothing);
+      expect(export.answers, isEmpty);
+    });
+
     testWidgets('a cancelled owner check refuses the request and answers nothing', (tester) async {
       final export = FakeCredentialExport();
       await openSheet(
@@ -361,4 +550,17 @@ void main() {
       expect(export.refused, contains('req-1'));
     });
   });
+}
+
+/// An owner check that is a dialog over the sheet, which waits for an answer; the harness takes one owner check, so this is it.
+class _DialogOwnerCheck extends FakeOwnerCheck {
+  @override
+  Override get asOverride => ownerCheckProvider.overrideWithValue(
+    (context, ref, reason) async =>
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => const AlertDialog(content: Text('Owner check')),
+        ) ??
+        false,
+  );
 }

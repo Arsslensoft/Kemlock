@@ -62,7 +62,7 @@ class AccountWebsites extends ConsumerWidget {
     final suffixes = ref.watch(publicSuffixListProvider).value;
     // A code linked to an item with websites shows those, read-only, and writes none of its own
     final inherited = inheritedWebsites(
-      ref.watch(vaultControllerProvider.select((state) => state.lists)),
+      ref.watch(vaultControllerProvider.select((state) => state.liveLists)),
       account,
       account: ref.watch(linkAccountProvider),
     );

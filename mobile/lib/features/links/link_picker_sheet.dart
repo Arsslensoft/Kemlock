@@ -52,7 +52,7 @@ class _LinkPickerState extends ConsumerState<LinkPicker> {
   @override
   Widget build(BuildContext context) {
     final b = context.bmc;
-    final lists = ref.watch(vaultControllerProvider).lists;
+    final lists = ref.watch(vaultControllerProvider).liveLists;
     final access = ref.watch(hiddenPasswordsProvider);
     final found = linkCandidates(lists, widget.entry, query: _query.text, canEdit: access.canEdit, account: ref.watch(linkAccountProvider));
     final shown = found.take(linkPickerLimit).toList();

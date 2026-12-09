@@ -4,18 +4,17 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/import/formats/keepass/keepass_import.dart' show detectKeePass;
+import 'package:kemlock_core/vault/export_files.dart';
 
 import '../../core/ids.dart';
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';
 import '../../crypto/aes_gcm.dart';
-import '../../crypto/attachment_format.dart';
-import '../../crypto/bytes.dart';
 import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/contact.dart';
 import '../../models/otp_account.dart';
-import '../../models/secure_note.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_store.dart';
@@ -31,9 +30,12 @@ import '../recovery/piece_collector.dart';
 import 'credential_exchange.dart';
 import 'formats/cxf.dart';
 import 'formats/import_extras.dart';
+import 'import_columns.dart';
 import 'import_merge.dart';
 import 'import_widgets.dart';
 import 'importers.dart';
+import 'keepass_import_sheet.dart';
+import 'password_managers.dart';
 
 /// Imports a backup file or another app's export, `ImportDialog.tsx`. With a [transfer] it opens on
 /// what another app on this phone hands over (iOS: the export that launched Kemlock) in place of a file.
@@ -46,7 +48,7 @@ Future<void> showImportSheet(BuildContext context, {ImportTransfer? transfer}) =
 /// What a chosen file turned out to be: a Kemlock export when [source]
 /// is null, or another app's.
 class _Detected {
-  const _Detected(this.source, {required this.encrypted, this.name});
+  const _Detected(this.source, {required this.encrypted, this.name, this.manager});
 
   final ImportSource? source;
   final bool encrypted;
@@ -54,8 +56,23 @@ class _Detected {
   /// The exporter a Credential Exchange file names in its header.
   final String? name;
 
-  bool get foreign => source != null;
+  /// The password manager or CSV file Kemlock-core reads, when it is one ([source] is null then).
+  final ManagerSource? manager;
+
+  bool get foreign => source != null || manager != null;
+
+  /// What a Credential Exchange file or a manager's export brings: items of every kind, only ever added, which the sheet sums up.
+  bool get itemised => source == ImportSource.cxf || manager != null;
 }
+
+const _managerNames = {
+  ManagerSource.bitwarden: 'Bitwarden',
+  ManagerSource.onePassword: '1Password',
+  ManagerSource.lastPass: 'LastPass',
+  ManagerSource.dashlane: 'Dashlane',
+  ManagerSource.protonPass: 'Proton Pass',
+  ManagerSource.enpass: 'Enpass',
+};
 
 const _appNames = {
   ImportSource.google: 'Google Authenticator',
@@ -71,6 +88,7 @@ const _errorIds = {
   ImportErrorCode.passwordRequired: 'import.error.badPassword',
   ImportErrorCode.badPassword: 'import.error.badPassword',
   ImportErrorCode.bitwardenEncrypted: 'import.error.bitwardenEncrypted',
+  ImportErrorCode.protonEncrypted: 'import.error.protonEncrypted',
 };
 
 _Detected? _detect(String text) {
@@ -78,6 +96,11 @@ _Detected? _detect(String text) {
     return _Detected(null, encrypted: isEncryptedExport(text));
   } catch (_) {
     // Not one of ours; maybe another app's
+  }
+  // The password managers and CSV files Kemlock-core reads, Bitwarden's JSON among them, before the authenticators' formats
+  final manager = detectManager(text);
+  if (manager != null) {
+    return _Detected(null, encrypted: manager.encrypted, manager: manager.source);
   }
   final found = detectFormat(text);
   if (found == null) {
@@ -139,6 +162,10 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   ImportPreview? _preview;
   ImportMode _mode = ImportMode.merge;
 
+  /// A CSV whose columns the person says: its header and the column chosen for each field (field name to column index).
+  ({List<String> header, Map<String, int> suggested})? _columns;
+  Map<String, int> _mapping = {};
+
   /// The kit an encrypted Kemlock export also opens with, if it has one.
   ({String kitId, int threshold})? _kit;
 
@@ -176,12 +203,18 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     super.dispose();
   }
 
-  String _appName(BuildContext context, ImportSource? source) => switch (source) {
-    null => 'Kemlock',
-    ImportSource.uris => context.t('import.source.uris'),
-    ImportSource.cxf => context.t('import.source.cxf'),
-    final source => _appNames[source]!,
-  };
+  String _appName(BuildContext context, _Detected? detected) {
+    final manager = detected?.manager;
+    if (manager != null) {
+      return _managerNames[manager] ?? context.t('import.source.csv');
+    }
+    return switch (detected?.source) {
+      null => 'Kemlock',
+      ImportSource.uris => context.t('import.source.uris'),
+      ImportSource.cxf => context.t('import.source.cxf'),
+      final source => _appNames[source]!,
+    };
+  }
 
   /// What the tag beside the file's name says it is.
   String _detectedLabel(BuildContext context, _Detected detected) {
@@ -192,7 +225,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       }
       return name == null ? context.t('import.detected.cxfAnonymous') : context.t('import.detected.cxf', {'app': name});
     }
-    return context.t(detected.encrypted ? 'import.detected.encrypted' : 'import.detected', {'app': _appName(context, detected.source)});
+    return context.t(detected.encrypted ? 'import.detected.encrypted' : 'import.detected', {'app': _appName(context, detected)});
   }
 
   void _clearFile() {
@@ -202,6 +235,8 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       _archive = null;
       _fileName = null;
       _detected = null;
+      _columns = null;
+      _mapping = {};
       _error = null;
       _preview = null;
       _kit = null;
@@ -214,8 +249,28 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   Future<void> _browse() async {
     final picked = await ref.read(fileServiceProvider).pickFile();
     if (picked == null || !mounted) return;
+    // A KeePass database isn't text: its own sheet opens it
+    if (detectKeePass(picked.bytes) != null) {
+      _openKeePass(picked);
+      return;
+    }
     ExportArchive? archive;
+    String? managed;
     if (isExportArchive(picked.bytes)) {
+      // Another manager's zip (1Password's, Proton Pass's, Dashlane's, Bitwarden's) holds its data in a file of its own
+      try {
+        managed = managerArchiveText(picked.bytes);
+      } catch (error) {
+        if (!isArchiveReadError(error)) rethrow;
+        _clearFile();
+        setState(() {
+          _fileName = picked.name;
+          _error = context.t('import.error.archive.damaged');
+        });
+        return;
+      }
+    }
+    if (managed == null && isExportArchive(picked.bytes)) {
       try {
         archive = readExportArchive(picked.bytes);
       } on ExportArchiveError catch (error) {
@@ -227,7 +282,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         return;
       }
     }
-    var content = archive?.exportJson ?? utf8.decode(picked.bytes, allowMalformed: true);
+    var content = managed ?? archive?.exportJson ?? utf8.decode(picked.bytes, allowMalformed: true);
     // FileReader.readAsText dropped a byte order mark; so does this.
     if (content.startsWith('\u{FEFF}')) content = content.substring(1);
     final detected = _detect(content);
@@ -239,9 +294,18 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       _content = content;
       _archive = archive;
       _detected = found;
+      _columns = found?.manager == ManagerSource.genericCsv ? csvColumns(content) : null;
+      _mapping = {...?_columns?.suggested};
       _kit = found != null && !found.foreign && found.encrypted ? exportRecoveryKit(content) : null;
       if (found == null) _error = context.t('import.error.unsupported');
     });
+  }
+
+  /// Closes this sheet and opens the KeePass one, on [file] when the person already chose one.
+  void _openKeePass([PickedFile? file]) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    unawaited(showKeePassImportSheet(navigator.context, file: file));
   }
 
   /// Asks another app on this phone for its export, and opens what it sends as a Credential Exchange
@@ -301,6 +365,11 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   Future<ImportPreview> _readForeign(String content) async {
     final password = _password.text;
     final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+    final manager = _detected?.manager;
+    if (manager != null) {
+      // Every item with its id, as Credential Exchange's come; a generic CSV by the columns the person chose
+      return readManager(manager, content, password: password, mapping: manager == ManagerSource.genericCsv ? _mapping : null, now: now);
+    }
     final result = await parseForeignExport(content, password: password.isEmpty ? null : password);
     // A Credential Exchange payload comes with its entries' ids, times and remarks
     if (result.source == ImportSource.cxf) {
@@ -379,22 +448,22 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final vault = ref.read(vaultControllerProvider);
     final merged = mergeImport(
       preview,
-      accounts: vault.accounts,
-      services: vault.backupServices,
+      accounts: vault.allAccounts,
+      services: vault.allBackupServices,
       mode: _mode,
       // Other apps' backups hold no backup codes, so replacing must not wipe ours
       keepServices: _detected?.foreign ?? false,
     );
-    final passkeys = newPasskeys(preview, vault.passkeys);
-    final keys = [...newKeys(preview, vault.keys), ...keysToCombine(preview, vault.keys)];
-    final notes = newNotes(preview, vault.notes);
-    final keyAccounts = newKeyAccounts(preview, vault.keyAccounts);
+    final passkeys = newPasskeys(preview, vault.allPasskeys);
+    final keys = [...newKeys(preview, vault.allKeys), ...keysToCombine(preview, vault.allKeys)];
+    final notes = newNotes(preview, vault.allNotes);
+    final keyAccounts = newKeyAccounts(preview, vault.allKeyAccounts);
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
-    final logins = newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites);
+    final logins = newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites);
     // A card from another app matches on its number and expiry too, as the cleaner shows them
-    final cards = _detected?.source == ImportSource.cxf ? planCards(preview, vault.cards).adds : newCards(preview, vault.cards);
-    final identities = newIdentities(preview, vault.identities);
-    final files = newFiles(preview, vault.files);
+    final cards = (_detected?.itemised ?? false) ? planCards(preview, vault.allCards).adds : newCards(preview, vault.allCards);
+    final identities = newIdentities(preview, vault.allIdentities);
+    final files = newFiles(preview, vault.allFiles);
     final controller = ref.read(vaultControllerProvider.notifier);
     final attachments = ref.read(attachmentStoreProvider);
     final reader = ref.read(publicKeyReaderProvider);
@@ -404,13 +473,15 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     Navigator.of(context).pop();
     // The new notes' files first, so a note never names a file the store could have had
     if (archive != null) {
-      final attached = [for (final note in notes) ...note.files, for (final item in files) item.file];
-      await _storeFiles(attachments, vault.vault.id, attached, archive, plain: plain);
+      final attached = attachedFiles(notes: notes, files: files);
+      // Each file the archive holds and its key opens is kept; one that is missing or doesn't open is left out, and its item shows it missing
+      await storeArchiveFiles(attachments, vault.vault.id, attached, archive, plain: plain);
     }
     // A file is outside input: each key it brings is read and checked again before it is kept,
     // and comes in not checked unless the person kept the checks the file records
     final contacts = [
-      for (final contact in await soundContacts(newContacts(preview, vault.contacts), reader)) keepChecks ? contact : contact.unchecked(),
+      for (final contact in await soundContacts(newContacts(preview, vault.allContacts), reader))
+        keepChecks ? contact : contact.unchecked(),
     ];
     await controller.imported(
       merged.accounts,
@@ -427,35 +498,6 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     );
   }
 
-  /// Stores each file of [attached], the files of notes and File items, that the archive holds and its key opens: as it
-  /// is from an encrypted export, encrypted under its key from a plain one.
-  /// A file that is missing or doesn't open is left out, and its note
-  /// shows it as missing.
-  static Future<void> _storeFiles(
-    AttachmentStore store,
-    String vaultId,
-    List<NoteAttachment> attached,
-    ExportArchive archive, {
-    required bool plain,
-  }) async {
-    for (final file in attached) {
-      final read = archive.files[file.id];
-      if (read == null || await store.exists(vaultId, file.id)) continue;
-      try {
-        final bytes = read();
-        final key = unb64(file.key);
-        if (plain) {
-          await store.write(vaultId, file.id, bytes, key);
-        } else {
-          await kma1Decrypt(bytes, key);
-          await store.writeSealed(vaultId, file.id, bytes);
-        }
-      } catch (_) {
-        // Damaged, or no room: the note or File item comes in without it
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -463,38 +505,42 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final sites = siteResolver(suffixes: ref.watch(publicSuffixListProvider).value);
     final detected = _detected;
     final preview = _preview;
-    final appName = detected == null ? '' : _appName(context, detected.source);
-    final cxf = detected?.source == ImportSource.cxf;
-    final counts = preview == null ? null : countImport(preview, accounts: vault.accounts, services: vault.backupServices, mode: _mode);
-    final addedPasskeys = preview == null ? 0 : newPasskeys(preview, vault.passkeys).length;
+    final appName = detected == null ? '' : _appName(context, detected);
+    final cxf = detected?.itemised ?? false;
+    final counts = preview == null
+        ? null
+        : countImport(preview, accounts: vault.allAccounts, services: vault.allBackupServices, mode: _mode);
+    final addedPasskeys = preview == null ? 0 : newPasskeys(preview, vault.allPasskeys).length;
     // The contacts the file brings, each with what its key holds, and whether it says any was checked
     final bringing = [
       if (preview != null)
-        for (final contact in newContacts(preview, vault.contacts)) (contact: contact, info: contactKeyInfo(contact)),
+        for (final contact in newContacts(preview, vault.allContacts)) (contact: contact, info: contactKeyInfo(contact)),
     ];
     final addedContacts = bringing.length;
     final checksInFile = bringing.any((c) => _recordsCheck(c.contact, c.info));
     final addedItems = preview == null
         ? 0
-        : newKeys(preview, vault.keys).length + newNotes(preview, vault.notes).length + newPasskeys(preview, vault.passkeys).length;
+        : newKeys(preview, vault.allKeys).length +
+              newNotes(preview, vault.allNotes).length +
+              newPasskeys(preview, vault.allPasskeys).length;
     // What a file of contacts, on-key accounts or logins alone adds, which is reason enough to import it.
     final addedAll =
         addedItems +
         addedContacts +
         (preview == null
             ? 0
-            : newKeyAccounts(preview, vault.keyAccounts).length +
-                  newLogins(preview, vault.logins, accounts: vault.accounts, mode: _mode, sites: sites).length +
-                  newCards(preview, vault.cards).length +
-                  newIdentities(preview, vault.identities).length +
-                  newFiles(preview, vault.files).length);
+            : newKeyAccounts(preview, vault.allKeyAccounts).length +
+                  newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites).length +
+                  newCards(preview, vault.allCards).length +
+                  newIdentities(preview, vault.allIdentities).length +
+                  newFiles(preview, vault.allFiles).length);
     final missingFiles = preview == null
         ? const <String>[]
         : [
             for (final note in preview.notes)
               for (final file in note.files)
                 if (!(_archive?.files.containsKey(file.id) ?? false)) '${note.title} › ${file.name}',
-            for (final item in newFiles(preview, vault.files))
+            for (final item in newFiles(preview, vault.allFiles))
               if (!(_archive?.files.containsKey(item.file.id) ?? false)) item.name,
           ];
     final merge = _mode == ImportMode.merge;
@@ -549,6 +595,12 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
               icon: const Icon(Icons.file_upload_outlined, size: 18),
               label: Text(context.t('import.browse')),
             ),
+            OutlinedButton.icon(
+              style: smallButtonStyle,
+              onPressed: _loading ? null : _openKeePass,
+              icon: const Icon(Icons.lock_open_outlined, size: 18),
+              label: Text(context.t('import.keepass.source')),
+            ),
             if (_fileName != null) TransferTag(_fileName!, onDelete: _loading ? null : _clearFile),
             if (detected != null) TransferTag(_detectedLabel(context, detected), tone: TagTone.accent),
           ],
@@ -556,6 +608,25 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         const SizedBox(height: 16),
         Divider(height: 1, color: p.divider),
         const SizedBox(height: 16),
+
+        // A CSV nobody knows: which column is which, before it is read
+        if (_columns != null) ...[
+          StepOverline(context.t('import.columns.title')),
+          const SizedBox(height: 8),
+          ImportColumns(
+            header: _columns!.header,
+            mapping: _mapping,
+            enabled: !_loading,
+            // What was read by the old choice is read again
+            onChanged: (next) => setState(() {
+              _mapping = next;
+              _preview = null;
+            }),
+          ),
+          const SizedBox(height: 16),
+          Divider(height: 1, color: p.divider),
+          const SizedBox(height: 16),
+        ],
 
         // Step 2 – Password or plain read
         StepOverline(context.t('import.step2')),
@@ -566,7 +637,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: FilledButton.icon(
-              onPressed: _loading || _content == null ? null : _open,
+              onPressed: _loading || _content == null || (_columns != null && !mappingReadable(_mapping)) ? null : _open,
               icon: const Icon(Icons.key_rounded, size: 20),
               label: Text(context.t('import.read')),
             ),
@@ -902,6 +973,7 @@ const _skipIds = {
   SkipReason.passkeyKey: 'import.cxf.skip.passkeyKey',
   SkipReason.sshKey: 'import.cxf.skip.sshKey',
   SkipReason.nothingKept: 'import.cxf.skip.nothingKept',
+  SkipReason.trashed: 'import.cxf.skip.trashed',
 };
 
 /// The most skipped entries the preview lists by name; the rest are counted.

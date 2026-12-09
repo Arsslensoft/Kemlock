@@ -43,7 +43,8 @@ enum IdentitySync {
     store.passkeyNames().map { entry in
       ASPasskeyCredentialIdentity(
         relyingPartyIdentifier: entry.passkey.rpId,
-        userName: entry.passkey.name,
+        // iOS shows only the user name in the QuickType bar, so a space's passkey carries the space's name there
+        userName: entry.passkey.spaceLabel.map { "\(entry.passkey.name) · \($0)" } ?? entry.passkey.name,
         credentialID: entry.passkey.credentialId,
         userHandle: entry.passkey.userHandle,
         recordIdentifier: entry.record

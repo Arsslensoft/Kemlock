@@ -14,11 +14,14 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/backup_service.dart';
+import 'package:kemlock/models/custom_field.dart';
+import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/vault_entry.dart';
+import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 
@@ -345,6 +348,7 @@ void main() {
       for (final (outcome, message) in [
         (const CredentialExportCancelled(), 'export.cxf.error.cancelled'),
         (const CredentialExportFailed(), 'export.cxf.error.failed'),
+        (const CredentialExportFailed(writeFailed: true), 'export.cxf.error.writeFailed'),
         (StateError('hunter2-secret'), 'export.cxf.error.failed'),
       ]) {
         final target = FakeExportTarget(outcome: outcome);
@@ -452,6 +456,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(ownerCheck.reasons, hasLength(1));
       expect(target.sent, hasLength(1));
+    });
+
+    testWidgets('builds nothing when the other app’s request ended while the check was up', (tester) async {
+      final target = FakeExportTarget(appName: '1Password');
+      final ownerCheck = FakeOwnerCheck(whileAsking: () => target.isOpen = false);
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+        ownerCheck: ownerCheck,
+      );
+      await _clearToasts(tester);
+
+      await tapOn(tester, _send);
+
+      expect(target.sent, isEmpty);
+      expect(find.text(t('export.cxf.error.cancelled')), findsOneWidget);
+    });
+
+    testWidgets('warns about an importer from no store and one that is no password or autofill service', (tester) async {
+      final target = FakeExportTarget(appName: 'Sketchy', warnings: const {ExportWarning.source, ExportWarning.provider});
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+      );
+
+      expect(find.text(t('export.cxf.warn.source', {'app': 'Sketchy'})), findsOneWidget);
+      expect(find.text(t('export.cxf.warn.provider', {'app': 'Sketchy'})), findsOneWidget);
+    });
+
+    testWidgets('warns about nothing for an importer that is as it should be', (tester) async {
+      final target = FakeExportTarget(appName: '1Password');
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+      );
+
+      expect(find.textContaining('installed from an app store'), findsNothing);
+      expect(find.textContaining('isn’t set up on this phone'), findsNothing);
+    });
+
+    testWidgets('closes itself when the other app’s request ends on its own', (tester) async {
+      final target = FakeExportTarget(appName: '1Password');
+      await openSheet(
+        tester,
+        (context) => showCredentialExportSheet(context, target: target),
+        vault: RecordingVault(logins: const [_login]),
+      );
+      expect(_send, findsOneWidget);
+
+      target.end();
+      await tester.pumpAndSettle();
+
+      expect(_send, findsNothing);
+      expect(target.sent, isEmpty);
     });
 
     testWidgets('sends nothing when the vault is locked again by then', (tester) async {
@@ -784,6 +845,155 @@ void main() {
       final leftOut = cxfLeftOut(const CxfExportItems(codes: [_code, _hotp]));
 
       expect([for (final item in leftOut) (item.title, item.reason)], [('Bank', CxfLeftOutReason.notTotp)]);
+    });
+
+    CredentialExportPlan planOf(VaultState vault, {Set<String>? asked, bool Function(Object item)? isTrashed}) =>
+        planCredentialExport(vault, inServerSpace: (id) => false, asked: asked, isTrashed: isTrashed);
+
+    test('counts only the items the writer writes: a login with nothing in it is not sent', () {
+      const empty = Login(id: 'l9', name: 'Nothing to send', addedAt: 0);
+      const blankIdentity = Identity(id: 'i1', name: 'Blank', addedAt: 0);
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_login, empty],
+          identities: [blankIdentity],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
+
+      expect(plan.counts[ExportKind.logins], 2);
+      expect(plan.sendable(ExportKind.logins), 1);
+      expect(plan.sendable(ExportKind.identities), 0);
+      expect(plan.sending(ExportKind.values.toSet()), 1);
+    });
+
+    test('does not count a code that goes inside its login’s item as another item', () {
+      const linked = Login(id: 'l8', name: 'GitHub', username: 'octocat', password: 'p', accountId: 'o1', addedAt: 0);
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [linked],
+          accounts: [_code],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
+
+      expect(plan.sendable(ExportKind.logins), 1);
+      expect(plan.sendable(ExportKind.codes), 1);
+      expect(plan.sending({ExportKind.logins, ExportKind.codes}), 1);
+      expect(plan.sending({ExportKind.codes}), 1);
+    });
+
+    test('counts what an importer that asked for less gets: the login’s note is not an item, and a login of only a note is none', () {
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_noted],
+          vault: VaultInfo(id: 'test'),
+        ),
+        asked: const {'basic-auth'},
+      );
+      const onlyNote = Login(id: 'l10', name: 'Only a note', note: 'something', addedAt: 0);
+      final noteOnly = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [onlyNote],
+          vault: VaultInfo(id: 'test'),
+        ),
+        asked: const {'basic-auth'},
+      );
+
+      expect(plan.sendable(ExportKind.logins), 1);
+      expect(noteOnly.counts[ExportKind.logins], 1);
+      expect(noteOnly.sendable(ExportKind.logins), 0);
+      expect(noteOnly.sending({ExportKind.logins}), 0);
+    });
+
+    test('lists what the writer leaves out of an item that goes: custom fields, earlier passwords, links and rules', () {
+      const busy = Login(
+        id: 'l11',
+        name: 'Busy',
+        username: 'ada',
+        password: 'p',
+        fields: [CustomField(name: 'Room', value: '12', kind: CustomFieldKind.text)],
+        previousPasswords: [PreviousPassword(password: 'old', until: 1)],
+        uris: [WebsiteRule(r'^https://x\.', match: WebsiteMatch.regularExpression)],
+        addedAt: 0,
+      );
+      const vault = VaultState(
+        phase: VaultPhase.unlocked,
+        logins: [busy],
+        vault: VaultInfo(id: 'test'),
+      );
+
+      expect(planOf(vault).leftOut({ExportKind.logins}), {CxfLeftOutReason.passwordHistory: 1, CxfLeftOutReason.websiteRules: 1});
+      // An importer that did not ask for custom fields doesn't get them, and the sheet says so
+      expect(planOf(vault, asked: const {'basic-auth'}).leftOut({ExportKind.logins}), {
+        CxfLeftOutReason.customFields: 1,
+        CxfLeftOutReason.passwordHistory: 1,
+        CxfLeftOutReason.websiteRules: 1,
+      });
+    });
+
+    test('leaves out an item the trash hook says is trashed, and counts nothing of it', () {
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_login, _removed],
+          cards: [_card],
+          vault: VaultInfo(id: 'test'),
+        ),
+        isTrashed: (item) => item is VaultEntry && item.id == 'l3',
+      );
+
+      expect([for (final login in plan.all.logins) login.id], ['l1']);
+      expect(plan.counts[ExportKind.logins], 1);
+      expect(plan.counts[ExportKind.cards], 1);
+    });
+
+    test('leaves out an item in the Trash by itself, with no hook to say so', () {
+      const trashed = Login(id: 'l12', name: 'Gone', username: 'ada', password: 'gone-secret', addedAt: 0, trashedAt: 5);
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [_login, trashed],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
+
+      expect([for (final login in plan.all.logins) login.id], ['l1']);
+      expect(plan.counts[ExportKind.logins], 1);
+    });
+
+    test('hands the writer items without their version history', () {
+      const history = [
+        {
+          'at': '2026-01-01T00:00:00.000Z',
+          'data': {'password': 'earlier-secret'},
+        },
+      ];
+      const aged = Login(id: 'l13', name: 'Aged', username: 'ada', password: 'now', addedAt: 0, extra: {'history': history});
+      final plan = planOf(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          logins: [aged, _login],
+          vault: VaultInfo(id: 'test'),
+        ),
+      );
+
+      expect(plan.all.logins.map((login) => login.id), ['l13', 'l1']);
+      for (final login in plan.all.logins) {
+        expect(login.toJson(), isNot(contains('history')));
+      }
+      expect(writeCxf(plan.pick(ExportKind.values.toSet()), now: 1).json, isNot(contains('earlier-secret')));
+    });
+
+    test('keeps every item while nothing is trashed, the default hook', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(exportItemTrashedProvider)(_login), isFalse);
     });
   });
 }

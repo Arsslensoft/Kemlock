@@ -7,6 +7,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,11 +23,51 @@ import 'credential_export.dart';
 /// nothing is coming. [onSettled] is told the request's id when it has done either, which is when the request's
 /// five minutes ([PendingExportRequest]) stop running.
 class AndroidExportTarget implements CredentialExportTarget {
-  AndroidExportTarget(this._export, this.request, {this.onSettled});
+  AndroidExportTarget(this._export, this.request, {this.onSettled, Stream<String>? expired}) {
+    // The request can end without us: Back on the importer's screen, its task going away, a newer request. The sheet
+    // is told so that it closes, and nothing is built for an app that can no longer be answered
+    _watch = _export.exportClosed.where((id) => id == request.id).listen((_) => _ended());
+    // Its time ran out here: Kotlin was told to refuse, which it doesn't report back as closed, so the target hears it from
+    // [PendingExportRequest.expired] and ends the same way
+    _expiredWatch = expired?.where((id) => id == request.id).listen((_) => _ended());
+  }
 
   final CredentialExport _export;
   final ExportRequest request;
   final void Function(String id)? onSettled;
+
+  late final StreamSubscription<String> _watch;
+  StreamSubscription<String>? _expiredWatch;
+  final _closed = StreamController<void>.broadcast();
+
+  /// The request ended on its own.
+  bool _over = false;
+
+  /// This side sent, or told the app nothing is coming.
+  bool _settled = false;
+
+  /// Stops watching, and lets the request's time stop running.
+  void _end() {
+    unawaited(_watch.cancel());
+    unawaited(_expiredWatch?.cancel());
+    onSettled?.call(request.id);
+  }
+
+  /// The request ended without this side's say: the sheet that holds the target is told, and closes.
+  void _ended() {
+    if (_over) {
+      return;
+    }
+    _over = true;
+    _end();
+    _closed.add(null);
+  }
+
+  @override
+  bool get isOpen => !_over && !_settled;
+
+  @override
+  Stream<void> get closed => _closed.stream;
 
   @override
   String? get appName => request.app;
@@ -38,27 +79,47 @@ class AndroidExportTarget implements CredentialExportTarget {
   Set<String>? get askedTypes => request.types;
 
   @override
+  Set<ExportWarning> get warnings => {if (!request.fromStore) ExportWarning.source, if (request.provider == false) ExportWarning.provider};
+
+  @override
   String? get vaultId => request.vaultId;
 
   @override
   Future<void> send(Future<String> Function() json) async {
+    // Bytes over the channel, so that Kotlin can zero its copy; this copy is zeroed as soon as the call returns. The
+    // string itself is Dart's, and can't be wiped
+    final payload = utf8.encoder.convert(await json());
     try {
-      await _export.answerExport(request.id, await json());
-    } on CredentialExportException {
-      // The request is gone or the write failed; the problem is not worth more than that
-      throw const CredentialExportFailed();
+      await _export.answerExport(request.id, payload);
+    } on CredentialExportException catch (error) {
+      // The request is gone or the write failed: the sheet says which
+      throw CredentialExportFailed(writeFailed: error.problem == CredentialExportProblem.writeFailed);
     } on NotInThisBuild {
       throw const CredentialExportFailed();
     } finally {
+      payload.fillRange(0, payload.length, 0);
       // Sent, or failed: the request is over either way
-      onSettled?.call(request.id);
+      _settle();
     }
   }
 
   @override
   Future<void> cancel() async {
-    onSettled?.call(request.id);
+    if (_over) {
+      // Already over, and already told: nothing to refuse
+      return;
+    }
+    _settle();
     await _export.refuseExport(request.id);
+  }
+
+  void _settle() {
+    if (!_settled) {
+      _settled = true;
+      if (!_over) {
+        _end();
+      }
+    }
   }
 }
 
@@ -71,7 +132,7 @@ class AndroidExportTarget implements CredentialExportTarget {
 /// offered by the selector. A build that never had it on has no entry, and nothing is touched. It runs once per start,
 /// and once it has cleared, the entries are gone and later starts touch nothing.
 final credentialExportRegistrationProvider = FutureProvider<void>((ref) async {
-  if (!ref.watch(credentialExportEnabledProvider)) {
+  if (!ref.watch(credentialExportAndroidEnabledProvider)) {
     try {
       await ref.read(credentialExportProvider).clearExports();
     } on CredentialExportException {
@@ -106,18 +167,26 @@ const exportRequestLife = Duration(minutes: 5);
 class PendingExportRequest extends Notifier<ExportRequest?> {
   Timer? _timer;
 
+  final _expiredIds = StreamController<String>.broadcast();
+
+  /// The id of each request whose [exportRequestLife] ran out and was refused here, for the sheet's target to close on
+  /// ([AndroidExportTarget]): the system doesn't report back a refusal Dart made itself.
+  Stream<String> get expired => _expiredIds.stream;
+
   /// The request the sheet has taken and not yet settled, whose time is still running.
   ExportRequest? _taken;
 
   @override
   ExportRequest? build() {
-    if (!ref.watch(credentialExportEnabledProvider)) {
+    if (!ref.watch(credentialExportAndroidEnabledProvider)) {
       return null;
     }
     final export = ref.watch(credentialExportProvider);
     final sub = export.exportRequests.listen(_arrived);
+    final closedSub = export.exportClosed.listen(_ended);
     ref.onDispose(() {
       unawaited(sub.cancel());
+      unawaited(closedSub.cancel());
       _timer?.cancel();
     });
     unawaited(
@@ -146,6 +215,20 @@ class PendingExportRequest extends Notifier<ExportRequest?> {
     _timer = Timer(exportRequestLife, _expired);
   }
 
+  /// The request [id] ended on its own (Back on the importer's screen, its task going away): the lock screen's notice for it
+  /// goes, and so does the time it was running. A sheet holding it closes itself ([AndroidExportTarget.closed]); nothing is
+  /// refused, as there is nothing left to refuse.
+  void _ended(String id) {
+    if (state?.id == id) {
+      state = null;
+      _timer?.cancel();
+    }
+    if (_taken?.id == id) {
+      _taken = null;
+      _timer?.cancel();
+    }
+  }
+
   /// The time ran out: the request, waiting or in the sheet, is dropped and its app told nothing is coming. A sheet
   /// still open finds the request gone when it sends.
   void _expired() {
@@ -154,6 +237,8 @@ class PendingExportRequest extends Notifier<ExportRequest?> {
     _taken = null;
     if (request != null) {
       unawaited(ref.read(credentialExportProvider).refuseExport(request.id));
+      // The sheet that holds it learns it is over, as it does when the importer's screen closes
+      _expiredIds.add(request.id);
     }
   }
 

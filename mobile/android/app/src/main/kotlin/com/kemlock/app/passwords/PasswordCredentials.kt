@@ -1,0 +1,59 @@
+package com.kemlock.app.passwords
+
+import android.os.Build
+import androidx.annotation.RequiresApi
+import com.kemlock.app.autofill.LoginEntry
+import com.kemlock.app.autofill.Matching
+import com.kemlock.app.autofill.Pick
+import com.kemlock.app.autofill.Target
+import com.kemlock.app.passkeys.Caller
+import com.kemlock.app.passkeys.CallerCheck
+import com.kemlock.app.passkeys.TrustedBrowsers
+
+/**
+ * Passwords through Credential Manager (Android 14 and up): where a request comes from, and the
+ * login a saved password becomes. Free of Android classes, so the JVM tests hold it.
+ */
+@RequiresApi(Build.VERSION_CODES.O)
+object PasswordCredentials {
+    /**
+     * The site or app a Credential Manager request is for. A website only from a trusted browser
+     * that names its origin, and only over https, as [Matching.target] reads an autofill request;
+     * an app by its original certificate; null for a browser with no origin of its own to name
+     * (its own screens, an untrusted browser's page) and for anything that can't be read.
+     */
+    fun target(caller: Caller, browsers: TrustedBrowsers): Target? {
+        if (caller.forWebsite) {
+            val host = caller.origin?.let(CallerCheck::hostOf) ?: return null
+            // hostOf lets http through for localhost, which is no site for a login
+            if (caller.origin?.startsWith("https:", ignoreCase = true) != true) return null
+            return Matching.target(host, "https", caller, browsers)
+        }
+        return Matching.target(null, null, caller, browsers)
+    }
+
+    /**
+     * The login a password saved in [vault] becomes, from a request for [target]: an update of the
+     * vault's login for the same site or app and username (keeping its id), else a new one named after
+     * the site, or the app. Null for a request with no password.
+     */
+    fun record(
+        target: Target,
+        vault: String,
+        username: String?,
+        password: String,
+        logins: List<LoginEntry>,
+        picks: List<Pick>,
+        appLabel: String,
+        at: Long,
+        newId: () -> String,
+    ): SaveDecision.Result? {
+        if (password.isEmpty()) return null
+        val user = username?.trim()?.takeIf(String::isNotEmpty)
+        val existing = SaveDecision.existing(target, vault, user, logins, picks)
+        val site = (target as? Target.Web)?.host
+        val name = existing?.name ?: site?.removePrefix("www.") ?: appLabel
+        val app = (target as? Target.App)?.let { InboxApp(it.packageName, it.certificate) }
+        return SaveDecision.Result(LoginRecord.Saved(existing?.id ?: newId(), name, user, password, site, app, generated = false, at = at), existing != null)
+    }
+}

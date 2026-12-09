@@ -68,7 +68,7 @@ class _BackupDetailsSheetState extends ConsumerState<BackupDetailsSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final inherited = inheritedWebsites(
-      ref.watch(vaultControllerProvider.select((state) => state.lists)),
+      ref.watch(vaultControllerProvider.select((state) => state.liveLists)),
       widget.service,
       account: ref.watch(linkAccountProvider),
     );

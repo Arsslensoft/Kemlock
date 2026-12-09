@@ -152,9 +152,11 @@ void main() {
     testWidgets('explains that encrypted Bitwarden exports can’t be read', (tester) async {
       final sheet = await _open(tester);
 
-      await sheet.choose(jsonEncode({'encrypted': true, 'passwordProtected': true, 'data': 'x'}));
-      await sheet.type('import.field.appPassword', 'pw', {'app': 'Bitwarden'});
-      await tapOn(tester, find.text(t('import.decrypt')));
+      // Encrypted by the account's key, not by a password: no password is asked, and reading it says why it can't be opened.
+      // The password-protected export is read (managers_import_sheet_test.dart)
+      await sheet.choose(jsonEncode({'encrypted': true, 'encKeyValidation_DO_NOT_EDIT': '2.a|b|c', 'data': 'x'}));
+      expect(find.text(t('import.decrypt')), findsNothing);
+      await tapOn(tester, find.text(t('import.read')));
 
       expect(find.text(t('import.error.bitwardenEncrypted')), findsOneWidget);
     });

@@ -15,6 +15,8 @@ import '../files/file_added.dart';
 import '../keys/key_bridge.dart';
 import '../keys/key_standing.dart';
 import '../keys/ssh_fingerprint.dart';
+import '../settings/prefs.dart' show VaultSort;
+import 'vault_organise.dart';
 
 /// What the Vault tab shows: everything, or one kind.
 enum VaultFilter {
@@ -31,6 +33,9 @@ enum VaultFilter {
 
   final String labelId;
 }
+
+/// What the space filter says for the vault's own items, which are in no space.
+const vaultOwnSpace = '';
 
 /// The kinds of item the Vault tab lists.
 enum VaultItemKind {
@@ -370,8 +375,11 @@ class VaultListItem {
   }
 }
 
-/// The open vault's items as the Vault tab lists them, filtered by [filter]
-/// and [query], pinned first, then by name. Under the Keys filter the PGP
+/// The open vault's items as the Vault tab lists them, filtered by [filter],
+/// [query], [tags] (an item with any of them) and [space] (the id of a space, or
+/// [vaultOwnSpace] for the vault's own items), pinned first, then in [sort]'s
+/// order ([lastUsed] and [meta] are what the last-used and modified orders and
+/// the tag and space filters read). Under the Keys filter the PGP
 /// keys come apart in [pgp], a group of their own with its pinned keys
 /// first; under any other filter [pgp] is empty and they are listed with
 /// the rest. The SSH keys that are not pinned come apart the same way in
@@ -397,6 +405,11 @@ vaultListItems(
   Map<String, LoginListing> loginListings = const {},
   Map<String, String> cardTags = const {},
   Map<String, String> fileLines = const {},
+  Set<String> tags = const {},
+  String? space,
+  VaultSort sort = VaultSort.name,
+  Map<String, VaultItemMeta> meta = const {},
+  Map<String, int> lastUsed = const {},
 }) {
   final all = [
     for (final login in state.logins) VaultListItem.login(login, loginListings[login.id] ?? const LoginListing()),
@@ -407,8 +420,18 @@ vaultListItems(
     for (final file in state.files) VaultListItem.file(file, line: fileLines[file.id]),
     for (final passkey in state.passkeys) VaultListItem.passkey(passkey),
   ];
+  bool inSpace(VaultListItem item) {
+    if (space == null) return true;
+    final held = meta[item.id]?.spaceId;
+    return space == vaultOwnSpace ? held == null || held.isEmpty : held == space;
+  }
+
+  bool tagged(VaultListItem item) => tags.isEmpty || tags.any((tag) => meta[item.id]?.tags.contains(tag) ?? false);
   bool show(VaultListItem item) =>
-      (filter == VaultFilter.all || item.kind.filter == filter) && (query.trim().isEmpty || item.matches(query));
+      (filter == VaultFilter.all || item.kind.filter == filter) &&
+      (query.trim().isEmpty || item.matches(query)) &&
+      tagged(item) &&
+      inSpace(item);
   final shown = all.where(show).toList();
   // Other people's keys are never among the vault's own: a section of their own, never pinned
   final people = [
@@ -419,14 +442,15 @@ vaultListItems(
     return name != 0 ? name : a.addedAt.compareTo(b.addedAt);
   }
 
+  final order = vaultComparator(sort, meta: meta, lastUsed: lastUsed);
   final grouped = filter == VaultFilter.keys ? shown.where((item) => item.isPgp).toList() : const <VaultListItem>[];
   bool inSshGroup(VaultListItem item) => filter == VaultFilter.keys && query.trim().isEmpty && item.isSsh && !item.pinned;
   final loose = filter == VaultFilter.keys ? shown.where((item) => !item.isPgp && !inSshGroup(item)).toList() : shown;
   return (
     pgp: [...grouped.where((item) => item.pinned).sorted(byName), ...grouped.where((item) => !item.pinned).sorted(byName)],
     ssh: shown.where(inSshGroup).sorted(byName),
-    pinned: loose.where((item) => item.pinned).sorted(byName),
-    rest: loose.where((item) => !item.pinned).sorted(byName),
+    pinned: loose.where((item) => item.pinned).sorted(order),
+    rest: loose.where((item) => !item.pinned).sorted(order),
     contacts: people.where(show).sorted(byName),
     total: all.length + people.length,
   );

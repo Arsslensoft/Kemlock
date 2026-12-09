@@ -7,8 +7,9 @@ import com.kemlock.app.passkeys.TrustedBrowsers
  * Which accounts a field belongs to. A website's host matches an account's domain when it is
  * that domain or under it, compared label by label: `gist.github.com` matches `github.com`,
  * and `github.com.evil.io` and `evilgithub.com` don't. A domain the app wrote with a leading
- * `=` is a host anyone can open a tenant under, and matches only itself. An app matches only
- * the accounts the person picked in it, with the same signing certificate.
+ * `=` is a host anyone can open a tenant under, and matches only itself. An app matches the
+ * accounts the person picked in it, with the same signing certificate, and the accounts of a
+ * site whose Digital Asset Links name the app ([AppLinks]).
  */
 object Matching {
     /**
@@ -22,10 +23,18 @@ object Matching {
      * own screens): taken for the browser app, a pick remembered there would be offered on every
      * such page, whoever made it. Otherwise the app itself, by its original certificate, which
      * matches only the accounts picked in it; null when its certificates can't be read.
+     *
+     * [compat] is a request made in compatibility mode, where Android reads the address out of
+     * the browser's own address bar for the apps the service lists (`autofill_service.xml`), a
+     * page can't write there, and the scheme isn't said: such a request names the site with no
+     * scheme, which the fill screen then warns about ([WarningKind.UNVERIFIED_SCHEME]).
      */
-    fun target(webDomain: String?, webScheme: String?, app: Caller?, browsers: TrustedBrowsers): Target? {
+    fun target(webDomain: String?, webScheme: String?, app: Caller?, browsers: TrustedBrowsers, compat: Boolean = false): Target? {
         if (app == null) return null
-        if (browsers.trusts(app)) return if (webDomain != null && webScheme.equals("https", ignoreCase = true)) Target.web(webDomain) else null
+        if (browsers.trusts(app)) {
+            if (webDomain == null) return null
+            return if (webScheme.equals("https", ignoreCase = true) || (compat && webScheme == null)) Target.web(webDomain) else null
+        }
         // The first signer when there are several, else the original certificate, which a rotation keeps
         val certificate = (if (app.multipleSigners) app.signers else app.lineage).firstOrNull() ?: return null
         return Target.App(app.packageName, certificate.joinToString("") { "%02x".format(it) })
@@ -38,9 +47,10 @@ object Matching {
         return h == domain || h.endsWith(".$domain")
     }
 
-    fun matches(target: Target, domains: List<String>, picked: Boolean): Boolean = when (target) {
+    /** [linked] are the hosts whose asset links name the app of [target]; an account of one belongs to that app. */
+    fun matches(target: Target, domains: List<String>, picked: Boolean, linked: Set<String> = emptySet()): Boolean = when (target) {
         is Target.Web -> picked || domains.any { hostMatches(target.host, it) }
-        is Target.App -> picked
+        is Target.App -> picked || (linked.isNotEmpty() && domains.any { it.removePrefix("=").lowercase() in linked })
     }
 
     /** The accounts of [accounts] that belong to [target], given the person's [picks]. */
@@ -51,9 +61,10 @@ object Matching {
         vault: (A) -> String,
         id: (A) -> String,
         domains: (A) -> List<String>,
+        linked: Set<String> = emptySet(),
     ): List<A> {
         if (target == null) return emptyList()
         val picked = picks.filter { it.target == target }.map { it.vault to it.account }.toSet()
-        return accounts.filter { matches(target, domains(it), (vault(it) to id(it)) in picked) }
+        return accounts.filter { matches(target, domains(it), (vault(it) to id(it)) in picked, linked) }
     }
 }

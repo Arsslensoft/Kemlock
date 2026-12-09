@@ -16,6 +16,9 @@ object ExportFailure {
     /** The request being answered is gone: closed, replaced, or the process restarted. */
     const val GONE = "gone"
 
+    /** The export was accepted but could not be written to the importer: its URI refused it, or the write threw. */
+    const val WRITE_FAILED = "writeFailed"
+
     const val NO_CONTEXT = "noContext"
     const val BAD_REQUEST = "badRequest"
 }

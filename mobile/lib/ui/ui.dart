@@ -15,6 +15,7 @@ export 'widgets/brand_mark.dart';
 export 'widgets/code_digits.dart';
 export 'widgets/confirm_dialog.dart';
 export 'widgets/countdown_ring.dart';
+export 'widgets/detail_pane.dart';
 export 'widgets/dialog_heading.dart';
 export 'widgets/empty_state.dart';
 export 'widgets/grouped.dart';

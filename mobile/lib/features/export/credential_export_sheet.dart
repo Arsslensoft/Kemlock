@@ -47,9 +47,39 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
   bool _busy = false;
   bool _done = false;
   String? _error;
+  StreamSubscription<void>? _closedWatch;
+
+  @override
+  void initState() {
+    super.initState();
+    // The other app's request ended without us (Back on its screen, its task gone, a newer request): nothing here can be
+    // answered any more, so the sheet goes, and with it a password dialog that may be up over it
+    _closedWatch = widget.target.closed.listen((_) {
+      if (!mounted) {
+        return;
+      }
+      final navigator = Navigator.of(context);
+      final route = _route;
+      if (route != null && route.isActive) {
+        // Down to the sheet's own route, then the sheet: a maybePop alone closes only the dialog on top of it
+        navigator.popUntil((candidate) => identical(candidate, route));
+      }
+      unawaited(navigator.maybePop());
+    });
+  }
+
+  /// The route that holds this sheet, which a request that ends pops back to.
+  ModalRoute<Object?>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
 
   @override
   void dispose() {
+    unawaited(_closedWatch?.cancel());
     // Closed with nothing sent: the other app learns nothing is coming
     if (!_done) {
       unawaited(widget.target.cancel());
@@ -71,6 +101,9 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
     blockedSpaces: blockedSpaces,
     spaceName: (id) => spaceName(settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id),
     hidesPassword: hidden.hides,
+    hidesKey: (passkey) => !hidden.canExportPasskeyKey(passkey),
+    isTrashed: ref.read(exportItemTrashedProvider),
+    asked: widget.target.askedTypes,
   );
 
   /// The kinds on for [plan]: each with something to send that the other app asked for and the person left on.
@@ -112,8 +145,8 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
       _fail(refused.message);
     } on CredentialExportCancelled {
       _fail('export.cxf.error.cancelled');
-    } on CredentialExportFailed {
-      _fail('export.cxf.error.failed');
+    } on CredentialExportFailed catch (failed) {
+      _fail(failed.writeFailed ? 'export.cxf.error.writeFailed' : 'export.cxf.error.failed');
     } on Object {
       // Whatever it was, never its text: it could hold what was being sent
       _fail('export.cxf.error.failed');
@@ -133,6 +166,10 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
       throw const CredentialExportCancelled();
     }
     final target = widget.target;
+    // The other app's request may have ended while the owner check or the system's sheet was up: nothing is built for it
+    if (!target.isOpen) {
+      throw const CredentialExportCancelled();
+    }
     final vault = ref.read(vaultControllerProvider);
     if (vault.phase != VaultPhase.unlocked || (target.vaultId != null && target.vaultId != vault.vault.id)) {
       throw const _SendRefused('export.cxf.wrongVault');
@@ -217,6 +254,9 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
           // The label is the other app's own to choose; the package name is the system's
           if (target.appPackage case final package?)
             Text(context.t('export.cxf.package', {'package': package}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          // Where the other app came from, and whether it is set up as a password or autofill service
+          for (final warning in target.warnings)
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.cxf.warn.${warning.name}', {'app': app ?? ''}))),
           for (final kind in offered)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,

@@ -40,18 +40,27 @@ object UnlockKeystore {
 
     fun alias(vault: String) = PREFIX + vault
 
+    /**
+     * The alias of the key of an owner check ([confirm]): one at a time, made when the check starts and deleted when it ends. It is
+     * not under [PREFIX], so no vault's id can name it and [deleteAll] leaves it to its own check.
+     */
+    const val CONFIRM_ALIAS = "kemlock_owner_confirm"
+
     /** Makes [vault]'s key, replacing any earlier one. StrongBox first, then the TEE, as AutofillKey does. */
-    fun create(vault: String) {
-        delete(vault)
+    fun create(vault: String) = createAs(alias(vault), strongBox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+
+    /** Makes the key at [alias], replacing any earlier one, in StrongBox when [strongBox] and the phone has it. */
+    fun createAs(alias: String, strongBox: Boolean) {
+        deleteAlias(alias)
         try {
-            generate(vault, strongBox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+            generate(alias, strongBox = strongBox)
         } catch (e: Exception) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && e is StrongBoxUnavailableException) generate(vault, strongBox = false) else throw e
+            if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && e is StrongBoxUnavailableException) generate(alias, strongBox = false) else throw e
         }
     }
 
-    private fun generate(vault: String, strongBox: Boolean) {
-        val spec = KeyGenParameterSpec.Builder(alias(vault), KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+    private fun generate(alias: String, strongBox: Boolean) {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setKeySize(256)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -80,10 +89,15 @@ object UnlockKeystore {
     fun decrypter(vault: String, wrapped: Wrapped): Cipher =
         Cipher.getInstance(GCM).apply { init(Cipher.DECRYPT_MODE, key(vault), GCMParameterSpec(128, wrapped.iv)) }
 
-    fun delete(vault: String) {
+    fun delete(vault: String) = deleteAlias(alias(vault))
+
+    fun deleteAlias(alias: String) {
         val store = keyStore()
-        if (store.containsAlias(alias(vault))) store.deleteEntry(alias(vault))
+        if (store.containsAlias(alias)) store.deleteEntry(alias)
     }
+
+    /** A cipher that encrypts with the owner check's key once a prompt authorises it. */
+    fun confirmEncrypter(): Cipher = Cipher.getInstance(GCM).apply { init(Cipher.ENCRYPT_MODE, keyStore().getKey(CONFIRM_ALIAS, null) as? SecretKey ?: throw UnlockError.Invalidated()) }
 
     /** Deletes every vault's key, and no other key of the app (the autofill key stays). */
     fun deleteAll() {
@@ -128,6 +142,8 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
                 if (vault == null) return fail(result, UnlockError.Failed("No vault"))
                 open(vault, call.argument<String>("wrap").orEmpty(), reason, result)
             }
+            // An owner check: a prompt that has to unlock a Keystore key, with nothing kept after it
+            "confirm" -> confirm(reason, result)
             "delete" -> background(result) { vault?.let(UnlockKeystore::delete) }
             "deleteAll" -> background(result) { UnlockKeystore.deleteAll() }
             else -> result.notImplemented()
@@ -201,6 +217,44 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
         }
     }
 
+    /**
+     * Confirms the person is at the phone, for an action that sends every secret away (an export): the same Class 3 prompt as
+     * the vault's unlock, bound to a Keystore key made for the check, so that passing it is the hardware's word and not a result the
+     * app only reads. `local_auth` may accept Class 2 biometrics and returns a bare yes. The key needs a new prompt for its one
+     * use (no time window), is invalidated by a new fingerprint or face, and is deleted when the check ends however it ends.
+     * Answers true; the person cancelling, a lockout and an unavailable phone are the unlock channel's own error codes.
+     */
+    private fun confirm(reason: String, result: MethodChannel.Result) {
+        if (!status()) return fail(result, UnlockError.Unavailable())
+        worker.execute {
+            val cipher = try {
+                // The TEE is enough, and quicker than StrongBox: nothing is kept in this key
+                UnlockKeystore.createAs(UnlockKeystore.CONFIRM_ALIAS, strongBox = false)
+                UnlockKeystore.confirmEncrypter()
+            } catch (e: Exception) {
+                runCatching { UnlockKeystore.deleteAlias(UnlockKeystore.CONFIRM_ALIAS) }
+                main.post { fail(result, UnlockError.fromKey(e)) }
+                return@execute
+            }
+            main.post {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    runCatching { UnlockKeystore.deleteAlias(UnlockKeystore.CONFIRM_ALIAS) }
+                    fail(result, UnlockError.Cancelled())
+                    return@post
+                }
+                prompt(reason, cipher, result, onFailure = { runCatching { UnlockKeystore.deleteAlias(UnlockKeystore.CONFIRM_ALIAS) } }) { authorised ->
+                    try {
+                        // The one use the prompt authorised: only an authorised cipher can finish
+                        authorised.doFinal(ByteArray(CONFIRM_BLOCK))
+                        true
+                    } finally {
+                        runCatching { UnlockKeystore.deleteAlias(UnlockKeystore.CONFIRM_ALIAS) }
+                    }
+                }
+            }
+        }
+    }
+
     /** Shows the prompt for [cipher], then answers with what [use] makes of the authorised cipher. */
     private fun prompt(
         reason: String,
@@ -255,5 +309,8 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
 
     private companion object {
         val worker = Executors.newSingleThreadExecutor()
+
+        /** What an owner check encrypts: anything, since only that the authorised cipher can do it matters. */
+        const val CONFIRM_BLOCK = 16
     }
 }

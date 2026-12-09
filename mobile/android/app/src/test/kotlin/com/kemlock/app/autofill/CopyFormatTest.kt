@@ -224,4 +224,27 @@ class CopyFormatTest {
             AutofillStore.compactPicks(picks, limit = 2),
         )
     }
+
+    @Test
+    fun aPasskeyOfASharedSpaceIsLabelledWithTheSpace() {
+        val json = """{"v":1,"vault":"main","accounts":[],"passkeys":[
+          {"credentialId":"AA","rpId":"github.com","userHandle":"dQ","userName":"me","userDisplayName":"Me Too","privateKey":"AA"},
+          {"credentialId":"BB","rpId":"github.com","userHandle":"dQ","userName":"team","privateKey":"AA","spaceId":"5a5a5a5a-0000","spaceName":"Family"},
+          {"credentialId":"CC","rpId":"github.com","userHandle":"dQ","userName":"x","userDisplayName":"X","privateKey":"AA","spaceId":"5a5a5a5a-0000"}
+        ]}"""
+        val passkeys = CopyFormat.parsePasskeys(json)
+        assertEquals(listOf(null, "5a5a5a5a-0000", "5a5a5a5a-0000"), passkeys.map { it.spaceId })
+        // Their own passkey keeps its display name alone, a shared one shows the space after it
+        assertEquals("Me Too", passkeys[0].label)
+        assertEquals("Family", passkeys[1].label)
+        assertEquals("X \u00b7 5a5a5a5a", passkeys[2].label)
+        // The name the phone leads with is unchanged
+        assertEquals("team", passkeys[1].name)
+    }
+
+    @Test
+    fun aPasskeyWithNoNameAtAllHasNoLabel() {
+        val passkey = CopyFormat.parsePasskeys("""{"v":1,"vault":"main","accounts":[],"passkeys":[{"credentialId":"AA","rpId":"a.com","userHandle":"dQ","userName":"me"}]}""").single()
+        assertNull(passkey.label)
+    }
 }

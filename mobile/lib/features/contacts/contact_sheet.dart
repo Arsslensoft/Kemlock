@@ -18,6 +18,7 @@ import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_editor.dart';
+import '../history/item_history_section.dart';
 import '../keys/key_bridge.dart';
 import '../keys/key_standing.dart';
 import '../keys/key_widgets.dart';
@@ -37,6 +38,7 @@ Future<void> showContactSheet(BuildContext context, Contact contact) => showAppB
   context,
   label: contact.name,
   builder: (_) => ContactSheet(contactId: contact.id),
+  inDetailPane: true,
 );
 
 /// Someone's public key (openspec: add-pgp-contacts, decision 16): whether
@@ -411,6 +413,7 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
                   hideSecrets: hidesSecretsOf(ref, contact),
                 ),
                 LinkedItemsSection(entry: contact),
+                ItemHistorySection(entry: contact, onRestored: () => Navigator.of(context).pop()),
                 const SizedBox(height: 8),
                 Group(
                   children: [

@@ -39,8 +39,13 @@ import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_policies_provider.dart';
+import '../sync/sync_store.dart';
+import '../trash/trash_page.dart' show TrashEntryRow;
 import 'add_to_vault_sheet.dart';
+import 'last_used.dart';
+import 'vault_filters.dart';
 import 'vault_items.dart';
+import 'vault_organise.dart';
 
 /// The Vault tab: the vault's keys, notes and passkeys, searched by what
 /// they hold and filtered by kind, pinned ones first. A PGP key that is
@@ -63,6 +68,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   final _query = TextEditingController();
   var _filter = VaultFilter.all;
 
+  /// The tags the list is narrowed to (an item with any of them), and the space ([vaultOwnSpace] for the vault's own); not kept.
+  final _tags = <String>{};
+  String? _space;
+
   @override
   void initState() {
     super.initState();
@@ -76,6 +85,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   }
 
   void _open(VaultListItem item) {
+    ref.read(lastUsedProvider.notifier).record(item.id);
     switch (item.kind) {
       case VaultItemKind.login:
         final login = ref.read(vaultControllerProvider).logins.where((l) => l.id == item.id).firstOrNull;
@@ -193,10 +203,27 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     };
     // A File item's line: its size and the day it was added
     final fileLines = {for (final file in state.files) file.id: fileLine(context, file, locale)};
+    // The tags and spaces the list can be narrowed to, and the order it is in
+    final meta = vaultItemMeta(state);
+    final allTags = vaultTags(meta);
+    final spaces = vaultSpaces(meta);
+    // A tag or space that no item has any more narrows nothing
+    final activeTags = {
+      for (final tag in _tags)
+        if (allTags.contains(tag)) tag,
+    };
+    final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
+    final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
+    final prefs = ref.watch(prefsProvider);
     final items = vaultListItems(
       state,
       filter: _filter,
       query: _query.text,
+      tags: activeTags,
+      space: activeSpace,
+      sort: prefs.vaultSort,
+      meta: meta,
+      lastUsed: prefs.vaultSort == VaultSort.lastUsed ? ref.watch(lastUsedProvider) : const {},
       keyListings: keyListings,
       contactListings: contactListings,
       loginListings: loginListings,
@@ -233,11 +260,22 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         ] else ...[
           if (offerReminders) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
           const SizedBox(height: 20),
-          SearchField(
-            controller: _query,
-            label: context.t('vault.searchLabel'),
-            hint: context.t('vault.search', {'count': items.total}),
-            clearLabel: context.t('accounts.clearSearch'),
+          Row(
+            children: [
+              Expanded(
+                child: SearchField(
+                  controller: _query,
+                  label: context.t('vault.searchLabel'),
+                  hint: context.t('vault.search', {'count': items.total}),
+                  clearLabel: context.t('accounts.clearSearch'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              VaultSortButton(
+                sort: prefs.vaultSort,
+                onSelect: (sort) => ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(vaultSort: sort)),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           SegmentedControl<VaultFilter>(
@@ -249,6 +287,24 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             // Nine kinds don't share a phone's width: each takes what its label needs, and the row scrolls
             scrollable: true,
           ),
+          if (allTags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: VaultTagFilter(
+                tags: allTags,
+                active: activeTags,
+                onToggle: (tag) => setState(() => _tags.contains(tag) ? _tags.remove(tag) : _tags.add(tag)),
+                onClear: () => setState(_tags.clear),
+              ),
+            ),
+          if (spaces.isNotEmpty)
+            VaultSpaceFilter(
+              spaces: spaces,
+              nameOf: (id) => spaceName(syncSettings, id) ?? policies.nameOf(id) ?? context.t('vault.space.unnamed'),
+              active: activeSpace,
+              ownSpace: vaultOwnSpace,
+              onSelect: (space) => setState(() => _space = space),
+            ),
           if (_filter == VaultFilter.keys) const PgpActionsRow(),
           if (_filter == VaultFilter.keys && !searching) const KeyHealthRow(),
           if (_filter == VaultFilter.logins && !searching)
@@ -320,6 +376,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             ),
           ],
         ),
+        // What was deleted stays 30 days on a page of its own, where it can be restored
+        const SizedBox(height: 26),
+        const Group(key: ValueKey('trash-entry'), children: [TrashEntryRow()]),
       ],
     );
   }

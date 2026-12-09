@@ -7,6 +7,7 @@ import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/public_suffixes.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/platform/owner_biometrics.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/biometrics.dart';
@@ -20,6 +21,7 @@ import '../fakes/fake_attachments.dart';
 import '../fakes/fake_autofill.dart';
 import '../fakes/fake_credential_exchange.dart';
 import '../fakes/fake_live_server.dart';
+import '../fakes/fake_owner_biometrics.dart';
 import '../fakes/fake_reminders.dart';
 import '../fakes/fake_setup_links.dart';
 import '../fakes/fake_unlock_keys.dart';
@@ -62,6 +64,7 @@ class TestApp {
   TestApp({
     KeyValueStore? store,
     FakeBiometrics? biometrics,
+    FakeOwnerBiometrics? ownerBiometrics,
     FakeAutofill? autofill,
     FakeSetupLinks? links,
     FakeIosCredentialExchange? exchange,
@@ -73,6 +76,7 @@ class TestApp {
   }) : store = store ?? KeyValueStore.memory(),
        attachments = attachments ?? FakeAttachmentStore(),
        biometrics = biometrics ?? FakeBiometrics(available: false),
+       ownerBiometrics = ownerBiometrics ?? FakeOwnerBiometrics(),
        unlockKeys = unlockKeys ?? FakeUnlockKeys(available: biometrics?.available ?? false),
        autofill = autofill ?? FakeAutofill(),
        links = links ?? FakeSetupLinks(),
@@ -83,6 +87,9 @@ class TestApp {
 
   /// `local_auth`'s prompt, for the gates that hold no key.
   final FakeBiometrics biometrics;
+
+  /// The strong, hardware-bound prompt the owner check shows for a vault that opens with biometrics.
+  final FakeOwnerBiometrics ownerBiometrics;
 
   /// The Keychain or Keystore keys biometric unlock opens the vault with,
   /// there when [biometrics] are available unless given.
@@ -123,6 +130,7 @@ class TestApp {
     vaultRegistryProvider.overrideWithValue(vaults),
     vaultStoreProvider.overrideWithValue(vaultStore),
     biometricsProvider.overrideWithValue(biometrics),
+    ownerBiometricsProvider.overrideWithValue(ownerBiometrics),
     unlockKeys.asOverride,
     autofill.asOverride,
     links.asOverride,
@@ -174,6 +182,7 @@ class TestApp {
     final next = TestApp(
       store: store,
       biometrics: biometrics,
+      ownerBiometrics: ownerBiometrics,
       unlockKeys: unlockKeys,
       autofill: autofill,
       links: links,

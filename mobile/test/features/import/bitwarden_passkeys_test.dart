@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,16 @@ import '../export/transfer_harness.dart';
 /// P-256 keys made by OpenSSL 3.6 as Bitwarden keeps them, PKCS#8 in
 /// base64url.
 final _export = File('test/fixtures/import/bitwarden-passkeys.json').readAsStringSync();
+
+/// [_export] less its secure note, which the password manager import brings now: a file whose items besides the logins are the
+/// passkeys, as the preview then counts them on their own.
+final _withoutNote = jsonEncode({
+  ...jsonDecode(_export) as Map<String, Object?>,
+  'items': [
+    for (final item in (jsonDecode(_export) as Map<String, Object?>)['items']! as List<Object?>)
+      if ((item! as Map<String, Object?>)['type'] != 2) item,
+  ],
+});
 
 void main() {
   group('reading Bitwarden passkeys', () {
@@ -60,7 +71,7 @@ void main() {
     final vault = RecordingVault();
     await openSheet(tester, showImportSheet, vault: vault, files: files);
 
-    files.nextPick = FakeFiles.text('bitwarden_export.json', _export);
+    files.nextPick = FakeFiles.text('bitwarden_export.json', _withoutNote);
     await tapOn(tester, find.text(t('import.browse')));
     await tapOn(tester, find.text(t('import.read')));
     expect(find.text(t('import.info.passkeys', {'newCount': 2, 'dupCount': 0})), findsOneWidget);
@@ -73,7 +84,7 @@ void main() {
 
     // The same file again: the account is a duplicate, and so are both passkeys
     await tapOn(tester, find.text('Open'));
-    files.nextPick = FakeFiles.text('bitwarden_export.json', _export);
+    files.nextPick = FakeFiles.text('bitwarden_export.json', _withoutNote);
     await tapOn(tester, find.text(t('import.browse')));
     await tapOn(tester, find.text(t('import.read')));
     expect(find.text(t('import.info.passkeys', {'newCount': 0, 'dupCount': 2})), findsOneWidget);
@@ -89,10 +100,14 @@ void main() {
     final vault = RecordingVault();
     await openSheet(tester, showImportSheet, vault: vault, files: files);
 
-    files.nextPick = FakeFiles.text('bitwarden_export.json', _export.replaceFirst(RegExp(r'"totp": "otpauth[^"]*"'), '"totp": null'));
+    files.nextPick = FakeFiles.text(
+      'bitwarden_export.json',
+      _withoutNote.replaceFirst(RegExp(r'"totp":\s*"otpauth[^"]*"'), '"totp": null'),
+    );
     await tapOn(tester, find.text(t('import.browse')));
     await tapOn(tester, find.text(t('import.read')));
-    await tapOn(tester, find.text(t('import.button.passkeys', {'count': 2})));
+    // Its logins come with the passkeys, so the button says Import, not Import 2 Passkeys
+    await tapOn(tester, find.text(t('import.button.items')));
 
     expect(vault.passkeyImports.single, hasLength(2));
   });

@@ -56,6 +56,11 @@ updates:
       - android
     commit-message:
       prefix: "chore(deps)"
+    # CodeQL's Kotlin extractor reads only Kotlin below 2.4.30 (CodeQL 2.27.6), and the Analyze
+    # (java-kotlin) job fails on a newer one: lift this when CodeQL supports it.
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">= 2.4.30"]
     groups:
       gradle-minor-patch:
         update-types:

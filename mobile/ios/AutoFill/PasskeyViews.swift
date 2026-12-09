@@ -65,6 +65,7 @@ struct PasskeyListView: View {
                 Text(entry.passkey.name).font(.body.weight(.semibold)).foregroundStyle(.primary)
                 let details = [
                   entry.passkey.userDisplayName.flatMap { $0 == entry.passkey.name ? nil : $0 },
+                  entry.passkey.spaceLabel,
                   severalVaults ? vaultNames[entry.vault] ?? NSLocalizedString("vaults.defaultName", comment: "") : nil,
                 ].compactMap { $0 }
                 if !details.isEmpty { Text(details.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary) }

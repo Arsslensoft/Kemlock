@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../theme/effects.dart';
 import '../theme/motion.dart';
+import 'detail_pane.dart';
 import 'scrim.dart';
 
 /// The widest a sheet gets; on a tablet it sits centred.
@@ -20,7 +21,10 @@ const sheetRadius = 32.0;
 /// screen readers. Resolves to what the sheet pops with.
 ///
 /// It opens on the root navigator, as dialogs do, so a sheet opened from a
-/// tab's page covers the floating tab bar too.
+/// tab's page covers the floating tab bar too. An item's sheet ([inDetailPane]),
+/// opened from a list that has a detail pane beside it (the wide layout), opens in
+/// that pane instead; every other sheet, and any that can't be dismissed
+/// ([isDismissible] false), opens over everything as usual.
 ///
 /// The content is as tall as it needs, up to 40px short of the screen (or
 /// the status bar); make it scroll when it can be longer. The home bar's
@@ -31,7 +35,11 @@ Future<T?> showAppBottomSheet<T>(
   required WidgetBuilder builder,
   bool isDismissible = true,
   bool enableDrag = true,
+  bool inDetailPane = false,
 }) {
+  // An item's sheet beside a list in the wide layout opens in the detail pane; a sheet that must be answered stays modal
+  final pane = inDetailPane && isDismissible ? DetailPaneScope.maybeOf(context) : null;
+  if (pane != null) return pane.open<T>(label, builder);
   final navigator = Navigator.of(context, rootNavigator: true);
   final localizations = MaterialLocalizations.of(context);
   return navigator.push(

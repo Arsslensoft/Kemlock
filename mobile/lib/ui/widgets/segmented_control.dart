@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
@@ -109,6 +110,8 @@ class SegmentedControl<T> extends StatelessWidget {
     final b = context.bmc;
     final small = size == SegmentSize.small;
     final height = small ? 34.0 : 44.0;
+    final hit = math.max(height, 48.0);
+    final inset = (hit - height) / 2;
     final pad = small ? 3.0 : 4.0;
     final index = _index;
     final tabs = semantics == SegmentSemantics.tabs;
@@ -123,66 +126,82 @@ class SegmentedControl<T> extends StatelessWidget {
       child: Focus(
         includeSemantics: false,
         onKeyEvent: _onKey,
-        child: Container(
-          height: height,
-          padding: EdgeInsets.all(pad),
-          decoration: BoxDecoration(color: b.raised, borderRadius: BorderRadius.circular(small ? 11 : 14)),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final widths = _widths(context, constraints.maxWidth, small);
-              final left = widths.take(index).fold(0.0, (sum, width) => sum + width);
-              final stack = Stack(
-                children: [
-                  AnimatedPositioned(
-                    duration: reduced ? Duration.zero : Motion.thumb,
-                    curve: Ease.sheet,
-                    left: left,
-                    top: 0,
-                    bottom: 0,
-                    width: widths[index],
-                    child: ExcludeSemantics(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: b.thumb,
-                          borderRadius: BorderRadius.circular(small ? 8 : 10),
-                          // 0 2px 8px rgba(0,0,0,.18)
-                          boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.18), offset: Offset(0, 2), blurRadius: 8)],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Row(
+        // The pill is drawn [height] tall and centred in a box 48 tall, which the options fill from top to bottom: each answers a touch
+        // within 48
+        child: SizedBox(
+          height: hit,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                top: inset,
+                bottom: inset,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: b.raised, borderRadius: BorderRadius.circular(small ? 11 : 14)),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final widths = _widths(context, constraints.maxWidth, small);
+                    final left = widths.take(index).fold(0.0, (sum, width) => sum + width);
+                    final stack = Stack(
                       children: [
-                        for (final (i, option) in options.indexed)
-                          SizedBox(
-                            width: widths[i],
-                            child: _Segment(
-                              option: option,
-                              selected: i == index,
-                              tabs: tabs,
-                              small: small,
-                              mono: mono,
-                              color: i == index ? p.text : p.textSecondary,
-                              reduced: reduced,
-                              onTap: () => onChanged(option.value),
+                        AnimatedPositioned(
+                          duration: reduced ? Duration.zero : Motion.thumb,
+                          curve: Ease.sheet,
+                          left: left,
+                          top: inset + pad,
+                          bottom: inset + pad,
+                          width: widths[index],
+                          child: ExcludeSemantics(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: b.thumb,
+                                borderRadius: BorderRadius.circular(small ? 8 : 10),
+                                // 0 2px 8px rgba(0,0,0,.18)
+                                boxShadow: const [BoxShadow(color: Color.fromRGBO(0, 0, 0, 0.18), offset: Offset(0, 2), blurRadius: 8)],
+                              ),
                             ),
                           ),
+                        ),
+                        Positioned.fill(
+                          child: Row(
+                            // Each option is as tall as the box, so the touch area is 48 and not the label's height
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final (i, option) in options.indexed)
+                                SizedBox(
+                                  width: widths[i],
+                                  child: _Segment(
+                                    option: option,
+                                    selected: i == index,
+                                    tabs: tabs,
+                                    small: small,
+                                    mono: mono,
+                                    color: i == index ? p.text : p.textSecondary,
+                                    reduced: reduced,
+                                    onTap: () => onChanged(option.value),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
-                    ),
-                  ),
-                ],
-              );
-              if (!scrollable) {
-                return stack;
-              }
-              return _Scrolling(
-                width: widths.fold(0.0, (sum, width) => sum + width),
-                left: left,
-                selectedWidth: widths[index],
-                child: stack,
-              );
-            },
+                    );
+                    if (!scrollable) {
+                      return stack;
+                    }
+                    return _Scrolling(
+                      width: widths.fold(0.0, (sum, width) => sum + width),
+                      left: left,
+                      selectedWidth: widths[index],
+                      child: stack,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
       ),

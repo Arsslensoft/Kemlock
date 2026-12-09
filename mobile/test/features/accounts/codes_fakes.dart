@@ -72,7 +72,7 @@ class FakeVaultController extends VaultController {
   }
 
   @override
-  Future<void> deleteAccount(OtpAccount removed) async => deleted.add(removed);
+  Future<void> deleteAccount(OtpAccount removed, {bool forever = false}) async => deleted.add(removed);
 
   /// What the vault remembers of the accounts on keys is kept in memory,
   /// whatever [apply] says: reading a key is nothing without it.

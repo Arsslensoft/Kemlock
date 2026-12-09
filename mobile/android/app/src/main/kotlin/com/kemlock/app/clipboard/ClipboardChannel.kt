@@ -1,10 +1,6 @@
 package com.kemlock.app.clipboard
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
-import android.os.PersistableBundle
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -24,8 +20,6 @@ class ClipboardChannel(private val context: Context, messenger: BinaryMessenger)
         channel.setMethodCallHandler(this)
     }
 
-    private val clipboard get() = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
             when (call.method) {
@@ -44,21 +38,7 @@ class ClipboardChannel(private val context: Context, messenger: BinaryMessenger)
         }
     }
 
-    private fun copy(text: String): String {
-        val clip = ClipData.newPlainText(SecretClip.LABEL, text)
-        clip.description.extras = PersistableBundle().apply { putBoolean(SecretClip.sensitiveExtra(Build.VERSION.SDK_INT), true) }
-        val manager = clipboard
-        manager.setPrimaryClip(clip)
-        val timestamp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.primaryClipDescription?.timestamp else null
-        return SecretClip.token(Build.VERSION.SDK_INT, timestamp)
-    }
+    private fun copy(text: String): String = SecretClipboard.copy(context, text)
 
-    private fun clearIfOurs(token: String) {
-        val manager = clipboard
-        // Null in the background from Android 10: Android won't say what is there
-        val description = manager.primaryClipDescription
-        val timestamp = if (description != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) description.timestamp else null
-        if (!SecretClip.shouldClear(token, readable = description != null, timestamp = timestamp)) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.clearPrimaryClip() else manager.setPrimaryClip(ClipData.newPlainText("", ""))
-    }
+    private fun clearIfOurs(token: String) = SecretClipboard.clearIfOurs(context, token)
 }

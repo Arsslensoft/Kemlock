@@ -230,7 +230,7 @@ class _AccountCardState extends ConsumerState<AccountCard> {
                         tooltip: context.t('accountCard.hotpNext', {'name': name}),
                         icon: Icons.refresh_rounded,
                         color: b.accentText,
-                        height: 44,
+                        height: 48,
                         onPressed: () => widget.onUpdate(account.copyWith(counter: (account.counter ?? 0) + 1)),
                       ),
                     Padding(
@@ -304,9 +304,8 @@ class _SideButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       style: IconButton.styleFrom(
         foregroundColor: color,
-        fixedSize: Size(36, height),
-        minimumSize: Size(36, height),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        fixedSize: Size(48, height),
+        minimumSize: Size(48, height),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       icon: Icon(icon),

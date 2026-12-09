@@ -181,7 +181,7 @@ void main() {
         'copy': '{}',
         'index': null,
         'inboxKey': point,
-        'takes': {'passkeys': true, 'logins': true, 'suggest': false},
+        'takes': {'passkeys': true, 'logins': true, 'suggest': false, 'forms': false, 'copyCode': true, 'clearSeconds': 30},
       });
       expect(calls.last.arguments, {
         'vault': 'v1',

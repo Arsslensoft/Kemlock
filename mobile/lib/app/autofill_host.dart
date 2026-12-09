@@ -11,15 +11,24 @@ import '../core/toasts.dart';
 import '../crypto/bytes.dart';
 import '../crypto/p256.dart';
 import '../features/autofill/autofill_copy.dart';
+import '../features/autofill/form_inbox.dart';
 import '../features/backup/two_factor_directory.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/passkeys/passkey_inbox.dart';
 import '../features/settings/prefs.dart';
+import '../features/spaces/hidden_passwords.dart';
+import '../features/spaces/space_policies.dart' show shortSpaceId;
+import '../features/spaces/space_policies_provider.dart';
+import '../features/sync/sync_store.dart';
 import '../i18n/messages.dart';
+import '../models/identity.dart';
+import '../models/login.dart';
 import '../models/passkey.dart';
+import '../models/payment_card.dart';
 import '../platform/autofill.dart';
 import '../vault/vault_controller.dart';
+import 'breached_sites_host.dart';
 
 /// Keeps the open vault's autofill copy in step with its accounts and
 /// passkeys, as [SyncHost] keeps its sync running (openspec: add-passwords, the code-autofill spec):
@@ -27,7 +36,8 @@ import '../vault/vault_controller.dart';
 /// whenever they change, whether by the person, an import or what sync
 /// merged. It watches the lists rather than the revision, which sync
 /// doesn't bump. Codes go in while autofill is on, passkeys while passkeys
-/// are, with the vault's inbox key. A vault with both off, or hidden from
+/// are, with the vault's inbox key, and cards and identities while those
+/// are on (Android). A vault with all of them off, or hidden from
 /// the lock screen, has its copy removed instead.
 class AutofillHost extends ConsumerStatefulWidget {
   const AutofillHost({super.key, required this.child});
@@ -58,6 +68,8 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     super.initState();
     ref.listenManual(vaultControllerProvider, (_, _) => _update(), fireImmediately: true);
     ref.listenManual(prefsProvider, (_, _) => _update());
+    // A space's chain that was read or changed decides which of its passkeys the phone may offer
+    ref.listenManual(hiddenPasswordsProvider, (_, _) => _update());
     // What AutoFill saved while the vault was locked comes in once it is open, and whenever the app comes back
     ref.listenManual(vaultControllerProvider.select((state) => state.session), (_, session) {
       if (session != null) _drainLater();
@@ -112,11 +124,14 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final opened = <String>[];
     final passkeys = <Passkey>[];
     final logins = <LoginInboxRecord>[];
+    final forms = <FormInboxRecord>[];
     var underPrevious = false;
-    // A file says when it holds a login, which opens with the login info; any other is a passkey
+    // A file says when it holds a login, a card or an identity, each of which opens with its own info; any other is a passkey
     Future<void> open(String content, P256KeyPair key) async {
       if (isLoginFile(content)) {
         logins.add(await openLoginRecord(content, key));
+      } else if (isFormFile(content)) {
+        forms.add(await openFormRecord(content, key));
       } else {
         passkeys.add((await openInboxRecord(content, key)).toPasskey(newUuid()));
       }
@@ -147,17 +162,56 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final taken = logins.isEmpty ? (added: 0, updated: 0) : await controller.takeLoginRecords(logins, suffixes: suffixes);
     // A save that failed: the files wait for the next try, which adds nothing twice
     if (taken == null || !mounted) return;
+    final kept = forms.isEmpty ? (cards: 0, identities: 0) : await _takeForms(forms, session);
+    if (kept == null || !mounted) return;
     await _write();
     await platform.clearInbox(vaultId, opened);
     if (!mounted) return;
     final toasts = ref.read(toastsProvider.notifier);
-    if (taken.added > 0) {
+    if (kept.cards > 0) {
+      toasts.show(context.t('forms.inbox.cards', {'count': kept.cards}));
+    } else if (kept.identities > 0) {
+      toasts.show(context.t('forms.inbox.identities', {'count': kept.identities}));
+    } else if (taken.added > 0) {
       toasts.show(context.t('logins.inbox.added', {'count': taken.added}));
     } else if (taken.updated > 0) {
       toasts.show(context.t('logins.inbox.updated', {'count': taken.updated}));
     } else if (added > 0) {
       toasts.show(context.t('passkeys.inbox.added', {'count': added}));
     }
+  }
+
+  /// Adds the cards and identities AutoFill saved, one at a time, skipping one the vault already holds: by id, or a card by
+  /// its number, an identity by its name and email, so taking the same files again adds nothing twice. The counts added, or
+  /// null when a save failed, which leaves the files for the next try.
+  Future<({int cards, int identities})?> _takeForms(List<FormInboxRecord> records, Object session) async {
+    final controller = ref.read(vaultControllerProvider.notifier);
+    var cards = 0;
+    var identities = 0;
+    String folded(String? text) => (text ?? '').trim().toLowerCase();
+    for (final record in [...records]..sort((a, b) => a.at.compareTo(b.at))) {
+      if (!mounted || ref.read(vaultControllerProvider).session != session) return null;
+      final held = ref.read(vaultControllerProvider);
+      switch (record) {
+        case CardInboxRecord():
+          final digits = cardDigits(record.number);
+          if (held.cards.any((card) => card.id == record.id || (digits.isNotEmpty && cardDigits(card.number ?? '') == digits))) continue;
+          if (!await controller.addCard(record.toCard())) return null;
+          cards++;
+        case IdentityInboxRecord():
+          bool same(Identity identity) {
+            if (identity.id == record.id) return true;
+            final email = folded(record.email);
+            if (email.isEmpty || folded(identity.email) != email) return false;
+            return folded(identity.name) == folded(record.name) || folded(identity.fullName) == folded(record.name);
+          }
+
+          if (held.identities.any(same)) continue;
+          if (!await controller.addIdentity(record.toIdentity())) return null;
+          identities++;
+      }
+    }
+    return (cards: cards, identities: identities);
   }
 
   Future<void> _write() async {
@@ -172,7 +226,7 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     }
     final prefs = ref.read(prefsProvider);
     final platform = ref.read(autofillPlatformProvider);
-    if ((!prefs.autofill && !prefs.passkeys && !prefs.passwords) || vault.hidden) {
+    if (!_fills(prefs) || vault.hidden) {
       final removed = 'removed:${vault.id}';
       if (_last == removed) return;
       _last = removed;
@@ -203,7 +257,29 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final entries = current.autofill
         ? autofillEntries(now.accounts, directory: directory, suffixes: suffixes, linkedDomains: linkedDomains)
         : const <AutofillEntry>[];
-    final passkeys = current.passkeys ? now.passkeys : const <Passkey>[];
+    // The passkeys the member may sign in with: their own, and a space's only where its verified chain lets them use it (read-only
+    // and hidden-password members included, but not while the space closed its passkeys), so the phone never holds one it shouldn't
+    // offer. A space whose chain isn't known yet is left out until it is, failing closed.
+    final access = ref.read(hiddenPasswordsProvider);
+    final passkeys = current.passkeys
+        ? [
+            for (final passkey in now.passkeys)
+              if (access.canUsePasskey(passkey)) passkey,
+          ]
+        : const <Passkey>[];
+    final settings = ref.read(syncProvider).settings;
+    final policies = ref.read(spacePoliciesProvider);
+    final spaceNames = {
+      for (final passkey in passkeys)
+        if (passkey.spaceId case final id? when id.isNotEmpty) id: spaceName(settings, id) ?? policies.nameOf(id) ?? shortSpaceId(id),
+    };
+    // The account a login is linked to, whose code the phone copies after filling it, while that is on
+    final accounts = {for (final account in now.accounts) account.id: account};
+    AutofillEntry? linkedCode(Login login) {
+      final account = login.accountId == null || !current.copyLinkedCode ? null : accounts[login.accountId];
+      return account == null ? null : autofillEntry(account);
+    }
+
     final logins = current.passwords
         ? [
             for (final login in now.logins)
@@ -213,22 +289,42 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
                 username: login.username,
                 password: login.password,
                 domains: loginDomains(login, suffixes: suffixes),
+                totp: linkedCode(login),
               ),
           ]
         : const <AutofillLogin>[];
+    final cards = current.autofillCards ? [for (final card in now.cards) AutofillCard.of(card)] : const <AutofillCard>[];
+    final identities = current.autofillIdentities
+        ? [for (final identity in now.identities) AutofillIdentity.of(identity)]
+        : const <AutofillIdentity>[];
     // The inbox key, made when passkeys or saving logins were turned on, lets the phone save new ones
     final inbox = _takesInbox(current) ? await ref.read(vaultControllerProvider.notifier).passkeyInbox() : null;
     if (!mounted) return;
-    final copy = jsonEncode(autofillCopy(vault.id, entries, passkeys: passkeys, logins: logins));
+    final copy = jsonEncode(
+      autofillCopy(vault.id, entries, passkeys: passkeys, logins: logins, cards: cards, identities: identities, spaceNames: spaceNames),
+    );
     final names = current.autofill && current.autofillNames;
-    final index = names || current.passkeys || current.passwords
-        ? jsonEncode(autofillIndex(vault.id, names ? entries : const [], passkeys: passkeys, logins: logins))
+    final index = names || current.passkeys || current.passwords || cards.isNotEmpty || identities.isNotEmpty
+        ? jsonEncode(
+            autofillIndex(
+              vault.id,
+              names ? entries : const [],
+              passkeys: passkeys,
+              logins: logins,
+              cards: cards,
+              identities: identities,
+              spaceNames: spaceNames,
+            ),
+          )
         : null;
     final inboxKey = inbox == null ? null : b64(inbox.point);
     final takes = VaultTakes(
       passkeys: current.passkeys && inboxKey != null,
       logins: current.passwords && current.passwordSaving && inboxKey != null,
       suggest: current.passwords && current.passwordSuggesting,
+      forms: _savesForms(current) && inboxKey != null,
+      copyCode: current.copyLinkedCode,
+      clearSeconds: current.clipboardDelay?.inSeconds ?? 0,
     );
     // Keep only a SHA-256 digest of the last payload so plaintext secrets are not duplicated in memory.
     final digest = hash.sha256.convert(utf8.encode('${vault.id}\n$copy\n$index\n$inboxKey\n$takes')).toString();
@@ -243,9 +339,15 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     }
   }
 
-  /// Whether the phone needs the vault's inbox key: to save passkeys, or logins.
-  static bool _takesInbox(Prefs prefs) => prefs.passkeys || (prefs.passwords && prefs.passwordSaving);
+  /// Whether the phone needs the vault's inbox key: to save passkeys, logins, or cards and identities.
+  static bool _takesInbox(Prefs prefs) => prefs.passkeys || (prefs.passwords && prefs.passwordSaving) || _savesForms(prefs);
+
+  /// Whether the phone saves the cards and identities forms send.
+  static bool _savesForms(Prefs prefs) => (prefs.autofillCards || prefs.autofillIdentities) && prefs.formSaving;
+
+  /// Whether anything of this vault is filled or saved by the phone.
+  static bool _fills(Prefs prefs) => prefs.autofill || prefs.passkeys || prefs.passwords || prefs.autofillCards || prefs.autofillIdentities;
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => BreachedSitesHost(child: widget.child);
 }

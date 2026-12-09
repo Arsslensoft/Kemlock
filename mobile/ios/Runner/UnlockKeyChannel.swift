@@ -204,6 +204,12 @@ final class UnlockKeyChannel {
         let opened = Result { try Self.open(vault, reason: reason) }.mapError(Self.unlockError)
         answer(opened.map { key -> Any? in FlutterStandardTypedData(bytes: key) })
       }
+    case "confirm":
+      // An owner check: Face ID or Touch ID that has to open a Keychain item made for it, nothing kept after
+      queue.async {
+        let outcome = Result { try Self.confirm(reason: reason) }.mapError(Self.unlockError)
+        answer(outcome.map { _ -> Any? in true })
+      }
     case "delete":
       guard let vault else { return result(nil) }
       queue.async {
@@ -236,6 +242,25 @@ final class UnlockKeyChannel {
         done(Result { try UnlockKeychain.write(key, vault: vault, state: AutofillKey.biometricState()) }.mapError(Self.unlockError))
       }
     }
+  }
+
+  /// The account of the item an owner check opens, never a vault's id.
+  private static let confirmAccount = "owner-confirm"
+
+  /// Confirms the person is at the phone, for an action that sends every secret away (an export): a Keychain item that only
+  /// Face ID or Touch ID with the biometrics enrolled now (`.biometryCurrentSet`) opens is made, read behind the prompt, and
+  /// deleted again, however the check ends. The system gates the read, so passing it is the hardware's word and not a
+  /// result the app only reads, which `local_auth`'s prompt is. Throws the unlock key's own errors.
+  static func confirm(reason: String) throws {
+    var bytes = [UInt8](repeating: 0, count: 32)
+    guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+      throw UnlockKeyError.failed("No random bytes")
+    }
+    let key = Data(bytes)
+    try UnlockKeychain.write(key, vault: confirmAccount, state: AutofillKey.biometricState())
+    defer { UnlockKeychain.delete(confirmAccount) }
+    let opened = try open(confirmAccount, reason: reason)
+    guard opened == key else { throw UnlockKeyError.failed("The Keychain item holds another key") }
   }
 
   /// [vault]'s key, after the prompt the Keychain read shows. An item written with other

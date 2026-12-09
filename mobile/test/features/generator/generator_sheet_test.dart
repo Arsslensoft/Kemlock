@@ -32,8 +32,10 @@ void main() {
     return results;
   }
 
+  // The value is the sheet's live region; the tabs above it carry labels too
   String shown(WidgetTester tester) => tester
       .widgetList<Semantics>(find.descendant(of: find.byType(GeneratorSheet), matching: find.byType(Semantics)))
+      .where((s) => s.properties.liveRegion == true)
       .map((s) => s.properties.label)
       .whereType<String>()
       .firstWhere((label) => label.length >= 8 && !label.contains(' '));

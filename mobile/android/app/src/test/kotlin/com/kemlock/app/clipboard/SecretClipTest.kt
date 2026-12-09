@@ -43,6 +43,13 @@ class SecretClipTest {
     }
 
     @Test
+    fun leavesACopyThatWasSeenReplacedEvenWhenTheClipboardCantBeRead() {
+        assertFalse(SecretClip.shouldClear("1763290000123", readable = false, timestamp = null, replaced = true))
+        assertFalse(SecretClip.shouldClear("1763290000123", readable = true, timestamp = 1763290000123, replaced = true))
+        assertTrue(SecretClip.shouldClear("1763290000123", readable = false, timestamp = null, replaced = false))
+    }
+
+    @Test
     fun theChannelIsNotLetGoWithAnActivity() {
         // The process's engine serves it (KemlockEngine), so the timer clears after the main screen closed
         assertFalse("com.kemlock.app/clipboard" in SharedEngineActivity.ACTIVITY_CHANNELS)

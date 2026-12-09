@@ -175,6 +175,12 @@ void main() {
     );
   });
 
+  test('says on paper how many items the codes carry beside the accounts', () {
+    final printout = QrPrintout(chunks: const ['BMC1:01/01:abc'], encrypted: true, accounts: 1, services: 0, items: 3, exportedAt: testNow);
+
+    expect(qrPrintMeta(printout), contains('· 1 account + 3 items · 1 QR code'));
+  });
+
   testWidgets('closes on Cancel', (tester) async {
     await _open(tester);
     await tapOn(tester, find.text(t('export.cancel')));

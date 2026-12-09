@@ -864,7 +864,7 @@ the owner.
   the owner check reads nothing; a forbidden space is left out and named;
   the switch off shows no row. (Built as `credential_export_sheet.dart`,
   with `credentialExportBuilt`, the build-time switch, off unless built with
-  `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`. The sheet exports the open
+  `--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`, later split into an Android and an iOS define, see 8.6. The sheet exports the open
   vault: spaces have no "no export" rule yet, so `blockedExportSpacesProvider`
   is empty until add-server-spaces 7.4 fills it, and a blocked space's items
   are left out and the space named. The sheet lists what Credential Exchange
@@ -902,18 +902,23 @@ the owner.
   Kemlock's `import_export_temp` is deleted by the exported activity when it
   ends, answered or cancelled, unless an import of Kemlock's own is running,
   and the sweep at start and lock covers the folder as it did for imports.)
-- [ ] 8.6 Security review of the export path, by a review agent on Opus
+- [x] 8.6 Security review of the export path, by a review agent on Opus
   separate from the builders, over the activity, the caller and nonce
   checks, the owner check, the policy and the transfer file. Record its
   findings and their fixes in this plan. Turn the switch of 8.2 on only
   when every finding is fixed or the owner accepts it.
-  Not done: the review has not run, and the switch stays off. Both halves of
-  it flip together, and only when this task passes: Dart's
-  `credentialExportBuilt` (`--dart-define=KEMLOCK_CREDENTIAL_EXPORT=true`) and
-  the plugin's `credential_export_enabled` resource, which decides whether the
-  exported activity exists at all. Switching export off again after a release
-  that had it on needs `clearExports` called once (nothing calls it while the
-  switch is off), or the selector keeps listing Kemlock.
+  Done: the review ran twice, on Opus and apart from the builders, and every
+  finding of both is fixed (the notes below). The switch stays off until the
+  phone checks of 8.5 and 8.7 pass. It has one define for each platform, and
+  the old define still turns both on: `KEMLOCK_CREDENTIAL_EXPORT_ANDROID=true`
+  (Dart's `credentialExportAndroidBuilt`, and the plugin's
+  `credential_export_enabled` resource, which decides whether the exported
+  activity exists at all) and `KEMLOCK_CREDENTIAL_EXPORT_IOS=true` (Dart's
+  `credentialExportIosBuilt`); `KEMLOCK_CREDENTIAL_EXPORT=true` is both. All
+  are off by default. iOS stays off until S1 (below) has passed on a phone.
+  Switching export off again after a release that had it on needs
+  `clearExports` called once (nothing calls it while the switch is off), or
+  the selector keeps listing Kemlock.
 
   What the review must look at, from the builders' notes:
   - **The exported Android activity** (`ExportActivity`). It is exported, so
@@ -1018,6 +1023,66 @@ the owner.
     Kotlin and Swift copies of it are strings that can't be wiped; the
     hashed ids in the app's preferences come back with a restored backup (and
     are harmless); an allowlist of receiving apps.
+  **Second review (December 2026), and what fixed each finding.** Fixed on
+  `gap/credx`; nothing here was built or run where it was written, so the first
+  run of the tests and a `dart format` are still to do.
+  - **H1** On iOS a one-time code's `secret` is base32 text in CXF and `Data`
+    in Apple's types. The Swift bridge now turns the text into the bytes going
+    out and the bytes into text coming in (RFC 4648, no padding, case and
+    padding tolerant), and `CredentialExchangeTests.swift` tests it through a
+    native `ASImportableCredential.TOTP` and no longer round-trips one string
+    through itself. The `TOTP` initialiser and `.sha1` are from Apple's
+    reference pages and unconfirmed on a build.
+  - **Gate** One switch for each platform (see 8.6 above), and the Android
+    resource follows the Android define alone.
+  - **M1** The writer dropped custom fields. They now go out as one
+    `custom-fields` credential on the same item, each as a `string`,
+    `concealed-string`, `boolean`, `date` or `email` field with its label, hidden
+    values staying `concealed-string`. A linked field, which CXF has no type for,
+    and every field when the importer did not ask for `custom-fields`, are listed
+    as left out.
+  - **M2** `answer()` swallowed a failed write. It now returns success or
+    failure, catches `Exception`, tells Dart `writeFailed`, writes off the main
+    thread and calls `setResult` and `finish` back on it. Dart says the export
+    could not be written and does not claim it was sent.
+  - **M3** The owner check, for this export and the plain and file ones, took
+    `local_auth`'s prompt, which can accept Class 2 biometrics and returns a bare
+    yes. It now asks over the unlock channel's new `confirm`: on Android a
+    `BiometricPrompt` with a `CryptoObject` (Class 3) that has to unlock a one-use
+    Keystore key, on iOS a Keychain item that only the enrolled biometrics open;
+    when it can't run, the master password. The same check guards the reveal of a
+    secret, a password and a private key, which gain the same strength. The key
+    edit gate (`key_edit_gate.dart`) and the lock screen keep `local_auth`: they
+    are not exports.
+  - **L1** `exportClosed(id)` from Kotlin tells Dart a request ended on its own
+    (the importer's task went, the screen closed, five minutes ran out); Dart closes
+    the sheet and the lock screen's notice, and `_payload` sends nothing for a
+    request that is no longer pending.
+  - **L2** The sheet's counts come from the writer's own plan (`cxfPlan`), so what
+    it promises and what it sends can't drift, and no JSON is built before the owner
+    check.
+  - **L3** The app's copies of the reader's files lagged kemlock-core's; they are
+    now one-line exports of core's. A password history and an item's links are
+    listed as left out; a login's non-URL rule (`androidapp://...`) goes to
+    `scope.androidApps`; a regex rule is left out and listed; an identity's country
+    goes out as `country-code` only when it is an ISO 3166-1 alpha-2 code, and
+    otherwise as a custom field.
+  - **L4** The sheet warns when the importer was not installed from a store or is
+    not an enabled credential or autofill provider on the phone.
+  - **L5** From Android 14 `getLaunchedFromPackage()` and `getLaunchedFromUid()`
+    must name the same Play services app as the caller.
+  - **L6** The payload crosses the channel as bytes, and Kotlin zeroes its copy
+    after the library has it.
+  - **L7** `registerExports` and `clearExports` run one at a time. Items in the
+    Trash are left out through a hook, `exportItemTrashedProvider`, that no item
+    model sets yet because the vault has no `trashedAt`; wire it to
+    `item.trashedAt != null` when Trash lands.
+  - **L8** A malformed export request is skipped instead of ending the stream.
+  - Still open, for 8.7: the iOS TOTP encoding (S1) and the `ASImportableCredential`
+    initialisers on a phone; `Activity.getLaunchedFromPackage/Uid` and the secure
+    settings `credential_service*` on Android 14 and 15; and what an importer
+    does with `custom-fields`, `androidApps` and `country-code`. 8.5's check of
+    the transfer file is also still to do.
 - [ ] 8.7 On devices: the owner exports from Kemlock to Apple Passwords on
   iOS 26, and to 1Password on Android 14 and on Android 15 (where the system also checks the caller's
   right to write the URI), with test accounts, and the S1 check of the review notes.

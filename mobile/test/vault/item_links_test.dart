@@ -263,7 +263,7 @@ void main() {
   });
 
   group('deleting an item', () {
-    test('takes it out of the links of the items that named it, and Undo puts the link back', () async {
+    test('keeps the links of the items that named it while it is in the Trash, and Undo changes nothing', () async {
       await openNew();
       await controller().addLogin(_login(_loginId));
       await controller().addNote(_note(_noteId));
@@ -272,7 +272,9 @@ void main() {
       await controller().deleteNote(note());
 
       expect(state().notes, isEmpty);
-      expect(login().links, isEmpty);
+      expect(linksOfLogin(), {_noteId});
+      // A link to an item in the Trash does not show
+      expect(linkedItemsOf(state().lists, login()), isEmpty);
       expect(toast()?.actionLabel, t('app.undo'));
 
       toast()!.onAction!();
@@ -281,18 +283,33 @@ void main() {
       expect(note().id, _noteId);
       expect(linksOfLogin(), {_noteId});
       expect(note().links.ids, {_loginId});
+      expect(linkedItemsOf(state().lists, login()).map((item) => item.id), [_noteId]);
     });
 
-    test('saves a list once when the item and the item that named it are in it', () async {
+    test('takes it out of the links of the items that named it once it is deleted for good', () async {
+      await openNew();
+      await controller().addLogin(_login(_loginId));
+      await controller().addNote(_note(_noteId));
+      await controller().linkItems(login(), note());
+      await controller().deleteNote(note());
+
+      expect(await controller().deleteForever([_noteId]), isTrue);
+
+      expect(state().allNotes, isEmpty);
+      expect(login().links, isEmpty);
+    });
+
+    test('saves a list once when the item and the item that named it are in it, as it is deleted for good', () async {
       await openNew();
       await controller().addLogin(_login(_loginId));
       await controller().addLogin(_login(_otherLoginId, name: 'Other'));
       await controller().linkItems(login(), login(_otherLoginId));
+      await controller().deleteLogin(login(_otherLoginId));
       var writes = 0;
       final stop = store.listen('backmycodes_login_data', () => writes++);
       addTearDown(stop);
 
-      await controller().deleteLogin(login(_otherLoginId));
+      await controller().deleteForever([_otherLoginId]);
 
       expect(writes, 1);
       expect(state().logins.map((login) => login.id), [_loginId]);
@@ -307,8 +324,10 @@ void main() {
       await controller().addLogin(_login(_loginId, links: [ItemLink(code.id)]));
 
       await controller().deleteAccount(code);
-
       expect(state().accounts, isEmpty);
+      expect(login().links.ids, {code.id});
+
+      await controller().deleteForever([code.id]);
       expect(login().links, isEmpty);
     });
 
@@ -320,9 +339,11 @@ void main() {
       await controller().linkItems(login(), login(_otherLoginId));
 
       await controller().deleteNote(note());
+      await controller().deleteForever([_noteId]);
       expect(linksOfLogin(), {_goneId, _otherLoginId});
 
       await controller().deleteLogin(login(_otherLoginId));
+      await controller().deleteForever([_otherLoginId]);
       expect(linksOfLogin(), {_goneId});
     });
   });

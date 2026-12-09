@@ -5,11 +5,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
 import 'package:kemlock/features/generator/generator_sheet.dart';
+import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/platform/secret_selection.dart';
@@ -342,5 +344,57 @@ void main() {
     expect(app.container.read(vaultControllerProvider).generated.map((item) => item.password), ['Qz4-app-generated']);
     expect(row('news.example'), findsNothing);
     expect(find.text(t('vault.snack.loginAdded', {'name': 'news.example'})), findsOneWidget);
+  });
+
+  testWidgets('copying a username from the generator history says "Username copied"', (tester) async {
+    final copies = <String>[];
+    answerSensitiveCopies(copies.add);
+    final app = await openLogins(tester);
+    final at = DateTime(2026, 11, 19, 9).millisecondsSinceEpoch;
+    await app.container
+        .read(vaultControllerProvider.notifier)
+        .rememberGenerated(GeneratedPassword(password: 'word-alias@example.com', at: at, kind: GeneratedKind.username));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.text(t('vault.add.login')));
+    await tapOn(tester, inEdit(find.text(t('generator.open'))));
+    // The usernames are listed on the Username tab; the Password tab lists passwords only
+    await tapOn(tester, find.descendant(of: find.byType(GeneratorSheet), matching: find.text(t('generator.mode.username'))));
+
+    await tapOn(tester, find.descendant(of: find.byType(GeneratorSheet), matching: find.byTooltip(t('logins.copy.username'))));
+
+    expect(copies, contains('word-alias@example.com'));
+    expect(find.text(t('logins.copied.username')), findsOneWidget);
+  });
+
+  Future<void> enterWebsite(WidgetTester tester) async {
+    await tester.enterText(inEdit(field(t('logins.field.website'))), 'https://www.larkspur.example/login');
+    await tester.pump();
+  }
+
+  testWidgets('the username field generates a username, puts it in the field and keeps it in the history', (tester) async {
+    final app = await openLogins(
+      tester,
+      logins: const [],
+      overrides: [
+        wordListProvider.overrideWith((ref) => const ['alpha', 'bravo']),
+      ],
+    );
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.text(t('vault.add.login')));
+    await enterWebsite(tester);
+    await tapOn(tester, inEdit(find.byTooltip(t('generator.username.action'))));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text(t('generator.username.use')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('generator.username.use')));
+    await tester.pumpAndSettle();
+
+    final username = tester.widget<TextField>(inEdit(field(t('logins.field.username')))).controller!.text;
+    expect(username, anyOf('alpha', 'bravo'));
+    final history = app.container.read(vaultControllerProvider).generated;
+    expect(history.single.password, username);
+    expect(history.single.isUsername, isTrue);
+    expect(history.single.site, 'larkspur.example');
   });
 }

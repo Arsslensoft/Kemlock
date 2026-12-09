@@ -6,6 +6,9 @@ import 'package:kemlock/ui/ui.dart';
 
 import '../helpers/test_app.dart';
 
+/// The track of the segmented control on the page, which the options sit on.
+Finder _pill() => find.descendant(of: find.byType(SegmentedControl<String>), matching: find.byType(DecoratedBox)).first;
+
 void main() {
   group('PageTitle', () {
     testWidgets('shows the title as a heading, with the count, the trailing control and the subtitle', (tester) async {
@@ -300,10 +303,12 @@ void main() {
       await tester.pumpAndSettle();
       final thumb = tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned));
       expect(thumb.left, closeTo((300 - 8) / 3, 0.01));
-      expect(tester.getSize(find.byType(SegmentedControl<String>)).height, 44);
+      // Drawn 44 tall, in a box that answers a touch within 48
+      expect(tester.getSize(find.byType(SegmentedControl<String>)).height, 48);
+      expect(tester.getSize(_pill()).height, 44);
     });
 
-    testWidgets('is 34 tall when small', (tester) async {
+    testWidgets('is 34 tall when small, and answers a touch within 48', (tester) async {
       await pumpOnPage(
         tester,
         SegmentedControl<String>(
@@ -317,7 +322,11 @@ void main() {
           ],
         ),
       );
-      expect(tester.getSize(find.byType(SegmentedControl<String>)).height, 34);
+      expect(tester.getSize(find.byType(SegmentedControl<String>)).height, 48);
+      expect(tester.getSize(_pill()).height, 34);
+      // Each option reaches the top and bottom of the box, so a touch just above the pill still picks it
+      final option = find.descendant(of: find.byType(SegmentedControl<String>), matching: find.byType(GestureDetector)).first;
+      expect(tester.getSize(option).height, 48);
     });
   });
 

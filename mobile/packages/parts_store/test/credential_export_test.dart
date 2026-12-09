@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:credential_transfer/credential_transfer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,6 +22,8 @@ class _Phone {
   void close() =>
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(credentialTransferChannel, null);
 }
+
+Uint8List _bytes(String text) => Uint8List.fromList(utf8.encode(text));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -77,13 +82,14 @@ void main() {
       TransferErrorCodes.registerFailed: CredentialExportProblem.registerFailed,
       TransferErrorCodes.gone: CredentialExportProblem.gone,
       TransferErrorCodes.unavailable: CredentialExportProblem.unavailable,
+      TransferErrorCodes.writeFailed: CredentialExportProblem.writeFailed,
       'somethingNew': CredentialExportProblem.unknown,
     };
     for (final MapEntry(key: code, value: problem) in codes.entries) {
       phone = _Phone((call) => throw PlatformException(code: code));
 
       await expectLater(
-        export.answerExport('req', '{}'),
+        export.answerExport('req', _bytes('{}')),
         throwsA(isA<CredentialExportException>().having((e) => e.problem, 'problem', problem)),
         reason: code,
       );
@@ -95,7 +101,7 @@ void main() {
     phone = _Phone((call) => throw PlatformException(code: TransferErrorCodes.gone, message: 'secret-in-a-message'));
 
     await expectLater(
-      export.answerExport('req', '{"password":"hunter2-secret"}'),
+      export.answerExport('req', _bytes('{"password":"hunter2-secret"}')),
       throwsA(isA<CredentialExportException>().having((e) => '$e', 'text', allOf(isNot(contains('secret')), isNot(contains('hunter2'))))),
     );
   });
@@ -103,10 +109,11 @@ void main() {
   test('answers a request by its id with the JSON', () async {
     phone = _Phone((call) => null);
 
-    await export.answerExport('req-1', '{"version":1}');
+    await export.answerExport('req-1', _bytes('{"version":1}'));
 
     expect(phone.calls.single.method, 'answerExport');
-    expect(phone.calls.single.arguments, {'id': 'req-1', 'json': '{"version":1}'});
+    // The JSON goes as UTF-8 bytes, so that the Kotlin side can zero its copy
+    expect(phone.calls.single.arguments, {'id': 'req-1', 'payload': _bytes('{"version":1}')});
   });
 
   test('reads the request that waited as a request, and nothing from a malformed one', () async {
@@ -134,6 +141,45 @@ void main() {
 
     phone = _Phone((call) => null);
     expect(await export.pendingExport(), isNull);
+  });
+
+  test('reads where the importer came from and whether it is a provider; a plugin that says nothing gives no warning', () async {
+    phone = _Phone(
+      (call) => {
+        'id': 'req-1',
+        'vaultId': 'main',
+        'app': 'Importer',
+        'package': 'com.example.importer',
+        'types': ['basic-auth'],
+        'fromStore': false,
+        'provider': false,
+      },
+    );
+    var request = (await export.pendingExport())!;
+    expect(request.fromStore, isFalse);
+    expect(request.provider, isFalse);
+    phone.close();
+
+    phone = _Phone(
+      (call) => {
+        'id': 'req-2',
+        'vaultId': 'main',
+        'app': 'Importer',
+        'package': 'com.example.importer',
+        'types': ['basic-auth'],
+        'fromStore': true,
+        'provider': null,
+      },
+    );
+    request = (await export.pendingExport())!;
+    expect(request.fromStore, isTrue);
+    expect(request.provider, isNull, reason: 'the phone did not say, which is no warning');
+    phone.close();
+
+    phone = _Phone((call) => {'id': 'req-3', 'vaultId': 'main', 'app': 'Importer', 'package': 'com.example.importer', 'types': <String>[]});
+    request = (await export.pendingExport())!;
+    expect(request.fromStore, isTrue);
+    expect(request.provider, isNull);
   });
 
   test('refusing a request that is gone is not an error, and no plugin is no request', () async {
@@ -172,5 +218,57 @@ void main() {
     expect(request.id, 'req-9');
     expect(request.vaultId, 'work');
     expect(request.types, {'totp'});
+  });
+
+  test('hands on the id of a request that ended on its own, and nothing for an id that is not text', () async {
+    phone = _Phone((call) => null);
+    final ended = export.exportClosed.take(1).toList();
+    Future<void> push(Object? id) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      credentialTransferChannel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('exportClosed', id)),
+      (_) {},
+    );
+
+    await push(null);
+    await push(42);
+    await push('');
+    await push('req-9');
+
+    expect(await ended, ['req-9']);
+  });
+
+  test('skips a request that arrives malformed and goes on with the next, rather than ending the stream with an error', () async {
+    phone = _Phone((call) => null);
+    final seen = <String>[];
+    final errors = <Object>[];
+    final done = Completer<void>();
+    export.exportRequests.listen((request) {
+      seen.add(request.id);
+      if (seen.length == 2) {
+        done.complete();
+      }
+    }, onError: errors.add);
+    Future<void> push(Object? arguments) => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      credentialTransferChannel.name,
+      const StandardMethodCodec().encodeMethodCall(MethodCall('exportRequested', arguments)),
+      (_) {},
+    );
+    Map<String, Object?> good(String id) => {
+      'id': id,
+      'vaultId': 'main',
+      'app': 'A',
+      'package': 'com.a',
+      'types': ['totp'],
+    };
+
+    await push(good('req-1'));
+    await push({'id': 'req-bad'});
+    await push('not a map');
+    await push(null);
+    await push(good('req-2'));
+    await done.future;
+
+    expect(seen, ['req-1', 'req-2']);
+    expect(errors, isEmpty);
   });
 }

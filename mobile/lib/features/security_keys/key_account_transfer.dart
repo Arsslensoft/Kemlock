@@ -154,7 +154,8 @@ Future<KeyCodesResult> putOnKey(
         fields: account.fields,
       ),
     ]);
-    if (mode == KeyTransfer.move) await vault.deleteAccount(account);
+    // Moved to the key, so no copy of its secret stays in the vault, not even in the Trash
+    if (mode == KeyTransfer.move) await vault.deleteAccount(account, forever: true);
     return KeyCodesResult(KeyCodesOutcome.done, device: device);
   });
 }

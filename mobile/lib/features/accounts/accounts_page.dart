@@ -281,7 +281,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       children: [
         // Status and lock
         SizedBox(
-          height: 40,
+          // 48, so the lock button's touch area is not cut at 40
+          height: 48,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -312,7 +313,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                     foregroundColor: p.textSecondary,
                     fixedSize: const Size.square(40),
                     minimumSize: const Size.square(40),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    // A 40 circle that answers a touch within 48
+                    tapTargetSize: MaterialTapTargetSize.padded,
                     shape: CircleBorder(side: BorderSide(color: p.divider)),
                   ),
                   icon: const Icon(Icons.lock_rounded, size: 18),
@@ -383,9 +385,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                           style: IconButton.styleFrom(
                             backgroundColor: p.paper,
                             foregroundColor: p.textSecondary,
-                            fixedSize: const Size.square(46),
-                            minimumSize: const Size.square(46),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            fixedSize: const Size.square(48),
+                            minimumSize: const Size.square(48),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(15),
                               side: BorderSide(color: p.divider),
@@ -541,7 +542,8 @@ class _TagFilter extends StatelessWidget {
     label: context.t('accounts.tagFilter'),
     child: LayoutBuilder(
       builder: (context, constraints) => SizedBox(
-        height: 32,
+        // Tall enough for a chip's 48 touch area
+        height: TagChip.minTapSize,
         // Out to the screen's edges, as the web app's negative margin did
         child: OverflowBox(
           minWidth: constraints.maxWidth + 32,
@@ -698,7 +700,6 @@ class _BackupNudge extends StatelessWidget {
               onPressed: onDismiss,
               tooltip: context.t('accounts.backupNudge.dismiss'),
               color: p.textSecondary,
-              visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close_rounded, size: 20),
             ),
           ],

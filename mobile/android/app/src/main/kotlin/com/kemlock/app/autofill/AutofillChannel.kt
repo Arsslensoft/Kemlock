@@ -82,6 +82,11 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
                 }
                 null
             }
+            // The breach list's domains, for the warning at fill time: public data, kept in the clear
+            "writeBreachedSites" -> background(result) {
+                AutofillStore(appContext).writeBreachedSites(call.argument<List<String>>("domains").orEmpty())
+                null
+            }
             "passkeyStatus" -> background(result) { passkeyStatus() }
             "openPasskeySettings" -> result.success(openPasskeySettings())
             "readInbox" -> background(result) {

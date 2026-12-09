@@ -13,10 +13,12 @@ import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_view.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'countries.dart';
 import 'identity_edit_sheet.dart';
@@ -38,6 +40,7 @@ Future<void> showIdentitySheet(BuildContext context, Identity identity) => showA
   context,
   label: identity.name,
   builder: (_) => IdentitySheet(identityId: identity.id),
+  inDetailPane: true,
 );
 
 /// An identity (the add-cards-identities-and-websites plan): the person's
@@ -59,6 +62,7 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
+      ref.read(lastUsedProvider.notifier).record(widget.identityId);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -224,6 +228,7 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
                   ),
                 CustomFieldsView(fields: identity.fields, hideSecrets: hidesSecretsOf(ref, identity)),
                 LinkedItemsSection(entry: identity),
+                ItemHistorySection(entry: identity),
                 const SizedBox(height: 16),
                 OutlinedButton(
                   style: largeButtonStyle,

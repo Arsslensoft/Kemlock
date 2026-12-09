@@ -1,6 +1,7 @@
 // The iOS export's channel (plan add-credential-exchange, tasks 8.3 and 8.6): the system's sheet opens first, and
 // the payload is made only when the native side asks for it once the person has gone on, never sent with the call.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,7 +25,7 @@ void main() {
     });
   }
 
-  /// The native side asking Dart for the payload (`exportJson`): the text, or the code of the error it got back.
+  /// The native side asking Dart for the payload (`exportJson`): the UTF-8 bytes, or the code of the error it got back.
   Future<Object?> askForPayload() async {
     final reply = Completer<ByteData?>();
     await messenger.handlePlatformMessage(_channel.name, _codec.encodeMethodCall(const MethodCall('exportJson')), reply.complete);
@@ -58,7 +59,9 @@ void main() {
     // Nothing was made when the sheet opened, and one payload was when the native side asked
     expect(seen, [0]);
     expect(made, 1);
-    expect(payload, '{"accounts":[]}');
+    // Bytes, not text, so that the Swift side can zero its copy: the JSON as UTF-8
+    expect(payload, isA<Uint8List>());
+    expect(utf8.decode(payload! as Uint8List), '{"accounts":[]}');
   });
 
   test('never makes the payload when the person closes the system sheet', () async {
@@ -107,7 +110,7 @@ void main() {
     answers.add(await askForPayload());
 
     expect(made, 1);
-    expect(answers, ['{}', 'error:gone:null', 'error:gone:null']);
+    expect(answers, [Uint8List.fromList(utf8.encode('{}')), 'error:gone:null', 'error:gone:null']);
   });
 
   test('says every other end of the native call as a failure', () async {

@@ -220,4 +220,75 @@ void main() {
       expect(tester.widget<Switch>(_switchOf(t('autofill.passwordSaving'))).onChanged, isNull);
     });
   });
+
+  // Cards and identities (Android), and copying a login's linked code
+  group('cards and identities', () {
+    testWidgets('start off, with saving waiting for them, and say what is kept', (tester) async {
+      await _openSheet(tester);
+
+      expect(_switchedOn(tester, t('autofill.cards')), isFalse);
+      expect(_switchedOn(tester, t('autofill.identities')), isFalse);
+      expect(tester.widget<Switch>(_switchOf(t('autofill.formSaving'))).onChanged, isNull);
+      expect(find.text(t('autofill.forms.kept', {'label': t('enableBiometric.platform.android.label')})), findsOneWidget);
+    });
+
+    testWidgets('turning cards on makes the inbox key, asks the phone to fill from Kemlock, and lets it save', (tester) async {
+      final app = await _openSheet(tester);
+
+      await tester.tap(_switchOf(t('autofill.cards')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+
+      expect(_prefs(app).autofillCards, isTrue);
+      expect(_prefs(app).autofillIdentities, isFalse);
+      expect(app.autofill.calls, contains('turnOn'));
+      expect(app.autofill.inboxKeys[mainVault], isNotNull);
+      expect(app.autofill.takes[mainVault], const VaultTakes(forms: true));
+      expect(tester.widget<Switch>(_switchOf(t('autofill.formSaving'))).onChanged, isNotNull);
+    });
+
+    testWidgets('turning identities on does the same, and saving off tells the phone', (tester) async {
+      final app = await _openSheet(tester);
+      await tester.tap(_switchOf(t('autofill.identities')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(_prefs(app).autofillIdentities, isTrue);
+      expect(app.autofill.takes[mainVault]?.forms, isTrue);
+
+      await tester.tap(_switchOf(t('autofill.formSaving')));
+      await tester.pumpAndSettle();
+
+      expect(_prefs(app).formSaving, isFalse);
+      expect(app.autofill.takes[mainVault]?.forms, isFalse);
+    });
+
+    // The variant puts the platform back before the test's checks of what it left set, which a tear-down would do too late
+    testWidgets('says an iPhone has no way to fill them', (tester) async {
+      await _openSheet(tester);
+
+      expect(find.text(t('autofill.forms.unsupported.ios')), findsOneWidget);
+      expect(_switchOf(t('autofill.cards')), findsNothing);
+      expect(_switchOf(t('autofill.copyCode')), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  });
+
+  group('copying a login’s linked code', () {
+    const saves = AutofillStatus(supported: true, enabled: false, biometrics: true, savesPasswords: true);
+
+    testWidgets('waits for logins to be on, and turning it off tells the phone', (tester) async {
+      final app = await _openSheet(tester, status: saves);
+      expect(_switchedOn(tester, t('autofill.copyCode')), isTrue);
+      expect(tester.widget<Switch>(_switchOf(t('autofill.copyCode'))).onChanged, isNull);
+
+      await tester.tap(_switchOf(t('autofill.passwords')));
+      await tester.pumpAndSettle();
+      await tester.tap(_switchOf(t('autofill.copyCode')));
+      await tester.pumpAndSettle();
+
+      expect(_prefs(app).copyLinkedCode, isFalse);
+      expect(app.autofill.takes[mainVault]?.copyCode, isFalse);
+    });
+  });
 }

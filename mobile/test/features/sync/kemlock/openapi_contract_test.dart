@@ -862,6 +862,47 @@ void main() {
       ('POST', '/account/opaque-epoch/start', 'km_auth_api.dart, KmAuthApi.opaqueEpochStart'),
       ('PUT', '/account/opaque-epoch/finish', 'km_auth_api.dart, KmAuthApi.opaqueEpochFinish'),
       ('DELETE', '/account/password', 'km_auth_api.dart, KmAuthApi.removePassword'),
+      ('POST', '/accounts/register/start', 'km_register.dart, registerKmAccount'),
+      ('POST', '/accounts/register/finish', 'km_register.dart, registerKmAccount'),
+      ('POST', '/accounts/confirm-email/resend', 'km_register.dart, resendKmConfirmation'),
+      ('GET', '/account/profile', 'km_account_changes.dart, KmAccountChanges.profile'),
+      ('PATCH', '/account/profile', 'km_account_changes.dart, KmAccountChanges.rename'),
+      ('POST', '/account/credentials/start', 'km_account_changes.dart, the new credential\'s first step'),
+      ('POST', '/account/email', 'km_account_changes.dart, KmAccountChanges.changeEmail'),
+      ('DELETE', '/account/email', 'km_account_changes.dart, KmAccountChanges.cancelEmailChange'),
+      ('POST', '/account/email/confirm', 'km_account_changes.dart, KmAccountChanges.confirmEmail'),
+      ('DELETE', '/account', 'km_account_changes.dart, KmAccountChanges.deleteAccount'),
+      ('POST', '/account/two-factor/proof', 'km_account_changes.dart, KmAccountChanges.mailProofCode; km_two_step_api.dart, mailProof'),
+      ('GET', '/account/two-step', 'km_two_step_api.dart, KmTwoStepApi.list'),
+      ('GET', '/account/two-step/setup', 'km_two_step_api.dart, KmTwoStepApi.list'),
+      ('POST', '/account/two-factor/totp', 'km_two_step_api.dart, KmTwoStepApi.totpBegin'),
+      ('POST', '/account/two-factor/totp/confirm', 'km_two_step_api.dart, KmTwoStepApi.totpConfirm'),
+      ('DELETE', '/account/two-factor/totp', 'km_two_step_api.dart, KmTwoStepApi.totpOff'),
+      ('POST', '/account/two-factor/email', 'km_two_step_api.dart, KmTwoStepApi.emailBegin'),
+      ('POST', '/account/two-factor/email/confirm', 'km_two_step_api.dart, KmTwoStepApi.emailConfirm'),
+      ('DELETE', '/account/two-factor/email', 'km_two_step_api.dart, KmTwoStepApi.emailOff'),
+      ('GET', '/account/two-factor/webauthn', 'km_two_step_api.dart, KmTwoStepApi.securityKeys'),
+      ('DELETE', '/account/two-factor/webauthn/{}', 'km_two_step_api.dart, KmTwoStepApi.securityKeyRemove'),
+      ('POST', '/account/two-factor/recovery-code', 'km_two_step_api.dart, KmTwoStepApi.recoveryCode'),
+      ('POST', '/account/two-factor/webauthn', 'km_webauthn_create.dart, addSecurityKey'),
+      ('POST', '/account/two-factor/webauthn/confirm', 'km_webauthn_create.dart, addSecurityKey'),
+      ('POST', '/account/passkeys/options', 'km_webauthn_create.dart, addPasskey'),
+      ('POST', '/account/passkeys', 'km_webauthn_create.dart, addPasskey'),
+      ('PATCH', '/account/passkeys/{}', 'km_two_step_api.dart, KmTwoStepApi.renamePasskey'),
+      ('DELETE', '/account/passkeys/{}', 'km_two_step_api.dart, KmTwoStepApi.removePasskey'),
+      ('GET', '/emergency', 'km_emergency_access.dart, KmEmergencyAccess.overview'),
+      ('POST', '/emergency/grants', 'km_emergency_access.dart, KmEmergencyAccess.invite'),
+      ('DELETE', '/emergency/grants/{}', 'km_emergency_access.dart, KmEmergencyAccess.revoke'),
+      ('POST', '/emergency/grants/{}/accept', 'km_emergency_access.dart, KmEmergencyAccess.accept'),
+      ('POST', '/emergency/grants/{}/initiate', 'km_emergency_access.dart, KmEmergencyAccess.initiate'),
+      ('POST', '/emergency/grants/{}/approve', 'km_emergency_access.dart, KmEmergencyAccess.approve'),
+      ('POST', '/emergency/grants/{}/reject', 'km_emergency_access.dart, KmEmergencyAccess.reject'),
+      ('POST', '/emergency/grants/{}/confirm', 'km_emergency_access.dart, KmEmergencyAccess.confirm'),
+      ('GET', '/emergency/grants/{}/key', 'km_emergency_access.dart, KmEmergencyAccess.release'),
+      ('GET', '/reports/config', 'km_email_breach.dart, KmEmailBreachApi.config'),
+      ('POST', '/reports/email-proof/start', 'km_email_breach.dart, KmEmailBreachApi.sendProofCode'),
+      ('POST', '/reports/email-proof/finish', 'km_email_breach.dart, KmEmailBreachApi.proveEmail'),
+      ('POST', '/reports/breached-account', 'km_email_breach.dart, KmEmailBreachApi.breachedAccount'),
       ('GET', '/custom-fields', 'km_custom_fields.dart, KmCustomFieldsApi.fetch'),
       ('GET', '/duplicates/settings', 'km_dedup_api.dart, KmDedupApi.settings'),
       ('PUT', '/duplicates/settings', 'km_dedup_api.dart, KmDedupApi.turnOn'),
@@ -898,6 +939,12 @@ void main() {
       ('PUT', '/spaces/{}/report-meta', 'km_space_reports_api.dart, KmSpaceReportsApi.putReportMeta'),
     ];
     const notLiteral = {'/live'};
+
+    /// The route stems the client names once, as a constant, and builds its routes from (`'$_grants/$id/accept'`): the scan
+    /// sees the stem, and the routes under it are listed above with their methods.
+    /// `/account/passkeys` is one too: its options route is `'$passkeys/options'`, and its id routes quote the id's label inside the
+    /// interpolation, which the literal scan stops at.
+    const stems = {'/account/passkeys', '/account/two-factor', '/emergency/grants', '/reports'};
 
     /// The route literals of the client code: a string that starts with `/` and a first segment of the spec's paths.
     Set<String> scanned(OpenApiSpec spec) {
@@ -943,8 +990,16 @@ void main() {
       final listed = {for (final (_, path, _) in routes) path};
       final code = scanned(spec);
 
-      expect(code.difference(listed), isEmpty, reason: 'a route the code names that the list does not: add it, with its method');
-      expect(listed.difference(code).difference(notLiteral), isEmpty, reason: 'a route of the list that no code names any more');
+      expect(
+        code.difference(listed).difference(stems),
+        isEmpty,
+        reason: 'a route the code names that the list does not: add it, with its method',
+      );
+      expect(
+        listed.difference(code).difference(notLiteral).where((path) => !stems.any((stem) => path.startsWith('$stem/') || path == stem)),
+        isEmpty,
+        reason: 'a route of the list that no code names any more',
+      );
     });
   });
 }

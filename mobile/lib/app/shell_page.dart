@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../ui/widgets/detail_pane.dart';
+
 /// The frame of a tab's page, as the layout's `<main>` set it: at most
 /// 600 wide and centred, 16 from the sides, clear of the status bar at the
 /// top and of the floating tab bar at the bottom.
@@ -19,7 +21,9 @@ class ShellPage extends StatelessWidget {
     final safe = MediaQuery.paddingOf(context);
     final width = MediaQuery.sizeOf(context).width;
     final side = width > maxWidth + 32 ? (width - maxWidth) / 2 : 16.0;
-    return EdgeInsets.fromLTRB(side, safe.top + 16, side, safe.bottom + bottomClearance);
+    // The wide layout has no floating tab bar over the page's end
+    final bottom = WideLayout.of(context) ? 32.0 : bottomClearance;
+    return EdgeInsets.fromLTRB(side, safe.top + 16, side, safe.bottom + bottom);
   }
 
   @override

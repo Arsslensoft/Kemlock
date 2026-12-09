@@ -132,16 +132,83 @@ final class CredentialExchangeTests: XCTestCase {
       }
     }
 
-    // What the person is moving survives the trip: the secrets and the values, to the character
+    // What the person is moving survives the trip: the secrets and the values, to the character. The code's
+    // secret (JBSWY3DPEHPK3PXP) is not here: going out and back through the same coders proves nothing of how the
+    // coders write it, which the tests of the TOTP secret below build natively.
     let kept = strings(in: after)
     for value in [
-      "ada", "hunter2-sample", "JBSWY3DPEHPK3PXP", "sample note", "https://larkspur.example", "4111111111111111",
+      "ada", "hunter2-sample", "sample note", "https://larkspur.example", "4111111111111111",
       "Ada Lovelace", "123", "2030-04", "Work",
     ] {
       XCTAssertTrue(kept.contains(value), "\(value) was lost")
     }
     XCTAssertEqual(after["exporterRpId"] as? String, before["exporterRpId"] as? String)
     XCTAssertEqual(after["exporterDisplayName"] as? String, "Kemlock")
+  }
+
+  // MARK: The code's secret (review finding H1)
+
+  /// RFC 6238's SHA-1 test secret, the twenty bytes "12345678901234567890", and its base32 text.
+  private static let rfcSecret = Data("12345678901234567890".utf8)
+  private static let rfcSecretText = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+  /// A value Apple's types never hold, with a `secret` and another byte string, to see which coding each gets.
+  private struct Probe: Codable, Equatable {
+    let secret: Data
+    let key: Data
+  }
+
+  func testBase32WritesCapitalsWithoutPaddingAndReadsAnyCaseWithOrWithoutIt() {
+    XCTAssertEqual(CredentialExchangeJSON.base32(Self.rfcSecret), Self.rfcSecretText)
+    XCTAssertEqual(CredentialExchangeJSON.base32(Data("Hello!".utf8) + Data([0xde, 0xad, 0xbe, 0xef])), "JBSWY3DPEHPK3PXP")
+    // A length that is not a multiple of five bytes ends on a short group, never on "="
+    XCTAssertEqual(CredentialExchangeJSON.base32(Data("f".utf8)), "MY")
+    XCTAssertEqual(CredentialExchangeJSON.base32(Data("foobar".utf8)), "MZXW6YTBOI")
+    XCTAssertEqual(CredentialExchangeJSON.base32(Data()), "")
+
+    XCTAssertEqual(CredentialExchangeJSON.bytes(fromBase32: Self.rfcSecretText), Self.rfcSecret)
+    XCTAssertEqual(CredentialExchangeJSON.bytes(fromBase32: Self.rfcSecretText.lowercased()), Self.rfcSecret)
+    XCTAssertEqual(CredentialExchangeJSON.bytes(fromBase32: "MZXW6YTBOI======"), Data("foobar".utf8))
+    XCTAssertEqual(CredentialExchangeJSON.bytes(fromBase32: "GEZD GNBV-GY3TQOJQ"), Data("1234567890".utf8))
+    XCTAssertNil(CredentialExchangeJSON.bytes(fromBase32: "not base32: 1 8 0 9"))
+  }
+
+  func testOnlyTheSecretIsBase32AndEveryOtherByteStringStaysBase64url() throws {
+    let probe = Probe(secret: Self.rfcSecret, key: Data([0xfb, 0xff, 0xfe, 0x01]))
+
+    let json = try CredentialExchangeJSON.encodeValue(probe)
+    let object = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+
+    XCTAssertEqual(object["secret"] as? String, Self.rfcSecretText)
+    XCTAssertEqual(object["key"] as? String, "-__-AQ")
+    XCTAssertEqual(try CredentialExchangeJSON.decodeValue(Probe.self, from: json), probe)
+  }
+
+  func testAnAppleTotpHoldingKnownBytesIsWrittenAsTheirBase32Text() throws {
+    // Built natively, so that the secret is the bytes Apple's type holds, not what the coders turned some text into
+    let totp = ASImportableCredential.TOTP(
+      secret: Self.rfcSecret, period: 30, digits: 6, userName: "ada", algorithm: .sha1, issuer: "Larkspur")
+
+    let json = try CredentialExchangeJSON.encodeValue(totp)
+    let object = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
+
+    XCTAssertEqual(object["secret"] as? String, Self.rfcSecretText)
+    XCTAssertEqual(object["issuer"] as? String, "Larkspur")
+    XCTAssertEqual(object["username"] as? String, "ada")
+  }
+
+  func testTheBase32TextKemlockWritesBecomesTheBytesOfAnAppleTotp() throws {
+    let totp = ASImportableCredential.TOTP(
+      secret: Data([0]), period: 30, digits: 6, userName: nil, algorithm: .sha1, issuer: nil)
+    var object = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: try CredentialExchangeJSON.encodeValue(totp)) as? [String: Any])
+    // What formats/cxf_writer.dart writes for a code's secret: its own base32 text
+    object["secret"] = Self.rfcSecretText
+
+    let read = try CredentialExchangeJSON.decodeValue(
+      ASImportableCredential.TOTP.self, from: try JSONSerialization.data(withJSONObject: object))
+
+    XCTAssertEqual(read.secret, Self.rfcSecret)
   }
 
   func testTheFormatVersionTheImporterAnswersIsTheOneTheDataCarries() throws {

@@ -74,6 +74,7 @@ Future<void> showAccountSheet(
   context,
   label: accountTitle(context, account),
   builder: (_) => AccountSheet(account: account, allTags: allTags, onDelete: onDelete, onUpdate: onUpdate, onCopied: onCopied),
+  inDetailPane: true,
 );
 
 enum _Panel { details, qr, edit }
@@ -166,23 +167,27 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
-              PressScale(
-                scale: 0.94,
-                child: IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  tooltip: context.t('accountSheet.close'),
-                  padding: EdgeInsets.zero,
-                  style: IconButton.styleFrom(
-                    backgroundColor: b.raised,
-                    foregroundColor: p.textSecondary,
-                    fixedSize: const Size.square(38),
-                    minimumSize: const Size.square(38),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              // The detail pane has a close button of its own
+              if (!InDetailPane.of(context)) ...[
+                const SizedBox(width: 14),
+                PressScale(
+                  scale: 0.94,
+                  child: IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    tooltip: context.t('accountSheet.close'),
+                    padding: EdgeInsets.zero,
+                    style: IconButton.styleFrom(
+                      backgroundColor: b.raised,
+                      foregroundColor: p.textSecondary,
+                      fixedSize: const Size.square(38),
+                      minimumSize: const Size.square(38),
+                      // A 38 circle that answers a touch within 48
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 18),
                   ),
-                  icon: const Icon(Icons.close_rounded, size: 18),
                 ),
-              ),
+              ],
             ],
           ),
 
@@ -891,7 +896,6 @@ class _SecretPanelState extends ConsumerState<_SecretPanel> {
                       },
                       tooltip: context.t(copied ? 'viewQr.secret.copied' : 'viewQr.secret.copy'),
                       color: copied ? b.accentText : p.textSecondary,
-                      visualDensity: VisualDensity.compact,
                       icon: Icon(
                         copied ? Icons.check_rounded : Icons.content_copy_rounded,
                         size: 20,
@@ -903,7 +907,6 @@ class _SecretPanelState extends ConsumerState<_SecretPanel> {
                     onPressed: () => setState(() => _revealed = false),
                     tooltip: context.t('viewQr.secret.hide'),
                     color: p.textSecondary,
-                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.visibility_off_rounded, size: 20),
                   ),
                 ],
@@ -1085,12 +1088,7 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Checkbox(
-                        value: _noCodes,
-                        onChanged: (value) => setState(() => _noCodes = value ?? false),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      ),
+                      Checkbox(value: _noCodes, onChanged: (value) => setState(() => _noCodes = value ?? false)),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(context.t('accountSheet.noBackupCodes'), style: AppType.body1.copyWith(color: p.text)),

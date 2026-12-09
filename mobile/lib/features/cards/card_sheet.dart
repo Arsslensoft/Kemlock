@@ -12,10 +12,12 @@ import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_view.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'card_edit_sheet.dart';
 import 'card_number.dart';
@@ -28,6 +30,7 @@ Future<void> showCardSheet(BuildContext context, PaymentCard card) => showAppBot
   context,
   label: card.name,
   builder: (_) => CardSheet(cardId: card.id),
+  inDetailPane: true,
 );
 
 /// A card (the add-cards-identities-and-websites plan): its cardholder, its
@@ -51,6 +54,7 @@ class _CardSheetState extends ConsumerState<CardSheet> {
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
+      ref.read(lastUsedProvider.notifier).record(widget.cardId);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -216,6 +220,7 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                   ),
                 CustomFieldsView(fields: card.fields, hideSecrets: hidesSecretsOf(ref, card)),
                 LinkedItemsSection(entry: card),
+                ItemHistorySection(entry: card),
                 const SizedBox(height: 16),
                 OutlinedButton(
                   style: largeButtonStyle,

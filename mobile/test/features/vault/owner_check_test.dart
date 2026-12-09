@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/vault/owner_check.dart';
-import 'package:kemlock/vault/biometrics.dart';
+import 'package:kemlock/platform/owner_biometrics.dart';
+import 'package:kemlock/platform/unlock_keys_interface.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
+import '../../fakes/fake_owner_biometrics.dart';
 import '../../helpers/old_biometric_entry.dart';
 import '../../helpers/test_app.dart';
 import '../../vault/fast_kdf.dart';
@@ -47,6 +49,7 @@ void main() {
   late VaultRegistry vaults;
   late VaultStore vaultStore;
   late PromptBiometrics biometrics;
+  late FakeOwnerBiometrics owner;
   late VaultSession session;
 
   /// What each check answered, in order.
@@ -57,6 +60,7 @@ void main() {
     vaults = VaultRegistry(store);
     vaultStore = VaultStore(store, vaults, deriveKey: fastKdf);
     biometrics = PromptBiometrics();
+    owner = FakeOwnerBiometrics();
     session = await vaultStore.setupVault('the master password');
     answers = [];
   });
@@ -78,6 +82,7 @@ void main() {
       vaultRegistryProvider.overrideWithValue(vaults),
       vaultStoreProvider.overrideWithValue(vaultStore),
       biometricsProvider.overrideWithValue(biometrics),
+      ownerBiometricsProvider.overrideWithValue(owner),
       if (vault != null) vaultControllerProvider.overrideWith(() => vault),
     ],
   );
@@ -102,29 +107,45 @@ void main() {
   group('a vault that opens with biometrics', () {
     setUp(() => writeOldBiometricEntry(store, vaults, session));
 
-    testWidgets('asks for them, with the reason, and takes their answer', (tester) async {
+    testWidgets('asks for the strong prompt, with the reason, and takes its answer', (tester) async {
       await pump(tester);
 
       await ask(tester);
-      biometrics.passes = false;
+      owner.passes = false;
       await ask(tester);
 
-      expect(biometrics.prompts, [_reason, _reason]);
+      expect(owner.prompts, [_reason, _reason]);
       expect(answers, [true, false]);
       // Refusing the prompt is a no, not a way round it
       expect(passwordField(), findsNothing);
     });
 
-    testWidgets('asks for the master password when the prompt can’t run', (tester) async {
-      biometrics.error = const BiometricError('Too many attempts');
+    testWidgets('never shows the weaker prompt local_auth has', (tester) async {
       await pump(tester);
 
       await ask(tester);
-      expect(passwordField(), findsOneWidget);
-      await typePassword(tester, 'the master password');
 
-      expect(answers, [true]);
+      expect(biometrics.prompts, isEmpty);
     });
+
+    for (final (name, error) in <(String, UnlockKeyError)>[
+      ('no strong biometrics on the phone', const UnlockKeyUnavailable()),
+      ('biometrics that changed', const UnlockKeyInvalidated()),
+      ('a lockout after failed tries', const UnlockKeyPromptFailed('Too many attempts')),
+      ('a Keystore failure', const UnlockKeyFailed('The Keystore failed')),
+    ]) {
+      testWidgets('asks for the master password instead, with $name', (tester) async {
+        owner.error = error;
+        await pump(tester);
+
+        await ask(tester);
+        expect(passwordField(), findsOneWidget);
+        await typePassword(tester, 'the master password');
+
+        expect(answers, [true]);
+        expect(biometrics.prompts, isEmpty);
+      });
+    }
   });
 
   group('a vault without biometric unlock', () {
@@ -132,7 +153,7 @@ void main() {
       await pump(tester);
 
       await ask(tester);
-      expect(biometrics.prompts, isEmpty);
+      expect(owner.prompts, isEmpty);
       expect(find.text(_reason), findsOneWidget);
       expect(find.text(t('confirmOwner.body')), findsOneWidget);
       await typePassword(tester, 'not the password');

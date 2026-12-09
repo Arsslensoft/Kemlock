@@ -21,6 +21,7 @@ import '../accounts/otp.dart';
 import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
+import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
@@ -30,6 +31,7 @@ import '../security/security_report.dart';
 import '../sends/new_send_sheet.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'code_picker.dart';
 import 'login_edit_sheet.dart';
@@ -44,6 +46,7 @@ Future<void> showLoginSheet(BuildContext context, Login login) => showAppBottomS
   context,
   label: login.name,
   builder: (_) => LoginSheet(loginId: login.id),
+  inDetailPane: true,
 );
 
 /// A login (openspec: logins; the approved mockup `Login`): its websites,
@@ -66,6 +69,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
+      ref.read(lastUsedProvider.notifier).record(widget.loginId);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -387,6 +391,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                 ),
                 CustomFieldsView(fields: login.fields, hideSecrets: hidden),
                 LinkedItemsSection(entry: login),
+                ItemHistorySection(entry: login),
                 const SizedBox(height: 16),
                 OutlinedButton(
                   style: largeButtonStyle,
