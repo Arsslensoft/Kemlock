@@ -383,7 +383,9 @@ reason = "org.apache.commons:commons-compress: a build tool dependency of the An
 id = "GHSA-xxqh-mfjm-7mv9"
 reason = "io.netty:netty-codec-http: a build tool dependency (grpc-netty) of the Android Gradle plugin's analytics, on the Gradle build classpath only, not shipped in the APK."
 
-# The libraries the app ships in a fixed version: only the older build tool versions the advisory reaches.[[PackageOverrides]]
+# The libraries the app ships in a fixed version: only the older build tool versions the advisory reaches.
+
+[[PackageOverrides]]
 name = "com.google.android.gms:play-services-basement"
 version = "17.0.0"
 ecosystem = "Maven"
@@ -445,6 +447,13 @@ version = "33.4.8-jre"
 ecosystem = "Maven"
 vulnerability.ignore = true
 reason = "com.google.guava:guava:33.4.8-jre is a build tool copy (AGP, Android lint, bundletool), not shipped in the APK; the app's own Guava is held at 33.7.2-android by the eachDependency rule in mobile/android/build.gradle.kts, past GHSA-xxph-c9ww-hj94's fix."
+
+[[PackageOverrides]]
+name = "com.google.guava:guava"
+version = "33.5.0-android"
+ecosystem = "Maven"
+vulnerability.ignore = true
+reason = "com.google.guava:guava:33.5.0-android is on the lint checks classpaths only (the *LintChecksClasspath configurations, which run Android lint's checks at build time), not shipped in the APK; every runtime classpath of the store and free builds resolves it up to 33.7.2-android by the eachDependency rule in mobile/android/build.gradle.kts, past GHSA-xxph-c9ww-hj94's fix."
 
 [[PackageOverrides]]
 name = "com.google.guava:guava"
