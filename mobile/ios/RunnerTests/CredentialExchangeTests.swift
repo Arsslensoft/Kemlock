@@ -199,7 +199,7 @@ final class CredentialExchangeTests: XCTestCase {
 
   func testTheBase32TextKemlockWritesBecomesTheBytesOfAnAppleTotp() throws {
     let totp = ASImportableCredential.TOTP(
-      secret: Data([0]), period: 30, digits: 6, username: nil, algorithm: .sha1, issuer: nil)
+      secret: Data([0]), period: 30, digits: 6, userName: nil, algorithm: .sha1, issuer: nil)
     var object = try XCTUnwrap(
       JSONSerialization.jsonObject(with: try CredentialExchangeJSON.encodeValue(totp)) as? [String: Any])
     // What formats/cxf_writer.dart writes for a code's secret: its own base32 text
