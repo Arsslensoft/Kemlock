@@ -13,6 +13,10 @@
 # There is no `bundler` entry: fastlane/ holds only store metadata and has no Gemfile. The release
 # container (mobile/tool/release/Containerfile) pins its tools by checksum so that releases stay
 # reproducible, and is updated by hand.
+#
+# Version updates wait 7 days after a release (cooldown), so a hijacked release of a dependency
+# (the npm worms of 2025-26 were pulled within hours) is gone before Dependabot proposes it.
+# Security updates are not held back by the cooldown.
 version: 2
 
 updates:
@@ -28,6 +32,8 @@ updates:
       time: "06:00"
       timezone: Etc/UTC
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - dart
@@ -51,6 +57,8 @@ updates:
       time: "06:00"
       timezone: Etc/UTC
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - android
@@ -78,6 +86,8 @@ updates:
       time: "06:00"
       timezone: Etc/UTC
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     labels:
       - dependencies
       - github-actions
