@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
@@ -16,6 +15,7 @@ import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_reminders.dart';
 import '../features/keys/expiry_kit.dart';

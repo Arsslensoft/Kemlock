@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show SemanticsRole;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 

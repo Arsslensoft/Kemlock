@@ -1,10 +1,10 @@
 // What a person sees while Kemlock talks to a key's code application
 // (openspec: add-security-key-codes).
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security_keys/key_codes.dart';
 import 'package:kemlock/features/security_keys/key_codes_flow.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../accounts/codes_fakes.dart';

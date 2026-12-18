@@ -2,7 +2,6 @@
 // saved and printed, and removed.
 import 'dart:convert';
 
-import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/secret_key.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../fakes/fake_files.dart';

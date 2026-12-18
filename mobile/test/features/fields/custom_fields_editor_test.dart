@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/fields/custom_fields_editor.dart';
@@ -8,6 +7,7 @@ import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/sync/kemlock/km_custom_fields.dart';
 import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
 import 'package:kemlock/models/custom_field.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_owner_check.dart';
 import '../../helpers/test_app.dart';

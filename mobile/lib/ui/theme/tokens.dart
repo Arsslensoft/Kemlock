@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The ground colour of each scheme, for native chrome that is painted
 /// before the theme is (the status bar, the launch screen). `GROUND` in

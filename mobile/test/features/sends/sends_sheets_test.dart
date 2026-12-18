@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +21,7 @@ import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/files.dart';
 import 'package:kemlock/platform/network.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/test_app.dart';

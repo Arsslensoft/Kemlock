@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/algorithms.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/security_key/piv/piv_data.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/keys/x509_software.dart';
 import '../../fakes/fake_fido_key.dart';

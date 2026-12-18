@@ -3,7 +3,6 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/generator/generator_sheet.dart';
@@ -14,6 +13,7 @@ import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../flows/flow_kit.dart';
 import '../helpers/app_harness.dart';

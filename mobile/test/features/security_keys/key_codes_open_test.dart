@@ -2,7 +2,6 @@
 // key" and the key's account sheet (openspec: add-security-key-codes, task 9.1).
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
@@ -17,6 +16,7 @@ import 'package:kemlock/features/security_keys/security_key_sheet.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_fido_key.dart';
 import '../../fakes/fake_oath_key.dart';

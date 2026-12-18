@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/platform/scanner_source.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Stands in for the camera behind every QR viewfinder. The real viewfinder
 /// is on screen, with its hint and controls; only the camera is fake.

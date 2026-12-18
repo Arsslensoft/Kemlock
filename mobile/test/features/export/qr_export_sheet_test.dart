@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/export/qr_export_sheet.dart';
@@ -6,6 +5,7 @@ import 'package:kemlock/features/export/qr_printout.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../fakes/fake_files.dart';

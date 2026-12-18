@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/contacts/add_contact_sheet.dart';
 import 'package:kemlock/features/contacts/lookup/key_search.dart';
 import 'package:kemlock/platform/network.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/test_app.dart';
 import '../contacts_app.dart';

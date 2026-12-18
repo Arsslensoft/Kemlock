@@ -9,7 +9,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kemlock_core/features/reports/report_types.dart';
@@ -18,6 +17,7 @@ import 'package:kemlock_core/features/reports/space_report_access.dart' show isS
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmSpaceHomeOnly;
 import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
 import '../../core/providers.dart';

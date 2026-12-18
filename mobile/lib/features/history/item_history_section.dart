@@ -6,12 +6,12 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock_core/models/item_history.dart';
 import 'package:kemlock_core/vault/item_links.dart' show entriesOf;
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';

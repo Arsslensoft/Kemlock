@@ -1,6 +1,5 @@
 // Creating, joining, sharing and leaving shared spaces: SpacesDialog in
 // syncDialogs.test.tsx, and the rest of what the sheet does.
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -16,6 +15,7 @@ import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_key.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../fakes/fake_clipboard.dart';

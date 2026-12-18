@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../fakes/fake_oath_key.dart';

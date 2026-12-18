@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security_keys/key_fingerprints_sheet.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/security_key/cbor.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_fido_key.dart';
 import '../fakes/fake_security_keys.dart';

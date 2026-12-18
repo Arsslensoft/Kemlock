@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/features/breaches/breach_providers.dart';
@@ -10,6 +9,7 @@ import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock_core/features/reports/report_lists.dart';
 import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

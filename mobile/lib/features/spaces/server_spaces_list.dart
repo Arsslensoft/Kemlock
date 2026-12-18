@@ -6,8 +6,8 @@
 // vault's connection and keys, and a test gives it a fake. With no source (a vault that doesn't sync with Kemlock Server)
 // the section isn't shown.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';

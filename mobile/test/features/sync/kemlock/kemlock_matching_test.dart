@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart' show b64urlDecode;
@@ -15,6 +14,7 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/models/login.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../flows/flow_kit.dart' show tapOn;
 import '../../../helpers/test_app.dart';

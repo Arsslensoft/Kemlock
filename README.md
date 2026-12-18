@@ -23,7 +23,7 @@
   <br>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="iOS 18+" src="https://img.shields.io/badge/iOS-18%2B-000000?logo=apple&logoColor=white">
-  <img alt="Flutter 3.47" src="https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white">
+  <img alt="Flutter 3.50" src="https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white">
   <img alt="ML-KEM-1024" src="https://img.shields.io/badge/crypto-ML--KEM--1024-6f42c1">
   <img alt="Reproducible builds" src="https://img.shields.io/badge/builds-reproducible-success">
   <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-success">
@@ -301,7 +301,7 @@ Credential Exchange (CXF 1.0, a FIDO Alliance standard) is how another manager h
 
 ## Getting Started
 
-The app needs Flutter 3.47 (Dart 3.13). From `mobile/`:
+The app needs Flutter 3.50 (Dart 3.14). From `mobile/`:
 
 ```bash
 flutter run
@@ -373,7 +373,7 @@ Where Flutter isn't installed, `mobile/tool/docker/flutter.sh 'flutter analyze &
 
 | Package | Purpose |
 |---|---|
-| Flutter 3.47 / Dart 3.13 | UI framework |
+| Flutter 3.50 / Dart 3.14 | UI framework |
 | `flutter_riverpod`, `go_router` | State and routing |
 | `cryptography`, `crypto` | AES-256-GCM, HMAC |
 | `kemlock_core` ([Kemlock-core](https://github.com/Arsslensoft/Kemlock-core)) | The crypto (Dart ports of ML-KEM-1024, Keccak, scrypt, PBKDF2; OPAQUE; the account crypto), the models, the vault store and the sync engines, pinned by commit |

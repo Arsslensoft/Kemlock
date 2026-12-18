@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/screenshots.dart';
 import '../helpers/test_app.dart';

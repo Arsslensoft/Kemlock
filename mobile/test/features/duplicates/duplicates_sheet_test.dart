@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/features/duplicates/dedup_tagger.dart';
@@ -16,6 +15,7 @@ import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/platform/network.dart';
 import 'package:kemlock/vault/key_unlock.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../breaches/leak_kit.dart';

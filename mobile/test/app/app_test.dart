@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/app/theme_choice.dart';
@@ -16,6 +15,7 @@ import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../flows/flow_kit.dart' show createVault, useTallPhone;
 import '../helpers/app_harness.dart';

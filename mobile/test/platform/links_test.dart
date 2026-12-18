@@ -1,11 +1,11 @@
 // A link asks before the browser opens while offline mode is on (openspec: add-offline-mode,
 // "A link asks before the browser opens").
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/platform/links.dart';
 import 'package:kemlock/platform/network.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../helpers/test_app.dart';
 

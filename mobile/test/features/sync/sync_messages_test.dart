@@ -1,6 +1,5 @@
 // What the sync sheets say about a folder, a problem and the last sync
 // (syncMessages.ts).
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -8,6 +7,7 @@ import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 

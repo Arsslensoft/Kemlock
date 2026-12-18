@@ -1,10 +1,10 @@
 // The account area (Settings > Sync > Account and security): who the account is, and the places its settings are.
-import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_sheet.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../helpers/test_app.dart';

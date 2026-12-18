@@ -4,12 +4,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/keys/key_revoke_sheet.dart';
 import 'package:kemlock/features/keys/key_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';
 import '../../helpers/test_app.dart';

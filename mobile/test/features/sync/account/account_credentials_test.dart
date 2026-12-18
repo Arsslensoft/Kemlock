@@ -1,5 +1,4 @@
 // The password and address sheets: what they check on the phone before anything is sent, and the address change's steps.
-import 'package:flutter/material.dart' show Builder, SizedBox, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_credentials.dart';
 import 'package:kemlock/features/sync/account/account_support.dart';
@@ -7,6 +6,7 @@ import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
+import 'package:material_ui/material_ui.dart' show Builder, SizedBox, ValueKey;
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';

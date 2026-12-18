@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/core/build_kind.dart';
@@ -15,6 +14,7 @@ import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/pgp/pgp_kit.dart' show fixtureBytes, fixtureKeys;
 import '../helpers/app_harness.dart';

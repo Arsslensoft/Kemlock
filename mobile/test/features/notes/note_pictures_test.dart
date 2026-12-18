@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/lock/lock_screen.dart';
 import 'package:kemlock/features/notes/note_files.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';

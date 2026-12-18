@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
@@ -19,6 +18,7 @@ import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
 import '../fakes/fake_security_keys.dart';

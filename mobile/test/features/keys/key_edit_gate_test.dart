@@ -2,13 +2,13 @@
 // add-pgp-key-editing, design decision 11): biometrics when the vault has
 // them, then the key's own passphrase, asked for at each change.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/crypto/keys/openpgp/pgp_error.dart';
 import 'package:kemlock/features/keys/key_edit_gate.dart';
 import 'package:kemlock/features/keys/key_expiry_sheet.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/old_biometric_entry.dart';
 import '../../helpers/test_app.dart';

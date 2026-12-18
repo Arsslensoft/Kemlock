@@ -4,7 +4,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +18,7 @@ import 'package:kemlock/features/sends/sends_recipient.dart';
 import 'package:kemlock/features/share/share_sheet.dart';
 import 'package:kemlock/platform/shared_items.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show pumpUntil, tapOn;
 import '../../helpers/test_app.dart';

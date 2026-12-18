@@ -4,7 +4,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -17,6 +16,7 @@ import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/qr_transfer.dart';
 import 'package:kemlock/vault/vault_export.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_oath_key.dart';
 import '../../helpers/test_app.dart';

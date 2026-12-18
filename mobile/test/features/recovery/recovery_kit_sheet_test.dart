@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/time.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -9,6 +8,7 @@ import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/key_unlock.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../fakes/fake_printer.dart';

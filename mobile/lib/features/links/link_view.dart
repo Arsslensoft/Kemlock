@@ -1,7 +1,7 @@
 // How an item of any kind shows in the links: its name, its icon, the words for its kind, and what the picker searches.
 
-import 'package:flutter/material.dart';
 import 'package:kemlock_core/models/vault_file.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../models/backup_service.dart';
 import '../../models/contact.dart';

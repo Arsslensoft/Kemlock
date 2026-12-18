@@ -1,7 +1,7 @@
 // Emergency access: the contacts the account trusts and the accounts that trust it, with the step each can take.
-import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_emergency_access.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';

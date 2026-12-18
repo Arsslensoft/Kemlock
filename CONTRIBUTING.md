@@ -24,7 +24,7 @@ vulnerability, don't open an issue: follow the [security policy](.github/SECURIT
 
 ## Set up
 
-You need the Flutter SDK, version 3.47.7 (the one CI uses), and, for the native code, the Android
+You need the Flutter SDK, version 3.50.3 (the one CI uses), and, for the native code, the Android
 SDK with a JDK 17 and Xcode with the iOS 26.2 SDK or later. Where Flutter isn't installed,
 `mobile/tool/docker/flutter.sh '<command>'` runs a command against `mobile/` in a container.
 

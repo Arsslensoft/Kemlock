@@ -5,7 +5,6 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/app_shell.dart';
 import 'package:kemlock/features/pgp/decrypt_sheet.dart';
@@ -13,6 +12,7 @@ import 'package:kemlock/features/pgp/verify_sheet.dart';
 import 'package:kemlock/features/share/share_sheet.dart';
 import 'package:kemlock/platform/shared_items.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
 import '../features/pgp/pgp_kit.dart';

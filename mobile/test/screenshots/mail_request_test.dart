@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/features/mail/mail_caller.dart';
 import 'package:kemlock/features/mail/mail_handler.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/mail/mail_app_kit.dart';
 import '../helpers/screenshots.dart';

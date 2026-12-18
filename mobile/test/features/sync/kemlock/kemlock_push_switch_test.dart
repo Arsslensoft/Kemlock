@@ -2,13 +2,13 @@
 // links to the page that lists them and does not turn on; with one or several it turns on through the distributor, names
 // the one in use and lets the person change it; turned off, it takes the token back from the server and gives the
 // registration back. The iPhone's switch is the plain one, which kemlock_sheet_test checks.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock_push.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/platform/push.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../helpers/test_app.dart';

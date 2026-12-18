@@ -1,7 +1,6 @@
 // Turning sync of the vault's own entries on and off, and how it's going:
 // SyncDialog in syncDialogs.test.tsx, and what the screen shows of
 // SyncController.test.tsx.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/bytes.dart';
@@ -14,6 +13,7 @@ import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../../vault/fast_kdf.dart';

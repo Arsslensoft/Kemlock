@@ -26,20 +26,20 @@ runs:
       id: sdk
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.tool_cache }}/flutter-3.47.7
-        key: flutter-3.47.7-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.tool_cache }}/flutter-3.50.3
+        key: flutter-3.50.3-${{ runner.os }}-${{ runner.arch }}
 
-    - name: Flutter 3.47.7
+    - name: Flutter 3.50.3
       shell: bash
       env:
-        SDK: ${{ runner.tool_cache }}/flutter-3.47.7
+        SDK: ${{ runner.tool_cache }}/flutter-3.50.3
         HIT: ${{ steps.sdk.outputs.cache-hit }}
       run: |
         if [ "$HIT" != true ]; then
           # GitHub drops a clone now and then: try three times before failing the job.
           for attempt in 1 2 3; do
             rm -rf "$SDK"
-            git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$SDK" && break
+            git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$SDK" && break
             [ "$attempt" = 3 ] && exit 1
             echo "::warning::cloning Flutter failed (attempt $attempt of 3), retrying in $((attempt * 15))s"
             sleep $((attempt * 15))

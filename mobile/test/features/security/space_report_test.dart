@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/space_reports.dart' show spaceReportKey, spaceReportProvider;
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
@@ -12,6 +11,7 @@ import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmSpaceHomeOnly;
 import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/test_app.dart';

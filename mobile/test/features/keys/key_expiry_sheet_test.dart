@@ -1,7 +1,6 @@
 // The expiry sheet (openspec: add-pgp-key-editing, design decision 10), for
 // a key and for one subkey, with the app's fixed clock (testNow).
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock/crypto/bytes.dart';
@@ -9,6 +8,7 @@ import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/keys/key_expiry_sheet.dart';
 import 'package:kemlock/features/keys/key_sheet.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'keys_kit.dart';

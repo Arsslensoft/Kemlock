@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -38,6 +37,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 import 'package:kemlock_core/models/report_settings.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_fido_key.dart';
 import '../../fakes/fake_owner_check.dart';

@@ -1,7 +1,6 @@
 // What the Spaces sheet does for a WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, tasks 8.1 and 8.4):
 // the move, which leaves the space on WebDAV when it fails, and the Owner's close, with its warning and its offer to delete the
 // file. The mover is a fake, so no server is involved; the folder is the fake one.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/legacy_ids.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -13,6 +12,7 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'sync_screen_kit.dart';

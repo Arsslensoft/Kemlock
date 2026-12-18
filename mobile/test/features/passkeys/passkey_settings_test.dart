@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/platform/autofill.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_autofill.dart';
 import '../../helpers/app_harness.dart';

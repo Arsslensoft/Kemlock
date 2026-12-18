@@ -3,7 +3,6 @@
 /// and finding things by their copy and by what screen readers hear.
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/vault/owner_check.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_scanner.dart';
 import '../helpers/app_harness.dart';

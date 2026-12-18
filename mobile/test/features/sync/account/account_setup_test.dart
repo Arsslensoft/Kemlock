@@ -1,7 +1,6 @@
 // The sync sheet's first steps with the account features: the Secret Key an account asks for at sign-in, and making an account.
 import 'dart:convert';
 
-import 'package:flutter/material.dart' show TextField, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/secret_key.dart';
@@ -10,6 +9,7 @@ import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/push.dart';
+import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';

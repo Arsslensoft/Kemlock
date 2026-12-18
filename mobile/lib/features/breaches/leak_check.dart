@@ -3,8 +3,8 @@
 /// is submitted, and what it found.
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';

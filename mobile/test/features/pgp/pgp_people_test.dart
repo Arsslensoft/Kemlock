@@ -1,7 +1,6 @@
 // The vault's own PGP keys as the PGP sheets name them: by the user ID the
 // key marks as its main one, which a change to the key can set (openspec:
 // add-pgp-key-editing, joined with add-pgp-messages).
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
@@ -10,6 +9,7 @@ import 'package:kemlock/features/pgp/pgp_people.dart';
 import 'package:kemlock/features/pgp/pgp_widgets.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'pgp_kit.dart';

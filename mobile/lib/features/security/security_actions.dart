@@ -5,7 +5,6 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kemlock_core/features/reports/report_dismiss.dart' as dismissals;
 import 'package:kemlock_core/features/reports/report_links.dart';
@@ -17,6 +16,7 @@ import 'package:kemlock_core/models/payment_card.dart';
 import 'package:kemlock_core/models/vault_entry.dart';
 import 'package:kemlock_core/models/vault_key.dart';
 import 'package:kemlock_core/models/website_rule.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/toasts.dart';

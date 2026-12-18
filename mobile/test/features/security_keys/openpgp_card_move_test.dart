@@ -5,7 +5,6 @@
 // passphrase, leaves it as it was.
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/openpgp/writer.dart' show cardStubSerials;
@@ -14,6 +13,7 @@ import 'package:kemlock/features/security_keys/card_pin_forms.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/security_key/openpgp_card/card_data.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_openpgp_card.dart';
 import 'key_sheet_harness.dart';

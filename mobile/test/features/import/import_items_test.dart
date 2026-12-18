@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/attachment_format.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -23,6 +22,7 @@ import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/export_archive.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_export.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_files.dart';

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/lock/change_password_sheet.dart';
@@ -10,6 +9,7 @@ import 'package:kemlock/features/lock/setup_screen.dart';
 import 'package:kemlock/platform/shared_items.dart';
 import 'package:kemlock/vault/key_unlock.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_shared_items.dart';
 import '../features/lock/lock_phone.dart';

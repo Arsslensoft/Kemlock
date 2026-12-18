@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/keys.dart' show PgpKeyFlag, readPgpKeyInfo, verifyPgpSelfSignatures;
 import 'package:kemlock/features/security_keys/openpgp_card_keys_sheets.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/security_key/openpgp_card/card_data.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_openpgp_card.dart';
 import 'key_sheet_harness.dart';
