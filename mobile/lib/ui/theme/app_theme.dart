@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
@@ -282,7 +282,8 @@ ThemeData buildAppTheme(Brightness brightness) {
           color: states.contains(WidgetState.error)
               ? p.error
               : states.contains(WidgetState.focused)
-              ? p.primary
+              // The light accent is 4.2:1 on the light ground, under the 4.5:1 text needs
+              ? (p.isDark ? p.primary : p.primaryDark)
               : p.textSecondary,
         ),
       ),
