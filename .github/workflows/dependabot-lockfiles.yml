@@ -153,8 +153,9 @@ jobs:
         working-directory: mobile/android
         run: |
           # flutter pub get writes android/local.properties (flutter.sdk), which Gradle needs, and
-          # the plugin list; a Gradle-only update has had no pub get yet.
-          (cd .. && flutter pub get --enforce-lockfile)
+          # the plugin list; a Gradle-only update has had no pub get yet. gradlew and its wrapper jar
+          # are made by Flutter, not kept in git: --config-only writes them, and builds nothing.
+          (cd .. && flutter pub get --enforce-lockfile && flutter build apk --config-only --debug)
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --write-verification-metadata sha256 \
             :app:testDebugUnitTest :app:lintDebug :credential_transfer:testDebugUnitTest :unified_push:testDebugUnitTest :app:assembleDebug
