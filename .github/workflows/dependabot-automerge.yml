@@ -1,73 +1,68 @@
+# Every pull request Dependabot opens, whatever the update (patch, minor or major, version or
+# security), is approved here and set to squash-merge once the main ruleset's required checks pass
+# (the owner's decision of 2026-12-18).
+#
+# The main ruleset wants a code owner's approval, and the code owner is the maintainer, so the
+# approval is given as the maintainer, with DEPENDABOT_APPROVE_TOKEN: a fine-grained personal access
+# token of theirs with only "Pull requests: read and write" on the Arsslensoft repositories, kept as a
+# Dependabot secret (a run for a Dependabot pull request reads only those). Without it the job fails
+# and says so; nothing is approved with another token. The merge is turned on with the workflow's
+# own token.
+#
+# Nobody else's code is approved. The job runs only for a pull request Dependabot opened, and before
+# approving it checks that every commit of the pull request is Dependabot's and carries GitHub's
+# verified signature, and approves nothing otherwise: a commit someone else pushed to a Dependabot
+# branch stops it, and that push dismisses an earlier approval. Who started the run (github.actor)
+# is not checked: it is the last one to act on the pull request, which zizmor's bot-conditions audit
+# shows can be Dependabot over someone else's commits. The merge is tied to the commit that was
+# approved (--match-head-commit). The job checks out nothing and runs no code from the pull request,
+# so the token is never near a dependency's code.
 name: Dependabot auto-merge
-
-# Turns on auto-merge (squash) for a Dependabot pull request that is a patch or minor update and a
-# security update, so it merges by itself once the main branch's required checks pass, which
-# includes the lockfile refresh of dependabot-lockfiles.yml having been pushed and CI having run on
-# it. A major update is never merged here. Repository variable AUTOMERGE_ALL_UPDATES, set to
-# "true", extends this to every patch and minor update, security or not.
-#
-# The main branch's ruleset asks for one approving review, so this also approves the pull request,
-# as github-actions. That works only with the repository setting "Allow GitHub Actions to create and
-# approve pull requests" (tool/github/apply_settings.sh turns it on) and "Allow auto-merge".
-# Remove the approve step to keep a person's approval in the loop.
-#
-# The merge has to be armed with a token that starts workflows. A pull request merged by auto-merge that
-# was armed with the workflow's own token (GITHUB_TOKEN) is merged without the workflows that run on a
-# push to main (the release PR, the labels sync, the CodeQL and Scorecard runs) starting for the merge
-# commit. So when the secret AUTOMERGE_TOKEN is set (a GitHub App token or a fine-grained personal
-# access token with Contents and Pull requests: read and write, as an Actions secret, and as a Dependabot
-# secret, which is what a run for a Dependabot pull request reads) auto-merge is armed with it; without
-# it, the workflow's token is used, and those push workflows are started by hand when it matters.
-#
-# fetch-metadata's alert lookup names the advisory (ghsa-id) of a security update; for a grouped
-# update, which dependabot.yml limits to minor and patch, it names the group.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-
 permissions: {}
-
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
-  automerge:
+  auto-merge:
     name: Auto-merge
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-26.04
+    timeout-minutes: 10
     permissions:
-      contents: write
+      contents: write # turn on auto-merge
       pull-requests: write
     steps:
-      - id: meta
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: ${{ github.token }}
-          alert-lookup: true
-
-      # Both steps run only when the user who started this run is Dependabot too, not just the author
-      # of the pull request: a person who pushes to a Dependabot branch or reruns the workflow is not.
-      - name: Approve
-        if: >-
-          github.actor == 'dependabot[bot]' &&
-          (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-           steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-           steps.meta.outputs.dependency-group != '') &&
-          (steps.meta.outputs.ghsa-id != '' || vars.AUTOMERGE_ALL_UPDATES == 'true')
+      - name: Check that every commit is Dependabot's own
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
-        run: gh pr review --approve "$PR_URL"
-
-      # Armed with AUTOMERGE_TOKEN when it is set, else with the workflow's token (see the header).
-      - name: Enable auto-merge
-        if: >-
-          github.actor == 'dependabot[bot]' &&
-          (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-           steps.meta.outputs.update-type == 'version-update:semver-minor' ||
-           steps.meta.outputs.dependency-group != '') &&
-          (steps.meta.outputs.ghsa-id != '' || vars.AUTOMERGE_ALL_UPDATES == 'true')
+          COMMITS_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/commits
+        run: |
+          set -euo pipefail
+          others="$(gh api --paginate "$COMMITS_URL" \
+            --jq '.[] | select(.author.login != "dependabot[bot]" or .committer.login != "web-flow" or .commit.verification.verified != true) | .sha')"
+          if [ -n "$others" ]; then
+            echo "::error title=Dependabot auto-merge::commits not made and signed by Dependabot, left for the code owner: $others"
+            exit 1
+          fi
+      - name: Approve as the code owner
         env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_APPROVE_TOKEN }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error title=Dependabot auto-merge::DEPENDABOT_APPROVE_TOKEN is not set as a Dependabot secret; approve this pull request by hand"
+            exit 1
+          fi
+          gh pr review --approve "$PR_URL"
+      - name: Merge when the required checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
