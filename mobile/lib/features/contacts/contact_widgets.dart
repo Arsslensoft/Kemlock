@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';

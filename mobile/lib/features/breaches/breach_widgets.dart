@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock_core/features/reports/report_input_builder.dart' show SiteMatcher;
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/public_suffixes.dart';
 import '../../i18n/messages.dart';

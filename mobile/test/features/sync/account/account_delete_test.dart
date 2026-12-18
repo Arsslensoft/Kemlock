@@ -1,8 +1,8 @@
 // Erasing the account: the four things the sheet asks before it sends anything (Google Play asks for deletion in the app).
-import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_delete.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';

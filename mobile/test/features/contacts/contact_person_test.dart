@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/contacts/add_person_sheet.dart';
@@ -10,6 +9,7 @@ import 'package:kemlock/features/contacts/recipients.dart';
 import 'package:kemlock/features/pgp/pgp_people.dart';
 import 'package:kemlock/models/contact.dart';
 import 'package:kemlock/platform/links.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'contacts_app.dart';

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/breaches/breach_providers.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../backup/backup_test_kit.dart' show FakeLinks;

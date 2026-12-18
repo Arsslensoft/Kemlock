@@ -1,8 +1,8 @@
 // Email breach monitoring: nothing is asked until the person taps Check; the proof of the address when the server wants it;
 // the breaches shown in the account area and in the Security hub's breach area.
-import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_email_breach.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
 import 'account_kit.dart';

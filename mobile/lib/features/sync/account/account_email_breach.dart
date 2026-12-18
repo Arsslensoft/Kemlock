@@ -6,8 +6,8 @@
 /// holds it in the account area, and [EmailBreachSection] puts it in the Security hub's breach area.
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';

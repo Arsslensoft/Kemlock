@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +6,7 @@ import 'package:kemlock/vault/biometrics.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_unlock_keys.dart';
 import '../../helpers/test_app.dart';

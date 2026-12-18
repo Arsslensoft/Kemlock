@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The width from which the app lays itself out for a tablet or a desktop window: a navigation rail in place of the floating
 /// tab bar, and, on the Vault and Codes tabs, the list beside the detail of the item chosen.

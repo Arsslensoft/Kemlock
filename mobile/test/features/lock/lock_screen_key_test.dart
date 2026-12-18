@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/lock/key_reader.dart';
 import 'package:kemlock/features/lock/lock_screen.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/vault/key_unlock.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_security_keys.dart';
 import '../../helpers/test_app.dart';

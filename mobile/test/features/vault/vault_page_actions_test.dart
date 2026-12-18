@@ -1,7 +1,6 @@
 // The four PGP actions on the Vault tab: under the Keys filter and under
 // an empty vault, and nowhere else.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/pgp/decrypt_sheet.dart';
 import 'package:kemlock/features/pgp/encrypt_sheet.dart';
@@ -9,6 +8,7 @@ import 'package:kemlock/features/pgp/pgp_actions.dart';
 import 'package:kemlock/features/pgp/sign_sheet.dart';
 import 'package:kemlock/features/pgp/verify_sheet.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/test_app.dart';

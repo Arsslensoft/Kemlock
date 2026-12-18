@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/bundle.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
@@ -6,6 +5,7 @@ import 'package:kemlock/features/spaces/account_security_sheet.dart';
 import 'package:kemlock/features/spaces/fingerprint.dart';
 import 'package:kemlock/features/spaces/fingerprint_view.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../crypto/account/server_vectors.dart';

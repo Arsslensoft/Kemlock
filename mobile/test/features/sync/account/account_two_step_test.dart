@@ -1,10 +1,10 @@
 // Two-step management: the steps the account has, turning the authenticator on with its QR and a code, and what the sheet
 // says of the second steps the server no longer supports.
-import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/argon2id.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/sync/account/account_two_step.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../helpers/test_app.dart';

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -16,6 +15,7 @@ import 'package:kemlock/platform/autofill.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/security_key/openpgp_card/card_data.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_autofill.dart';
 import '../features/backup/backup_test_kit.dart' show realDirectory;

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock/crypto/bytes.dart';
@@ -8,6 +7,7 @@ import 'package:kemlock/features/contacts/contact_standing.dart';
 import 'package:kemlock/features/contacts/contact_widgets.dart';
 import 'package:kemlock/models/contact.dart';
 import 'package:kemlock/models/vault_key.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'contacts_app.dart';

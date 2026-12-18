@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/account_websites.dart';
@@ -7,6 +6,7 @@ import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock_core/models/item_link.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../backup/backup_test_kit.dart';

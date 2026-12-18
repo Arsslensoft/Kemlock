@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,7 @@ import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock_core/features/reports/report_lists.dart';
 import 'package:kemlock_core/features/reports/strength/strength.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The app's copy, read from the asset files once for every test.
 final MessageCatalog testCatalog = MessageCatalog({

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/files/file_sheet.dart';
@@ -12,6 +11,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/trash.dart' show TrashableItem;
 import 'package:kemlock_core/vault/item_links.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';

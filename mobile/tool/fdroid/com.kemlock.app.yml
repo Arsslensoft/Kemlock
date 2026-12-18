@@ -35,7 +35,7 @@ Builds:
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
     binary: https://github.com/kemlock/kemlock/releases/download/v%v/kemlock-%v-armeabi-v7a.apk
     srclibs:
-      - flutter@3.47.7
+      - flutter@3.50.3
     prebuild:
       - bash tool/build/use_free.sh
       - $$flutter$$/bin/flutter config --no-analytics
@@ -54,7 +54,7 @@ Builds:
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
     binary: https://github.com/kemlock/kemlock/releases/download/v%v/kemlock-%v-arm64-v8a.apk
     srclibs:
-      - flutter@3.47.7
+      - flutter@3.50.3
     prebuild:
       - bash tool/build/use_free.sh
       - $$flutter$$/bin/flutter config --no-analytics
@@ -73,7 +73,7 @@ Builds:
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
     binary: https://github.com/kemlock/kemlock/releases/download/v%v/kemlock-%v-x86_64.apk
     srclibs:
-      - flutter@3.47.7
+      - flutter@3.50.3
     prebuild:
       - bash tool/build/use_free.sh
       - $$flutter$$/bin/flutter config --no-analytics

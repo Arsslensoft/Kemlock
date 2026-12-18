@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
@@ -14,6 +13,7 @@ import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/platform/security_keys.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_oath_key.dart';
 import '../fakes/fake_security_keys.dart';

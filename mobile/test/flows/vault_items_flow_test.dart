@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/crypto/attachment_format.dart';
@@ -17,6 +16,7 @@ import 'package:kemlock/features/keys/sign_sheet.dart';
 import 'package:kemlock/features/keys/verify_sheet.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/files.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
 import '../features/keys/keys_kit.dart' show FakeKeyGeneration, keyFixture;

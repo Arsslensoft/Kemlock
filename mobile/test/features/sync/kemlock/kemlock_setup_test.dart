@@ -5,7 +5,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart' show ChoiceChip;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +22,7 @@ import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:material_ui/material_ui.dart' show ChoiceChip;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';

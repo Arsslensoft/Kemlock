@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/mail/mail_caller.dart';
 import 'package:kemlock/features/mail/mail_handler.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/test_app.dart';

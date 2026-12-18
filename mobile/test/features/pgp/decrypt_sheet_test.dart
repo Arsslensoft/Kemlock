@@ -5,7 +5,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
@@ -22,6 +21,7 @@ import 'package:kemlock/features/pgp/pgp_job.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';

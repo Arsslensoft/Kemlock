@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/spaces/accept_space_sheet.dart';
 import 'package:kemlock/features/spaces/fingerprint.dart';
@@ -7,6 +6,7 @@ import 'package:kemlock/features/spaces/space_contact.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'chain_kit.dart';

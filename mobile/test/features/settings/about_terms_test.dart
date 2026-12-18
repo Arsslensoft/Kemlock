@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/build_kind.dart';
@@ -9,6 +8,7 @@ import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

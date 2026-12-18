@@ -1,7 +1,6 @@
 // The sheet of a vault that syncs with Kemlock Server (add-kemlock-server-sync,
 // task 8.7): what it shows, what it asks after a run the removal guard stopped,
 // and that Turn off signs out and keeps every entry.
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
@@ -12,6 +11,7 @@ import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/platform/push.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../fakes/fake_push_tokens.dart';
 import '../../../helpers/test_app.dart';

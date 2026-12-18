@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/duplicates/duplicates_provider.dart';
 import 'package:kemlock/features/settings/app_version.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

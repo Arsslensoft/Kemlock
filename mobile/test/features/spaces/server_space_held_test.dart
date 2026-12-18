@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/spaces/server_space_sheet.dart';
 import 'package:kemlock/features/spaces/server_spaces.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'chain_kit.dart';

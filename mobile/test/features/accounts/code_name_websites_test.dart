@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
@@ -9,6 +8,7 @@ import 'package:kemlock/features/backup/backup_details_sheet.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';

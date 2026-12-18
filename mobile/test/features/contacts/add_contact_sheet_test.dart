@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/contacts/add_contact_sheet.dart';
 import 'package:kemlock/features/contacts/contact_review_sheet.dart';
 import 'package:kemlock/features/keys/import_key_sheet.dart';
 import 'package:kemlock/platform/files.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'contacts_app.dart';

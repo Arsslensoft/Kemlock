@@ -56,7 +56,7 @@ A release is built in one container, described completely in
 - the Android command-line tools by SHA-256, and the SDK platforms, build tools, NDK
   28.2.13676358, CMake and platform tools at fixed versions, each installed tree checked
   against [`tools.sha256`](../mobile/tool/release/tools.sha256);
-- Flutter 3.47.7 by its published SHA-256, and its engine's Android files, checked the same
+- Flutter 3.50.3 by its published SHA-256, and its engine's Android files, checked the same
   way;
 - the Dart packages fixed by `pubspec.free.lock`, enforced; the Gradle distribution by its
   SHA-256 in `gradle-wrapper.properties`; every Maven artifact by its SHA-256 in

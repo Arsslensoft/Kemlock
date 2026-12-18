@@ -58,10 +58,10 @@ RUN curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-1
     "ndk;28.2.13676358" "cmake;3.22.1" >/dev/null \
  && rm -rf $HOME/.android/cache
 
-# Flutter 3.47.7, the version mobile.yml's checks run, by its published SHA-256,
+# Flutter 3.50.3, the version mobile.yml's checks run, by its published SHA-256,
 # then the engine's Android artifacts.
-RUN curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.47.7-stable.tar.xz -o /tmp/flutter.tar.xz \
- && echo "af7455f540df951184c7953fbe3cf884766e7541dacf8571f9f582db03dd6230  /tmp/flutter.tar.xz" | sha256sum -c - \
+RUN curl -fsSL https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz -o /tmp/flutter.tar.xz \
+ && echo "2e33e549e2dc61593bad95296ca55da2bae072c2d84e9c010d80a982037364ce  /tmp/flutter.tar.xz" | sha256sum -c - \
  && tar -xJf /tmp/flutter.tar.xz -C /home/vagrant/build/srclib \
  && rm /tmp/flutter.tar.xz \
  && git config --global --add safe.directory '*' \

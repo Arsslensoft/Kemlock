@@ -3,7 +3,6 @@
 // logins.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/space_reports.dart';
@@ -21,6 +20,7 @@ import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest;
 import 'package:kemlock_core/models/space_report_meta.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../spaces/chain_kit.dart';

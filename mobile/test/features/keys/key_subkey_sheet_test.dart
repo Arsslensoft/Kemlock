@@ -1,13 +1,13 @@
 // The subkey sheet (openspec: add-pgp-key-editing, design decision 10),
 // with a generator the test finishes.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/keys/key_sheet.dart';
 import 'package:kemlock/features/keys/key_subkey_sheet.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import 'keys_kit.dart';

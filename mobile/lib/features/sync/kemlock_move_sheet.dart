@@ -7,8 +7,8 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../i18n/messages.dart';

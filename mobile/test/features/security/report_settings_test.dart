@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/security/report_settings.dart';
@@ -8,6 +7,7 @@ import 'package:kemlock/features/security/security_local.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/vault/report_settings_store.dart';
 import 'package:kemlock_core/models/report_settings.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';

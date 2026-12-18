@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/generator/generator_sheet.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
@@ -8,6 +7,7 @@ import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';

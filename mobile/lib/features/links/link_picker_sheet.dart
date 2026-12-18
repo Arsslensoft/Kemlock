@@ -1,8 +1,8 @@
 // "Link an item": a sheet that searches the vault's items, the person's own and those of the spaces they can write to, and gives
 // back the one they pick (the web vault's picker). The caller links it: a link writes both items.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../models/vault_entry.dart';

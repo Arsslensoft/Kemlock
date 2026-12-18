@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +10,7 @@ import 'package:kemlock/i18n/icu.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Every message id the app's code names: `context.t('x.y')`,
 /// `messages.t('x.y')`, `id: 'x.y'`, `titleId: 'x.y'`, `bodyId: ...`.

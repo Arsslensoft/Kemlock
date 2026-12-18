@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -14,6 +13,7 @@ import 'package:kemlock/features/generator/username_service.dart';
 import 'package:kemlock/features/generator/username_state.dart';
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 

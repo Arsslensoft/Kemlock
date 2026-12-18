@@ -1,10 +1,10 @@
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/recovery/piece_collector.dart';
 import 'package:kemlock/features/recovery/recovery_shares.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_scanner.dart';
 import '../../helpers/test_app.dart';

@@ -13,7 +13,7 @@ no subscription, no in-app purchase and no ads.
 
 ## Running it
 
-Needs Flutter 3.47 (Dart 3.13). Builds for phones need the Android SDK, and
+Needs Flutter 3.50 (Dart 3.14). Builds for phones need the Android SDK, and
 a Mac with Xcode for iOS.
 
 ```sh
@@ -62,7 +62,7 @@ flutter test
 
 Both run on the Flutter SDK alone, so they also run in Docker, without the
 Android SDK or Xcode. Where Flutter isn't installed, `tool/docker/flutter.sh`
-builds an image with Flutter 3.47.7 and runs a command on a copy of
+builds an image with Flutter 3.50.3 and runs a command on a copy of
 `mobile/`:
 
 ```sh

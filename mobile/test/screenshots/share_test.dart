@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/share/share_sheet.dart';
 import 'package:kemlock/platform/shared_items.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/share/share_kit.dart';
 import '../helpers/screenshots.dart';

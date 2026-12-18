@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/crypto/keys/pkcs8.dart';
@@ -13,6 +12,7 @@ import 'package:kemlock/features/keys/sign_sheet.dart';
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/files.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../pgp/pgp_kit.dart';

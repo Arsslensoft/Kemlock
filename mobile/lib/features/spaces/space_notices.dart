@@ -6,7 +6,7 @@
 // - Duplicate matching (7.3): where the chain has server matching on, each member is told once what the server can learn,
 //   and the notice stays under the space's details.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';

@@ -4,7 +4,6 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/breaches/breach_list.dart';
@@ -14,6 +13,7 @@ import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/router.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/app_harness.dart';
 import 'breach_list_test.dart' show hibpFixture;

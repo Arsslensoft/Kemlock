@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -18,6 +17,7 @@ import 'package:kemlock/platform/files.dart';
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/export_archive.dart';
 import 'package:kemlock/vault/vault_export.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_files.dart';

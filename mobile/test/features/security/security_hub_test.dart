@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
@@ -18,6 +17,7 @@ import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
 import 'package:kemlock_core/features/reports/leak_check_confirmation.dart' show LeakCheckChoice;
 import 'package:kemlock_core/features/reports/report_types.dart' show Finding, FindingKind;
 import 'package:kemlock_core/models/health_ignore.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
 import '../../helpers/app_harness.dart';

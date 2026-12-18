@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/lock/key_replaced_summary.dart';
 import 'package:kemlock/features/lock/replace_key_sheet.dart';
@@ -13,6 +12,7 @@ import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
 import '../recovery/recovery_harness.dart';
