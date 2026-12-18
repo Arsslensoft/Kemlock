@@ -36,7 +36,14 @@ runs:
         HIT: ${{ steps.sdk.outputs.cache-hit }}
       run: |
         if [ "$HIT" != true ]; then
-          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$SDK"
+          # GitHub drops a clone now and then: try three times before failing the job.
+          for attempt in 1 2 3; do
+            rm -rf "$SDK"
+            git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$SDK" && break
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::cloning Flutter failed (attempt $attempt of 3), retrying in $((attempt * 15))s"
+            sleep $((attempt * 15))
+          done
         fi
         echo "$SDK/bin" >> "$GITHUB_PATH"
         "$SDK/bin/flutter" config --no-analytics >/dev/null
