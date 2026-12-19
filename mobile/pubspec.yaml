@@ -26,14 +26,14 @@ dependencies:
   path: ^1.9.1
   crypto: ^3.0.8
   cryptography: ^2.9.0
-  http: ^1.6.0
+  http: ^1.7.0
   # The platform-free Dart the app shares with the browser extension: the crypto, the models, the
   # vault store and the sync engines. Pinned to a commit of Kemlock-core; each old path in lib/
   # exports its file from here.
   kemlock_core:
     git:
       url: https://github.com/Arsslensoft/Kemlock-core.git
-      ref: fef09d66aa3cb9519529d097e8b0ca32d18305bc
+      ref: 87dda19a782e65ebe9170295774f398db7d6e6f7
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
   kemlock_ports:
     path: packages/kemlock_ports
@@ -49,9 +49,9 @@ dependencies:
   pdf: ^3.13.1
   printing: ^5.15.1
   url_launcher: ^6.3.3
-  flutter_svg: ^2.5.1
+  flutter_svg: ^2.6.0
   intl: ^0.20.3
-  uuid: ^4.6.0
+  uuid: ^4.7.0
   package_info_plus: ^10.2.2
   collection: ^1.19.1
   pointycastle: ^4.0.0

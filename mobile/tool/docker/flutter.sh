@@ -22,7 +22,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 mobile="$(cd "$here/../.." && pwd)"
-image=kemlock-flutter:3.50.3
+image=kemlock-flutter:3.50.3-clang
 label=kemlock-flutter
 
 if [ "${1:-}" = "--clean" ]; then
