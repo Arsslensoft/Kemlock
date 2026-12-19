@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.1.0](https://github.com/Arsslensoft/Kemlock/compare/v2.0.0...v2.1.0) (2026-12-19)
+
+
+### Features
+
+* add the Trash, item history, imports, passkeys in spaces and account management ([#38](https://github.com/Arsslensoft/Kemlock/issues/38)) ([acb9912](https://github.com/Arsslensoft/Kemlock/commit/acb9912b7b8ee98217cfd9ee3345fff05dc5f2de))
+* **security:** add the Security hub and its reports, and call backup codes Recovery codes ([#33](https://github.com/Arsslensoft/Kemlock/issues/33)) ([e1c55ae](https://github.com/Arsslensoft/Kemlock/commit/e1c55ae1f5d3c24ccd4ac955de693bbf7a2f1977))
+* **security:** add the security report of a space and change-password requests ([#34](https://github.com/Arsslensoft/Kemlock/issues/34)) ([d800bfc](https://github.com/Arsslensoft/Kemlock/commit/d800bfc862f1c71d8745c18ec776c6c8b7c2f8b5))
+
+
+### Bug Fixes
+
+* **ci:** retry the Flutter clone and the gitleaks download ([#46](https://github.com/Arsslensoft/Kemlock/issues/46)) ([667c74a](https://github.com/Arsslensoft/Kemlock/commit/667c74acecff3788e68b2ef0a9eb506157a41467))
+* **ci:** write gradlew before the lockfile refresh runs it ([#51](https://github.com/Arsslensoft/Kemlock/issues/51)) ([19494a4](https://github.com/Arsslensoft/Kemlock/commit/19494a49c7e777b6adb0ab05106e4d2817880768))
+* **security:** make OSV-Scanner read its config again, and skip lint's Guava ([#39](https://github.com/Arsslensoft/Kemlock/issues/39)) ([c63d796](https://github.com/Arsslensoft/Kemlock/commit/c63d7964282fb1b5d9a08c1259893221125f6cf6))
+
 ## [2.0.0](https://github.com/Arsslensoft/Kemlock/compare/v1.1.0...v2.0.0) (2026-12-05)
 
 
