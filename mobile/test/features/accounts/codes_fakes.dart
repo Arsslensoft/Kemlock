@@ -99,7 +99,7 @@ class FakeVaultController extends VaultController {
   }
 
   @override
-  void lock() => locks++;
+  void lock({bool clearClipboard = true}) => locks++;
 }
 
 /// Overrides the vault controller with [fake].

@@ -563,12 +563,20 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Locks the vault and forgets its keys and contents, clearing any active
-  /// secret this app copied to the clipboard.
-  void lock() {
+  /// secret this app copied to the clipboard unless [clearClipboard] is false.
+  void lock({bool clearClipboard = true}) {
     _wipeSession(state.session);
-    unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
+    if (clearClipboard) unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     state = VaultState(phase: VaultPhase.locked, vault: _describe());
   }
+
+  /// The lock the app takes itself while it is out of sight: hiding the app,
+  /// closing it, the end of a mail grant. It leaves the clipboard alone: with
+  /// "Lock when hidden" the person copies a secret and leaves for the app to
+  /// paste it in, and the copy's own timer, and on Android its alarm, clears it
+  /// when the person's delay is over. A manual lock, the idle lock of an app
+  /// on screen, a wipe and a deletion clear it.
+  void lockAutomatically() => lock(clearClipboard: false);
 
   /// Every vault was wiped from the lock screen; setup comes next. Codes
   /// other apps could fill go too, every file attached to a note, every

@@ -152,8 +152,9 @@ final autoLockHoldsProvider = Provider<AutoLockHolds>(
 /// is back, go by without locking.
 class AutoLock {
   /// With [now], auto-lock counts on a wall clock of its own instead of the
-  /// holds' clock: for tests that drive it apart from the holds.
-  AutoLock({required this._holds, required this._lock, DateTime Function()? now, this.extendSession})
+  /// holds' clock: for tests that drive it apart from the holds. [lockWhenHidden], when given, is the lock
+  /// taken while the app is out of sight (hiding it, or the idle time running out meanwhile) instead of [lock].
+  AutoLock({required this._holds, required this._lock, this._lockWhenHidden, DateTime Function()? now, this.extendSession})
     : _clock = now == null ? _holds.clock : IdleClock(now: now);
 
   /// How often the idle time is checked while the app runs.
@@ -168,7 +169,11 @@ class AutoLock {
 
   final AutoLockHolds _holds;
   final VoidCallback _lock;
+  final VoidCallback? _lockWhenHidden;
   final IdleClock _clock;
+
+  /// Whether the lifecycle last said the app is out of sight.
+  bool _hidden = false;
 
   /// Pushes back the expiry of a session kept to survive a restart, by the
   /// timeout, when there's been activity. Called at most every [extendEvery].
@@ -219,6 +224,10 @@ class AutoLock {
 
   /// The app was shown or hidden.
   void lifecycleChanged(AppLifecycleState state) {
+    _hidden = switch (state) {
+      AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
+      AppLifecycleState.resumed || AppLifecycleState.inactive => false,
+    };
     if (!_running) return;
     switch (state) {
       case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
@@ -281,7 +290,7 @@ class AutoLock {
   /// when the vault locked.
   void _fire() {
     _stop();
-    _lock();
+    (_hidden ? _lockWhenHidden ?? _lock : _lock)();
   }
 
   void _stop() {
