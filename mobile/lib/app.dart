@@ -130,7 +130,12 @@ class _AutoLockScopeState extends ConsumerState<_AutoLockScope> {
   void initState() {
     super.initState();
     // On the holds' clock, which setting the date doesn't move
-    _autoLock = AutoLock(holds: ref.read(autoLockHoldsProvider), lock: () => ref.read(vaultControllerProvider.notifier).lock());
+    _autoLock = AutoLock(
+      holds: ref.read(autoLockHoldsProvider),
+      lock: () => ref.read(vaultControllerProvider.notifier).lock(),
+      // Out of sight, the person may be off to paste what they copied: the copy's own timer clears it
+      lockWhenHidden: () => ref.read(vaultControllerProvider.notifier).lockAutomatically(),
+    );
     _lifecycle = AppLifecycleListener(onStateChange: _autoLock.lifecycleChanged);
     HardwareKeyboard.instance.addHandler(_onKey);
     _sync();

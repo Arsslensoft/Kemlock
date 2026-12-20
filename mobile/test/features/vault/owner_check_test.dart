@@ -36,7 +36,7 @@ class _OpenVault extends VaultController {
   );
 
   @override
-  void lock() {
+  void lock({bool clearClipboard = true}) {
     locks++;
     state = VaultState(phase: VaultPhase.locked, vault: state.vault);
   }

@@ -91,7 +91,7 @@ final mailGrantsProvider = Provider<MailGrants>((ref) {
     ended: () {
       final vault = ref.read(vaultControllerProvider);
       if (vault.isUnlocked && ref.read(prefsProvider).lockOnHide && !ref.read(appShownProvider)()) {
-        ref.read(vaultControllerProvider.notifier).lock();
+        ref.read(vaultControllerProvider.notifier).lockAutomatically();
       }
     },
   );

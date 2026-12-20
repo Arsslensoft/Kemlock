@@ -15,6 +15,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -66,7 +67,7 @@ class FileLinkCache(private val file: File, private val clock: () -> Long = Syst
         entries[key] = entry
         // Old answers go first, and the file stays small
         val now = clock()
-        entries.entries.removeAll { now - it.value.at > AppLinks.OK_TTL_MS }
+        entries.entries.removeAll { !AppLinks.keeps(it.value, now) }
         while (entries.size > MAX_ENTRIES) entries.remove(entries.keys.first())
         try {
             file.parentFile?.mkdirs()
@@ -89,8 +90,9 @@ class FileLinkCache(private val file: File, private val clock: () -> Long = Syst
  * the person having picked them there: the site's Digital Asset Links (`/.well-known/assetlinks.json`)
  * name the app, by package and certificate, with the relation `get_login_creds` ([AssetLinks]).
  * Only over https, and only for sites the vault holds a login for whose name resembles the app's
- * package ([candidates]); an answer is kept a day, a failure half an hour, so a fill request
- * asks the network for few sites, a short while, and usually for none. Offline mode asks none.
+ * package ([candidates]); an answer is kept a day, a failure half an hour. A fill request
+ * answers from what is kept ([cached]) and has the rest asked in the background ([warm]), never
+ * waiting for the network. Offline mode asks none.
  */
 class AppLinks(
     source: AssetLinksSource,
@@ -100,9 +102,40 @@ class AppLinks(
 ) {
     private val assetLinks = AssetLinks(source, clock)
 
-    /** The hosts of [hosts] whose asset links name [app], from what is kept; nothing is fetched. */
+    /**
+     * The hosts of [hosts] whose asset links name [app], from what is kept; nothing is fetched. A
+     * positive answer a day old is still served, up to [STALE_MAX_MS], while [warm] refreshes it: Android
+     * keeps a fill session's response, so an answer that went missing at the day's end would take the
+     * suggestion away from a linked app on its first fill every day. A failed or negative answer is not.
+     */
     fun cached(app: Caller, hosts: Collection<String>): Set<String> =
-        hosts.filter { host -> cache.get(key(host, app))?.let { valid(it) && it.linked } == true }.toSet()
+        hosts.filter { host -> cache.get(key(host, app))?.let { it.linked && it.ok && servable(it) } == true }.toSet()
+
+    /**
+     * Starts asking the sites of [hosts] that [app] has no fresh answer for, and returns at once:
+     * a fill request never waits on the network, which would tell an app how long it took, and so
+     * whether the vault holds one of the sites its name resembles. The answers are kept for the
+     * next request ([cached]). A site already being asked about is not asked twice.
+     */
+    fun warm(app: Caller, hosts: Collection<String>) {
+        for (host in hosts) {
+            val key = key(host, app)
+            if (cache.get(key)?.let(::valid) == true || !asking.add(key)) continue
+            try {
+                pool.execute {
+                    try {
+                        ask(app, host)
+                    } catch (_: Exception) {
+                        // Asked again by a later request
+                    } finally {
+                        asking.remove(key)
+                    }
+                }
+            } catch (_: Exception) {
+                asking.remove(key)
+            }
+        }
+    }
 
     /**
      * The hosts of [hosts] whose asset links name [app]: the kept answers, and the answers of
@@ -141,13 +174,21 @@ class AppLinks(
             // Not asked, so nothing is learned: it is asked again once offline mode is off
             false
         } catch (_: IOException) {
-            cache.put(key, LinkEntry(false, ok = false, at = clock()))
-            false
+            failed(key)
         } catch (_: JSONException) {
-            cache.put(key, LinkEntry(false, ok = false, at = clock()))
-            false
+            failed(key)
         }
     }
+
+    /** A site that can't be read: remembered as such, unless a positive answer is being served, which a bad day doesn't take away. */
+    private fun failed(key: String): Boolean {
+        val held = cache.get(key)
+        if (held != null && held.linked && held.ok && servable(held)) return true
+        cache.put(key, LinkEntry(false, ok = false, at = clock()))
+        return false
+    }
+
+    private fun servable(entry: LinkEntry): Boolean = clock() - entry.at in 0 until STALE_MAX_MS
 
     private fun valid(entry: LinkEntry): Boolean = clock() - entry.at in 0 until (if (entry.ok) OK_TTL_MS else FAILED_TTL_MS)
 
@@ -155,9 +196,18 @@ class AppLinks(
         const val OK_TTL_MS = 24 * 60 * 60 * 1000L
         const val FAILED_TTL_MS = 30 * 60 * 1000L
 
+        /** How long a positive answer is served after it needs asking again, while it is being refreshed. */
+        const val STALE_MAX_MS = 30 * 24 * 60 * 60 * 1000L
+
+        /** Whether the file keeps [entry] at [now]: a positive answer for [STALE_MAX_MS], any other for a day. */
+        fun keeps(entry: LinkEntry, now: Long): Boolean = now - entry.at <= (if (entry.linked && entry.ok) STALE_MAX_MS else OK_TTL_MS)
+
         /** What a fill request waits for the network: the keyboard strip and the field's menu give up not long after. */
         const val WAIT_MS = 2500L
         private const val MAX_CANDIDATES = 6
+
+        // The answers being fetched, by key, for every instance: each fill request makes its own
+        private val asking: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private const val PREFERENCES = "CapacitorStorage"
         private val POOL: ExecutorService = Executors.newFixedThreadPool(3) { runnable -> Thread(runnable, "kemlock-app-links").apply { isDaemon = true } }
 

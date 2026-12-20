@@ -156,10 +156,11 @@ class KemlockCredentialService : CredentialProviderService() {
         val target = PasswordCredentials.target(caller, browsers) ?: return false
         val linked = if (target is Target.App) {
             val hosts = AppLinks.candidates(caller.packageName, logins.flatMap { it.domains })
+            // From the answers kept; the rest is asked in the background, never waited for
             if (hosts.isEmpty()) emptySet() else try {
-                AppLinks.forContext(this).resolve(caller, hosts)
-            } catch (e: InterruptedException) {
-                throw e
+                val appLinks = AppLinks.forContext(this)
+                appLinks.warm(caller, hosts)
+                appLinks.cached(caller, hosts)
             } catch (_: Exception) {
                 emptySet()
             }

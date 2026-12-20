@@ -350,8 +350,10 @@ class KemlockAutofillService : AutofillService() {
 
     /**
      * The hosts of [domains] (the vault's logins' sites) whose Digital Asset Links name this app,
-     * for an app that isn't a browser: the answers kept, and a few sites asked of the network for a
-     * moment ([AppLinks]). None for a website, or when nothing in the vault looks like the app's.
+     * for an app that isn't a browser, from the answers kept ([AppLinks.cached]): a fill request
+     * never waits for the network, so the time it takes says nothing of which sites the vault
+     * holds. Sites not asked about lately are asked in the background, for the next request. None
+     * for a website, or when nothing in the vault looks like the app's.
      */
     private fun linkedHosts(target: Target?, packageName: String, domains: Collection<String>): Set<String> {
         if (target !is Target.App) return emptySet()
@@ -359,9 +361,9 @@ class KemlockAutofillService : AutofillService() {
         if (hosts.isEmpty()) return emptySet()
         val app = signers(this, packageName) ?: return emptySet()
         return try {
-            AppLinks.forContext(this).resolve(app, hosts)
-        } catch (e: InterruptedException) {
-            throw e
+            val appLinks = AppLinks.forContext(this)
+            appLinks.warm(app, hosts)
+            appLinks.cached(app, hosts)
         } catch (_: Exception) {
             emptySet()
         }

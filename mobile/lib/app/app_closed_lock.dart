@@ -69,7 +69,7 @@ final appClosedLockProvider = Provider<AppClosedLock>((ref) {
     holds: ref.watch(autoLockHoldsProvider),
     lock: () {
       final vault = ref.read(vaultControllerProvider.notifier);
-      if (ref.read(vaultControllerProvider).isUnlocked) vault.lock();
+      if (ref.read(vaultControllerProvider).isUnlocked) vault.lockAutomatically();
     },
     shown: ref.watch(appShownProvider),
   );

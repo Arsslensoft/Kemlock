@@ -50,6 +50,20 @@ class SecretClipTest {
     }
 
     @Test
+    fun armsTheNativeClearWithTheDelayTheAppSends() {
+        // ClipboardChannel.copy hands this to ClipClear, whose alarm survives the process
+        assertEquals(30, SecretClip.clearAfter(30))
+        assertEquals(1, SecretClip.clearAfter(1))
+    }
+
+    @Test
+    fun armsNoNativeClearWhenTheDelayIsOffOrMissing() {
+        assertEquals(0, SecretClip.clearAfter(null))
+        assertEquals(0, SecretClip.clearAfter(0))
+        assertEquals(0, SecretClip.clearAfter(-5))
+    }
+
+    @Test
     fun theChannelIsNotLetGoWithAnActivity() {
         // The process's engine serves it (KemlockEngine), so the timer clears after the main screen closed
         assertFalse("com.kemlock.app/clipboard" in SharedEngineActivity.ACTIVITY_CHANNELS)
