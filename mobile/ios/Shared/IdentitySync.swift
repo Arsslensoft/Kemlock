@@ -2,21 +2,26 @@ import AuthenticationServices
 import Foundation
 
 /// Keeps what iOS suggests above the keyboard in step with the indexes:
-/// one one-time code identity per account and domain, and per website it
-/// was picked for, named by the issuer, one passkey identity per
+/// one one-time code identity per account and domain, named by the issuer, one passkey identity per
 /// passkey, by its site and user name, and one password identity per login
-/// and domain, and per website it was picked for, by its username. Nothing
+/// and domain, by its username, except for the domains that are exact-host only (`=`), which iOS couldn't
+/// keep to that host. A website a person picked a login or code for gets none either: those fill through the
+/// key icon's list. Nothing
 /// without an index, so a vault whose suggestions mustn't name the service,
 /// and whose passkeys and passwords are off, puts nothing here.
 @available(iOS 18.0, *)
 enum IdentitySync {
-  /// The password identities the indexes' logins and their plaintext picks give.
+  /// The password identities the indexes' logins give. A pick the person remembered gives none: iOS decides where a
+  /// .domain identity shows, and the request carries only the identity, so a pick would follow the person to its siblings.
   static func passwordIdentities(in store: AutofillStore) -> [ASPasswordCredentialIdentity] {
     var identities: [ASPasswordCredentialIdentity] = []
     var seen = Set<String>()
     for index in store.indexes() {
       func add(_ host: String, _ login: AutofillLogin) {
-        let domain = HostMatch.normalize(host.hasPrefix("=") ? String(host.dropFirst()) : host)
+        // An exact-host rule has no exact registration: iOS may offer a .domain identity on the
+        // site's siblings, so none is made, and the login is reached through the key icon's list
+        guard !HostMatch.isExactOnly(host) else { return }
+        let domain = HostMatch.normalize(host)
         let record = VaultLogin(vault: index.vault, login: login).record
         guard !domain.isEmpty, seen.insert("\(record) \(domain)").inserted else { return }
         identities.append(
@@ -27,12 +32,8 @@ enum IdentitySync {
           )
         )
       }
-      let logins = Dictionary(index.logins.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
       for login in index.logins {
         for domain in login.domains { add(domain, login) }
-      }
-      for pick in store.plainPicks(index.vault) {
-        if let host = pick.host, let login = logins[pick.account] { add(host, login) }
       }
     }
     return identities
@@ -52,12 +53,14 @@ enum IdentitySync {
     }
   }
 
-  /// The identities the store's indexes and plaintext picks give.
+  /// The one-time code identities the store's indexes give; as for passwords, a remembered pick gives none.
   static func identities(in store: AutofillStore) -> [ASOneTimeCodeCredentialIdentity] {
     var identities: [ASOneTimeCodeCredentialIdentity] = []
     var seen = Set<String>()
     func add(_ host: String, issuer: String, record: String) {
-      let domain = HostMatch.normalize(host.hasPrefix("=") ? String(host.dropFirst()) : host)
+      // As for logins: an exact-host rule is not registered, since iOS decides where a .domain identity shows
+      guard !HostMatch.isExactOnly(host) else { return }
+      let domain = HostMatch.normalize(host)
       guard !domain.isEmpty, seen.insert("\(record) \(domain)").inserted else { return }
       identities.append(
         ASOneTimeCodeCredentialIdentity(
@@ -68,15 +71,21 @@ enum IdentitySync {
       )
     }
     for index in store.indexes() {
-      let issuers = Dictionary(index.accounts.map { ($0.id, $0.issuer) }, uniquingKeysWith: { first, _ in first })
       for entry in index.accounts {
         for domain in entry.domains { add(domain, issuer: entry.issuer, record: "\(index.vault)/\(entry.id)") }
       }
-      for pick in store.plainPicks(index.vault) {
-        if let host = pick.host, let issuer = issuers[pick.account] { add(host, issuer: issuer, record: "\(index.vault)/\(pick.account)") }
-      }
     }
     return identities
+  }
+
+  /// The version of what [refreshOnce] last did, in the app's defaults.
+  private static let migrationKey = "kemlock.identities.noExactNoPicks"
+
+  /// Replaces the identities once after an update that registers fewer of them (exact-host rules, remembered
+  /// picks), since those saved by the version before stay in iOS until something replaces them.
+  static func refreshOnce(defaults: UserDefaults = .standard) {
+    guard !defaults.bool(forKey: migrationKey) else { return }
+    refresh { defaults.set(true, forKey: migrationKey) }
   }
 
   /// Replaces what iOS suggests with what [store] holds, when Kemlock is on in AutoFill's settings.

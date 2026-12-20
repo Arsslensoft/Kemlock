@@ -78,6 +78,22 @@ final class AutofillTests: XCTestCase {
     XCTAssertTrue(HostMatch.matches(host: "acme.okta.com", domains: ["=acme.okta.com", "=okta.com"]))
   }
 
+  func testFillsASuggestionOnlyOnAHostTheRecordsRulesRegister() {
+    XCTAssertTrue(HostMatch.suggestedOn(host: "gist.github.com", domains: ["github.com"]))
+    XCTAssertTrue(HostMatch.suggestedOn(host: "github.com", domains: ["=okta.com", "github.com"]))
+    // Exact-host rules register no suggestion, so one iOS still holds from before fills nothing
+    XCTAssertFalse(HostMatch.suggestedOn(host: "acme.okta.com", domains: ["=acme.okta.com"]))
+    XCTAssertFalse(HostMatch.suggestedOn(host: "evil.okta.com", domains: ["=acme.okta.com", "=okta.com"]))
+    // A host the rules dropped, and no host at all
+    XCTAssertFalse(HostMatch.suggestedOn(host: "old.example", domains: ["github.com"]))
+    XCTAssertFalse(HostMatch.suggestedOn(host: "", domains: ["github.com"]))
+  }
+
+  func testMarksExactHostRules() {
+    XCTAssertTrue(HostMatch.isExactOnly("=acme.okta.com"))
+    XCTAssertFalse(HostMatch.isExactOnly("okta.com"))
+  }
+
   func testKnowsThePageOfAnHttpsAddressOnly() {
     XCTAssertEqual(HostMatch.hosts(of: [ASCredentialServiceIdentifier(identifier: "https://GitHub.com/login", type: .URL)]), ["github.com"])
     XCTAssertEqual(HostMatch.hosts(of: [ASCredentialServiceIdentifier(identifier: "http://github.com/login", type: .URL)]), [])
@@ -257,7 +273,7 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(afterCode, [.web("acme.test", account: "l1"), .web("other.test", account: "l1"), .web("acme.test", account: "a2")])
   }
 
-  func testSuggestsEachLoginOnItsDomainsAndPickedHostsByUsername() throws {
+  func testSuggestsEachLoginOnItsDomainsByUsernameAndNeverOnAPickedHost() throws {
     guard #available(iOS 18.0, *) else { throw XCTSkip("Password identities are synced from iOS 18") }
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -273,9 +289,11 @@ final class AutofillTests: XCTestCase {
 
     let identities = IdentitySync.passwordIdentities(in: store)
 
-    XCTAssertEqual(identities.map(\.serviceIdentifier.identifier), ["larkspur.example", "sso.okta.com", "bank.example", "sso.acme.test"])
-    XCTAssertEqual(identities.map(\.user), ["ada@example.org", "ada@example.org", "Bank", "ada@example.org"])
-    XCTAssertEqual(identities.compactMap(\.recordIdentifier), ["main/l1", "main/l1", "main/l2", "main/l1"])
+    // `=sso.okta.com` is exact-host only, which a .domain identity can't keep to: none is made for it, nor for
+    // the sites a login was picked for (sso.acme.test), which fill through the list
+    XCTAssertEqual(identities.map(\.serviceIdentifier.identifier), ["larkspur.example", "bank.example"])
+    XCTAssertEqual(identities.map(\.user), ["ada@example.org", "Bank"])
+    XCTAssertEqual(identities.compactMap(\.recordIdentifier), ["main/l1", "main/l2"])
     // The logins name no service for codes
     XCTAssertEqual(IdentitySync.identities(in: store).count, 0)
   }
@@ -516,7 +534,7 @@ final class AutofillTests: XCTestCase {
 
   // ─── Suggestions ───────────────────────────────────────────────────────────
 
-  func testSuggestsEachAccountOnItsDomainsAndPickedHostsByIssuer() throws {
+  func testSuggestsEachAccountOnItsDomainsByIssuerAndNeverOnAPickedHost() throws {
     guard #available(iOS 18.0, *) else { throw XCTSkip("One-time code identities need iOS 18") }
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -527,9 +545,8 @@ final class AutofillTests: XCTestCase {
 
     let identities = IdentitySync.identities(in: store)
 
-    XCTAssertEqual(identities.map(\.serviceIdentifier.identifier), ["acme.okta.com", "okta.com", "sso.acme.test"])
-    XCTAssertEqual(Set(identities.map(\.label)), ["Okta"])
-    XCTAssertEqual(Set(identities.compactMap(\.recordIdentifier)), ["main/a1"])
+    // Both domains are exact-host only, and a pick (sso.acme.test) registers nothing: no identity at all
+    XCTAssertTrue(identities.isEmpty)
   }
 
   func testCompactPicksDeduplicatesKeepingLatestAndCapsAtLimit() {

@@ -62,6 +62,10 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       guard let account, let code = OneTimeCode.code(for: account, at: Self.now()) else {
         return self.show(message: Text("failed.body"))
       }
+      // Only on a host the account's rules register a suggestion for: a stale suggestion fills nothing
+      guard Self.mayFill(credentialRequest.credentialIdentity, domains: account.domains) else {
+        return self.show(message: Text("failed.body"))
+      }
       self.extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code))
     }
   }
@@ -108,7 +112,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
               guard let code = OneTimeCode.code(for: row.account, at: Self.now()) else { return }
               if remember, let host = model.host {
                 try? self.store.remember(.web(host, account: row.account.id), vault: row.vault)
-                IdentitySync.refresh(self.store)
               }
               self.listIsOpen = false
               fill(code)
@@ -134,8 +137,20 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       guard let self else { return }
       let copies = (try? self.store.openCopies(context: context)) ?? []
       guard let login = LoginListModel.login(record, in: copies) else { return self.show(message: Text("login.failed.body")) }
+      // Only on a host the login's rules register a suggestion for: a stale suggestion fills nothing
+      guard Self.mayFill(credentialRequest.credentialIdentity, domains: login.domains) else {
+        return self.show(message: Text("login.failed.body"))
+      }
       self.complete(login)
     }
+  }
+
+  /// Whether the suggestion [identity] names a website one of the record's [domains] registers a suggestion for
+  /// (not an exact-host `=` rule, nor a pick: see `IdentitySync`). A suggestion for an app, or for a website
+  /// the record no longer names, isn't filled, nor one iOS still holds from before the rules changed.
+  private static func mayFill(_ identity: any ASCredentialIdentity, domains: [String]) -> Bool {
+    guard let host = HostMatch.websites(of: [identity.serviceIdentifier]).first else { return false }
+    return HostMatch.suggestedOn(host: host, domains: domains)
   }
 
   /// Kemlock picked from the key icon, or from Passwords above the keyboard: after Face ID or
@@ -171,7 +186,6 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
             onPick: { row, remember in
               if remember, let host = model.host {
                 try? self.store.remember(.web(host, account: row.login.id), vault: row.vault, login: true)
-                IdentitySync.refresh(self.store)
               }
               self.listIsOpen = false
               self.complete(row.login)

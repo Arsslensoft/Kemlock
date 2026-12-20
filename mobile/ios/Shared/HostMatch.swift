@@ -23,6 +23,18 @@ enum HostMatch {
     return h == d || h.hasSuffix("." + d)
   }
 
+  /// Whether [domain] is an exact-host rule (`=host`): filled on that host alone, not its subdomains.
+  static func isExactOnly(_ domain: String) -> Bool { domain.hasPrefix("=") }
+
+  /// Whether a record may be filled on [host], which a suggestion above the keyboard names: by one of its
+  /// [domains] that registers a suggestion, which an exact-host (`=`) rule doesn't (see `IdentitySync`), so
+  /// one iOS still holds from before is not filled. A remembered pick doesn't either: it fills through the list.
+  static func suggestedOn(host: String, domains: [String]) -> Bool {
+    let h = normalize(host)
+    guard !h.isEmpty else { return false }
+    return matches(host: h, domains: domains.filter { !isExactOnly($0) })
+  }
+
   static func matches(host: String, domains: [String]) -> Bool {
     domains.contains { matches(host: host, domain: $0) }
   }

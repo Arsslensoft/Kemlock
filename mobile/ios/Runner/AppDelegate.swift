@@ -26,6 +26,8 @@ import UserNotifications
     center.addObserver(self, selector: #selector(uncoverCodes), name: UIScene.didActivateNotification, object: nil)
     // Key reminders: flutter_local_notifications shows and answers notifications through the app delegate.
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    // Suggestions the version before saved for exact-host rules and remembered picks go, once
+    if #available(iOS 18.0, *) { IdentitySync.refreshOnce() }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
