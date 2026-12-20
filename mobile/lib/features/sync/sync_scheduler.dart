@@ -134,6 +134,9 @@ class SyncScheduler {
   int _busy = 0;
   final _idleWaiters = <Completer<void>>[];
 
+  /// The scopes whose file this run started again from this device, as the person said: their decision ends once the run is kept.
+  final _restarted = <String>{};
+
   Timer? _settle;
   Timer? _period;
   void Function()? _stopRequests;
@@ -215,7 +218,7 @@ class SyncScheduler {
     final moving = ownEntriesPaused?.call() ?? false;
     final ownScopes = <({String key, String? scope, _RunScope sync})>[
       if (settings.personal case final personal? when !clash && !moving)
-        (key: personalScope, scope: null, sync: _webDavScope(personal, carriesAnchors: true)),
+        (key: personalScope, scope: null, sync: _webDavScope(personalScope, personal, carriesAnchors: true)),
       if (settings.kemlock case final target? when kemlock != null && !clash && !moving)
         (key: kemlockScope, scope: null, sync: _kemlockScope(kemlock, target)),
     ];
@@ -246,6 +249,7 @@ class SyncScheduler {
       var lists = getLists();
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
+      _restarted.clear();
       // What this run dates the deletions at; the ids are settled when the run carries them
       final deletedAt = deletions?.dates ?? const <String, int>{};
 
@@ -346,7 +350,7 @@ class SyncScheduler {
             if (offer != null) {
               noted[space.id] = SpaceOnServer(state: SpaceCopy.offered, uuid: uuid, at: at, owner: offer.owner);
             }
-            await runScope(space.id, space.id, _webDavScope(space.target));
+            await runScope(space.id, space.id, _webDavScope(space.id, space.target));
           case SpaceCopy.joining when listed:
             // The person agreed: merge the file in once and stop writing it. A file or server that can't be reached leaves
             // the space joining, and it is tried again
@@ -382,7 +386,7 @@ class SyncScheduler {
             // Not moved, moving or offered: the file alone, as any WebDAV space. A bridged or joining space whose server can't be
             // asked is read and never written: its chain may close the copy
             final stillBridging = note?.state == SpaceCopy.bridged || note?.state == SpaceCopy.joining;
-            await runScope(space.id, space.id, _webDavScope(space.target, readOnly: stillBridging));
+            await runScope(space.id, space.id, _webDavScope(space.id, space.target, readOnly: stillBridging));
         }
       }
       if (spaces != null && spacesTarget != null && confirmed != null) {
@@ -401,6 +405,9 @@ class SyncScheduler {
       if (!sameLists(lists, getLists())) await applySynced(lists);
       await store.saveScopeStates(states, session);
       if (choiceUsed) store.clearRemovalChoice();
+      // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
+      _restarted.forEach(store.clearMissingFileChoice);
+      _restarted.clear();
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
       }
@@ -446,7 +453,9 @@ class SyncScheduler {
     }
   }
 
-  _RunScope _webDavScope(SyncTarget target, {bool carriesAnchors = false, bool readOnly = false}) => (local, state, now) async {
+  /// One run of the WebDAV file [target] of the scope [key]. A file that is gone after this device saw one stops the run
+  /// ([SyncProblem.missing]) unless the person said to start it again from this device, which this run then does, once.
+  _RunScope _webDavScope(String key, SyncTarget target, {bool carriesAnchors = false, bool readOnly = false}) => (local, state, now) async {
     if (readOnly) {
       // A bridged space whose server can't be asked: the file is read and never written, since the copy may be closed
       final read = await readWebDavOnce(webDav, target, local, state, now);
@@ -454,6 +463,7 @@ class SyncScheduler {
     }
     final store = carriesAnchors ? anchors : null;
     final held = store == null ? null : await _heldAnchors(store);
+    final restart = this.store.restartsFile(key);
     final run = await runWebDavScope(
       webDav: webDav,
       target: target,
@@ -463,7 +473,9 @@ class SyncScheduler {
       files: files,
       fetchFiles: fetchFiles,
       anchors: held == null || (held.length == 0 && held.extra.isEmpty) ? null : held.toJson(),
+      allowMissingFile: restart,
     );
+    if (restart) _restarted.add(key);
     if (store != null && held != null) {
       await _keepAnchors(store, held, run.doc.extra[syncAnchorsKey]);
     }

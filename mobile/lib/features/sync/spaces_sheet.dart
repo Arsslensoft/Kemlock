@@ -17,6 +17,7 @@ import '../spaces/space_bridge.dart';
 import '../spaces/space_move.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'dav_fields.dart';
+import 'missing_file_choice.dart';
 import 'sync.dart';
 import 'sync_crypto.dart';
 import 'sync_kdf.dart';
@@ -531,6 +532,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
             status: sync.status[space.id],
             onInvite: _busy ? null : () => _inviteTo(space),
             onLeave: _busy ? null : () => _leave(space),
+            offline: _offline,
             // Only a vault signed in to Kemlock Server can move a space; a moved one opens its server space instead
             showMove: canMove && !(space.onServer?.onServer ?? false) && space.onServer?.state != SpaceCopy.offered,
             onMove: _busy || _offline ? null : () => _move(space),
@@ -725,6 +727,7 @@ class _SpaceCard extends StatelessWidget {
     required this.status,
     required this.onInvite,
     required this.onLeave,
+    required this.offline,
     required this.showMove,
     required this.onMove,
     required this.showOpen,
@@ -740,6 +743,9 @@ class _SpaceCard extends StatelessWidget {
   final ScopeStatus? status;
   final VoidCallback? onInvite;
   final VoidCallback? onLeave;
+
+  /// Offline mode holds the runs back, so the sync file's choice waits too.
+  final bool offline;
   final bool showMove;
   final VoidCallback? onMove;
   final bool showOpen;
@@ -782,6 +788,11 @@ class _SpaceCard extends StatelessWidget {
                 style: AppType.caption.copyWith(color: p.textSecondary),
               ),
             Text(statusText(context, status), style: AppType.caption.copyWith(color: problem ? p.error : p.textSecondary)),
+            if (status?.problem == SyncProblem.missing)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: MissingFileChoice(scope: space.id, enabled: !offline),
+              ),
             if (note != null && note.state == SpaceCopy.closed)
               Padding(
                 padding: const EdgeInsets.only(top: 4),

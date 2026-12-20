@@ -164,6 +164,7 @@ final spaceNameProvider = Provider.autoDispose.family<String?, String?>(
 class SyncNotifier extends Notifier<SyncSnapshot> {
   final _requests = <VoidCallback>{};
   RemovalChoice? _removalChoice;
+  final _restartFiles = <String>{};
 
   // Counts loads and unloads, so a load that finishes after the vault locked
   // or another load started doesn't bring back what it read.
@@ -214,6 +215,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   void unload() {
     _generation++;
     _removalChoice = null;
+    _restartFiles.clear();
     _moving.clear();
     _update(const SyncSnapshot());
   }
@@ -257,6 +259,20 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   /// Forgets the decision, once a sync went through with it.
   void clearRemovalChoice() => _removalChoice = null;
+
+  /// Whether the person said to start the WebDAV sync file of [scope] again from this device, which the next run of it does (see
+  /// [SyncProblem.missing]), until a run of it goes through.
+  bool restartsFile(String scope) => _restartFiles.contains(scope);
+
+  /// Syncs again, and lets the run of [scope] write a new file where the one this device saw is gone. The other devices' deletions
+  /// that file held may come back. One run only: [clearMissingFileChoice] ends it.
+  void decideMissingFile(String scope) {
+    _restartFiles.add(scope);
+    requestSync();
+  }
+
+  /// Forgets the decision of [scope], once a run went through with it.
+  void clearMissingFileChoice(String scope) => _restartFiles.remove(scope);
 
   final _moving = <String>{};
 

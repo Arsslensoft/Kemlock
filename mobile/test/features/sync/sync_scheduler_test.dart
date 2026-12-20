@@ -255,6 +255,56 @@ void main() {
     });
   });
 
+  group('a sync file that is gone', () {
+    test('stops the run and writes nothing, as the file may have held other devices’ deletions', () async {
+      final s = await setup();
+      s.server.files.remove(path);
+      final puts = s.server.requests.where((r) => r.method == 'PUT').length;
+
+      s.store.requestSync();
+      await s.scheduler.idle;
+
+      expect(s.snapshot.status[personalScope]?.problem, SyncProblem.missing);
+      expect(s.server.files.containsKey(path), isFalse);
+      expect(s.server.requests.where((r) => r.method == 'PUT').length, puts);
+      expect(s.store.restartsFile(personalScope), isFalse);
+    });
+
+    test('starts again from this device once the person says so, for that run only', () async {
+      final s = await setup();
+      s.server.files.remove(path);
+      s.store.requestSync();
+      await s.scheduler.idle;
+      expect(s.snapshot.status[personalScope]?.problem, SyncProblem.missing);
+
+      s.store.decideMissingFile(personalScope);
+      expect(s.store.restartsFile(personalScope), isTrue);
+      await s.scheduler.idle;
+
+      expect(s.snapshot.status[personalScope]?.problem, isNull);
+      expect(ids((await s.remote())!.accounts), ['phone']);
+      expect(s.store.restartsFile(personalScope), isFalse, reason: 'the decision ends once a run went through');
+
+      // Gone again later: the person is asked again
+      s.server.files.remove(path);
+      s.store.requestSync();
+      await s.scheduler.idle;
+
+      expect(s.snapshot.status[personalScope]?.problem, SyncProblem.missing);
+    });
+
+    test('keeps the decision while the run fails for another reason', () async {
+      final s = await setup();
+      s.server.files.remove(path);
+      s.server.respond = (_) async => http.Response('', 401);
+      s.store.decideMissingFile(personalScope);
+      await s.scheduler.idle;
+
+      expect(s.snapshot.status[personalScope]?.problem, SyncProblem.auth);
+      expect(s.store.restartsFile(personalScope), isTrue);
+    });
+  });
+
   group('when it syncs', () {
     test('two seconds after the user’s last change', () async {
       final s = await setup();

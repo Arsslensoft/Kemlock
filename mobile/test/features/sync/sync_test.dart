@@ -402,6 +402,7 @@ void main() {
       expect(problemOf(const SyncFileError(SyncFileProblem.key)), SyncProblem.key);
       expect(problemOf(const SyncFileError(SyncFileProblem.format)), SyncProblem.format);
       expect(problemOf(const SyncFileError(SyncFileProblem.older)), SyncProblem.older);
+      expect(problemOf(const SyncFileError(SyncFileProblem.missing)), SyncProblem.missing);
       expect(problemOf(const FormatException()), SyncProblem.server);
       expect(problemOf(StateError('x')), SyncProblem.server);
       expect(problemOf(null), SyncProblem.server);
@@ -452,6 +453,7 @@ void main() {
           'kemlockOlder',
           'spaceCantBeChecked',
           'spaceKeysPending',
+          'missing',
         ],
       );
     });
