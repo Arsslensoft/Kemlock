@@ -66,6 +66,10 @@ struct AutofillStore {
   func passkeyVaultURL(_ vault: String) -> URL { folder.appendingPathComponent("\(vault).passkeys.json") }
   var stateURL: URL { folder.appendingPathComponent("key.state") }
 
+  /// The breach list for the warning before a fill, beside the folder like the inbox: public data
+  /// the app hands over once per list, which a reset of the key must not take with it.
+  var breachedURL: URL { folder.deletingLastPathComponent().appendingPathComponent("breached.json") }
+
   /// The inbox, beside the folder.
   var inboxRoot: URL { folder.deletingLastPathComponent().appendingPathComponent("inbox", isDirectory: true) }
   func inboxFolder(_ vault: String) -> URL { inboxRoot.appendingPathComponent(vault, isDirectory: true) }
@@ -197,7 +201,15 @@ struct AutofillStore {
     remove(inboxRoot)
   }
 
+  /// Keeps [domains], the breach list's, for the warning before a fill. Public data, so in the clear.
+  func writeBreachedSites(_ domains: [String]) throws {
+    try write(try BreachedSites.json(domains), to: breachedURL)
+  }
+
   // ─── The extension's side ──────────────────────────────────────────────────
+
+  /// The domains of the sites a breach took passwords from, as the app last wrote them; none before it did.
+  func breachedSites() -> BreachedSites { BreachedSites.read(breachedURL) }
 
   /// Whether the key still opens the copies: it exists, and biometrics are as they were when it was made.
   func keyIsCurrent() -> Bool {

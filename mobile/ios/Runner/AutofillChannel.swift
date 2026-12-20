@@ -125,6 +125,17 @@ final class AutofillChannel {
           DispatchQueue.main.async { result(FlutterError(code: "writeFailed", message: error.localizedDescription, details: nil)) }
         }
       }
+    case "writeBreachedSites":
+      let domains = arguments["domains"] as? [String] ?? []
+      let store = self.store
+      queue.async {
+        do {
+          try store.writeBreachedSites(domains)
+          DispatchQueue.main.async { result(nil) }
+        } catch {
+          DispatchQueue.main.async { result(FlutterError(code: "writeFailed", message: error.localizedDescription, details: nil)) }
+        }
+      }
     case "readInbox":
       guard let vault = arguments["vault"] as? String else { return result([]) }
       let store = self.store

@@ -59,32 +59,35 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       guard let self else { return }
       let copies = (try? self.store.openCopies(context: context)) ?? []
       let account = copies.first { $0.vault == record.vault }?.accounts.first { $0.id == record.account }
-      guard let account, let code = OneTimeCode.code(for: account, at: Self.now()) else {
-        return self.show(message: Text("failed.body"))
-      }
+      guard let account else { return self.show(message: Text("failed.body")) }
       // Only on a host the account's rules register a suggestion for: a stale suggestion fills nothing
       guard Self.mayFill(credentialRequest.credentialIdentity, domains: account.domains) else {
         return self.show(message: Text("failed.body"))
       }
-      self.extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code))
+      let site = HostMatch.site(of: [credentialRequest.credentialIdentity.serviceIdentifier])
+      self.confirmed(site, known: Self.knownDomains(copies)) {
+        // Made now, after any warning was read: a code read before it may have run out
+        guard let code = OneTimeCode.code(for: account, at: Self.now()) else { return self.show(message: Text("failed.body")) }
+        self.extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code))
+      }
     }
   }
 
   // ─── The key icon, and the edit menu ───────────────────────────────────────
 
   override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-    showList(hosts: HostMatch.websites(of: serviceIdentifiers)) { [weak self] code in
+    showList(hosts: HostMatch.websites(of: serviceIdentifiers), site: HostMatch.site(of: serviceIdentifiers)) { [weak self] code in
       self?.extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code))
     }
   }
 
   override func prepareInterfaceForUserChoosingTextToInsert() {
-    showList(hosts: []) { [weak self] code in
+    showList(hosts: [], site: nil) { [weak self] code in
       self?.extensionContext.completeRequest(withTextToInsert: code)
     }
   }
 
-  private func showList(hosts: [String], fill: @escaping (String) -> Void) {
+  private func showList(hosts: [String], site: PageSite?, fill: @escaping (String) -> Void) {
     show(AnyView(WaitingView()))
     unlock { [weak self] context in
       guard let self else { return }
@@ -109,12 +112,15 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
           AccountListView(
             model: model,
             onPick: { row, remember in
-              guard let code = OneTimeCode.code(for: row.account, at: Self.now()) else { return }
-              if remember, let host = model.host {
-                try? self.store.remember(.web(host, account: row.account.id), vault: row.vault)
+              self.confirmed(site, known: Self.knownDomains(copies)) {
+                // Made now, after any warning was read: a code read before it may have run out
+                guard let code = OneTimeCode.code(for: row.account, at: Self.now()) else { return }
+                if remember, let host = model.host {
+                  try? self.store.remember(.web(host, account: row.account.id), vault: row.vault)
+                }
+                self.listIsOpen = false
+                fill(code)
               }
-              self.listIsOpen = false
-              fill(code)
             },
             onCancel: { [weak self] in
               self?.listIsOpen = false
@@ -141,7 +147,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       guard Self.mayFill(credentialRequest.credentialIdentity, domains: login.domains) else {
         return self.show(message: Text("login.failed.body"))
       }
-      self.complete(login)
+      let site = HostMatch.site(of: [credentialRequest.credentialIdentity.serviceIdentifier])
+      self.confirmed(site, known: Self.knownDomains(copies)) { self.complete(login) }
     }
   }
 
@@ -158,6 +165,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   /// list says Kemlock doesn't know it, and the pick can be remembered for it.
   override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
     let host = HostMatch.websites(of: serviceIdentifiers).first
+    let site = HostMatch.site(of: serviceIdentifiers)
     show(AnyView(WaitingView()))
     unlock(.login) { [weak self] context in
       guard let self else { return }
@@ -184,11 +192,13 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
           LoginListView(
             model: model,
             onPick: { row, remember in
-              if remember, let host = model.host {
-                try? self.store.remember(.web(host, account: row.login.id), vault: row.vault, login: true)
+              self.confirmed(site, known: Self.knownDomains(copies)) {
+                if remember, let host = model.host {
+                  try? self.store.remember(.web(host, account: row.login.id), vault: row.vault, login: true)
+                }
+                self.listIsOpen = false
+                self.complete(row.login)
               }
-              self.listIsOpen = false
-              self.complete(row.login)
             },
             onCancel: { [weak self] in
               self?.listIsOpen = false
@@ -204,6 +214,35 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   private func complete(_ login: AutofillLogin) {
     let credential = ASPasswordCredential(user: login.username ?? "", password: login.password ?? "")
     extensionContext.completeRequest(withSelectedCredential: credential, completionHandler: nil)
+  }
+
+  // ─── Checking the site ─────────────────────────────────────────────────────
+
+  /// The domains of every login and account of [copies]: the sites the vault holds, which a look-alike is compared with.
+  private static func knownDomains(_ copies: [AutofillCopy]) -> [String] {
+    copies.flatMap { $0.logins.flatMap(\.domains) + $0.accounts.flatMap(\.domains) }
+  }
+
+  /// Runs [fill] now, or once the person has read the warnings about [site] (a look-alike, a mixed
+  /// alphabet, a breach, plain http) and gone on. A warning never stops a fill.
+  private func confirmed(_ site: PageSite?, known: [String], then fill: @escaping () -> Void) {
+    let warnings = PhishingGuard.warnings(site: site, known: known, breached: store.breachedSites())
+    guard let site, !warnings.isEmpty else { return fill() }
+    // The warning takes the list's place, and goes with the request when the host app leaves (hostLeft)
+    listIsOpen = true
+    show(
+      AnyView(
+        WarningView(
+          host: site.host,
+          warnings: warnings,
+          onContinue: fill,
+          onCancel: { [weak self] in
+            self?.listIsOpen = false
+            self?.cancel(.userCanceled)
+          }
+        )
+      )
+    )
   }
 
   // ─── Signing in with a passkey ─────────────────────────────────────────────

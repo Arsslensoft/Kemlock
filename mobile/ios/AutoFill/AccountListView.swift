@@ -167,6 +167,61 @@ private struct LoginButton: View {
   }
 }
 
+/// What the person is told about the site before a fill: its address, as the letters it is written in,
+/// and each problem, with a button to fill all the same.
+struct WarningView: View {
+  let host: String
+  let warnings: [HostWarning]
+  let onContinue: () -> Void
+  let onCancel: () -> Void
+
+  var body: some View {
+    NavigationStack {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          Image(systemName: "exclamationmark.triangle.fill").font(.largeTitle).foregroundStyle(.orange)
+          Text("warn.title").font(.headline)
+          Text(String(format: NSLocalizedString("warn.intro", comment: ""), HostWarning.shown(host)))
+          ForEach(Array(warnings.enumerated()), id: \.offset) { _, warning in
+            Text("• " + warning.message)
+          }
+          Button(role: .destructive, action: onContinue) {
+            Text("warn.fillAnyway").frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.borderedProminent)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .navigationTitle("Kemlock")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("cancel", action: onCancel) }
+      }
+    }
+  }
+}
+
+extension HostWarning {
+  /// [host] as the person reads it: its letters first when it is punycode, and the address itself after.
+  static func shown(_ host: String) -> String {
+    let unicode = PhishingGuard.unicodeHost(host)
+    return unicode == host ? host : "\(unicode) (\(host))"
+  }
+
+  /// The warning in words.
+  var message: String {
+    switch kind {
+    case .mixedScript: return NSLocalizedString("warn.mixedScript", comment: "")
+    case .confusableScript: return NSLocalizedString("warn.confusable", comment: "")
+    case .lookalike: return String(format: NSLocalizedString("warn.lookalike", comment: ""), detail ?? "")
+    case .undecodable: return NSLocalizedString("warn.undecodable", comment: "")
+    case .breached: return NSLocalizedString("warn.breached", comment: "")
+    case .insecure: return NSLocalizedString("warn.insecure", comment: "")
+    }
+  }
+}
+
 /// While Face ID or Touch ID is up.
 struct WaitingView: View {
   var body: some View {

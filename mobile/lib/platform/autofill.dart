@@ -178,7 +178,7 @@ abstract interface class AutofillPlatform {
   Future<void> clearInbox(String vaultId, List<String> names);
 
   /// Keeps the domains of the sites a data breach took passwords from, for
-  /// the warning before a fill (Android; iOS has no such screen). Public data.
+  /// the warning before a fill, on Android and iOS. Public data.
   Future<void> writeBreachedSites(List<String> domains);
 
   /// Removes the vault's copy, index and remembered picks.

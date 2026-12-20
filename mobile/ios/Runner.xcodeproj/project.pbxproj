@@ -9,6 +9,9 @@
 /* Begin PBXBuildFile section */
 		0533DD8728038D8212D25B32 /* AutofillKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62241749253B4A780851F495 /* AutofillKey.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
+		300D36CEA2E28ABE05221021 /* PhishingGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA556BF5EF3A5C87E9B37F7F /* PhishingGuard.swift */; };
+		D61F9C0C4880F7D3215B9C6B /* PhishingGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA556BF5EF3A5C87E9B37F7F /* PhishingGuard.swift */; };
+		6AE028CF5636F3F5679F2D30 /* PhishingGuardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57EA94D04B2FD2EFB6A7A519 /* PhishingGuardTests.swift */; };
 		19D52E34E88CCA08D89283F7 /* HostMatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA6C0FBE16D6F587F983EEC /* HostMatch.swift */; };
 		21F90D75945312DEF2AB825F /* AutofillStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA8FD0FCB60B8EB73E7E609 /* AutofillStore.swift */; };
 		259235AFCAAD8104D106E07F /* AutofillKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62241749253B4A780851F495 /* AutofillKey.swift */; };
@@ -158,6 +161,8 @@
 		A1C08FB4039FB70B748F876F /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		A1DEA9AC8801831169B10182 /* OneTimeCode.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OneTimeCode.swift; sourceTree = "<group>"; };
 		A283ACD5C70FAA980D3D4C69 /* AccountListView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AccountListView.swift; sourceTree = "<group>"; };
+		BA556BF5EF3A5C87E9B37F7F /* PhishingGuard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhishingGuard.swift; sourceTree = "<group>"; };
+		57EA94D04B2FD2EFB6A7A519 /* PhishingGuardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhishingGuardTests.swift; sourceTree = "<group>"; };
 		ABA6C0FBE16D6F587F983EEC /* HostMatch.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HostMatch.swift; sourceTree = "<group>"; };
 		C5C4DF573FB56C8FA02A58A0 /* IdentitySync.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IdentitySync.swift; sourceTree = "<group>"; };
 		CDA8FD0FCB60B8EB73E7E609 /* AutofillStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillStore.swift; sourceTree = "<group>"; };
@@ -245,6 +250,7 @@
 				A31F0C5E9D7B4A2086C15E24 /* PushChannelTests.swift */,
 				A31F0C5E9D7B4A2086C15E14 /* BrowserAuthChannelTests.swift */,
 				32D3FBECF61C62E926CAEBD1 /* SecretPasteboardTests.swift */,
+				57EA94D04B2FD2EFB6A7A519 /* PhishingGuardTests.swift */,
 				A31F0C5E9D7B4A2086C15E34 /* ScreenCaptureTests.swift */,
 				65D6A261FE4681F7452AB178 /* SecurityKeyChannelTests.swift */,
 				C29CA47193768256EC21D008 /* SharedItemTests.swift */,
@@ -289,6 +295,7 @@
 				2334EBD9C28DD030403992B5 /* AutofillCopy.swift */,
 				A1DEA9AC8801831169B10182 /* OneTimeCode.swift */,
 				ABA6C0FBE16D6F587F983EEC /* HostMatch.swift */,
+				BA556BF5EF3A5C87E9B37F7F /* PhishingGuard.swift */,
 				62241749253B4A780851F495 /* AutofillKey.swift */,
 				CDA8FD0FCB60B8EB73E7E609 /* AutofillStore.swift */,
 				C5C4DF573FB56C8FA02A58A0 /* IdentitySync.swift */,
@@ -588,6 +595,7 @@
 				A31F0C5E9D7B4A2086C15E23 /* PushChannelTests.swift in Sources */,
 				A31F0C5E9D7B4A2086C15E13 /* BrowserAuthChannelTests.swift in Sources */,
 				E0CE04BAA18EEE22A9061D80 /* SecretPasteboardTests.swift in Sources */,
+				6AE028CF5636F3F5679F2D30 /* PhishingGuardTests.swift in Sources */,
 				A31F0C5E9D7B4A2086C15E33 /* ScreenCaptureTests.swift in Sources */,
 				C7093708C306D94C3730047D /* SecurityKeyChannelTests.swift in Sources */,
 				D569767A8A5DEF2E669834EC /* SharedItemTests.swift in Sources */,
@@ -615,6 +623,7 @@
 				FBC600FE1D09084A51D955D5 /* AutofillCopy.swift in Sources */,
 				B990040E7D36E219C3873E84 /* OneTimeCode.swift in Sources */,
 				270992354DE4176420494B1C /* HostMatch.swift in Sources */,
+				300D36CEA2E28ABE05221021 /* PhishingGuard.swift in Sources */,
 				259235AFCAAD8104D106E07F /* AutofillKey.swift in Sources */,
 				21F90D75945312DEF2AB825F /* AutofillStore.swift in Sources */,
 				EDF3B28B122C80705EA2E431 /* IdentitySync.swift in Sources */,
@@ -647,6 +656,7 @@
 				7265952A9CA3CBDDC65A7F99 /* AutofillCopy.swift in Sources */,
 				C0748FE3C1F96CF3F57EECCD /* OneTimeCode.swift in Sources */,
 				19D52E34E88CCA08D89283F7 /* HostMatch.swift in Sources */,
+				D61F9C0C4880F7D3215B9C6B /* PhishingGuard.swift in Sources */,
 				0533DD8728038D8212D25B32 /* AutofillKey.swift in Sources */,
 				F97D0DC42B8EBB66D816337B /* AutofillStore.swift in Sources */,
 				8256036493A06063B465AD67 /* IdentitySync.swift in Sources */,

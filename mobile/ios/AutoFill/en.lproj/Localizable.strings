@@ -44,3 +44,12 @@
 "save.to" = "Save to %@";
 "save.off.body" = "Saving logins is off in Kemlock. To save them, open Kemlock and turn on “Offer to save new logins” for a vault in Settings › AutoFill.";
 "save.failed.body" = "Kemlock couldn’t save this login, and nothing was saved. Try again, or open Kemlock and unlock your vault first.";
+"warn.title" = "Check this site before you fill";
+"warn.intro" = "Kemlock found a problem with %@.";
+"warn.mixedScript" = "Its address mixes alphabets, the way fake sites copy real ones.";
+"warn.confusable" = "Its address is written in letters that look like Latin ones.";
+"warn.lookalike" = "It looks like %@, a site in your vault, but it isn’t that site.";
+"warn.undecodable" = "Its address has a part written as an internationalized name that isn’t valid, which fake sites use to hide what they are.";
+"warn.breached" = "Passwords were stolen from this site in a data breach. Fill only if you have changed yours since.";
+"warn.insecure" = "The page isn’t loaded over https, so anyone on the network can read what you fill in.";
+"warn.fillAnyway" = "Fill anyway";

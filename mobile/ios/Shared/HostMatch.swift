@@ -64,4 +64,26 @@ enum HostMatch {
   static func websites(of identifiers: [ASCredentialServiceIdentifier]) -> [String] {
     hosts(of: identifiers.filter { $0.type == .domain || $0.type == .URL })
   }
+
+  /// The page a fill is for, for the checks made before it (the phishing guard): the first website iOS
+  /// names, with [WarningKind.insecure] when it is a page loaded over http, which [hosts] leaves out.
+  /// An app, or an address that isn't http or https, is no site.
+  static func site(of identifiers: [ASCredentialServiceIdentifier]) -> PageSite? {
+    for identifier in identifiers {
+      switch identifier.type {
+      case .domain:
+        let host = normalize(identifier.identifier)
+        if !host.isEmpty { return PageSite(host: host, notice: nil) }
+      case .URL:
+        guard let url = URL(string: identifier.identifier), let host = url.host.map(normalize), !host.isEmpty else { continue }
+        switch url.scheme?.lowercased() {
+        case "https": return PageSite(host: host, notice: nil)
+        case "http": return PageSite(host: host, notice: .insecure)
+        default: continue
+        }
+      default: continue
+      }
+    }
+    return nil
+  }
 }

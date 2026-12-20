@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,8 +6,8 @@ import '../features/settings/prefs.dart';
 import '../platform/autofill.dart';
 import '../vault/vault_controller.dart';
 
-/// Hands the phone the domains of the sites the breach list says took passwords, so the Android
-/// fill screen can warn before filling into one of them. The list is public data and the same for every
+/// Hands the phone the domains of the sites the breach list says took passwords, so the fill screens
+/// of Android and iOS can warn before filling into one of them. The list is public data and the same for every
 /// vault, so it is handed over in the clear, once per list, while the open vault has something filled by
 /// the phone; the phone keeps it beside the autofill files and nothing else reads it. It asks
 /// the network for nothing: it is the list the app already has (bundled, or the online refresh the
@@ -37,8 +36,6 @@ class _BreachedSitesHostState extends ConsumerState<BreachedSitesHost> {
   static bool _fills(Prefs prefs) => prefs.autofill || prefs.passkeys || prefs.passwords || prefs.autofillCards || prefs.autofillIdentities;
 
   Future<void> _write() async {
-    // Only the Android fill screen reads the list: iOS has no such screen, so nothing is written there
-    if (defaultTargetPlatform == TargetPlatform.iOS) return;
     if (!mounted || !ref.read(vaultControllerProvider).isUnlocked || !_fills(ref.read(prefsProvider))) return;
     final list = ref.read(breachListProvider).value;
     if (list == null) return;

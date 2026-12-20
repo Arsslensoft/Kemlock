@@ -44,3 +44,12 @@
 "save.to" = "Enregistrer dans %@";
 "save.off.body" = "L’enregistrement des identifiants est désactivé dans Kemlock. Pour les enregistrer, ouvrez Kemlock et activez « Proposer d’enregistrer les nouveaux identifiants » pour un coffre dans Paramètres › Remplissage auto.";
 "save.failed.body" = "Kemlock n’a pas pu enregistrer cet identifiant, et rien n’a été enregistré. Réessayez, ou ouvrez d’abord Kemlock et déverrouillez votre coffre.";
+"warn.title" = "Vérifiez ce site avant de remplir";
+"warn.intro" = "Kemlock a trouvé un problème avec %@.";
+"warn.mixedScript" = "Son adresse mélange des alphabets, comme le font les faux sites pour imiter les vrais.";
+"warn.confusable" = "Son adresse est écrite avec des lettres qui ressemblent à des lettres latines.";
+"warn.lookalike" = "Il ressemble à %@, un site de votre coffre, mais ce n’est pas ce site.";
+"warn.undecodable" = "Son adresse contient une partie écrite comme un nom international invalide, ce que les faux sites utilisent pour cacher ce qu’ils sont.";
+"warn.breached" = "Des mots de passe ont été volés sur ce site lors d’une fuite de données. Ne remplissez que si vous avez changé le vôtre depuis.";
+"warn.insecure" = "La page n’est pas chargée en https : toute personne sur le réseau peut lire ce que vous remplissez.";
+"warn.fillAnyway" = "Remplir quand même";
