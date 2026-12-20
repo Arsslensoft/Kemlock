@@ -282,12 +282,9 @@
         <package android:name="com.android.chrome" />
     </queries>
 
-    <!-- Apps the app hands work to: text processing, and links to services' pages. -->
+    <!-- Apps the app hands work to: links to services' pages. No text processors: Flutter would add
+         their actions (Translate, other apps') to the selection toolbar, where selected secrets leave. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT"/>
-            <data android:mimeType="text/plain"/>
-        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

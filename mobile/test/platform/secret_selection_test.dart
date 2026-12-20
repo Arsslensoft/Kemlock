@@ -48,6 +48,26 @@ void main() {
     expect(plain, isEmpty);
   });
 
+  test('the toolbar of secrets keeps copy, cut, paste and select all, and no other button, custom ones included', () {
+    expect(secretMenuButtonTypes, {
+      ContextMenuButtonType.copy,
+      ContextMenuButtonType.cut,
+      ContextMenuButtonType.paste,
+      ContextMenuButtonType.selectAll,
+    });
+    // Android's text processors come as custom buttons, and iOS's sharing ones as share, lookUp and searchWeb
+    for (final type in [
+      ContextMenuButtonType.custom,
+      ContextMenuButtonType.share,
+      ContextMenuButtonType.lookUp,
+      ContextMenuButtonType.searchWeb,
+      ContextMenuButtonType.delete,
+      ContextMenuButtonType.liveTextInput,
+    ]) {
+      expect(secretMenuButtonTypes.contains(type), isFalse, reason: '$type');
+    }
+  });
+
   testWidgets("a keyboard's copy of a secret goes through it too", (tester) async {
     await pump(tester, const SecretSelection(child: SelectableText('Secretword', contextMenuBuilder: secretTextMenu)));
     await tester.tap(find.text('Secretword'));

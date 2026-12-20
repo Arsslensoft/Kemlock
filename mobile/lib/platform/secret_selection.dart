@@ -14,8 +14,9 @@ import 'secret_clipboard.dart';
 ///
 /// Two ways out need closing. The selection toolbar's Copy and Cut write
 /// the clipboard themselves, so the view's SelectableText or TextField
-/// takes [secretTextMenu] as its `contextMenuBuilder`, which also leaves
-/// out Share, Look Up and Search Web, which hand the text to another app.
+/// takes [secretTextMenu] as its `contextMenuBuilder`, which keeps only Copy,
+/// Cut, Paste and Select All: Share, Look Up, Search Web and Android's text
+/// processors hand the text to another app.
 /// A keyboard's copy and cut come as a [CopySelectionTextIntent], which
 /// [SecretSelection] around the view takes over. Text elsewhere copies as
 /// before.
@@ -49,14 +50,22 @@ Widget secretTextMenu(BuildContext context, EditableTextState editable) {
         item.copyWith(onPressed: () => copySecretSelection(editable, copy, cut: false, cause: SelectionChangedCause.toolbar))
       else if (item.type == ContextMenuButtonType.cut)
         item.copyWith(onPressed: () => copySecretSelection(editable, copy, cut: true, cause: SelectionChangedCause.toolbar))
-      else if (!_handsTextOn.contains(item.type))
+      else if (secretMenuButtonTypes.contains(item.type))
         item,
   ];
   return AdaptiveTextSelectionToolbar.buttonItems(anchors: editable.contextMenuAnchors, buttonItems: items);
 }
 
-/// Toolbar buttons that give the selected text to another app or service.
-const _handsTextOn = {ContextMenuButtonType.share, ContextMenuButtonType.lookUp, ContextMenuButtonType.searchWeb};
+/// The toolbar buttons a view of secrets keeps. Everything else, Share, Look Up,
+/// Search Web and the `custom` buttons Android's text processors add (Translate,
+/// any installed app's text action), hands the selected text to another app or
+/// service, so a list of what stays closes the way out for buttons not yet invented.
+const secretMenuButtonTypes = {
+  ContextMenuButtonType.copy,
+  ContextMenuButtonType.cut,
+  ContextMenuButtonType.paste,
+  ContextMenuButtonType.selectAll,
+};
 
 /// Copies what is selected in [editable] with [copy], the secret
 /// clipboard's, or with [cut] cuts it, as `EditableTextState.copySelection`
