@@ -1,7 +1,8 @@
 /// Two-step login of the Kemlock Server account, as the phone sets it up (`km_two_step_api.dart`): the authenticator app
 /// (a QR code and a secret, turned on by a code from the app), the code mailed to an address, the security keys the
 /// account holds (listed, and removed here), and the recovery code. A session alone may turn the first step on; beside a
-/// step that is on, each change takes a fresh proof: a code of a step that is on, mailed on request, or the recovery code.
+/// step that is on, each change takes a fresh proof: a code of a step that is on, mailed on request, or the recovery code. Adding a
+/// second step or a security key always takes one: the master password proved again while no step is on, else such a code.
 ///
 /// A new security key is made on the server's own connector page, in the system's browser sheet (`browser_passkey_creator.dart`):
 /// WebAuthn binds a new credential to the origin of the page that makes it, so the app can't make one itself. YubiKey OTP and Duo
@@ -52,12 +53,18 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   final _input = TextEditingController();
   final _address = TextEditingController();
   final _proof = TextEditingController();
+  final _password = TextEditingController();
+  var _usePassword = true;
+  var _hasPassword = true;
+
+  /// How many passkeys the account holds, or null while unknown (or when the list can't be read).
+  int? _passkeyCount;
   final _keyName = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    for (final controller in [_input, _address, _proof, _keyName]) {
+    for (final controller in [_input, _address, _proof, _password, _keyName]) {
       controller.addListener(() => setState(() {}));
     }
     final email = kemlockTargetOf(ref)?.email;
@@ -67,7 +74,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   @override
   void dispose() {
-    for (final controller in [_input, _address, _proof, _keyName]) {
+    for (final controller in [_input, _address, _proof, _password, _keyName]) {
       controller.dispose();
     }
     super.dispose();
@@ -80,12 +87,16 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
       final keys = list.enabled('webauthn') || list.methods.any((m) => m.method == 'webauthn')
           ? (await api.securityKeys()).keys
           : const <KmSecurityKey>[];
-      return (list, keys);
+      // Best effort: only the hint of an account with nothing to prove it with needs it
+      final passkeys = await api.passkeys().then<int?>((rows) => rows.length, onError: (Object _) => null);
+      return (list, keys, await accountHasPassword(ref, connection), passkeys);
     }, keepNotice: true);
     if (loaded != null && mounted) {
       setState(() {
         _list = loaded.$1;
         _keys = loaded.$2;
+        _hasPassword = loaded.$3;
+        _passkeyCount = loaded.$4;
       });
     }
   }
@@ -96,9 +107,42 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     notice = null;
     _input.clear();
     _proof.clear();
+    _password.clear();
+    _usePassword = true;
   });
 
-  String? get _proofValue => _proof.text.trim().isEmpty ? null : _proof.text.trim();
+  /// Whether the master password may be the proof of a change that adds a step or a key: no second step is on, and the account has a
+  /// password. Beside a step that is on the server refuses the password, so the field is a code alone.
+  bool get _passwordProves => _hasPassword && !(_list?.anyOn ?? false);
+
+  /// What the person typed as the fresh proof of an addition, and whether the button may go: a proof is always asked while the account
+  /// has anything to prove with (a password, or a step that is on).
+  TypedProof get _typed => TypedProof(code: _proof.text, password: _passwordProves && _usePassword ? _password.text : null);
+
+  /// An account with no password, no second step and no passkey has nothing to prove it is the owner with, so the server adds no
+  /// second step or security key to it: a passkey comes first.
+  bool get _nothingToProve => _list != null && !_hasPassword && !_list!.anyOn && _passkeyCount == 0;
+
+  bool get _proofOwed => _passwordProves || (_list?.anyOn ?? false);
+
+  bool get _proofGiven => !_proofOwed || !_typed.isEmpty;
+
+  /// Ends what holds the password: it was only for the call that just ran.
+  void _forgetPassword() {
+    if (mounted) _password.clear();
+  }
+
+  Widget _freshProof({bool canSend = true}) => FreshProofFields(
+    code: _proof,
+    password: _password,
+    usePassword: _usePassword,
+    onUsePassword: (on) => setState(() => _usePassword = on),
+    passwordAllowed: _passwordProves,
+    enabled: !busy,
+    onSend: _mailProof,
+    sent: _sent,
+    canSend: canSend,
+  );
 
   // ─── The authenticator app ──────────────────────────────────────────
 
@@ -111,9 +155,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   }
 
   Future<void> _totpConfirm() async {
+    final typed = _typed;
     final done = await run(
-      (connection, account) => KmTwoStepApi(connection).totpConfirm(_input.text, proof: _proofValue).then((_) => true),
+      (connection, account) =>
+          KmTwoStepApi(connection).totpConfirm(_input.text, proof: freshProofOf(ref, connection, typed)).then((_) => true),
     );
+    _forgetPassword();
     if (done == true && mounted) {
       _go(_Step.list);
       setState(() {
@@ -132,9 +179,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   }
 
   Future<void> _emailConfirm() async {
+    final typed = _typed;
     final done = await run(
-      (connection, account) => KmTwoStepApi(connection).emailConfirm(_address.text, _input.text, proof: _proofValue).then((_) => true),
+      (connection, account) =>
+          KmTwoStepApi(connection).emailConfirm(_address.text, _input.text, proof: freshProofOf(ref, connection, typed)).then((_) => true),
     );
+    _forgetPassword();
     if (done == true && mounted) {
       _go(_Step.list);
       setState(() {
@@ -199,18 +249,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   /// The recovery code with the master password proved again (`proveCurrent`, with the Secret Key this phone holds), for an account
   /// with no second step on: the server's `require_proof_for_recovery_code` always wants a fresh proof.
   Future<String?> _recoveryWithPassword(KmTwoStepApi api, KmConnection connection, String password) async {
-    final keys = kemlockSecretKeysOf(ref);
-    final target = kemlockTargetOf(ref);
-    if (keys == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
-    final changes = kemlockAccountChanges(ref, connection);
-    final profile = await changes.profile();
-    final held = await keys.held(Uri.parse(target.home.url), profile.userId);
-    try {
-      final proved = await changes.proveCurrent(profile, password, secretKey: held);
-      return await api.recoveryCode(passwordProof: proved.body);
-    } finally {
-      held.wipeKeys();
-    }
+    return api.recoveryCode(passwordProof: await provePassword(ref, connection, password));
   }
 
   Future<void> _showRecovery() async {
@@ -223,10 +262,15 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   Future<void> _addKey() async {
     final name = _keyName.text.trim().isEmpty ? context.t('kemlock.acct.twoStep.keyDefault') : _keyName.text.trim();
+    final typed = _typed;
     final made = await run((connection, account) async {
+      // A wrong password is found before the key is touched, not after
+      await checkPasswordFirst(ref, connection, typed);
       final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
-      return (await enrol.addSecurityKey(name, proof: _proofValue),);
+      // The password is proved after the key was touched, right before the confirmation: its login state is short-lived
+      return (await enrol.addSecurityKey(name, proof: freshProofOf(ref, connection, typed)),);
     });
+    _forgetPassword();
     // A null answer is an error, already shown; a null key list is the person dismissing the prompt: nothing was stored
     if (made == null || !mounted) return;
     if (made.$1 == null) {
@@ -298,6 +342,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
     ];
     return [
       SheetText(context.t('kemlock.acct.twoStep.body')),
+      if (_nothingToProve)
+        AppAlert(
+          key: const ValueKey('twostep-add-passkey-first'),
+          severity: AlertSeverity.info,
+          child: Text(context.t('kemlock.acct.twoStep.addPasskeyFirst')),
+        ),
       _row(
         context,
         title: context.t('kemlock.step.totp'),
@@ -313,7 +363,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           else
             OutlinedButton(
               key: const ValueKey('twostep-totp-on'),
-              onPressed: busy ? null : _totpBegin,
+              onPressed: busy || _nothingToProve ? null : _totpBegin,
               child: Text(context.t('kemlock.acct.twoStep.turnOn')),
             ),
         ],
@@ -333,7 +383,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           else if (list.emailOffered)
             OutlinedButton(
               key: const ValueKey('twostep-email-on'),
-              onPressed: busy ? null : () => _go(_Step.email),
+              onPressed: busy || _nothingToProve ? null : () => _go(_Step.email),
               child: Text(context.t('kemlock.acct.twoStep.turnOn')),
             )
           else
@@ -365,7 +415,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton(
             key: const ValueKey('twostep-key-add'),
-            onPressed: busy ? null : () => _go(_Step.addKey),
+            onPressed: busy || _nothingToProve ? null : () => _go(_Step.addKey),
             child: Text(context.t('kemlock.acct.twoStep.addKey')),
           ),
         ),
@@ -392,7 +442,6 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
 
   (List<Widget>, List<Widget>) _totpView(BuildContext context) {
     final totp = _totp;
-    final other = _list?.otherOn('totp') ?? false;
     return (
       [
         SheetText(context.t('kemlock.acct.twoStep.totpBody')),
@@ -422,13 +471,13 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           autofill: const [AutofillHints.oneTimeCode],
           fieldKey: const ValueKey('twostep-code'),
         ),
-        if (other) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent),
+        if (_proofOwed) _freshProof(),
       ],
       [
         _back(),
         FilledButton(
           key: const ValueKey('twostep-totp-confirm'),
-          onPressed: busy || _input.text.trim().isEmpty || (other && _proof.text.trim().isEmpty) ? null : _totpConfirm,
+          onPressed: busy || _input.text.trim().isEmpty || !_proofGiven ? null : _totpConfirm,
           child: Text(context.t('kemlock.acct.twoStep.confirm')),
         ),
       ],
@@ -436,7 +485,6 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   }
 
   (List<Widget>, List<Widget>) _emailView(BuildContext context) {
-    final other = _list?.otherOn('email') ?? false;
     return (
       [
         SheetText(context.t('kemlock.acct.twoStep.emailBody')),
@@ -459,7 +507,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             autofill: const [AutofillHints.oneTimeCode],
             fieldKey: const ValueKey('twostep-code'),
           ),
-          if (other) ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent),
+          if (_proofOwed) _freshProof(),
         ],
       ],
       [
@@ -473,7 +521,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         else
           FilledButton(
             key: const ValueKey('twostep-email-confirm'),
-            onPressed: busy || _input.text.trim().isEmpty || (other && _proof.text.trim().isEmpty) ? null : _emailConfirm,
+            onPressed: busy || _input.text.trim().isEmpty || !_proofGiven ? null : _emailConfirm,
             child: Text(context.t('kemlock.acct.twoStep.confirm')),
           ),
       ],
@@ -481,7 +529,6 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   }
 
   (List<Widget>, List<Widget>) _addKeyView(BuildContext context) {
-    final proofNeeded = _list?.anyOn ?? false;
     return (
       [
         SheetText(context.t('kemlock.acct.twoStep.addKeyBody')),
@@ -493,8 +540,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           enabled: !busy,
           fieldKey: const ValueKey('twostep-key-name'),
         ),
-        if (proofNeeded)
-          ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _list?.emailOffered ?? true),
+        if (_proofOwed) _freshProof(canSend: _list?.emailOffered ?? true),
         if (busy) SheetText(context.t('kemlock.acct.twoStep.keyWaiting')),
       ],
       [
@@ -508,7 +554,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           _back(),
         FilledButton(
           key: const ValueKey('twostep-key-make'),
-          onPressed: busy || (proofNeeded && _proof.text.trim().isEmpty) ? null : _addKey,
+          onPressed: busy || !_proofGiven ? null : _addKey,
           child: Text(context.t('kemlock.acct.twoStep.addKeyMake')),
         ),
       ],

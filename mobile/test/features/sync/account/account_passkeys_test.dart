@@ -1,15 +1,26 @@
-// Account passkeys: listed with their last use, renamed and removed; a new one is not made here, and the sheet says so.
+// Account passkeys: listed with their last use, renamed and removed; a new one is made on the server's page. Adding and removing
+// take a fresh proof: the master password proved again while no second step is on, else a code.
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
 AccountRoutes _routes(List<Map<String, Object?>> passkeys) => AccountRoutes()..on('GET /account/passkeys', (_) => {'passkeys': passkeys});
+
+Future<void> _enterPassword(WidgetTester tester, [String password = 'the password']) async {
+  final field = find.byKey(const ValueKey('account-proof-password'));
+  await tester.ensureVisible(field);
+  await tester.enterText(field, password);
+  await tester.pump();
+}
 
 // The sheet scrolls: the add form's button can be below the fold of the test window, where a tap would miss it
 void main() {
@@ -45,9 +56,9 @@ void main() {
     expect(routes.bodies['PATCH /account/passkeys/pk-1'], {'name': 'Work phone'});
   });
 
-  testWidgets('removing a passkey deletes it by its id and reads the list again', (tester) async {
+  AccountRoutes removeRoutes({bool twoStep = false}) {
     var removed = false;
-    final routes = AccountRoutes()
+    return AccountRoutes()
       ..on(
         'GET /account/passkeys',
         (_) => {
@@ -56,18 +67,109 @@ void main() {
           ],
         },
       )
+      ..on('GET /account/two-step', {
+        'methods': [
+          {'method': 'totp', 'enabled': twoStep},
+        ],
+        'recoveryCodes': false,
+      })
+      ..on('GET /account/two-step/setup', {'emailOffered': true})
       ..on('DELETE /account/passkeys/pk-1', (_) {
         removed = true;
         return <String, Object?>{};
       });
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+  }
 
+  Future<void> askToRemove(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('passkey-remove-pk-1')));
     await tester.pumpAndSettle();
+  }
 
-    expect(routes.count('DELETE /account/passkeys/pk-1'), 1);
+  testWidgets('removing a passkey asks for the master password first, proves it, deletes by id and reads the list again', (tester) async {
+    final routes = removeRoutes();
+    final finalization = await answerPasswordProof(routes);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+
+    await askToRemove(tester);
+    expect(routes.count('DELETE /account/passkeys/pk-1'), 0, reason: 'the proof comes first');
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+
+    await _enterPassword(tester);
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(routes.bodies['DELETE /account/passkeys/pk-1'], {
+      'proof': {
+        'password': {'loginState': 'LS', 'finalization': finalization},
+      },
+    });
     expect(find.text('Pixel'), findsNothing);
     expect(find.text(t('kemlock.acct.passkeys.none')), findsOneWidget);
+    expect(find.text(t('kemlock.acct.passkeys.removed', {'name': 'Pixel'})), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'the password is not kept');
+  });
+
+  testWidgets('beside a second step that is on, removing asks for a code and never offers the password', (tester) async {
+    final routes = removeRoutes(twoStep: true);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+
+    await askToRemove(tester);
+    expect(find.byKey(const ValueKey('account-proof-password')), findsNothing);
+    expect(find.byKey(const ValueKey('account-proof-use-password')), findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
+    await tester.pump();
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(routes.bodies['DELETE /account/passkeys/pk-1'], {'proof': '654321'});
+  });
+
+  testWidgets('a wrong or spent proof is said in plain words, and the passkey stays', (tester) async {
+    final routes = removeRoutes(twoStep: true)
+      ..on(
+        'DELETE /account/passkeys/pk-1',
+        http.Response(
+          jsonEncode({
+            'type': 'urn:kemlock:problem:invalid-request',
+            'title': 'invalid',
+            'status': 400,
+            'detail': 'the code is wrong or has run out: ask for another',
+          }),
+          400,
+          headers: {'content-type': 'application/problem+json'},
+        ),
+      );
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+
+    await askToRemove(tester);
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '000000');
+    await tester.pump();
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('kemlock.acct.problem.proofWrong')), findsOneWidget);
+    expect(find.text('Pixel'), findsOneWidget);
+  });
+
+  testWidgets('an account that can give no proof from here is told what the server wants, and nothing is sent without one', (tester) async {
+    final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+
+    await askToRemove(tester);
+    expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'no password to prove with');
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(routes.count('DELETE /account/passkeys/pk-1'), 0, reason: 'a blank proof is refused before anything is sent');
+    expect(find.text(t('kemlock.acct.problem.proofNeeded')), findsOneWidget);
   });
 
   group('adding a passkey on the server\'s page', () {
@@ -88,8 +190,11 @@ void main() {
       })
       ..on('POST /account/passkeys', {'id': 'pk-9', 'name': 'Work phone', 'prf': true});
 
-    testWidgets('opens the page for the credential, stores it with its name and the PRF wrap, and says so', (tester) async {
+    testWidgets('opens the page for the credential, stores it with its name, the PRF wrap and the password proved after the touch', (
+      tester,
+    ) async {
       final routes = addRoutes();
+      final finalization = await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson(), 'prf': b64urlEncode(List.filled(32, 3))});
       await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
 
@@ -97,6 +202,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('passkey-new-name')), 'Work phone');
       await tester.pump();
+      expect(button(tester, t('kemlock.acct.passkeys.make')).onPressed, isNull, reason: 'a proof is always asked');
+      await _enterPassword(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
@@ -112,27 +219,48 @@ void main() {
       expect(body['name'], 'Work phone');
       expect((body['credential']! as Map<String, Object?>)['id'], 'cred-1');
       expect((body['prf']! as Map<String, Object?>)['wrappedKey'], isA<String>());
-      expect(body.containsKey('proof'), isFalse);
+      expect(body['proof'], {
+        'password': {'loginState': 'LS', 'finalization': finalization},
+      });
+      // The login state is made after the authenticator was touched, never before: it is short-lived
+      // The password is checked before the credential is made, and proved again, with a new login state, after the touch
+      final logins = [
+        for (final (i, call) in routes.calls.indexed)
+          if (call == 'POST /auth/opaque/start') i,
+      ];
+      final options = routes.calls.indexOf('POST /account/passkeys/options');
+      expect(logins, hasLength(2));
+      expect(logins.first, lessThan(options));
+      expect(logins.last, greaterThan(options));
+      expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'the password is not kept');
       expect(find.text(t('kemlock.acct.passkeys.added', {'name': 'Work phone'})), findsOneWidget);
     });
 
     testWidgets('closing the sheet without an answer stores nothing', (tester) async {
       final routes = addRoutes();
+      await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser((page) => null);
       await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
+      await _enterPassword(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
       expect(routes.count('POST /account/passkeys'), 0);
+      expect(
+        routes.count('POST /auth/opaque/start'),
+        1,
+        reason: 'the password was checked first; no proof is made for a prompt that was dismissed',
+      );
       expect(find.byType(AppAlert), findsNothing);
     });
 
     testWidgets('a page that cannot make credentials yet says to update the server', (tester) async {
       final routes = addRoutes();
+      await answerPasswordProof(routes);
       final browser = FakeConnectorBrowser(
         (page) => {
           'credential': {
@@ -146,6 +274,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
+      await _enterPassword(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
@@ -170,6 +299,91 @@ void main() {
       await tester.pumpAndSettle();
 
       expect((routes.bodies['POST /account/passkeys']! as Map<String, Object?>)['proof'], '123456');
+      expect(routes.count('POST /auth/opaque/start'), 0, reason: 'the password is never offered beside a step that is on');
+    });
+
+    testWidgets('a wrong password is found before the authenticator is asked, so no credential is left on the device', (tester) async {
+      final routes = addRoutes();
+      await answerPasswordProof(routes);
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      await _enterPassword(tester, 'not the password');
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('kemlock.acct.problem.wrongPassword')), findsOneWidget);
+      expect(routes.count('POST /account/passkeys/options'), 0, reason: 'nothing was started on the server');
+      expect(browser.opened, isEmpty, reason: 'the connector page was never opened');
+      expect(routes.count('POST /account/passkeys'), 0);
+    });
+
+    // An account with no password and no step, which the server may refuse to add its first passkey to
+    AccountRoutes nothingToProve() => addRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+
+    Future<void> addWithoutProof(WidgetTester tester, AccountRoutes routes) async {
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an old session is told to sign in again to add the first passkey, by the server’s slug', (tester) async {
+      final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(403, 'sign-in-again'));
+      await addWithoutProof(tester, routes);
+
+      expect(find.text(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
+    });
+
+    testWidgets('the same refusal in words only is told the same', (tester) async {
+      final routes = nothingToProve()
+        ..on(
+          'POST /account/passkeys',
+          http.Response(
+            jsonEncode({
+              'type': 'urn:kemlock:problem:invalid-request',
+              'title': 'invalid',
+              'status': 400,
+              'detail': 'sign in again to add the first passkey: this session is not fresh',
+            }),
+            400,
+            headers: {'content-type': 'application/problem+json'},
+          ),
+        );
+      await addWithoutProof(tester, routes);
+
+      expect(find.text(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
+    });
+
+    testWidgets('an account with nothing to prove it with is told to add a passkey first, by slug or by words', (tester) async {
+      final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(400, 'add-passkey-first'));
+      await addWithoutProof(tester, routes);
+      expect(find.text(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
+    });
+
+    testWidgets('the words of that refusal, with no slug, are told the same', (tester) async {
+      final routes = nothingToProve()
+        ..on(
+          'POST /account/passkeys',
+          http.Response(
+            jsonEncode({
+              'type': 'urn:kemlock:problem:invalid-request',
+              'title': 'invalid',
+              'status': 400,
+              'detail': 'this account has nothing to prove it with yet: add a passkey first',
+            }),
+            400,
+            headers: {'content-type': 'application/problem+json'},
+          ),
+        );
+      await addWithoutProof(tester, routes);
+      expect(find.text(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
     });
   });
 }
