@@ -36,4 +36,7 @@ object SecretClip {
         if (replaced) return false
         return !readable || token.isEmpty() || timestamp?.toString() == token
     }
+
+    /** The seconds the native clear waits, from the app's delay: none (0) when the person's delay is off. */
+    fun clearAfter(seconds: Int?): Int = if (seconds != null && seconds > 0) seconds else 0
 }
