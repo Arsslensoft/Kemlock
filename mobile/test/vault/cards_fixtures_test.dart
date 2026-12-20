@@ -90,7 +90,9 @@ void main() {
         const Lists(accounts: [cardsFixtureAccount]),
         [cardsFixtureAccount.id],
         own,
-        now: cardsFixtureWrittenAt.millisecondsSinceEpoch,
+        // A day after the file was written: its items are dated up to ten hours after its own date, and the merge reads a
+        // date more than five minutes past its clock as that clock (a wrong clock or a hostile writer)
+        now: cardsFixtureWrittenAt.add(const Duration(days: 1)).millisecondsSinceEpoch,
       );
 
       expect(_cards(merged.doc.cards), _cards([cardsFixtureVisa, cardsFixtureMinimal]), reason: 'by id, as the merge sorts them');

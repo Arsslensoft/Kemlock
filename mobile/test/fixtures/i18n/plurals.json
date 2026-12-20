@@ -2385,6 +2385,22 @@
       [{"count":1234567},"1,234,567 items"],
       [{"count":1.5},"1.5 items"],
       [{"count":-1},"-1 item"]
+    ],
+    "export.plain.csv.rules": [
+      [{"count":0},"0 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":1},"1 website rule can’t go in a CSV and is left out: a “never fill” rule or a pattern. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":2},"2 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":3},"3 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":5},"5 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":21},"21 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":100},"100 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":1000},"1,000 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":1001},"1,001 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":12345},"12,345 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":1000000},"1,000,000 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":1234567},"1,234,567 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":1.5},"1.5 website rules can’t go in a CSV and are left out: “never fill” rules or patterns. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."],
+      [{"count":-1},"-1 website rule can’t go in a CSV and is left out: a “never fill” rule or a pattern. Written as an address, they would become sites the login fills on. A Kemlock export keeps them."]
     ]
   },
   "fr": {
@@ -4806,6 +4822,22 @@
       [{"count":1234567},"1 234 567 éléments"],
       [{"count":1.5},"1,5 élément"],
       [{"count":-1},"-1 élément"]
+    ],
+    "export.plain.csv.rules": [
+      [{"count":0},"0 règle de site web ne peut pas aller dans un CSV et reste de côté : une règle « ne jamais remplir » ou un motif. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":1},"1 règle de site web ne peut pas aller dans un CSV et reste de côté : une règle « ne jamais remplir » ou un motif. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":2},"2 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":3},"3 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":5},"5 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":21},"21 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":100},"100 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":1000},"1 000 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":1001},"1 001 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":12345},"12 345 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":1000000},"1 000 000 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":1234567},"1 234 567 règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":1.5},"1,5 règle de site web ne peut pas aller dans un CSV et reste de côté : une règle « ne jamais remplir » ou un motif. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."],
+      [{"count":-1},"-1 règle de site web ne peut pas aller dans un CSV et reste de côté : une règle « ne jamais remplir » ou un motif. Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde."]
     ]
   }
 }

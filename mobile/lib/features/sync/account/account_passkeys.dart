@@ -4,6 +4,10 @@
 /// A new passkey is made on the server's own connector page, in the system's browser sheet (`browser_passkey_creator.dart`):
 /// WebAuthn binds a new credential to the origin of the page that makes it, so the app can't make one itself. An authenticator
 /// that gives a PRF output also stores a wrap of the root key, which lets the passkey open the vault at sign-in.
+///
+/// Adding or removing a passkey takes a fresh proof: the master password proved again while no second step is on, else a code of a
+/// step that is on. An account with no password and no step (only passkeys) would prove with a passkey's own answer, which the app
+/// can't make yet: the server's refusal is shown.
 library;
 
 import 'dart:async';
@@ -14,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
@@ -38,11 +43,17 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   var _sent = false;
   final _newName = TextEditingController();
   final _proof = TextEditingController();
+  final _password = TextEditingController();
+  var _usePassword = true;
+  var _hasPassword = true;
+
+  /// The passkey being removed, which asks for its proof first.
+  String? _removing;
 
   @override
   void initState() {
     super.initState();
-    for (final controller in [_name, _newName, _proof]) {
+    for (final controller in [_name, _newName, _proof, _password]) {
       controller.addListener(() => setState(() {}));
     }
     unawaited(_load());
@@ -53,6 +64,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
     _name.dispose();
     _newName.dispose();
     _proof.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -62,12 +74,13 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       final list = await api.passkeys();
       // Best effort: without it, adding asks for a proof only if the server then wants one
       final steps = await api.list().then<KmTwoStep?>((steps) => steps, onError: (Object _) => null);
-      return (list, steps);
+      return (list, steps, await accountHasPassword(ref, connection));
     }, done: done);
     if (loaded != null && mounted) {
       setState(() {
         _passkeys = loaded.$1;
         _twoStep = loaded.$2;
+        _hasPassword = loaded.$3;
       });
     }
   }
@@ -81,9 +94,50 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
     }
   }
 
+  /// Whether the master password may be the proof: the account has one and no second step is on (beside one the server refuses it).
+  bool get _passwordProves => _hasPassword && !(_twoStep?.anyOn ?? false);
+
+  /// Whether the account has anything to prove with that the sheet knows of. Without it (only passkeys) the call goes out with no
+  /// proof, and the server says what it wants.
+  bool get _proofOwed => _passwordProves || (_twoStep?.anyOn ?? false);
+
+  TypedProof get _typed => TypedProof(code: _proof.text, password: _passwordProves && _usePassword ? _password.text : null);
+
+  bool get _proofGiven => !_proofOwed || !_typed.isEmpty;
+
+  /// The password was only for the call that just ran.
+  void _forgetProof() {
+    if (!mounted) return;
+    _password.clear();
+    _proof.clear();
+  }
+
+  Widget _freshProof() => FreshProofFields(
+    code: _proof,
+    password: _password,
+    usePassword: _usePassword,
+    onUsePassword: (on) => setState(() => _usePassword = on),
+    passwordAllowed: _passwordProves,
+    enabled: !busy,
+    onSend: _mailProof,
+    sent: _sent,
+    canSend: _twoStep?.emailOffered ?? true,
+  );
+
+  /// Removes [passkey] with the proof typed under it. A blank proof is refused before anything is sent (`proofNeeded`).
   Future<void> _remove(KmPasskeyRow passkey) async {
-    final ok = await run((connection, account) => KmTwoStepApi(connection).removePasskey(passkey.id).then((_) => true));
-    if (ok == true && mounted) await _load(done: context.t('kemlock.acct.passkeys.removed', {'name': passkey.name}));
+    final typed = _typed;
+    final ok = await run(
+      (connection, account) =>
+          KmTwoStepApi(connection)
+              .removePasskey(passkey.id, freshProofOf(ref, connection, typed) ?? const KmFreshProof.code(''))
+              .then((_) => true),
+    );
+    _forgetProof();
+    if (ok == true && mounted) {
+      setState(() => _removing = null);
+      await _load(done: context.t('kemlock.acct.passkeys.removed', {'name': passkey.name}));
+    }
   }
 
   Future<void> _mailProof() async {
@@ -93,16 +147,19 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
 
   Future<void> _add() async {
     final name = _newName.text.trim().isEmpty ? context.t('kemlock.acct.passkeys.defaultName') : _newName.text.trim();
-    final proof = _proof.text.trim();
+    final typed = _typed;
     final made = await run((connection, account) async {
+      // A wrong password is found before a credential is made, which it would leave on the device with nothing storing it
+      await checkPasswordFirst(ref, connection, typed);
       final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
-      return (await enrol.addPasskey(name, proof: proof.isEmpty ? null : proof),);
+      // The password is proved after the authenticator was touched, right before the request: its login state is short-lived
+      return (await enrol.addPasskey(name, proof: freshProofOf(ref, connection, typed)),);
     });
+    _forgetProof();
     if (made == null || !mounted) return;
     setState(() {
       _adding = false;
       _newName.clear();
-      _proof.clear();
     });
     // A null passkey is the person dismissing the prompt: nothing was stored
     if (made.$1 != null) await _load(done: context.t('kemlock.acct.passkeys.added', {'name': made.$1!.name}));
@@ -114,14 +171,21 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   }
 
   List<Widget> _addForm(BuildContext context) {
-    final proofNeeded = _twoStep?.anyOn ?? false;
     if (!_adding) {
       return [
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton(
             key: const ValueKey('passkey-add'),
-            onPressed: busy ? null : () => setState(() => _adding = true),
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    _adding = true;
+                    _removing = null;
+                    _forgetProof();
+                    _usePassword = true;
+                    _sent = false;
+                  }),
             child: Text(context.t('kemlock.acct.passkeys.add')),
           ),
         ),
@@ -137,15 +201,14 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
         enabled: !busy,
         fieldKey: const ValueKey('passkey-new-name'),
       ),
-      if (proofNeeded)
-        ProofField(controller: _proof, enabled: !busy, onSend: _mailProof, sent: _sent, canSend: _twoStep?.emailOffered ?? true),
+      if (_proofOwed) _freshProof(),
       if (busy) SheetText(context.t('kemlock.acct.passkeys.waiting')),
       Row(
         spacing: 8,
         children: [
           FilledButton(
             key: const ValueKey('passkey-make'),
-            onPressed: busy || (proofNeeded && _proof.text.trim().isEmpty) ? null : _add,
+            onPressed: busy || !_proofGiven ? null : _add,
             child: Text(context.t('kemlock.acct.passkeys.make')),
           ),
           if (busy)
@@ -155,7 +218,13 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
               child: Text(context.t('changePw.cancel')),
             )
           else
-            TextButton(onPressed: () => setState(() => _adding = false), child: Text(context.t('changePw.cancel'))),
+            TextButton(
+              onPressed: () => setState(() {
+                _adding = false;
+                _forgetProof();
+              }),
+              child: Text(context.t('changePw.cancel')),
+            ),
         ],
       ),
     ];
@@ -234,11 +303,37 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                       TextButton(
                         key: ValueKey('passkey-remove-${passkey.id}'),
                         style: TextButton.styleFrom(foregroundColor: p.error),
-                        onPressed: busy ? null : () => _remove(passkey),
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                _removing = _removing == passkey.id ? null : passkey.id;
+                                _forgetProof();
+                                _usePassword = true;
+                                _sent = false;
+                              }),
                         child: Text(context.t('kemlock.acct.passkeys.remove')),
                       ),
                     ],
                   ),
+                if (_removing == passkey.id) ...[
+                  SheetText(context.t('kemlock.acct.passkeys.removeBody')),
+                  if (_proofOwed) _freshProof(),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      FilledButton(
+                        key: ValueKey('passkey-remove-confirm-${passkey.id}'),
+                        style: FilledButton.styleFrom(backgroundColor: p.error),
+                        onPressed: busy || !_proofGiven ? null : () => _remove(passkey),
+                        child: Text(context.t('kemlock.acct.passkeys.removeConfirm')),
+                      ),
+                      TextButton(
+                        onPressed: busy ? null : () => setState(() => _removing = null),
+                        child: Text(context.t('changePw.cancel')),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           if (passkeys != null && passkeys.length < 5) ..._addForm(context),

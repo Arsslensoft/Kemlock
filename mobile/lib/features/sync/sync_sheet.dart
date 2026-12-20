@@ -10,6 +10,7 @@ import '../settings/offline_alert.dart';
 import 'dav_fields.dart';
 import 'kemlock_setup.dart';
 import 'kemlock_sheet.dart';
+import 'missing_file_choice.dart';
 import 'sync.dart';
 import 'sync_crypto.dart';
 import 'sync_kdf.dart';
@@ -195,6 +196,7 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
           ),
         ),
         if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
+        if (status?.problem == SyncProblem.missing) MissingFileChoice(scope: personalScope, enabled: !offline),
         Text(context.t('sync.on.hint'), style: AppType.caption.copyWith(color: p.textSecondary)),
       ],
     );

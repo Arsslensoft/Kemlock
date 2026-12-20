@@ -149,7 +149,10 @@ class _PlainExportSheetState extends ConsumerState<PlainExportSheet> {
     final p = context.palette;
     final vault = ref.watch(vaultControllerProvider);
     final exportable = ExportableVault.of(vault, ref.watch(spaceExportRuleProvider));
-    final logins = ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length;
+    final loginItems = ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins);
+    final logins = loginItems.length;
+    // Websites a column of addresses can't hold ("never fill", patterns), which the CSV leaves out
+    final leftOutRules = csvLeftOutRules(loginItems);
     final codes = exportable.accounts.length;
     final others = exportable.cards.length + exportable.identities.length + exportable.notes.length + exportable.keys.length;
     // Passkeys, files and other people's keys have no item in Bitwarden's file
@@ -204,6 +207,12 @@ class _PlainExportSheetState extends ConsumerState<PlainExportSheet> {
         if (held == 0) AppAlert(severity: AlertSeverity.info, child: Text(context.t('export.plain.nothing'))),
         if (_format == PlainExportFormat.csv && codes > 0)
           Text(context.t('export.plain.csv.codes'), style: AppType.caption.copyWith(color: p.textSecondary)),
+        if (_format == PlainExportFormat.csv && leftOutRules > 0)
+          AppAlert(
+            key: const ValueKey('csv-left-out-rules'),
+            severity: AlertSeverity.info,
+            child: Text(context.t('export.plain.csv.rules', {'count': leftOutRules})),
+          ),
         if (_format == PlainExportFormat.bitwarden && noItem > 0)
           Text(context.t('export.plain.bitwarden.left', {'count': noItem}), style: AppType.caption.copyWith(color: p.textSecondary)),
         for (final MapEntry(:key, :value) in exportable.blocked.entries)

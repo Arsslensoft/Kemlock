@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:kemlock/crypto/account/argon2id.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -202,3 +203,22 @@ Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
   },
   'clientExtensionResults': <String, Object?>{},
 };
+
+/// Makes [routes] answer the fresh OPAQUE login of a password account (`profile`, `prelogin`, `opaque/start`), the way a master
+/// password is proved again. Returns the `finalization` the proof sends for [password], base64url.
+Future<String> answerPasswordProof(
+  AccountRoutes routes, {
+  String password = 'the password',
+  Map<String, Object?> profile = const {},
+}) async {
+  final record = FakeKmOpaque.record(await deriveMasterKey(password, fakeSalt, runner: cheapArgon2));
+  routes
+    ..on('GET /account/profile', profileJson(profile))
+    ..on('POST /auth/prelogin', {
+      'kdf': {'memoryKib': 65536, 'iterations': 3, 'parallelism': 4, 'salt': b64urlEncode(fakeSalt)},
+      'secretKeyVersion': 0,
+      'authProtocolVersion': 1,
+    })
+    ..on('POST /auth/opaque/start', {'response': b64urlEncode(FakeKmOpaque.response(record)), 'loginState': 'LS'});
+  return b64urlEncode(FakeKmOpaque.finalization(record));
+}

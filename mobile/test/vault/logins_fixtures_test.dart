@@ -71,7 +71,9 @@ void main() {
         const Lists(accounts: [loginsFixtureAccount]),
         [loginsFixtureAccount.id],
         own,
-        now: loginsFixtureWrittenAt.millisecondsSinceEpoch,
+        // A day after the file was written: its items are dated up to ten hours after its own date, and the merge reads a
+        // date more than five minutes past its clock as that clock (a wrong clock or a hostile writer)
+        now: loginsFixtureWrittenAt.add(const Duration(days: 1)).millisecondsSinceEpoch,
       );
 
       expect(_json(merged.doc.logins), _json([loginsFixtureApp, loginsFixtureMail]), reason: 'by id, as the merge sorts them');

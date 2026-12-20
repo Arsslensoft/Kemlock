@@ -309,6 +309,22 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a space whose sync file is gone offers to start it again from this device, for that space alone', (tester) async {
+    final kit = await _open(tester, settings: SyncSettings(spaces: [_space('fam', 'Family'), _space('team', 'Team')]));
+    kit.sync.setScopeStatus('fam', const ScopeStatus(problem: SyncProblem.missing));
+    await tester.pump();
+
+    expect(find.descendant(of: _card('Family'), matching: find.text(t('sync.problem.missing'))), findsOneWidget);
+    expect(find.descendant(of: _card('Team'), matching: find.text(t('sync.missing.restart'))), findsNothing);
+    await _tapOnCard(tester, 'Family', t('sync.missing.restart'));
+    expect(kit.sync.restartsFile('fam'), isFalse, reason: 'it asks first');
+    await tapButton(tester, t('sync.missing.confirm'));
+
+    expect(kit.sync.restartsFile('fam'), isTrue);
+    expect(kit.sync.restartsFile('team'), isFalse);
+    expect(kit.sync.restartsFile(personalScope), isFalse);
+  });
+
   testWidgets('invites someone to a space in the list, and copies the invite', (tester) async {
     final writes = <String?>[];
     answerSensitiveCopies(writes.add);
@@ -490,6 +506,16 @@ void main() {
 
       await tapButton(tester, t('offline.settings'));
       expect(find.byType(SpacesSheet), findsNothing);
+    });
+
+    testWidgets('a space whose sync file is gone cannot be restarted while paused', (tester) async {
+      final kit = await _open(tester, settings: SyncSettings(spaces: [_space('s1', 'Family')]));
+      kit.sync.setScopeStatus('s1', const ScopeStatus(problem: SyncProblem.missing));
+      await kit.setOffline(tester, true);
+
+      final restart = find.byKey(const ValueKey('missing-restart-s1'));
+      await tester.ensureVisible(restart);
+      expect(tester.widget<TextButton>(restart).onPressed, isNull);
     });
 
     testWidgets('a form already open says so and cannot create', (tester) async {

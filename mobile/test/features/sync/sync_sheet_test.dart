@@ -220,6 +220,65 @@ void main() {
     expect(tester.widget<AppAlert>(find.byType(AppAlert)).severity, AlertSeverity.error);
   });
 
+  testWidgets('a sync file that is gone says so and offers to start it again from this device, or to wait', (tester) async {
+    final kit = await _open(tester);
+    await _turnOn(tester, kit);
+    var requests = 0;
+    kit.sync.onSyncRequest(() => requests++);
+
+    kit.sync.setScopeStatus(personalScope, const ScopeStatus(problem: SyncProblem.missing));
+    await tester.pump();
+
+    expect(find.text(t('sync.problem.missing')), findsOneWidget);
+    expect(find.text(t('sync.missing.body')), findsOneWidget);
+    final restart = tester.widget<TextButton>(find.widgetWithText(TextButton, t('sync.missing.restart')));
+    expect(
+      restart.style?.foregroundColor?.resolve(const {}),
+      tester.element(find.byType(SyncSheet)).palette.error,
+      reason: 'other devices’ deletions may come back',
+    );
+
+    expect(find.text(t('sync.missing.waiting')), findsNothing);
+    await tapButton(tester, t('sync.missing.wait'));
+    expect(kit.sync.restartsFile(personalScope), isFalse);
+    expect(requests, 0);
+    expect(find.text(t('sync.missing.waiting')), findsOneWidget, reason: 'it says the file is looked for again');
+    expect(find.text(t('sync.missing.wait')), findsNothing);
+
+    // The restart asks first; cancelling decides nothing
+    await tapButton(tester, t('sync.missing.restart'));
+    expect(find.text(t('sync.missing.confirmTitle')), findsOneWidget);
+    expect(kit.sync.restartsFile(personalScope), isFalse);
+    await tapButton(tester, t('changePw.cancel'));
+    expect(kit.sync.restartsFile(personalScope), isFalse);
+    expect(requests, 0);
+
+    await tapButton(tester, t('sync.missing.restart'));
+    await tapButton(tester, t('sync.missing.confirm'));
+    expect(kit.sync.restartsFile(personalScope), isTrue);
+    expect(requests, 1);
+  });
+
+  testWidgets('the choice of a vanished sync file waits while offline mode is on', (tester) async {
+    final kit = await _open(tester);
+    await _turnOn(tester, kit);
+    kit.sync.setScopeStatus(personalScope, const ScopeStatus(problem: SyncProblem.missing));
+    await kit.setOffline(tester, true);
+
+    expect(button(tester, t('sync.missing.restart')).onPressed, isNull);
+    expect(button(tester, t('sync.missing.wait')).onPressed, isNull);
+  });
+
+  testWidgets('shows no such choice for another problem', (tester) async {
+    final kit = await _open(tester);
+    await _turnOn(tester, kit);
+
+    kit.sync.setScopeStatus(personalScope, const ScopeStatus(problem: SyncProblem.older));
+    await tester.pump();
+
+    expect(find.text(t('sync.missing.restart')), findsNothing);
+  });
+
   testWidgets('syncs now when asked, but not while a sync runs', (tester) async {
     final kit = await _open(tester);
     await _turnOn(tester, kit);

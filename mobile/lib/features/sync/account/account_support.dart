@@ -14,6 +14,7 @@ import '../kemlock/km_account.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_emergency_access.dart';
+import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_models.dart';
 import '../kemlock/km_register.dart';
 import '../kemlock/km_secret_key_entry.dart';
@@ -36,7 +37,25 @@ const _refusalSlugs = {
   'account-changed': 'accountChanged',
   'passwordless-not-ready': 'passwordlessNotReady',
   'key-version-stale': 'keyVersionStale',
+  // An account with nothing to prove it with (no password, no step, no passkey), and a session too old to add its first passkey
+  'add-passkey-first': 'addPasskeyFirst',
+  'sign-in-again': 'signInAgain',
 };
+
+/// The server's own words for a fresh proof it refused, as its 400 `detail` says them, and the end of the `kemlock.acct.problem.*`
+/// message id each has; null for any other 400. The server gives no slug for the proof's own refusals, so the words are matched, as the
+/// browser extension does.
+String? _proofRefusal(String detail) {
+  final text = detail.toLowerCase();
+  // The same two refusals as the slugs `add-passkey-first` and `sign-in-again`, for a server that names them in words only
+  if (text.contains('nothing to prove it with') || text.contains('add a passkey first')) return 'addPasskeyFirst';
+  if (text.contains('sign in again to add') || text.contains('session is not fresh')) return 'signInAgain';
+  if (text.contains('fresh proof is needed')) return 'proofNeeded';
+  if (text.contains('not the password')) return 'proofNotPassword';
+  if (text.contains('wrong or has run out')) return 'proofWrong';
+  if (text.contains('login state') || text.contains('login has expired')) return 'proofExpired';
+  return null;
+}
 
 /// The words for what stopped an account step: the account's own refusals first, the sign-in and server problems as the
 /// sign-in sheet says them.
@@ -47,6 +66,10 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   KmWebauthnError(:final issue) => context.t('kemlock.acct.webauthn.problem.${issue.name}'),
   KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
   KmError(slug: 'email-proof-required') => context.t('kemlock.acct.breach.proofFirst'),
+  KmError(:final slug?) when slug == 'add-passkey-first' || slug == 'sign-in-again' => context.t(
+    'kemlock.acct.problem.${_refusalSlugs[slug]}',
+  ),
+  KmError(status: 400, :final message?) when _proofRefusal(message) != null => context.t('kemlock.acct.problem.${_proofRefusal(message)}'),
   KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('kemlock.acct.problem.${_refusalSlugs[slug]}'),
   KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) => context.t(
     'kemlock.acct.problem.refused',
@@ -233,3 +256,140 @@ class AccountTile extends StatelessWidget {
 /// A close button for a sheet, disabled while [busy].
 Widget accountClose(BuildContext context, {required bool busy}) =>
     FilledButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: Text(context.t('export.close')));
+
+/// What the person typed as the fresh proof of a change: a code (an authenticator code, a mailed one or the recovery code), or the
+/// master password. A password is taken as typed, never trimmed.
+class TypedProof {
+  const TypedProof({this.code = '', this.password});
+
+  final String code;
+
+  /// The master password, when the person chose to prove with it; else null.
+  final String? password;
+
+  bool get isEmpty => (password == null || password!.isEmpty) && code.trim().isEmpty;
+}
+
+/// The master password proved again as `{loginState, finalization}`: a fresh OPAQUE login, with the Secret Key this phone holds.
+/// A login state is single use and short-lived, so call this as late as the request allows. Throws `KmAccountError(wrongPassword)`
+/// for a wrong password.
+Future<Map<String, Object?>> provePassword(WidgetRef ref, KmConnection connection, String password) async {
+  final keys = kemlockSecretKeysOf(ref);
+  final target = kemlockTargetOf(ref);
+  if (keys == null || target == null) throw const KmError(KmProblem.sessionEnded, reason: 'signed-out');
+  final changes = kemlockAccountChanges(ref, connection);
+  final profile = await changes.profile();
+  final held = await keys.held(Uri.parse(target.home.url), profile.userId);
+  try {
+    return (await changes.proveCurrent(profile, password, secretKey: held)).body;
+  } finally {
+    held.wipeKeys();
+  }
+}
+
+/// The fresh proof [typed] stands for, to hand to a call of the account's API, or null when nothing was typed (the server then says
+/// whether it wanted one). A password is proved when the call is about to send it (`KmFreshProof.later`), so after any authenticator
+/// touch the call makes first, and its login state has not run out; the password itself goes no further than this closure.
+KmFreshProof? freshProofOf(WidgetRef ref, KmConnection connection, TypedProof typed) {
+  final password = typed.password;
+  if (password != null && password.isNotEmpty) {
+    return KmFreshProof.later(() async => KmFreshProof.password(await provePassword(ref, connection, password)));
+  }
+  final code = typed.code.trim();
+  return code.isEmpty ? null : KmFreshProof.code(code);
+}
+
+/// Whether the account has a master password, which may then be the proof; read from the profile. True when it can't be read: the
+/// server refuses a proof that doesn't fit, and says so.
+Future<bool> accountHasPassword(WidgetRef ref, KmConnection connection) async {
+  try {
+    return (await kemlockAccountChanges(ref, connection).profile()).hasPassword;
+  } catch (_) {
+    return true;
+  }
+}
+
+/// The fresh proof a change asks for. With no second step on the master password is the way in ([passwordAllowed]), and a mailed code
+/// the other; with one on, a code of it (the server refuses the password beside a step that is on).
+class FreshProofFields extends StatelessWidget {
+  const FreshProofFields({
+    super.key,
+    required this.code,
+    required this.password,
+    required this.usePassword,
+    required this.onUsePassword,
+    required this.passwordAllowed,
+    required this.enabled,
+    required this.onSend,
+    this.sent = false,
+    this.canSend = true,
+  });
+
+  final TextEditingController code;
+  final TextEditingController password;
+
+  /// Whether the person chose the password; only honoured while [passwordAllowed].
+  final bool usePassword;
+  final ValueChanged<bool> onUsePassword;
+  final bool passwordAllowed;
+  final bool enabled;
+  final VoidCallback onSend;
+  final bool sent;
+  final bool canSend;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!passwordAllowed || !usePassword) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          ProofField(controller: code, enabled: enabled, onSend: onSend, sent: sent, canSend: canSend),
+          if (passwordAllowed)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const ValueKey('account-proof-use-password'),
+                onPressed: enabled ? () => onUsePassword(true) : null,
+                child: Text(context.t('kemlock.acct.proof.usePassword')),
+              ),
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        accountField(
+          context,
+          controller: password,
+          label: context.t('kemlock.acct.proof.password'),
+          helper: context.t('kemlock.acct.proof.passwordHint'),
+          enabled: enabled,
+          obscure: true,
+          autofill: const [AutofillHints.password],
+          fieldKey: const ValueKey('account-proof-password'),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('account-proof-use-code'),
+            onPressed: enabled ? () => onUsePassword(false) : null,
+            child: Text(context.t('kemlock.acct.proof.useCode')),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Checks [typed]'s master password before anything is made on the device that it is for (a passkey or a security key that a wrong
+/// password would leave orphaned there): a fresh OPAQUE login, finished here, which fails with `KmAccountError(wrongPassword)` when the
+/// password is wrong and sends the server nothing it counts as an attempt. Its result is dropped; the proof itself is made later, with
+/// a new login state. Does nothing for a code or no proof.
+Future<void> checkPasswordFirst(WidgetRef ref, KmConnection connection, TypedProof typed) async {
+  final password = typed.password;
+  if (password == null || password.isEmpty) return;
+  await provePassword(ref, connection, password);
+}
