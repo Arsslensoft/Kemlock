@@ -39,7 +39,7 @@ enum HostMatch {
     domains.contains { matches(host: host, domain: $0) }
   }
 
-  /// The hosts iOS asks for, most specific first: a domain as it is, a URL as its host. A page
+  /// The hosts iOS asks for, most specific first: a domain as it is, a URL as its host, an app none. A page
   /// not reached over https gives none: anyone on the network can serve it under the site's name.
   static func hosts(of identifiers: [ASCredentialServiceIdentifier]) -> [String] {
     var hosts: [String] = []
@@ -49,7 +49,9 @@ enum HostMatch {
       case .URL:
         let url = URL(string: identifier.identifier)
         host = url?.scheme?.lowercased() == "https" ? url?.host : nil
-      default: host = identifier.identifier
+      case .domain: host = identifier.identifier
+      // An app is named by its bundle id, which is no host, whatever it looks like
+      default: host = nil
       }
       if let host, !host.isEmpty, !hosts.contains(normalize(host)) { hosts.append(normalize(host)) }
     }

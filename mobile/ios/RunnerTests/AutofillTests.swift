@@ -370,6 +370,15 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(HostMatch.websites(of: [ASCredentialServiceIdentifier(identifier: "ABCDE12345.example.larkspur", type: .app)]), [])
   }
 
+  func testNeverTakesAnAppsBundleIdForAHost() throws {
+    guard #available(iOS 26.2, *) else { throw XCTSkip("App service identifiers come with iOS 26.2") }
+    // An app whose bundle id is a domain is still no website: codes for github.com aren't picked for it
+    let app = ASCredentialServiceIdentifier(identifier: "github.com", type: .app)
+    XCTAssertEqual(HostMatch.hosts(of: [app]), [])
+    XCTAssertEqual(HostMatch.websites(of: [app]), [])
+    XCTAssertEqual(HostMatch.websites(of: [app, ASCredentialServiceIdentifier(identifier: "gist.github.com", type: .domain)]), ["gist.github.com"])
+  }
+
   // ─── Saving logins (openspec: add-passwords, task 6.6) ─────────────────────
 
   private static let point = Data([4] + [UInt8](repeating: 1, count: 64))

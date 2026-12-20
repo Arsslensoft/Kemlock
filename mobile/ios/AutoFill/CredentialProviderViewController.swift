@@ -73,7 +73,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   // ─── The key icon, and the edit menu ───────────────────────────────────────
 
   override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-    showList(hosts: HostMatch.hosts(of: serviceIdentifiers)) { [weak self] code in
+    showList(hosts: HostMatch.websites(of: serviceIdentifiers)) { [weak self] code in
       self?.extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code))
     }
   }
