@@ -137,6 +137,7 @@
   "export.plain.detail.links": "Les codes MFA, un lien otpauth:// par ligne, que tous les authentificateurs lisent.",
   "export.plain.detail.bitwarden": "Identifiants avec leurs codes, cartes, identités, notes et clés SSH, comme l’export non chiffré de Bitwarden.",
   "export.plain.csv.codes": "Les codes qui ne sont liés à aucun identifiant ne sont pas dans un CSV : utilisez les liens pour eux.",
+  "export.plain.csv.rules": "{count, plural, one {# règle de site web ne peut pas aller dans un CSV et reste de côté : une règle « ne jamais remplir » ou un motif.} other {# règles de site web ne peuvent pas aller dans un CSV et restent de côté : des règles « ne jamais remplir » ou des motifs.}} Écrites comme une adresse, elles deviendraient des sites où l’identifiant se remplit. Un export Kemlock les garde.",
   "export.plain.bitwarden.left": "{count, select, 1 {1 élément n’a pas d’équivalent dans Bitwarden (une clé d’accès, un fichier ou la clé de quelqu’un d’autre) et reste de côté.} other {{count} éléments n’ont pas d’équivalent dans Bitwarden (clés d’accès, fichiers et clés d’autres personnes) et restent de côté.}}",
   "export.plain.nothing": "Il n’y a rien de ce type à exporter.",
   "export.plain.warning": "Ce fichier n’est pas chiffré. Quiconque l’obtient peut lire vos mots de passe, vos notes et vos codes, et s’en servir. Supprimez-le du téléphone et de partout où vous l’avez envoyé dès que l’autre application l’a lu.",
