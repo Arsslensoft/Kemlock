@@ -4,5 +4,5 @@
 # README.md):
 #
 #   docker build -t kemlock-sq:1.5.0 -f tool/keys/docker/sq-1.5.0.Dockerfile tool/keys/docker
-FROM registry.fedoraproject.org/fedora@sha256:e203b4174f6a2ce6c160ddc4917d85e6bfce32dfc610d953b355d63ec4c17909
+FROM registry.fedoraproject.org/fedora@sha256:fb43adac0dba253d719715aa2fe34f7067c2cc90e6d259066f48a50849f28d6f
 RUN dnf -q -y install sequoia-sq-1.5.0-2.fc45 && dnf clean all
