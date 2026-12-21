@@ -86,8 +86,8 @@ enum UnlockKeychain {
   /// build has no team prefix to make it from (an unsigned build), where the default group is used.
   static var accessGroup: String? {
     guard let group = Bundle.main.object(forInfoDictionaryKey: "KemlockUnlockKeychainGroup") as? String else { return nil }
-    // "$(AppIdentifierPrefix)com.kemlock.app" with an empty prefix leaves no team id in front.
-    return group.hasPrefix("com.kemlock.") || group.isEmpty ? nil : group
+    // "$(AppIdentifierPrefix)com.arsslensoft.kemlock" with an empty prefix leaves no team id in front.
+    return group.hasPrefix("com.arsslensoft.kemlock") || group.isEmpty ? nil : group
   }
 
   private static func query(_ vault: String?) -> [String: Any] {

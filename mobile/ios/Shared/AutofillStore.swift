@@ -25,7 +25,7 @@ import Security
 /// each login it saved and each password it generated (`LoginInbox`). It is
 /// outside the folder because that goes when biometrics change, and the inbox must not.
 struct AutofillStore {
-  static let appGroup = "group.com.kemlock.app"
+  static let appGroup = "group.com.arsslensoft.kemlock"
   static let maxPicks = 200
 
   /// Deduplicates [picks] by `(target, account)` keeping the newest occurrence, capped at [limit].

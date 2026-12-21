@@ -26,7 +26,7 @@
 		<string>fr</string>
 	</array>
 	<key>KemlockKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)com.kemlock.app.shared</string>
+	<string>$(AppIdentifierPrefix)com.arsslensoft.kemlock.shared</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Kemlock uses Face ID to fill a one-time code or a password from your vault, and to save and use your passkeys.</string>
 	<key>NSExtension</key>
