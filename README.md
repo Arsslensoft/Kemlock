@@ -19,7 +19,7 @@
   <a href="https://www.bestpractices.dev/projects/17053"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/17053/badge"></a>
   <a href="https://api.reuse.software/info/github.com/Arsslensoft/Kemlock"><img alt="REUSE status" src="https://api.reuse.software/badge/github.com/Arsslensoft/Kemlock"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue"></a>
-  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-informational">
+  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-informational">
   <br>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="iOS 18+" src="https://img.shields.io/badge/iOS-18%2B-000000?logo=apple&logoColor=white">
