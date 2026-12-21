@@ -1,0 +1,200 @@
+name: Store builds
+
+# Builds the store build for Google Play and the App Store, signs it and uploads it.
+#
+# - A v* tag sends both to testing: the app bundle to Play's internal track, the iOS
+#   build to TestFlight.
+# - Run it from the Actions tab to choose the Play track (internal, alpha for closed
+#   testing, beta for open testing, or production) and which platforms to build. An
+#   iOS build always goes to TestFlight; it reaches the App Store when it is chosen on
+#   the version in App Store Connect and sent for review.
+#
+# Both builds take the version name from mobile/pubspec.yaml and a build number made
+# from the run's number, so every run gets a new, higher one in both stores.
+#
+# The keys are in the store environment, which only main and v* tags can use:
+#   PLAY_UPLOAD_KEYSTORE           Play upload key, a PKCS12 keystore in base64, alias upload
+#   PLAY_UPLOAD_KEYSTORE_PASSWORD  its password (the store's and the key's)
+#   PLAY_SERVICE_ACCOUNT_JSON      a Google Cloud service account's key, with release
+#                                  permissions for the app in Play Console
+#   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Admin, so Xcode can make the
+#   ASC_KEY_P8                     distribution certificate and profiles itself) and its .p8
+# and the variable APPLE_TEAM_ID names the team that signs the iOS app.
+#
+# The free build, for F-Droid and the releases page, is release.yml's.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      play_track:
+        description: Google Play track
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      android:
+        description: Build and upload to Google Play
+        type: boolean
+        default: true
+      ios:
+        description: Build and upload to TestFlight
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: store-builds
+  cancel-in-progress: false
+
+env:
+  # The same number on both platforms for one run, above every build made before this workflow.
+  BUILD_NUMBER_BASE: "10000"
+
+jobs:
+  android:
+    name: Google Play
+    if: github.event_name == 'push' || inputs.android
+    runs-on: ubuntu-26.04
+    environment: store
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-flutter
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-store-release-${{ hashFiles('mobile/android/**/*.gradle*', 'mobile/android/gradle/wrapper/gradle-wrapper.properties', 'mobile/android/gradle/verification-metadata.xml', 'mobile/pubspec.lock') }}
+          restore-keys: gradle-${{ runner.os }}-store-
+
+      - name: Build number
+        run: echo "BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
+
+      # android/key.properties is what build.gradle.kts signs a release with; it and the
+      # keystore live only for this job.
+      - name: Upload key
+        env:
+          KEYSTORE: ${{ secrets.PLAY_UPLOAD_KEYSTORE }}
+          PASSWORD: ${{ secrets.PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          base64 -d <<<"$KEYSTORE" > "$RUNNER_TEMP/upload.p12"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=upload\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/upload.p12" "$PASSWORD" "$PASSWORD" > android/key.properties
+
+      - name: Build the app bundle
+        run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release --build-number "$BUILD_NUMBER"
+
+      - name: Forget the upload key
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/upload.p12"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kemlock-play-${{ env.BUILD_NUMBER }}
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload to Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.play_track || 'internal' }}
+        run: |
+          version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
+          export RELEASE_NAME="$version ($BUILD_NUMBER)"
+          node tool/release/play_upload.mjs com.kemlock.app build/app/outputs/bundle/release/app-release.aab "$TRACK"
+
+  ios:
+    name: TestFlight
+    if: github.event_name == 'push' || inputs.ios
+    runs-on: macos-26
+    environment: store
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-flutter
+
+      # The AutoFill extension builds only against the iOS 26.2 SDK or later (see ci.yml).
+      - name: Xcode with the iOS 26.2 SDK
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "$(xcodebuild -version | head -n 1), iOS SDK $sdk"
+          python3 -c 'import sys; sys.exit(tuple(map(int, sys.argv[1].split("."))) < (26, 2))' "$sdk" ||
+            { echo "::error::The AutoFill extension needs the iOS 26.2 SDK or later, and this Xcode has $sdk"; exit 1; }
+
+      - name: Build number
+        run: echo "BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
+
+      # ios/Signing.xcconfig names the team for the app and both extensions (Signing.example.xcconfig).
+      - name: Team and App Store Connect key
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          [ -n "$TEAM" ] || { echo "::error::The APPLE_TEAM_ID variable is not set"; exit 1; }
+          echo "DEVELOPMENT_TEAM = $TEAM" > ios/Signing.xcconfig
+          umask 077
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/asc.p8"
+
+      # Xcode signs with the team's cloud-managed distribution certificate and makes the
+      # App Store profiles it needs (-allowProvisioningUpdates with the API key).
+      - name: Archive
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          flutter build ios --release --config-only --build-number "$BUILD_NUMBER"
+          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" -quiet
+
+      - name: Upload to TestFlight
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+
+      - name: Forget the App Store Connect key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"
