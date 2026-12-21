@@ -47,5 +47,11 @@
       matchDepNames: ['flutter'],
       groupName: 'Flutter',
     },
+    {
+      // These images record what the key fixtures of mobile/test/fixtures/keys were made in, and
+      // their README.md files quote the same digests: a new digest would make neither reproducible.
+      matchFileNames: ['mobile/tool/keys/**'],
+      enabled: false,
+    },
   ],
 }
