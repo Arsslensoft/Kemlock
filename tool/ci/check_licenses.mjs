@@ -73,7 +73,12 @@ function classify(rawText) {
   // a licence of the package.
   if (!found.has("MPL-2.0")) {
     const later = /or \(at your option\) any later version|or any later version|or later/.test(text);
-    if (/gnu affero general public license,? (?:version|v) ?\d/.test(text)) found.add("AGPL-3.0-or-later");
+    // Every full AGPL text says "any later version" in its "How to apply" appendix, so only a short
+    // notice that says it is the -or-later kind.
+    const agpl = /gnu affero general public license,? (?:version|v) ?(\d)/.exec(text);
+    if (agpl) {
+      found.add(agpl[1] === "3" ? (later && text.length < 4000 ? "AGPL-3.0-or-later" : "AGPL-3.0-only") : "AGPL-unknown-version");
+    }
     // The titles carry a version ("GNU Lesser General Public License, version 3"); the GPL's own text
     // only mentions the LGPL without one.
     const lgpl = /gnu (?:lesser|library) general public license,? (?:version|v) ?(\d)/.exec(text);
@@ -81,7 +86,8 @@ function classify(rawText) {
     if (lgpl) found.add(lgpl[1] === "3" ? "LGPL-3.0-or-later" : "LGPL-2.1-or-later");
     if (gpl) {
       found.add(gpl[1] === "3" ? (later ? "GPL-3.0-or-later" : "GPL-3.0-only") : later ? "GPL-2.0-or-later" : "GPL-2.0-only");
-    } else if (!lgpl && /gnu (?:lesser |library )?general public license/.test(text)) {
+    } else if (!lgpl && !agpl && /gnu (?:lesser |library )?general public license/.test(text)) {
+      // The AGPL's own text names "the GNU General Public License" (its section 13) without a version
       found.add("GPL-unknown-version");
     }
   }
