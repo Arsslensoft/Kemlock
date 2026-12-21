@@ -23,7 +23,7 @@ final class DeviceKeyChannelTests: XCTestCase {
 
   func testCreationAndLookupScopeToExplicitAccessGroup() throws {
     let access = try DeviceKeychain.accessControl()
-    let group = "TEAM123456.com.kemlock.app"
+    let group = "TEAM123456.com.arsslensoft.kemlock"
 
     let attributes = DeviceKeychain.creationAttributes(tag: "dpop.main", access: access, accessGroup: group)
     let query = DeviceKeychain.lookup("dpop.main", accessGroup: group)

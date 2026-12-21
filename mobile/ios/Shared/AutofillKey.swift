@@ -27,8 +27,8 @@ enum AutofillKey {
   /// when the build has no team prefix to make it from (an unsigned build).
   static var accessGroup: String? {
     guard let group = Bundle.main.object(forInfoDictionaryKey: "KemlockKeychainGroup") as? String else { return nil }
-    // "$(AppIdentifierPrefix)com.kemlock.app.shared" with an empty prefix leaves no team id in front.
-    return group.hasPrefix("com.kemlock.") || group.isEmpty ? nil : group
+    // "$(AppIdentifierPrefix)com.arsslensoft.kemlock.shared" with an empty prefix leaves no team id in front.
+    return group.hasPrefix("com.arsslensoft.kemlock") || group.isEmpty ? nil : group
   }
 
   /// The private key's reference, without using it; [context] answers its prompt when it is used.

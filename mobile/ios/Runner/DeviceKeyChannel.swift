@@ -47,15 +47,15 @@ enum DeviceKeychain {
   /// Secure Enclave device keys isolated from the AutoFill extension. Nil on unsigned builds.
   static var accessGroup: String? {
     guard let group = Bundle.main.object(forInfoDictionaryKey: "KemlockUnlockKeychainGroup") as? String else { return nil }
-    // "$(AppIdentifierPrefix)com.kemlock.app" with an empty prefix leaves no team id in front.
-    return group.hasPrefix("com.kemlock.") || group.isEmpty ? nil : group
+    // "$(AppIdentifierPrefix)com.arsslensoft.kemlock" with an empty prefix leaves no team id in front.
+    return group.hasPrefix("com.arsslensoft.kemlock") || group.isEmpty ? nil : group
   }
 
   /// The shared access group earlier builds wrote device keys into when `kSecAttrAccessGroup`
   /// was omitted, used only for migration lookups and clean deletion.
   static var legacyAccessGroup: String? {
     guard let group = Bundle.main.object(forInfoDictionaryKey: "KemlockKeychainGroup") as? String else { return nil }
-    guard !group.hasPrefix("com.kemlock."), !group.isEmpty, group != accessGroup else { return nil }
+    guard !group.hasPrefix("com.arsslensoft.kemlock"), !group.isEmpty, group != accessGroup else { return nil }
     return group
   }
 

@@ -14,7 +14,7 @@ import Foundation
 /// is deleted unread. Nothing in them names a vault: the app holds the item for whichever vault is
 /// opened next.
 struct SharedItemFile {
-  static let appGroup = "group.com.kemlock.app"
+  static let appGroup = "group.com.arsslensoft.kemlock"
 
   /// How long a shared item waits before it is deleted unread.
   static let maxAge: TimeInterval = 10 * 60
