@@ -2,7 +2,7 @@ name: Dependency review
 
 # Looks at what a pull request adds to the dependency graph (pubspec.lock, the Gradle files, the
 # workflows' actions) and fails it for a dependency with a known vulnerability of high severity or
-# above, or with a licence that isn't one a GPL-3.0-or-later program may use.
+# above, or with a licence that isn't one an AGPL-3.0-only program may use.
 #
 # What it sees: the Dart packages of pubspec.lock, and the Gradle dependencies where the dependency
 # graph reads them. For the Android side this is the only licence check: no Gradle licence plugin
