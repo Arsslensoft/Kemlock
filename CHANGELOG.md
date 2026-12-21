@@ -29,5 +29,3 @@
 * **release:** start release-please at 0.1.0, not 1.0.0 ([#66](https://github.com/Arsslensoft/Kemlock/issues/66)) ([b04b077](https://github.com/Arsslensoft/Kemlock/commit/b04b077db44abd10ecafeabacdfce1d380b451fa))
 * **security:** clear the code-scanning alerts ([#12](https://github.com/Arsslensoft/Kemlock/issues/12)) ([8e5fea3](https://github.com/Arsslensoft/Kemlock/commit/8e5fea3abfae523b01041d136226140023bb87fd))
 * **security:** make OSV-Scanner read its config again, and skip lint's Guava ([#39](https://github.com/Arsslensoft/Kemlock/issues/39)) ([c63d796](https://github.com/Arsslensoft/Kemlock/commit/c63d7964282fb1b5d9a08c1259893221125f6cf6))
-
-## Changelog
