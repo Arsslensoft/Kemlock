@@ -1,0 +1,51 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  // Dependabot updates the pub packages, Gradle and the actions (.github/dependabot.yml). Renovate
+  // watches only what Dependabot cannot read: the Flutter version CI, the containers and the F-Droid
+  // recipe build with, and the base images of the containers under mobile/tool/ (the owner's
+  // decision of 2026-12-21).
+  //
+  // The containers pin Flutter's download by its SHA-256, which Renovate cannot work out, and the
+  // Flutter version decides the Dart that Kemlock-core and the browser extension check with. So
+  // nothing here merges by itself: Renovate lists a new version on its dashboard issue and opens a
+  // pull request only when it is ticked there. That pull request changes every place the version
+  // is named; the checksums, and the Dart of the other repositories, are then updated by hand.
+  extends: ['config:best-practices'],
+  enabledManagers: ['custom.regex', 'dockerfile'],
+  // Commits through GitHub's API, so they carry its verified signature
+  platformCommit: 'enabled',
+  semanticCommits: 'enabled',
+  semanticCommitType: 'chore',
+  semanticCommitScope: 'deps',
+  rebaseWhen: 'behind-base-branch',
+  labels: ['dependencies'],
+  dependencyDashboardApproval: true,
+  // The dockerfile manager finds the containers under mobile/tool/ by their names
+  customManagers: [
+    {
+      customType: 'regex',
+      managerFilePatterns: [
+        '/^\\.github/actions/setup-flutter/action\\.yml$/',
+        '/^mobile/tool/docker/(Containerfile|flutter\\.sh)$/',
+        '/^mobile/tool/release/Containerfile$/',
+        '/^mobile/tool/fdroid/[^/]+\\.yml$/',
+      ],
+      matchStrings: [
+        'flutter-(?<currentValue>\\d+\\.\\d+\\.\\d+)',
+        'Flutter (?<currentValue>\\d+\\.\\d+\\.\\d+)',
+        '--branch (?<currentValue>\\d+\\.\\d+\\.\\d+) https://github\\.com/flutter/flutter',
+        'kemlock-flutter:(?<currentValue>\\d+\\.\\d+\\.\\d+)',
+        'flutter_linux_(?<currentValue>\\d+\\.\\d+\\.\\d+)-stable',
+        'flutter@(?<currentValue>\\d+\\.\\d+\\.\\d+)',
+      ],
+      depNameTemplate: 'flutter',
+      datasourceTemplate: 'flutter-version',
+    },
+  ],
+  packageRules: [
+    {
+      matchDepNames: ['flutter'],
+      groupName: 'Flutter',
+    },
+  ],
+}
