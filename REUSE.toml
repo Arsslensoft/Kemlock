@@ -2,7 +2,7 @@
 # `reuse lint` (the REUSE job of .github/workflows/licences.yml) checks that no file is left out.
 # The licences' texts are in LICENSES/.
 #
-# Kemlock's own files are under the GNU GPL v3 or later, as LICENSE and the README say. They carry no
+# Kemlock's own files are under the GNU AGPL v3 only, as LICENSE and the README say. They carry no
 # header of their own, so this file covers them. The files of other people that the repository
 # holds keep their own licence: the annotations after the first one replace it for their paths.
 # A file that holds an SPDX header of its own keeps it (precedence "closest").
@@ -19,7 +19,7 @@ SPDX-PackageDownloadLocation = "https://github.com/Arsslensoft/Kemlock"
 path = "**"
 precedence = "closest"
 SPDX-FileCopyrightText = "Kemlock contributors"
-SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Fonts: Geist and Geist Mono, under the SIL Open Font License, with their own copy of it (OFL.txt).
 [[annotations]]
@@ -72,7 +72,7 @@ SPDX-License-Identifier = "BSD-3-Clause"
 path = "mobile/test/fixtures/keys/rfc9980/README.md"
 precedence = "override"
 SPDX-FileCopyrightText = "Kemlock contributors"
-SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-License-Identifier = "AGPL-3.0-only"
 
 # The example payload of the FIDO Alliance's Credential Exchange Format 1.0 (errata of 9 March 2026).
 [[annotations]]
@@ -96,7 +96,7 @@ SPDX-License-Identifier = "Apache-2.0"
 path = "mobile/android/app/src/main/java/org/openintents/openpgp/README.md"
 precedence = "override"
 SPDX-FileCopyrightText = "Kemlock contributors"
-SPDX-License-Identifier = "GPL-3.0-or-later"
+SPDX-License-Identifier = "AGPL-3.0-only"
 
 # Apple's password-manager-resources list of sites' password rules, byte for byte.
 [[annotations]]
@@ -139,7 +139,7 @@ SPDX-License-Identifier = "CC-BY-3.0-US"
 path = "mobile/assets/data/service_icons.json"
 precedence = "override"
 SPDX-FileCopyrightText = ["Kemlock contributors", "Simple Icons contributors (https://simpleicons.org)"]
-SPDX-License-Identifier = "GPL-3.0-or-later AND CC0-1.0"
+SPDX-License-Identifier = "AGPL-3.0-only AND CC0-1.0"
 
 # The Contributor Covenant, adapted only in its contact line.
 [[annotations]]

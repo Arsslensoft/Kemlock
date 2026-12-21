@@ -18,7 +18,7 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/Arsslensoft/Kemlock"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/Arsslensoft/Kemlock/badge"></a>
   <a href="https://www.bestpractices.dev/projects/17053"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/17053/badge"></a>
   <a href="https://api.reuse.software/info/github.com/Arsslensoft/Kemlock"><img alt="REUSE status" src="https://api.reuse.software/badge/github.com/Arsslensoft/Kemlock"></a>
-  <a href="LICENSE"><img alt="Licence: GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue"></a>
+  <a href="LICENSE"><img alt="Licence: AGPL-3.0-only" src="https://img.shields.io/badge/licence-AGPL--3.0--only-blue"></a>
   <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-informational">
   <br>
   <img alt="Android 7.0+" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
@@ -55,7 +55,7 @@ A **local-first**, **post-quantum encrypted** authenticator and password manager
 - ✍️ **AutoFill** of codes and logins in other apps and websites, after Face ID or a fingerprint.
 - 🔄 **Sync you control**: a WebDAV folder, or [Kemlock Server](https://github.com/Arsslensoft/Kemlock-Server).
 - 🧾 **Recovery Kit**, encrypted exports with a check, breach alerts, offline mode.
-- 🆓 **Free and open source**: GPLv3, every feature free for everyone in every build, with no ads and no in-app purchases. The free build, made only of free software, is for F-Droid and the releases page.
+- 🆓 **Free and open source**: AGPLv3, every feature free for everyone in every build, with no ads and no in-app purchases. The free build, made only of free software, is for F-Droid and the releases page.
 
 ## Security Architecture
 
@@ -399,6 +399,6 @@ made, [GOVERNANCE.md](GOVERNANCE.md). The changes of each release are in [CHANGE
 
 ## Licence
 
-Kemlock is free software under the [GNU General Public License v3.0 or later](LICENSE). The
+Kemlock is free software under the [GNU Affero General Public License v3.0 only](LICENSE). The
 third-party data and code it bundles keep their own licences, listed under
 [Bundled data and assets](#bundled-data-and-assets).

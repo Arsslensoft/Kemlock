@@ -12,7 +12,7 @@ Kemlock garde vos codes à usage unique, codes de récupération, clés, notes e
 </ul>
 
 <b>Libre et open source</b>
-Kemlock est un logiciel libre sous licence GPLv3, et toutes ses fonctionnalités sont gratuites pour tout le monde : ni abonnement, ni achats intégrés, ni publicité. Cette version n’est faite que de logiciels libres, et F-Droid la compile depuis les sources. Elle diffère de la version de l’App Store et de Google Play sur trois points :
+Kemlock est un logiciel libre sous licence AGPLv3, et toutes ses fonctionnalités sont gratuites pour tout le monde : ni abonnement, ni achats intégrés, ni publicité. Cette version n’est faite que de logiciels libres, et F-Droid la compile depuis les sources. Elle diffère de la version de l’App Store et de Google Play sur trois points :
 <ul>
 <li>Les codes QR sont scannés avec le module caméra de Flutter et ZXing, et non Google ML Kit.</li>
 <li>Les codes de récupération se lisent dans des fichiers texte, se collent ou se tapent. Les lire dans des images ou des PDF demande des bibliothèques qui ne sont pas des logiciels libres ; cette version ne le fait donc pas.</li>

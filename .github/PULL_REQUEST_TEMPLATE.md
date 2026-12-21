@@ -21,7 +21,7 @@ pull request is a Conventional Commit, `type(scope): what the change does`: see 
 - [ ] **Both lockfiles.** If a dependency changed: `mobile/pubspec.lock` and `mobile/pubspec.free.lock`
       both moved, `android/gradle/verification-metadata.xml` too for an Android one, and the free
       build still holds no closed or store-only code. (Not applicable: no dependency changed.)
-- [ ] **Licences.** New third-party code or data is under a licence GPL-3.0-or-later can carry, with an
+- [ ] **Licences.** New third-party code or data is under a licence AGPL-3.0-only can carry, with an
       annotation in `REUSE.toml` and a credit in the README. (Not applicable: nothing new.)
 - [ ] **Nothing secret** is in the code, the tests, the logs or this description.
 

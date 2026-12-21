@@ -2,7 +2,7 @@
 
 Thank you for helping. Kemlock is a post-quantum encrypted authenticator and password manager for
 iOS and Android, written in Flutter, and free software under the
-[GNU GPL v3 or later](LICENSE). People keep their one-time codes, passwords and keys in it, so the
+[GNU AGPL v3 only](LICENSE). People keep their one-time codes, passwords and keys in it, so the
 rules below are strict about two things: a change must be one that can be reviewed, and it must not
 change what is already on people's phones.
 
@@ -99,7 +99,7 @@ rm pubspec_overrides.yaml && git checkout pubspec.lock   # back to the store bui
    `android/gradle/verification-metadata.xml`: every new line is a file you are trusting.
 
 Dependabot's pull requests get these refreshed for them. A new dependency's licence must be one a
-GPL-3.0-or-later program may use (MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL 3 and the like): the
+AGPL-3.0-only program may use (MIT, BSD, Apache-2.0, ISC, MPL-2.0, LGPL, GPL 3, AGPL 3 and the like): the
 Licences check fails otherwise, and a reviewed exception goes in `tool/ci/license-overrides.json`
 with the reason. The free build may hold no closed or store-only code; `check_free.dart` checks the
 APK for it.
@@ -190,11 +190,11 @@ on a patch (`git add -p` is interactive). Don't rewrite pushed history of `main`
 
 ## Licensing
 
-Kemlock is under the [GPL v3 or later](LICENSE), and your contribution is too: the DCO is your
+Kemlock is under the [AGPL v3 only](LICENSE), and your contribution is too: the DCO is your
 statement of that. The repository follows the [REUSE](https://reuse.software) specification:
 [`REUSE.toml`](REUSE.toml) says which licence each file is under, and the REUSE check fails a file
 it doesn't cover. New third-party data, fonts or code need their licence named there, a credit in
-the README's "Bundled data and assets", and a licence that allows a GPL-3.0-or-later program to
+the README's "Bundled data and assets", and a licence that allows an AGPL-3.0-only program to
 carry it.
 
 ## Releases

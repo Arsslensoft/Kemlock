@@ -12,7 +12,7 @@
 # fingerprint is the owner's to fill in (mobile/tool/release/release-key.sha256).
 Categories:
   - Security
-License: GPL-3.0-or-later
+License: AGPL-3.0-only
 WebSite: https://github.com/kemlock/kemlock
 SourceCode: https://github.com/kemlock/kemlock
 IssueTracker: https://github.com/kemlock/kemlock/issues
