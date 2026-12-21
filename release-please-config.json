@@ -11,6 +11,7 @@
     ".": {
       "release-type": "simple",
       "bump-minor-pre-major": true,
+      "initial-version": "0.1.0",
       "package-name": "kemlock",
       "changelog-path": "CHANGELOG.md",
       "changelog-sections": [
