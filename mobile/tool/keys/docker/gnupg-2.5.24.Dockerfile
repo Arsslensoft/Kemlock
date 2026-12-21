@@ -3,7 +3,7 @@
 # test/fixtures/keys/gnupg/pqc were made in it (see their README.md):
 #
 #   docker build -t kemlock-gnupg:2.5.24 -f tool/keys/docker/gnupg-2.5.24.Dockerfile tool/keys/docker
-FROM alpine:edge@sha256:020dfcbaaf4cc1078bf2d9c7ba31a8466e334061dcd2f248001d68f79e52c000
+FROM alpine:edge@sha256:2dea97a48e36f00d50cb2bb9dda99384da355affd1e2041e85dcf20321d9cc83
 RUN apk add --no-cache build-base libgcrypt-dev libgpg-error-dev libassuan-dev libksba-dev npth-dev zlib-dev bzip2-dev sqlite-dev wget bzip2 bash
 RUN wget -q https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.5.24.tar.bz2 \
  && echo 'bf149d01a2b9fcc0e4589b8ae8697d3d5c557ea48ed95a3fa55dd3b1187e6039  gnupg-2.5.24.tar.bz2' | sha256sum -c \
