@@ -60,6 +60,23 @@ const _inputs = <Map<String, Object?>>[
 String _hex(List<int> bytes) => [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
 List<int> _unhex(String hex) => [for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)];
 
+/// The numbers of words [phrase] reads as: runs of its parts between [separator]s that join into
+/// a word [isWord] takes. Four words of EFF's list hold a dash (`yo-yo`, `t-shirt`, `felt-tip`,
+/// `drop-down`), so splitting on the dash alone would count one of them as two words.
+Set<int> _wordCounts(String phrase, String separator, bool Function(String) isWord) {
+  final parts = phrase.split(separator);
+  final counts = List.generate(parts.length + 1, (_) => <int>{});
+  counts[0].add(0);
+  for (var end = 1; end <= parts.length; end++) {
+    for (var start = 0; start < end; start++) {
+      if (counts[start].isNotEmpty && isWord(parts.sublist(start, end).join(separator))) {
+        counts[end].addAll(counts[start].map((n) => n + 1));
+      }
+    }
+  }
+  return counts[parts.length];
+}
+
 String _make(Map<String, Object?> input, ByteSource source, List<String> words) {
   final choices = input['choices']! as Map<String, Object?>;
   if (input['kind'] == 'passphrase') return generatePassphrase(source, words, PassphraseChoices.fromJson(choices));
@@ -188,15 +205,25 @@ void main() {
 
     test('five words from the list, joined by dashes, by default', () {
       final phrase = generatePassphrase(SecureByteSource(), words, const PassphraseChoices());
-      final parts = phrase.split('-');
-      expect(parts, hasLength(5));
-      expect(parts.every(words.contains), isTrue);
+      expect(_wordCounts(phrase, '-', words.toSet().contains), contains(5), reason: phrase);
+    });
+
+    test('a word that holds a dash counts once', () {
+      const dashed = ['yo-yo', 't-shirt'];
+      final phrase = generatePassphrase(SecureByteSource(), dashed, const PassphraseChoices());
+      expect(phrase.split('-'), hasLength(10));
+      expect(_wordCounts(phrase, '-', dashed.contains), {5});
     });
 
     test('capitals and a digit when asked', () {
+      final list = words.toSet();
       final phrase = generatePassphrase(SecureByteSource(), words, const PassphraseChoices(capitalise: true, digit: true));
-      final parts = phrase.split('-');
-      expect(parts.every((word) => word[0] == word[0].toUpperCase()), isTrue);
+      bool capitalised(String word) {
+        final bare = word.replaceFirst(RegExp(r'\d$'), '');
+        return bare.isNotEmpty && bare[0] != bare[0].toLowerCase() && list.contains('${bare[0].toLowerCase()}${bare.substring(1)}');
+      }
+
+      expect(_wordCounts(phrase, '-', capitalised), contains(5), reason: phrase);
       expect(RegExp(r'\d').allMatches(phrase), hasLength(1));
     });
   });
