@@ -10,6 +10,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
+      "bump-minor-pre-major": true,
       "package-name": "kemlock",
       "changelog-path": "CHANGELOG.md",
       "changelog-sections": [
