@@ -12,7 +12,7 @@ Kemlock keeps your one-time codes, recovery codes, keys, notes and passkeys in a
 </ul>
 
 <b>Free and open source</b>
-Kemlock is free software under the GPLv3, and every feature is free for everyone: no subscription, no in-app purchases, no ads. This build is made only of free software, and F-Droid builds it from source. It differs from the App Store and Google Play build in three ways:
+Kemlock is free software under the AGPLv3, and every feature is free for everyone: no subscription, no in-app purchases, no ads. This build is made only of free software, and F-Droid builds it from source. It differs from the App Store and Google Play build in three ways:
 <ul>
 <li>QR codes are scanned with Flutter's camera plugin and ZXing, not Google ML Kit.</li>
 <li>Recovery codes are read from text files, pasted or typed. Reading them from pictures and PDFs needs libraries that are not free software, so this build leaves it out.</li>

@@ -33,7 +33,7 @@ The app already has:
 
 It has no account keys, no item envelope, no manifest and no OPAQUE.
 
-The app's licence can't take AGPL or GPL code, so the server's `kemlock-crypto` can't be linked.
+When this was written the app's licence (GPL-3.0-or-later; AGPL-3.0-only since 2026-12-21) couldn't take AGPL code, so the server's `kemlock-crypto` can't be linked.
 Everything here is our own Dart or a permissively licensed library, held to the RFCs' vectors now
 and to the server's CC0 `test-vectors/` when they are published.
 

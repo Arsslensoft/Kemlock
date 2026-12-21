@@ -120,7 +120,7 @@ reviews:
         A dependency change must come with both lockfiles, mobile/pubspec.lock and
         mobile/pubspec.free.lock (the free build), and with android/gradle/verification-metadata.xml
         if an Android dependency changed. The free build (F-Droid) may hold no closed or store-only
-        package; those belong in packages/parts_store. The licence must be one GPL-3.0-or-later can
+        package; those belong in packages/parts_store. The licence must be one AGPL-3.0-only can
         carry.
 
     - path: "mobile/packages/parts_free/**"

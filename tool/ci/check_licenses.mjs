@@ -1,5 +1,5 @@
 // Checks that the licence of every Dart package Kemlock ships with can be combined with the
-// GPL-3.0-or-later (LICENSE): MIT, BSD, Apache-2.0, ISC and the like. It fails on a licence outside the
+// AGPL-3.0-only (LICENSE): MIT, BSD, Apache-2.0, ISC and the like. It fails on a licence outside the
 // list, on a package whose licence file it can't read, and on a licence it can't tell.
 //
 //   node tool/ci/check_licenses.mjs [--project mobile] [--overrides tool/ci/license-overrides.json]
@@ -25,19 +25,20 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// What a GPL-3.0-or-later program may carry. GPL-2.0-only is not here: it can't be combined with GPL-3.0
-// code, and AGPL, the Creative Commons licences other than CC0 and every non-commercial or
-// "no derivatives" licence need a person's decision.
+// What an AGPL-3.0-only program may carry. GPL-3.0 and AGPL-3.0 code can be combined (section 13 of each
+// licence), so both are here. GPL-2.0-only is not: it can't be combined with GPL-3.0 or AGPL-3.0 code, and
+// the Creative Commons licences other than CC0 and every non-commercial or "no derivatives" licence need a
+// person's decision.
 const ALLOWED = new Set([
   "MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "Apache-2.0", "ISC", "Zlib", "MPL-2.0",
   "CC0-1.0", "Unlicense", "BSL-1.0", "Python-2.0", "BlueOak-1.0.0",
 ]);
 
-/** Whether one SPDX identifier is on the list: the exact ones, any LGPL, and the GPL that GPL-3.0 can take. */
+/** Whether one SPDX identifier is on the list: the exact ones, any LGPL, and the GPL and AGPL that AGPL-3.0 can take. */
 function isAllowed(id) {
   if (ALLOWED.has(id)) return true;
   if (/^LGPL-/.test(id)) return true;
-  return /^GPL-3\.0(-only|-or-later|\+)?$/.test(id) || /^GPL-2\.0(-or-later|\+)$/.test(id);
+  return /^A?GPL-3\.0(-only|-or-later|\+)?$/.test(id) || /^GPL-2\.0(-or-later|\+)$/.test(id);
 }
 
 /**
@@ -181,7 +182,7 @@ function main(argv) {
     rows.push(row);
 
     if (pkg.source === "path") {
-      row.licences = ["GPL-3.0-or-later"];
+      row.licences = ["AGPL-3.0-only"];
       row.note = "Kemlock's own";
       continue;
     }
@@ -204,7 +205,7 @@ function main(argv) {
     if (ids.length === 0) {
       problems.push(`${pkg.name} ${pkg.version}: ${files.length ? "no licence recognised in " + files.join(", ") : "no licence file"}`);
     } else if (!ids.every(isAllowed)) {
-      problems.push(`${pkg.name} ${pkg.version}: ${ids.filter((id) => !isAllowed(id)).join(", ")} is not a licence GPL-3.0-or-later can take`);
+      problems.push(`${pkg.name} ${pkg.version}: ${ids.filter((id) => !isAllowed(id)).join(", ")} is not a licence AGPL-3.0-only can take`);
     }
   }
 
@@ -218,7 +219,7 @@ function main(argv) {
     if (!used.has(name)) console.log(`warning: the override of ${name} is not used by this build.`);
   }
   if (problems.length === 0) {
-    console.log("Every licence is one a GPL-3.0-or-later program may carry.");
+    console.log("Every licence is one an AGPL-3.0-only program may carry.");
     return 0;
   }
   console.log("");
