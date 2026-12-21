@@ -24,9 +24,9 @@ RepoType: git
 Repo: https://github.com/kemlock/kemlock.git
 
 Builds:
-  - versionName: 1.1.0
+  - versionName: 0.1.0
     versionCode: 1002
-    commit: v1.1.0
+    commit: v0.1.0
     subdir: mobile
     sudo:
       - apt-get update
@@ -43,9 +43,9 @@ Builds:
     build: $$flutter$$/bin/flutter build apk --release --split-per-abi
     ndk: r28c
 
-  - versionName: 1.1.0
+  - versionName: 0.1.0
     versionCode: 2002
-    commit: v1.1.0
+    commit: v0.1.0
     subdir: mobile
     sudo:
       - apt-get update
@@ -62,9 +62,9 @@ Builds:
     build: $$flutter$$/bin/flutter build apk --release --split-per-abi
     ndk: r28c
 
-  - versionName: 1.1.0
+  - versionName: 0.1.0
     versionCode: 4002
-    commit: v1.1.0
+    commit: v0.1.0
     subdir: mobile
     sudo:
       - apt-get update
@@ -90,5 +90,5 @@ VercodeOperation:
   - 2000 + %c
   - 4000 + %c
 UpdateCheckData: mobile/pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 1.1.0
+CurrentVersion: 0.1.0
 CurrentVersionCode: 4002

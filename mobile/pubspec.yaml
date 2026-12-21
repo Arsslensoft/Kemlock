@@ -4,7 +4,7 @@ publish_to: "none"
 
 # The build number is above the last Capacitor build (versionCode 1, build 1),
 # so this ships as an update to the same store listings.
-version: 0.1.0+3
+version: 0.1.0+2
 
 environment:
   sdk: ^3.14.3
