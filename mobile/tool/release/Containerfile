@@ -9,7 +9,7 @@
 # in a build is the same in both: the app at /home/vagrant/build/com.kemlock.app,
 # Flutter at /home/vagrant/build/srclib/flutter, the SDK at /opt/android-sdk.
 # build.sh, run in it, makes the APKs; verify.sh wraps both for a stranger.
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 # Debian's packages as they were on one day. Signatures are still checked;
 # only their expiry dates, long past in a snapshot, are not.
