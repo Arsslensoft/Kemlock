@@ -123,8 +123,7 @@ class PlatformFileService implements FileService {
 
   @override
   Future<PickedFile?> pickFile({List<String>? extensions}) => _holds.withHeld(() async {
-    final files = await FilePicker.pickFiles(type: extensions == null ? FileType.any : FileType.custom, allowedExtensions: extensions);
-    final file = files.firstOrNull;
+    final file = await FilePicker.pickFile(type: extensions == null ? FileType.any : FileType.custom, allowedExtensions: extensions);
     if (file == null) return null;
     try {
       return PickedFile(name: file.name, bytes: await file.xFile.readAsBytes(), mimeType: file.xFile.mimeType);
@@ -136,7 +135,7 @@ class PlatformFileService implements FileService {
 
   @override
   Future<PickedPath?> pickFilePath() => _holds.withHeld(() async {
-    final file = (await FilePicker.pickFiles()).firstOrNull;
+    final file = await FilePicker.pickFile();
     final path = file?.path;
     if (file == null || path == null) return null;
     return PickedPath(name: file.name, size: await file.length() ?? await File(path).length(), path: path);
