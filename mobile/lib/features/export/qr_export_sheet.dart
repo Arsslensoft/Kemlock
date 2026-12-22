@@ -168,7 +168,8 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
       icon: Icons.qr_code_2_rounded,
       title: context.t('qrExport.title'),
       actions: [
-        SheetCloseButton(label: context.t('export.cancel')),
+        // Once the codes are made there is nothing left to cancel
+        SheetCloseButton(label: context.t(made == null ? 'export.cancel' : 'qrExport.done')),
         if (made == null)
           FilledButton.icon(
             onPressed: _canGenerate ? _generate : null,
@@ -381,7 +382,7 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
       const SizedBox(height: 16),
       AppAlert(
         severity: AlertSeverity.info,
-        child: Text(context.t('qrExport.hint', {'total': total}), style: AppType.caption),
+        child: Text(total == 1 ? context.t('qrExport.hint.one') : context.t('qrExport.hint', {'total': total}), style: AppType.caption),
       ),
     ];
   }
