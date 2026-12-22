@@ -29,13 +29,17 @@ class _TwoPaneState extends State<TwoPane> {
     return navigator.push<T>(
       PageRouteBuilder<T>(
         settings: RouteSettings(name: label),
-        transitionDuration: Motion.reduced(context) ? Duration.zero : Motion.colour,
+        // Hide the placeholder on frame one instead of cross-fading over it
+        transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
-        pageBuilder: (context, _, _) => _Detail(
-          label: label,
-          child: Builder(builder: builder),
+        pageBuilder: (context, _, _) => FadeIn(
+          duration: Motion.colour,
+          curve: Curves.linear,
+          child: _Detail(
+            label: label,
+            child: Builder(builder: builder),
+          ),
         ),
-        transitionsBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
       ),
     );
   }

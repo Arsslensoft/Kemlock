@@ -64,8 +64,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/lock', pageBuilder: (_, state) => _fade(state, const LockScreen())),
       ...keySpikeRoutes(),
       ShellRoute(
-        builder: (context, state, child) => AutofillHost(
-          child: AppShell(location: state.matchedLocation, child: child),
+        // NoTransitionPage avoids Android's translucent MaterialPage zoom-fade over LockScreen/SetupScreen on unlock
+        pageBuilder: (context, state, child) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: AutofillHost(
+            child: AppShell(location: state.matchedLocation, child: child),
+          ),
         ),
         routes: [
           GoRoute(
@@ -81,14 +85,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/vault',
             pageBuilder: (_, state) => _rise(state, const VaultPage()),
             routes: [
-              GoRoute(path: 'sends', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const SendsPage())),
+              GoRoute(
+                path: 'sends',
+                parentNavigatorKey: root,
+                pageBuilder: (_, state) => _rise(state, const SendsPage(), opaqueBackground: true),
+              ),
               // The Trash: what was deleted in the last 30 days, over the tab bar like Sends
-              GoRoute(path: 'trash', parentNavigatorKey: root, pageBuilder: (_, state) => _rise(state, const TrashPage())),
+              GoRoute(
+                path: 'trash',
+                parentNavigatorKey: root,
+                pageBuilder: (_, state) => _rise(state, const TrashPage(), opaqueBackground: true),
+              ),
               // The Security hub: every report on the vault's logins and services, over the tab bar like Sends
               GoRoute(
                 path: 'security',
                 parentNavigatorKey: root,
-                pageBuilder: (_, state) => _rise(state, const SecurityPage()),
+                pageBuilder: (_, state) => _rise(state, const SecurityPage(), opaqueBackground: true),
                 routes: [
                   // The report of a space the account manages
                   GoRoute(
@@ -96,7 +108,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: root,
                     pageBuilder: (_, state) {
                       final id = state.pathParameters['id']!;
-                      return _rise(state, SpaceReportPage(key: ValueKey(id), space: id));
+                      return _rise(state, SpaceReportPage(key: ValueKey(id), space: id), opaqueBackground: true);
                     },
                   ),
                 ],
@@ -107,7 +119,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (_, state) {
                   final id = state.pathParameters['id']!;
                   // A page of its own for each note, so going from one note to another shows the other
-                  return _rise(state, NotePage(key: ValueKey(id), noteId: id));
+                  return _rise(state, NotePage(key: ValueKey(id), noteId: id), opaqueBackground: true);
                 },
               ),
             ],
@@ -135,26 +147,29 @@ String _recoveryCodes(Uri uri) {
 }
 
 /// A page that rises into place, as the layout animated each new page.
-CustomTransitionPage<void> _rise(GoRouterState state, Widget child) => CustomTransitionPage(
-  key: state.pageKey,
-  child: child,
-  transitionDuration: const Duration(milliseconds: 450),
-  reverseTransitionDuration: Duration.zero,
-  transitionsBuilder: (context, animation, _, child) {
-    final curved = CurvedAnimation(parent: animation, curve: Ease.out);
-    return FadeTransition(
-      opacity: curved,
-      child: AnimatedBuilder(
-        animation: curved,
-        builder: (_, child) => Transform.translate(offset: Offset(0, 12 * (1 - curved.value)), child: child),
-        child: child,
-      ),
-    );
-  },
-);
+/// Swapping the route with [NoTransitionPage] removes or hides the leaving
+/// route on the first frame so two pages never paint over each other while
+/// the new one fades in. Root-navigator routes set [opaqueBackground] so a
+/// solid backdrop covers the shell while their content rises.
+Page<void> _rise(GoRouterState state, Widget child, {bool opaqueBackground = false}) {
+  final rising = Rise(duration: const Duration(milliseconds: 450), child: child);
+  return NoTransitionPage<void>(
+    key: state.pageKey,
+    child: opaqueBackground ? _OpaqueBackdrop(child: rising) : rising,
+  );
+}
 
-/// The setup and lock screens fade out, as the vault gate swapped them, but
-/// come in whole: fading in, the lock screen let the page it locked and the
+class _OpaqueBackdrop extends StatelessWidget {
+  const _OpaqueBackdrop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(color: context.palette.background, child: child);
+}
+
+/// The setup and lock screens come in whole, and the page that follows
+/// covers them on its first frame: fading in, the lock screen let the page it locked and the
 /// sheets over it, a shown password or a Recovery Kit's code, show through
 /// for its first 300 ms. Its own content still eases in.
 CustomTransitionPage<void> _fade(GoRouterState state, Widget child) => CustomTransitionPage(

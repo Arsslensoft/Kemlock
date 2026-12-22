@@ -124,6 +124,22 @@ void main() {
     expect(find.descendant(of: accountSheet, matching: find.textContaining('octocat')), findsNothing);
   });
 
+  testWidgets('hides the placeholder from the first frame when a detail opens', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addAccounts([_github]);
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+
+    await tester.tap(accountRow('GitHub'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(accountSheet, findsOneWidget);
+    expect(find.text(t('app.detail.empty.title')), findsNothing);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a login on the Vault tab opens in the pane too', (tester) async {
     final app = await startOn(tester, wide);
     await app.controller.addLogin(_login);

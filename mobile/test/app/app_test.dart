@@ -9,6 +9,7 @@ import 'package:kemlock/features/accounts/accounts_page.dart';
 import 'package:kemlock/features/generator/generator_page.dart';
 import 'package:kemlock/features/lock/lock_screen.dart';
 import 'package:kemlock/features/lock/setup_screen.dart';
+import 'package:kemlock/features/security/security_page.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/vault/vault_page.dart';
@@ -189,6 +190,59 @@ void main() {
         expect(find.byType(page), findsOneWidget, reason: id);
         final tab = find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t(id)));
         expect(tester.getSemantics(tab), isSemantics(isSelected: true), reason: id);
+      }
+    });
+
+    testWidgets('do not paint the leaving page under the entering page during transitions', (tester) async {
+      final app = TestApp();
+      await tester.runAsync(() => app.createVault('pw'));
+      await app.pump(tester);
+      await app.unlock(tester, 'pw');
+      // Run with animations enabled, as on a real phone
+      tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      await tester.pump();
+
+      // Shell-to-shell tab transition
+      await tester.tap(find.text(t('nav.settings')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byType(SettingsPage), findsOneWidget);
+      expect(find.byType(VaultPage), findsNothing);
+      await tester.pumpAndSettle();
+
+      // Shell-to-root full-screen transition (e.g. Vault -> Security)
+      app.container.read(routerProvider).go('/vault');
+      await tester.pumpAndSettle();
+      expect(find.byType(VaultPage), findsOneWidget);
+
+      app.container.read(routerProvider).go(securityPath);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byType(SecurityPage), findsOneWidget);
+      expect(find.byType(VaultPage), findsNothing);
+      expect(find.byType(AppTabBar), findsNothing);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('do not keep the lock screen behind the shell while unlocking on Android', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      try {
+        final app = TestApp();
+        await tester.runAsync(() => app.createVault('pw'));
+        await app.pump(tester);
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+        await tester.pump();
+
+        final session = await app.vaultStore.unlockAnyVault('pw', app.vaults.startingVault());
+        await app.controller.open(session);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(find.byType(VaultPage), findsOneWidget);
+        expect(find.byType(LockScreen), findsNothing);
+        await tester.pumpAndSettle();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
       }
     });
 
