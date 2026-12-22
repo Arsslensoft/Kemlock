@@ -77,51 +77,53 @@ class TrashPage extends ConsumerWidget {
     final now = ref.watch(clockProvider)().millisecondsSinceEpoch;
     return Scaffold(
       backgroundColor: p.background,
-      body: ListView(
-        padding: ShellPage.padding(context),
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back_rounded),
-              onPressed: () => context.go('/vault'),
-            ),
-          ),
-          PageTitle(title: context.t('trash.title'), subtitle: context.t('trash.subtitle')),
-          const SizedBox(height: 16),
-          if (entries.isEmpty)
-            EmptyState(
-              icon: const Icon(Icons.delete_outline_rounded),
-              title: context.t('trash.empty.state.title'),
-              body: context.t('trash.empty.state.body'),
-            )
-          else ...[
+      body: StatusBarScrim(
+        child: ListView(
+          padding: ShellPage.padding(context),
+          children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                key: const ValueKey('trash-empty'),
-                style: OutlinedButton.styleFrom(foregroundColor: p.error),
-                onPressed: () => unawaited(_empty(context, ref)),
-                icon: const Icon(Icons.delete_forever_outlined),
-                label: Text(context.t('trash.empty.action')),
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => context.go('/vault'),
               ),
             ),
+            PageTitle(title: context.t('trash.title'), subtitle: context.t('trash.subtitle')),
             const SizedBox(height: 16),
-            Group(
-              children: [
-                for (final (i, entry) in entries.indexed)
-                  _TrashRow(
-                    key: ValueKey('trash:${entry.id}'),
-                    entry: entry,
-                    now: now,
-                    first: i == 0,
-                    onTap: () => unawaited(showTrashEntrySheet(context, entry, canChange: access.canEdit(entry.entry))),
-                  ),
-              ],
-            ),
+            if (entries.isEmpty)
+              EmptyState(
+                icon: const Icon(Icons.delete_outline_rounded),
+                title: context.t('trash.empty.state.title'),
+                body: context.t('trash.empty.state.body'),
+              )
+            else ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('trash-empty'),
+                  style: OutlinedButton.styleFrom(foregroundColor: p.error),
+                  onPressed: () => unawaited(_empty(context, ref)),
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: Text(context.t('trash.empty.action')),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Group(
+                children: [
+                  for (final (i, entry) in entries.indexed)
+                    _TrashRow(
+                      key: ValueKey('trash:${entry.id}'),
+                      entry: entry,
+                      now: now,
+                      first: i == 0,
+                      onTap: () => unawaited(showTrashEntrySheet(context, entry, canChange: access.canEdit(entry.entry))),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

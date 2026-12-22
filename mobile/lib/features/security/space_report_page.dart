@@ -442,81 +442,83 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
 
     return Scaffold(
       backgroundColor: p.background,
-      body: ListView(
-        padding: ShellPage.padding(context),
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back_rounded),
-              onPressed: () => context.go(securityPath),
+      body: StatusBarScrim(
+        child: ListView(
+          padding: ShellPage.padding(context),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => context.go(securityPath),
+              ),
             ),
-          ),
-          PageTitle(title: target?.name ?? shortId(space), subtitle: context.t('security.space.subtitle')),
-          const SizedBox(height: 16),
-          if (target == null)
-            EmptyState(
-              key: const ValueKey('space-report-unavailable'),
-              icon: const Icon(Icons.shield_outlined),
-              title: context.t('security.space.unavailable'),
-            )
-          else ...[
-            if (offline) Padding(padding: const EdgeInsets.only(bottom: 12), child: OfflineAlert(context.t('security.space.offline'))),
-            if (_problem != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: AppAlert(
-                  key: const ValueKey('space-report-problem'),
-                  severity: _problem!.startsWith('security.space.homeOnly') ? AlertSeverity.info : AlertSeverity.error,
-                  child: _resettable
-                      ? _resetNotice(context, mayReset: mayReset)
-                      : Text(context.t(_problem!, {'server': _homeServer ?? ''})),
-                ),
-              ),
-            if (view != null && view.hiddenLogins > 0)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: AppAlert(
-                  key: const ValueKey('space-report-hidden'),
-                  severity: AlertSeverity.info,
-                  child: Text(context.t('security.space.hidden', {'count': view.hiddenLogins})),
-                ),
-              ),
-            if (report == null)
-              Text(context.t('security.checking'), style: AppType.body1.copyWith(color: p.text))
+            PageTitle(title: target?.name ?? shortId(space), subtitle: context.t('security.space.subtitle')),
+            const SizedBox(height: 16),
+            if (target == null)
+              EmptyState(
+                key: const ValueKey('space-report-unavailable'),
+                icon: const Icon(Icons.shield_outlined),
+                title: context.t('security.space.unavailable'),
+              )
             else ...[
-              Padding(
-                key: const ValueKey('space-report-score'),
-                padding: const EdgeInsets.only(bottom: 16),
-                child: SecurityScoreRing(score: report.score),
-              ),
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  report.bySite.isEmpty
-                      ? context.t('security.summary.good')
-                      : context.t('security.space.summary', {'count': report.bySite.length}),
-                  style: AppType.body1.copyWith(color: report.bySite.isEmpty ? context.bmc.accentText : p.text),
-                ),
-              ),
-              if (_reading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(context.t('security.space.critical.about'), style: AppType.caption.copyWith(color: context.bmc.faint)),
-              ),
-              if (sites.isEmpty && view!.loginIds.isEmpty && view.datedIds.isEmpty)
-                EmptyState(icon: const Icon(Icons.shield_outlined), title: context.t('security.space.noItems'))
-              else if (sites.isEmpty)
+              if (offline) Padding(padding: const EdgeInsets.only(bottom: 12), child: OfflineAlert(context.t('security.space.offline'))),
+              if (_problem != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: AppAlert(severity: AlertSeverity.success, child: Text(context.t('security.empty'))),
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: AppAlert(
+                    key: const ValueKey('space-report-problem'),
+                    severity: _problem!.startsWith('security.space.homeOnly') ? AlertSeverity.info : AlertSeverity.error,
+                    child: _resettable
+                        ? _resetNotice(context, mayReset: mayReset)
+                        : Text(context.t(_problem!, {'server': _homeServer ?? ''})),
+                  ),
                 ),
-              for (final site in sites) _site(context, site, base!, mayMark: mayMark, requests: requests, offline: offline),
+              if (view != null && view.hiddenLogins > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: AppAlert(
+                    key: const ValueKey('space-report-hidden'),
+                    severity: AlertSeverity.info,
+                    child: Text(context.t('security.space.hidden', {'count': view.hiddenLogins})),
+                  ),
+                ),
+              if (report == null)
+                Text(context.t('security.checking'), style: AppType.body1.copyWith(color: p.text))
+              else ...[
+                Padding(
+                  key: const ValueKey('space-report-score'),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SecurityScoreRing(score: report.score),
+                ),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    report.bySite.isEmpty
+                        ? context.t('security.summary.good')
+                        : context.t('security.space.summary', {'count': report.bySite.length}),
+                    style: AppType.body1.copyWith(color: report.bySite.isEmpty ? context.bmc.accentText : p.text),
+                  ),
+                ),
+                if (_reading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(context.t('security.space.critical.about'), style: AppType.caption.copyWith(color: context.bmc.faint)),
+                ),
+                if (sites.isEmpty && view!.loginIds.isEmpty && view.datedIds.isEmpty)
+                  EmptyState(icon: const Icon(Icons.shield_outlined), title: context.t('security.space.noItems'))
+                else if (sites.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: AppAlert(severity: AlertSeverity.success, child: Text(context.t('security.empty'))),
+                  ),
+                for (final site in sites) _site(context, site, base!, mayMark: mayMark, requests: requests, offline: offline),
+              ],
             ],
+            const SizedBox(height: 24),
           ],
-          const SizedBox(height: 24),
-        ],
+        ),
       ),
     );
   }
