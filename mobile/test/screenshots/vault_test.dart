@@ -159,13 +159,13 @@ void main() {
 
     testScreenshot('vault: an expired PGP key, $name', (tester) async {
       await vault(tester, brightness);
-      await tapOn(tester, find.text('Travel key'));
+      await tapInList(tester, find.text('Travel key'));
       await takeScreenshot(tester, 'vault_key_expired_$name');
     });
 
     testScreenshot('vault: a PGP key on a security key, $name', (tester) async {
       await vault(tester, brightness);
-      await tapOn(tester, find.text('Signing key'));
+      await tapInList(tester, find.text('Signing key'));
       await takeScreenshot(tester, 'vault_key_card_$name');
     });
 
@@ -184,7 +184,7 @@ void main() {
 
     testScreenshot('vault: a key, $name', (tester) async {
       await vault(tester, brightness);
-      await tapOn(tester, find.text('laptop'));
+      await tapInList(tester, find.text('laptop'));
       await takeScreenshot(tester, 'vault_key_$name');
     });
 
@@ -198,7 +198,7 @@ void main() {
 
     testScreenshot('vault: a passkey, $name', (tester) async {
       await vault(tester, brightness);
-      await tapOn(tester, find.text('GitHub'));
+      await tapInList(tester, find.text('GitHub'));
       await takeScreenshot(tester, 'vault_passkey_$name');
     });
 

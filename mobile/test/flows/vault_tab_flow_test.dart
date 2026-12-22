@@ -571,8 +571,9 @@ void main() {
       await tapOn(tester, filter('vault.filter.keys'));
       expect(find.descendant(of: entry, matching: find.text(t('keys.verify.entry'))), findsOneWidget);
       // After every key
-      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(group).dy));
-      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('pgp-keys'))).dy));
+      Finder lastRowOf(Finder card) => find.descendant(of: card, matching: find.byType(GroupRow)).last;
+      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(lastRowOf(group)).dy));
+      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(lastRowOf(find.byKey(const ValueKey('pgp-keys')))).dy));
 
       await tapOn(tester, find.text(t('keys.verify.entry')));
       expect(find.byType(VerifySheet), findsOneWidget);

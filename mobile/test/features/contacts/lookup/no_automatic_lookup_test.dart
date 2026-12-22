@@ -27,6 +27,8 @@ const _syncPath = '/files/me/Kemlock/$syncFile';
 /// resolver is ever asked.
 void main() {
   testWidgets('unlocking, syncing and opening contacts found by lookup makes no lookup request', (tester) async {
+    // Tall enough that the contacts, under the vault's own items, are built: the list makes only the rows in view
+    useTallPhone(tester);
     final services = FakeKeyServices();
     final dav = FakeWebDav();
     final hibp = <http.Request>[];

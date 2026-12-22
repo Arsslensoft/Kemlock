@@ -6,9 +6,13 @@ import '../ui/widgets/detail_pane.dart';
 /// 600 wide and centred, 16 from the sides, clear of the status bar at the
 /// top and of the floating tab bar at the bottom.
 class ShellPage extends StatelessWidget {
-  const ShellPage({super.key, required this.children, this.controller});
+  const ShellPage({super.key, required List<Widget> this.children, this.controller}) : slivers = null;
 
-  final List<Widget> children;
+  /// The same frame around [slivers], for a page long enough to build its rows only as they come into view.
+  const ShellPage.slivers({super.key, required List<Widget> this.slivers, this.controller}) : children = null;
+
+  final List<Widget>? children;
+  final List<Widget>? slivers;
   final ScrollController? controller;
 
   /// Room for the floating tab bar under the last item.
@@ -27,5 +31,23 @@ class ShellPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(controller: controller, padding: padding(context), children: children);
+  Widget build(BuildContext context) {
+    final around = padding(context);
+    final parts = slivers;
+    if (parts == null) return ListView(controller: controller, padding: around, children: children!);
+    return CustomScrollView(
+      controller: controller,
+      slivers: [
+        SliverPadding(padding: EdgeInsets.only(top: around.top)),
+        for (final sliver in parts)
+          SliverPadding(
+            // Told apart as the sliver inside is, which keeps its state when the ones around it come and go
+            key: sliver.key == null ? null : ValueKey('frame:${sliver.key}'),
+            padding: EdgeInsets.only(left: around.left, right: around.right),
+            sliver: sliver,
+          ),
+        SliverPadding(padding: EdgeInsets.only(bottom: around.bottom)),
+      ],
+    );
+  }
 }

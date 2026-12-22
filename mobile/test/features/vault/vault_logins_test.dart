@@ -151,6 +151,28 @@ void main() {
     expect(find.descendant(of: row('Login 13'), matching: find.byType(StatusTag)), findsOneWidget);
   });
 
+  testWidgets('builds only the rows in view of a vault of 2,000 logins, and scrolling reaches the last', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = TestApp();
+    await tester.runAsync(() async {
+      final session = await app.createVault('pw');
+      await app.vaultStore.saveLogins([
+        for (var i = 0; i < 2000; i++) Login(id: 'l$i', name: 'Login ${'$i'.padLeft(4, '0')}', username: 'user$i', addedAt: 0),
+      ], session);
+    });
+    await app.pump(tester);
+    await app.unlock(tester, 'pw');
+
+    expect(find.text('Login 0000'), findsOneWidget);
+    expect(find.byType(GroupRow, skipOffstage: false).evaluate().length, lessThan(40));
+
+    await tester.scrollUntilVisible(find.text('Login 1999'), 4000, scrollable: find.byType(Scrollable).first, maxScrolls: 80);
+    expect(find.text('Login 1999'), findsOneWidget);
+    expect(find.byType(GroupRow, skipOffstage: false).evaluate().length, lessThan(40));
+  });
+
   testWidgets('a row copies the password, says so, lights up with a check and counts as a use', (tester) async {
     final (app, clipboard) = await open(tester);
 
