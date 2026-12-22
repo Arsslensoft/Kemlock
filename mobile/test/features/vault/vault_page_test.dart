@@ -35,7 +35,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await app.settle();
     // The Keys filter, whose PGP rows show the line under the name
-    await app.tap(find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t('vault.filter.keys'))));
+    await app.tap(find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.byKey(const ValueKey(VaultFilter.keys))));
     return app;
   }
 

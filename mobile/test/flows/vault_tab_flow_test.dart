@@ -124,7 +124,7 @@ void main() {
     Finder row(String name) => find.byKey(ValueKey('key:pgp-$name'));
     Finder inRow(String name, Finder what) => find.descendant(of: row(name), matching: what);
     Finder tagOf(String name) => inRow(name, find.byType(KeyStandingTag));
-    Finder filter(String id) => find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t(id)));
+    Finder filter(String id) => find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)));
 
     /// The app a week before the `future` key expires, with [keys] in its vault, on the Vault tab.
     Future<TestApp> openWith(WidgetTester tester, List<VaultKey> keys) async {
@@ -424,7 +424,7 @@ void main() {
     final print = sshFixtureFingerprints['ed25519']!;
     Finder row(String name) => find.byKey(ValueKey('key:ssh-$name'));
     Finder inRow(String name, Finder what) => find.descendant(of: row(name), matching: what);
-    Finder filter(String id) => find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t(id)));
+    Finder filter(String id) => find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)));
     final group = find.byKey(const ValueKey('ssh-keys'));
 
     /// A key of test/fixtures/keys/openssl as the vault keeps an imported one.

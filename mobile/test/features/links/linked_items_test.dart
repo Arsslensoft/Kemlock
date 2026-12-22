@@ -5,6 +5,7 @@ import 'package:kemlock/features/links/link_picker_sheet.dart';
 import 'package:kemlock/features/links/linked_items_section.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/notes/note_page.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -74,7 +75,7 @@ void main() {
 
   testWidgets('the linked item lists the login too: a link shows on both items', (tester) async {
     await open(tester, login: _proton(), card: _visa, linked: true);
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     expect(inCard(find.text('Proton')), findsOneWidget);
@@ -83,7 +84,7 @@ void main() {
 
   testWidgets('a link that only one end names shows normally, and Fix writes the other end', (tester) async {
     final app = await open(tester, login: _proton(), card: _visa.withLinks(const [ItemLink(_loginId)]));
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     expect(inCard(find.text('Proton')), findsOneWidget);
@@ -161,7 +162,7 @@ void main() {
     tester,
   ) async {
     final app = await open(tester, login: _proton(), card: _visa, linked: true);
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     await tapOn(tester, inCard(find.text(t('cards.delete'))));

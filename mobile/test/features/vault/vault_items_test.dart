@@ -419,7 +419,7 @@ void main() {
   group("other people's keys on the Vault tab", () {
     final thisYear = DateTime(2026, 11, 3, 9).millisecondsSinceEpoch;
     final lastYear = DateTime(2025, 11, 3, 9).millisecondsSinceEpoch;
-    Finder filter(String id) => find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t(id)));
+    Finder filter(String id) => find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)));
     Finder section() => find.text(t('vault.section.contacts').toUpperCase());
 
     Future<ContactsApp> open(WidgetTester tester, List<Contact> held) async {

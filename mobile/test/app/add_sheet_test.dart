@@ -93,7 +93,7 @@ void main() {
     final app = await openVault(tester);
     await app.controller.addCard(const PaymentCard(id: 'c1', name: 'Visa', number: '4111111111111111', addedAt: 0));
     await tester.pump(const Duration(seconds: 10));
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
 
     await add(tester);
 

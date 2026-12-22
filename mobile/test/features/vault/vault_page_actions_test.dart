@@ -7,6 +7,7 @@ import 'package:kemlock/features/pgp/encrypt_sheet.dart';
 import 'package:kemlock/features/pgp/pgp_actions.dart';
 import 'package:kemlock/features/pgp/sign_sheet.dart';
 import 'package:kemlock/features/pgp/verify_sheet.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,16 +43,16 @@ void main() {
     // The kit shows every kind
     expect(find.byType(PgpActionsRow), findsNothing);
 
-    await tapOn(tester, find.text(t('vault.filter.keys')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.keys)));
     expect(_shown(tester), hasLength(4));
     // Between the filter and the first card
     final row = tester.getRect(find.byType(PgpActionsRow));
-    expect(row.top, greaterThan(tester.getBottomLeft(find.text(t('vault.filter.keys'))).dy));
+    expect(row.top, greaterThanOrEqualTo(tester.getBottomLeft(find.byKey(const ValueKey(VaultFilter.keys))).dy));
     expect(row.bottom, lessThan(tester.getTopLeft(find.text('Fixture Ed25519')).dy));
 
-    for (final filter in ['all', 'notes', 'passkeys']) {
-      await tapOn(tester, find.text(t('vault.filter.$filter')));
-      expect(find.byType(PgpActionsRow), findsNothing, reason: filter);
+    for (final filter in [VaultFilter.all, VaultFilter.notes, VaultFilter.passkeys]) {
+      await tapOn(tester, find.byKey(ValueKey(filter)));
+      expect(find.byType(PgpActionsRow), findsNothing, reason: filter.name);
     }
   });
 
@@ -60,7 +61,7 @@ void main() {
     await pgp.start();
     await tester.runAsync(() => pgp.app.container.read(vaultControllerProvider.notifier).addKey(sshKey()));
     await tester.pumpAndSettle();
-    await tapOn(tester, find.text(t('vault.filter.keys')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.keys)));
     expect(_shown(tester), hasLength(4));
     // Sign says what it needs
     await pgp.tap(find.text(t('pgp.action.sign')));
@@ -71,7 +72,7 @@ void main() {
   testWidgets('each button opens its sheet and has a label', (tester) async {
     final pgp = PgpApp(tester);
     await pgp.start(keys: ['ed']);
-    await tapOn(tester, find.text(t('vault.filter.keys')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.keys)));
     final handle = tester.ensureSemantics();
     for (final (action, sheet) in [('encrypt', EncryptSheet), ('decrypt', DecryptSheet), ('sign', SignSheet), ('verify', VerifySheet)]) {
       expect(find.bySemanticsLabel(t('pgp.action.$action')), findsWidgets, reason: action);

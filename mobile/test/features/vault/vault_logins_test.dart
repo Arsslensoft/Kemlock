@@ -54,7 +54,7 @@ void main() {
 
   Finder row(String title) => find.ancestor(of: find.text(title), matching: find.byType(GroupRow));
   Finder copyIn(String title) => find.descendant(of: row(title), matching: find.byType(IconButton));
-  Finder filter(String id) => find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t(id)));
+  Finder filter(String id) => find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)));
   Finder search() => find.descendant(of: find.byType(SearchField), matching: find.byType(TextField));
   final start = find.byKey(const ValueKey('vault-start'));
 

@@ -478,7 +478,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               if (!searching) ...[
                 const SizedBox(height: 12),
                 SegmentedControl<VaultFilter>(
-                  options: [for (final kind in VaultFilter.values) SegmentOption(value: kind, label: context.t(kind.labelId))],
+                  options: [
+                    for (final kind in VaultFilter.values)
+                      SegmentOption(value: kind, label: context.t(kind.labelId), icon: Icon(kind.icon)),
+                  ],
                   value: filter,
                   onChanged: (kind) {
                     _arriving = false;
@@ -486,8 +489,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                   },
                   semanticLabel: context.t('vault.filter.label'),
                   size: SegmentSize.small,
-                  // Nine kinds don't share a phone's width: each takes what its label needs, and the row scrolls
+                  // The kinds' names don't share a phone's width: there each is its icon, as in the extension
                   scrollable: true,
+                  iconsWhenTight: true,
                 ),
               ],
               if (allTags.isNotEmpty)

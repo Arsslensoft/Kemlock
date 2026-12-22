@@ -11,6 +11,7 @@ import 'package:kemlock/features/pgp/pgp_controller.dart';
 import 'package:kemlock/features/pgp/pgp_files.dart';
 import 'package:kemlock/features/pgp/pgp_job.dart';
 import 'package:kemlock/features/pgp/pgp_people.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/contact.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
@@ -216,7 +217,7 @@ class PgpApp {
 
   /// Opens one of the four sheets from the Vault tab's Keys filter.
   Future<void> open(String action) async {
-    if (find.text(t('pgp.action.$action')).evaluate().isEmpty) await tapOn(tester, find.text(t('vault.filter.keys')));
+    if (find.text(t('pgp.action.$action')).evaluate().isEmpty) await tapOn(tester, find.byKey(const ValueKey(VaultFilter.keys)));
     await tap(find.text(t('pgp.action.$action')));
   }
 

@@ -117,7 +117,7 @@ void main() {
     files.nextPick = _pdf();
     await addFile(tester);
 
-    await tapOn(tester, find.text(t('files.filter')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.files)));
     expect(find.text('lease.pdf'), findsWidgets);
     await tapOn(tester, find.text('lease.pdf').first);
 
@@ -140,7 +140,7 @@ void main() {
     files.nextPick = _pdf();
     await addFile(tester);
     final id = items(app).single.file.id;
-    await tapOn(tester, find.text(t('files.filter')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.files)));
     await tapOn(tester, find.text('lease.pdf').first);
 
     await tapOn(tester, find.text(t('files.delete')));

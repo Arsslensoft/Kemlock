@@ -45,7 +45,8 @@ class SegmentedControl<T> extends StatelessWidget {
     this.size = SegmentSize.medium,
     this.mono = false,
     this.scrollable = false,
-  });
+    this.iconsWhenTight = false,
+  }) : assert(!iconsWhenTight || scrollable, 'only options as wide as their labels can be too wide for the row');
 
   final List<SegmentOption<T>> options;
   final T value;
@@ -59,15 +60,40 @@ class SegmentedControl<T> extends StatelessWidget {
   /// choice into view). Without it the options are of equal width and share the width given.
   final bool scrollable;
 
+  /// The labels while they all fit the row, and only the icons when they don't, as the extension's tabs do: each option then keeps its
+  /// label as its name for screen readers and as a tooltip. Every option needs an icon.
+  final bool iconsWhenTight;
+
+  /// The narrowest an option is as an icon: below it the row scrolls.
+  static const _minIconWidth = 34.0;
+
+  /// Whether the options show as icons in [available] pixels.
+  bool _iconic(BuildContext context, double available, bool small) =>
+      iconsWhenTight && _natural(context, small).fold(0.0, (sum, width) => sum + width) > available;
+
   /// The widths of the options in [available] pixels: equal, or, when [scrollable], as wide as each label needs (and no narrower than
   /// an equal share when they all fit).
   List<double> _widths(BuildContext context, double available, bool small) {
     if (!scrollable) {
       return List.filled(options.length, available / options.length);
     }
+    if (_iconic(context, available, small)) {
+      return List.filled(options.length, math.max(_minIconWidth, available / options.length));
+    }
+    final natural = _natural(context, small);
+    final total = natural.fold(0.0, (sum, width) => sum + width);
+    if (total >= available) {
+      return natural;
+    }
+    final extra = (available - total) / options.length;
+    return [for (final width in natural) width + extra];
+  }
+
+  /// The width each option's label needs.
+  List<double> _natural(BuildContext context, bool small) {
     final direction = Directionality.of(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final natural = [
+    return [
       for (final option in options)
         (TextPainter(
               text: TextSpan(
@@ -78,15 +104,9 @@ class SegmentedControl<T> extends StatelessWidget {
               textDirection: direction,
               textScaler: scaler,
             )..layout()).width +
-            (option.icon != null ? 23 : 0) +
+            (option.icon != null && !iconsWhenTight ? 23 : 0) +
             24,
     ];
-    final total = natural.fold(0.0, (sum, width) => sum + width);
-    if (total >= available) {
-      return natural;
-    }
-    final extra = (available - total) / options.length;
-    return [for (final width in natural) width + extra];
   }
 
   int get _index => options.indexWhere((o) => o.value == value).clamp(0, options.length - 1);
@@ -144,6 +164,7 @@ class SegmentedControl<T> extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final widths = _widths(context, constraints.maxWidth, small);
+                    final iconic = _iconic(context, constraints.maxWidth, small);
                     final left = widths.take(index).fold(0.0, (sum, width) => sum + width);
                     final stack = Stack(
                       children: [
@@ -174,7 +195,10 @@ class SegmentedControl<T> extends StatelessWidget {
                                 SizedBox(
                                   width: widths[i],
                                   child: _Segment(
+                                    key: ValueKey(option.value),
                                     option: option,
+                                    showIcon: iconic || !iconsWhenTight,
+                                    showLabel: !iconic,
                                     selected: i == index,
                                     tabs: tabs,
                                     small: small,
@@ -268,7 +292,10 @@ class _ScrollingState extends State<_Scrolling> {
 
 class _Segment<T> extends StatelessWidget {
   const _Segment({
+    super.key,
     required this.option,
+    required this.showIcon,
+    required this.showLabel,
     required this.selected,
     required this.tabs,
     required this.small,
@@ -279,6 +306,8 @@ class _Segment<T> extends StatelessWidget {
   });
 
   final SegmentOption<T> option;
+  final bool showIcon;
+  final bool showLabel;
   final bool selected;
   final bool tabs;
   final bool small;
@@ -297,23 +326,26 @@ class _Segment<T> extends StatelessWidget {
     label: option.label,
     onTap: onTap,
     excludeSemantics: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: TweenAnimationBuilder<Color?>(
-        tween: ColorTween(end: color),
-        duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
-        curve: Ease.css,
-        builder: (context, color, _) => Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (option.icon != null) ...[
-              IconTheme.merge(
-                data: IconThemeData(size: 17, color: color),
-                child: option.icon!,
-              ),
-              const SizedBox(width: 6),
-            ],
+    child: showLabel ? _face() : Tooltip(message: option.label, excludeFromSemantics: true, child: _face()),
+  );
+
+  Widget _face() => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: color),
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
+      curve: Ease.css,
+      builder: (context, color, _) => Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (option.icon != null && showIcon)
+            IconTheme.merge(
+              data: IconThemeData(size: showLabel ? 17 : 19, color: color),
+              child: option.icon!,
+            ),
+          if (option.icon != null && showIcon && showLabel) const SizedBox(width: 6),
+          if (showLabel)
             Flexible(
               child: Text(
                 option.label,
@@ -327,8 +359,7 @@ class _Segment<T> extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     ),
   );

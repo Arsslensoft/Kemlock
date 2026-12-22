@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/logins/login_edit_sheet.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -196,7 +197,7 @@ void main() {
         .addLogin(const Login(id: 'l1', name: 'Imported', password: 'x', uris: rules, addedAt: 0));
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.text(t('vault.filter.logins')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.logins)));
     await tapOn(tester, find.text('Imported'));
     await tapOn(tester, find.text(t('logins.edit')));
 

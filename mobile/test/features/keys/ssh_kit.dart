@@ -12,6 +12,7 @@ import 'package:kemlock/features/keys/verify_sheet.dart';
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../helpers/test_app.dart';
 import 'keys_kit.dart';
@@ -91,5 +92,10 @@ class SshApp extends KeysApp {
   }
 
   /// Chooses the segment labelled by the message [id].
-  Future<void> choose<T>(String id) => tap(find.descendant(of: find.byType(SegmentedControl<T>), matching: find.text(t(id))));
+  Future<void> choose<T>(String id) => tap(
+    // The vault's kinds are icons on a phone
+    T == VaultFilter
+        ? find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)))
+        : find.descendant(of: find.byType(SegmentedControl<T>), matching: find.text(t(id))),
+  );
 }

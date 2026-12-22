@@ -5,6 +5,7 @@ import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/security/change_password_requests.dart';
 import 'package:kemlock/features/spaces/space_reports_source.dart' show spaceReportPath;
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/platform/network.dart' show offlineProvider;
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
@@ -44,7 +45,7 @@ class _Reads {
 
 /// The sheet of the login named [name], from the Vault tab, filtered to logins once.
 Future<void> _openLogin(WidgetTester tester, String name) async {
-  final filter = find.text(t('vault.filter.logins'));
+  final filter = find.byKey(const ValueKey(VaultFilter.logins));
   // A filter that is on stays on: the name is in the list either way
   if (find.text(name).evaluate().isEmpty) await tapOn(tester, filter);
   await tapOn(tester, find.text(name));
@@ -89,7 +90,7 @@ void main() {
       final reports = FakeSpaceReports(requests: [_request('l1')]);
       final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');
       await _read(app).sync(tester);
-      await tapOn(tester, find.text(t('vault.filter.logins')));
+      await tapOn(tester, find.byKey(const ValueKey(VaultFilter.logins)));
       expect(find.text(t('vault.login.tag.requested').toUpperCase()), findsOneWidget);
 
       await tester.runAsync(() => app.controller.updateLogin(_read(app).login('l1').copyWith(name: 'Larkspur Mail')));

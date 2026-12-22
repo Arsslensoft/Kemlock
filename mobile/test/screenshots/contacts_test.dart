@@ -107,7 +107,10 @@ void main() {
         ],
       );
 
-      await tapOn(tester, find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t('vault.filter.keys'))));
+      await tapOn(
+        tester,
+        find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.byKey(const ValueKey(VaultFilter.keys))),
+      );
 
       await takeScreenshot(tester, 'contacts_keys_filter_$name');
     });

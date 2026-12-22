@@ -153,7 +153,10 @@ void main() {
 
     testScreenshot('vault: the Keys filter a week before a key expires, $name', (tester) async {
       await vault(tester, brightness, now: futureExpiry.subtract(const Duration(days: 7)));
-      await tapOn(tester, find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t('vault.filter.keys'))));
+      await tapOn(
+        tester,
+        find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.byKey(const ValueKey(VaultFilter.keys))),
+      );
       await takeScreenshot(tester, 'vault_keys_$name');
     });
 

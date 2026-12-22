@@ -21,18 +21,21 @@ import 'vault_organise.dart';
 /// What the Vault tab shows: one kind, or everything. In the order the filter offers them, the one the extension lists
 /// them in, with Keys and All at the end. Nothing keeps a filter by its place here.
 enum VaultFilter {
-  logins('vault.filter.logins'),
-  passkeys('vault.filter.passkeys'),
-  notes('vault.filter.notes'),
-  cards('vault.filter.cards'),
-  identities('vault.filter.identities'),
-  files('files.filter'),
-  keys('vault.filter.keys'),
-  all('vault.filter.all');
+  logins('vault.filter.logins', Icons.password_rounded),
+  passkeys('vault.filter.passkeys', Icons.fingerprint_rounded),
+  notes('vault.filter.notes', Icons.sticky_note_2_outlined),
+  cards('vault.filter.cards', Icons.credit_card_rounded),
+  identities('vault.filter.identities', Icons.badge_outlined),
+  files('files.filter', Icons.insert_drive_file_outlined),
+  keys('vault.filter.keys', Icons.key_rounded),
+  all('vault.filter.all', Icons.grid_view_rounded);
 
-  const VaultFilter(this.labelId);
+  const VaultFilter(this.labelId, this.icon);
 
   final String labelId;
+
+  /// Stands for the label where the names don't fit: the icon of the kind's items.
+  final IconData icon;
 }
 
 /// What the space filter says for the vault's own items, which are in no space.
