@@ -31,5 +31,6 @@ description = "Sample secrets in the tests: RFC 6238's SHA-1 test secret in base
 regexes = [
   '''^GEZDGNBVGY3TQOJQ(GEZDGNBVGY3TQOJQ)?$''',
   '''^fixture-pass-\d+$''',
+  '''^Xk9-news-generated$''',
   '''^SGVsbG8h3q2\+7w==$''',
 ]
