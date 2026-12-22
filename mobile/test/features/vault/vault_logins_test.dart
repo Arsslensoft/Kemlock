@@ -141,6 +141,16 @@ void main() {
     expect(find.byType(PgpActionsRow), findsOneWidget);
   });
 
+  testWidgets('pops in the tags of the rows that rise, and shows the others’ at once', (tester) async {
+    final logins = [for (var i = 0; i < 14; i++) Login(id: 'l$i', name: 'Login ${'$i'.padLeft(2, '0')}', password: 'same', addedAt: 0)];
+    await open(tester, logins: logins);
+    Finder popped(String title) => find.descendant(of: row(title), matching: find.byType(PopIn));
+
+    expect(popped('Login 00'), findsOneWidget);
+    expect(popped('Login 13'), findsNothing);
+    expect(find.descendant(of: row('Login 13'), matching: find.byType(StatusTag)), findsOneWidget);
+  });
+
   testWidgets('a row copies the password, says so, lights up with a check and counts as a use', (tester) async {
     final (app, clipboard) = await open(tester);
 

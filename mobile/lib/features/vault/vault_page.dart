@@ -475,6 +475,15 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   }
 }
 
+/// A row's tag popping in after its row. Below the rows that rise it is there at once: no one would see it arrive, and it would
+/// stay unseen and keep its animation ticking for as long as its place in a long list says.
+Widget _tagAt(int index, Widget tag) => index < _risingRows
+    ? PopIn(
+        delay: Duration(milliseconds: 200 + 60 * index),
+        child: tag,
+      )
+    : tag;
+
 IconData _filterIcon(VaultFilter filter) => switch (filter) {
   VaultFilter.all => Icons.inventory_2_outlined,
   VaultFilter.logins => VaultItemKind.login.icon,
@@ -608,16 +617,13 @@ class _ItemCard extends StatelessWidget {
                 : AppType.mono(),
             secondarySemanticsLabel: item.fingerprint,
             tag: item.tagTone != null && item.tag != null
-                ? PopIn(
-                    delay: Duration(milliseconds: 200 + 60 * i),
-                    child: StatusTag(label: item.tag!, tone: item.tagTone!),
-                  )
+                ? _tagAt(i, StatusTag(label: item.tag!, tone: item.tagTone!))
                 : item.cardTag == null && (item.standing == null || item.tag == null) && !item.version6
                 ? null
-                : PopIn(
-                    delay: Duration(milliseconds: 200 + 60 * i),
+                : _tagAt(
+                    i,
                     // The row caps its tag slot, so the badges wrap onto a second line rather than overflow
-                    child: Wrap(
+                    Wrap(
                       alignment: WrapAlignment.end,
                       spacing: 6,
                       runSpacing: 4,
@@ -699,12 +705,7 @@ class _LoginRowState extends State<_LoginRow> {
           leading: ServiceTile(name: item.title),
           primary: item.title,
           secondary: item.subtitle,
-          tag: item.tagTone != null && item.tag != null
-              ? PopIn(
-                  delay: Duration(milliseconds: 200 + 60 * widget.index),
-                  child: StatusTag(label: item.tag!, tone: item.tagTone!),
-                )
-              : null,
+          tag: item.tagTone != null && item.tag != null ? _tagAt(widget.index, StatusTag(label: item.tag!, tone: item.tagTone!)) : null,
           tagBelow: narrow,
           selected: widget.selected,
           onTap: widget.onOpen,
