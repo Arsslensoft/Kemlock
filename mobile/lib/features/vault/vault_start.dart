@@ -11,7 +11,6 @@ import '../autofill/autofill_sheet.dart';
 import '../import/import_sheet.dart';
 import '../logins/login_edit_sheet.dart';
 import '../pgp/pgp_actions.dart';
-import '../settings/prefs.dart';
 import '../settings/vault_health_card.dart' show ScoreRing;
 
 /// The line beside the ring, by how many of the three steps are done.
@@ -50,12 +49,8 @@ class _VaultStartState extends ConsumerState<VaultStart> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
-    final (hasLogin, hasCodes, hidden) = ref.watch(
-      vaultControllerProvider.select((state) => (state.logins.isNotEmpty, state.accounts.isNotEmpty, state.vault.hidden)),
-    );
-    final fillsPasswords = ref.watch(prefsProvider.select((prefs) => prefs.passwords));
-    // On when the phone fills from Kemlock and this vault's logins are among what it fills
-    final autofill = !hidden && fillsPasswords && (ref.watch(autofillStatusProvider).value?.enabled ?? false);
+    final (hasLogin, hasCodes) = ref.watch(vaultControllerProvider.select((state) => (state.logins.isNotEmpty, state.accounts.isNotEmpty)));
+    final autofill = ref.watch(fillsLoginsProvider);
     final steps = [
       (
         key: 'start-import',

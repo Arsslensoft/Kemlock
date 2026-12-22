@@ -16,6 +16,14 @@ import '../settings/prefs.dart';
 /// phone's settings.
 final autofillStatusProvider = FutureProvider.autoDispose<AutofillStatus>((ref) => ref.watch(autofillPlatformProvider).status());
 
+/// Whether the phone fills this vault's logins: Kemlock is on in its AutoFill, passwords are among what the vault fills, and the
+/// vault isn't hidden. What says a login is filled, or the step to it done, asks this.
+final fillsLoginsProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(vaultControllerProvider.select((state) => state.vault.hidden))) return false;
+  if (!ref.watch(prefsProvider.select((prefs) => prefs.passwords))) return false;
+  return ref.watch(autofillStatusProvider).value?.enabled ?? false;
+});
+
 /// Whether the phone takes passkeys from Kemlock, asked again as [autofillStatusProvider] is.
 final passkeyStatusProvider = FutureProvider.autoDispose<PasskeyStatus>((ref) => ref.watch(autofillPlatformProvider).passkeyStatus());
 

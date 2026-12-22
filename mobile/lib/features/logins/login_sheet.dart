@@ -19,6 +19,7 @@ import '../accounts/account_sheet.dart' show displayName;
 import '../accounts/add_account_sheet.dart' show showAddAccountSheet;
 import '../accounts/otp.dart';
 import '../accounts/service_tile.dart';
+import '../autofill/autofill_sheet.dart' show fillsLoginsProvider;
 import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
@@ -173,6 +174,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     // A grant of "passwords hidden" in a server space: no Show and no Copy, and AutoFill still fills it
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(login)));
     final domains = loginDomains(login, suffixes: ref.watch(publicSuffixListProvider).value);
+    final fills = ref.watch(fillsLoginsProvider);
     final mono = AppType.mono();
     final health = ref.watch(loginHealthProvider);
     final warnings = health.of(login.id);
@@ -192,13 +194,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
       children: [
         _Heading(
           name: login.name,
-          autofill: context.t(
-            domains.isNotEmpty
-                ? 'logins.autofill.active'
-                : login.rules.isEmpty
-                ? 'logins.autofill.none'
-                : 'websiteRules.phones.none',
-          ),
+          // With a website to fill and AutoFill off, there is nothing to say: it is not on for this login
+          autofill: domains.isEmpty
+              ? context.t(login.rules.isEmpty ? 'logins.autofill.none' : 'websiteRules.phones.none')
+              : fills
+              ? context.t('logins.autofill.active')
+              : null,
         ),
         Flexible(
           child: SingleChildScrollView(
@@ -458,12 +459,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
   }
 }
 
-/// The login's heading: its service's tile, then its name over the line that says whether AutoFill offers it.
+/// The login's heading: its service's tile, then its name over the line that says whether AutoFill offers it, when there is one.
 class _Heading extends StatelessWidget {
   const _Heading({required this.name, required this.autofill});
 
   final String name;
-  final String autofill;
+  final String? autofill;
 
   @override
   Widget build(BuildContext context) {
@@ -483,7 +484,7 @@ class _Heading extends StatelessWidget {
                   header: true,
                   child: Text(name, style: AppType.h4.copyWith(color: p.text)),
                 ),
-                Text(autofill, style: AppType.caption.copyWith(color: p.textSecondary)),
+                if (autofill case final line?) Text(line, style: AppType.caption.copyWith(color: p.textSecondary)),
               ],
             ),
           ),

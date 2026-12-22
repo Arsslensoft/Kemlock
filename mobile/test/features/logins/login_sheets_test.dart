@@ -14,6 +14,7 @@ import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/platform/autofill.dart';
 import 'package:kemlock/platform/secret_selection.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -97,6 +98,17 @@ void main() {
     expect(find.text('Mastodon'), findsNothing);
   });
 
+  testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {
+    final app = await openLogins(tester);
+    // Passwords are asked for here, but the phone's own setting is off
+    app.container.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(passwords: true));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.byType(ServiceTile)), findsOneWidget);
+    expect(inSheet(find.text(t('logins.autofill.active'))), findsNothing);
+  });
+
   testWidgets('shows the password only when asked, and copies it to the clipboard that clears', (tester) async {
     final copies = <String>[];
     answerSensitiveCopies(copies.add);
@@ -116,11 +128,14 @@ void main() {
   testWidgets('heads the login with its tile, and copies its password with the main button and its code with a tap', (tester) async {
     final copies = <String>[];
     answerSensitiveCopies(copies.add);
-    await openLogins(
+    final app = await openLogins(
       tester,
       logins: [_larkspur.copyWith(accountId: 'a1')],
       accounts: [_account],
     );
+    app.autofill.current = const AutofillStatus(supported: true, enabled: true, biometrics: true);
+    app.container.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(passwords: true));
+    await tester.pumpAndSettle();
     await tapOn(tester, find.text('Larkspur Mail'));
 
     expect(inSheet(find.byType(ServiceTile)), findsOneWidget);
