@@ -31,6 +31,7 @@ import '../../../platform/secret_clipboard.dart';
 import '../../../ui/ui.dart';
 import '../../export/qr_printout.dart' show QrPdfFonts;
 import '../../settings/auto_lock.dart';
+import '../../vault/owner_check.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_secret_key_entry.dart';
 import '../sync_sheet_frame.dart';
@@ -169,11 +170,22 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     if (mounted) setState(() => _notice = context.t('kemlock.acct.secretKey.removed'));
   });
 
+  Future<void> _toggleShown() async {
+    if (_shown) {
+      setState(() => _shown = false);
+      return;
+    }
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.show.confirm')) || !context.mounted) return;
+    setState(() => _shown = true);
+  }
+
   Future<void> _copy() async {
+    if (_text == null) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.copy.confirm')) || !context.mounted) return;
     final text = _text;
     if (text == null) return;
     final copied = await ref.read(secretClipboardProvider).copy(text);
-    if (!mounted) return;
+    if (!context.mounted) return;
     ref
         .read(toastsProvider.notifier)
         .show(
@@ -194,13 +206,17 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     );
   }
 
-  Future<void> _save() => _guard(() async {
-    final sheet = _sheet();
-    if (sheet == null) return;
-    final bytes = Uint8List.fromList(utf8.encode(sheet.toPrintableText()));
-    final result = await ref.read(fileServiceProvider).saveFile('kemlock-emergency-sheet.txt', bytes, mimeType: 'text/plain');
-    if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.acct.secretKey.saved'));
-  });
+  Future<void> _save() async {
+    if (_sheet() == null) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.save.confirm')) || !context.mounted) return;
+    await _guard(() async {
+      final sheet = _sheet();
+      if (sheet == null) return;
+      final bytes = Uint8List.fromList(utf8.encode(sheet.toPrintableText()));
+      final result = await ref.read(fileServiceProvider).saveFile('kemlock-emergency-sheet.txt', bytes, mimeType: 'text/plain');
+      if (context.mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.acct.secretKey.saved'));
+    });
+  }
 
   EmergencySheetPage _page(KmEmergencySheetText sheet) => EmergencySheetPage(
     title: context.t('kemlock.acct.secretKey.sheet.title'),
@@ -217,22 +233,26 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
     passwordLabel: context.t('kemlock.acct.secretKey.sheet.password'),
   );
 
-  Future<void> _print() => _guard(() async {
-    final sheet = _sheet();
-    if (sheet == null) return;
-    final page = _page(sheet);
-    final printer = ref.read(printerProvider);
-    final files = ref.read(fileServiceProvider);
-    final holds = ref.read(autoLockHoldsProvider);
-    final fonts = await QrPdfFonts.load();
-    Future<Uint8List> layout(PdfPageFormat format) => buildEmergencySheetPdf(page, format, fonts);
-    if (await printer.canPrint()) {
-      // The print dialog hides the app; it mustn't lock behind it
-      await holds.withHeld(() => printer.printPdf(name: 'Kemlock Emergency Sheet', layout: layout));
-    } else {
-      await files.shareFile('kemlock-emergency-sheet.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
-    }
-  });
+  Future<void> _print() async {
+    if (_sheet() == null) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.print.confirm')) || !context.mounted) return;
+    await _guard(() async {
+      final sheet = _sheet();
+      if (sheet == null) return;
+      final page = _page(sheet);
+      final printer = ref.read(printerProvider);
+      final files = ref.read(fileServiceProvider);
+      final holds = ref.read(autoLockHoldsProvider);
+      final fonts = await QrPdfFonts.load();
+      Future<Uint8List> layout(PdfPageFormat format) => buildEmergencySheetPdf(page, format, fonts);
+      if (await printer.canPrint()) {
+        // The print dialog hides the app; it mustn't lock behind it
+        await holds.withHeld(() => printer.printPdf(name: 'Kemlock Emergency Sheet', layout: layout));
+      } else {
+        await files.shareFile('kemlock-emergency-sheet.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +299,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
                     IconButton(
                       key: const ValueKey('secret-key-toggle'),
                       tooltip: context.t(_shown ? 'kemlock.acct.secretKey.hide' : 'kemlock.acct.secretKey.show'),
-                      onPressed: () => setState(() => _shown = !_shown),
+                      onPressed: _busy ? null : _toggleShown,
                       icon: Icon(_shown ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                     ),
                   ],
