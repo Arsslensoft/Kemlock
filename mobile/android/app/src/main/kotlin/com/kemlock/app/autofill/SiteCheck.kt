@@ -29,10 +29,20 @@ object SiteCheck {
         return Site(host, notice)
     }
 
+    /**
+     * The website [target] names, for [warnings], or null when [target] is an app. A [Target.Web]
+     * comes from a trusted browser over https, so it carries no scheme notice.
+     */
+    fun forTarget(target: Target?): Site? = (target as? Target.Web)?.let { Site(it.host, null) }
+
     /** What the person is told about [site] before a fill, most serious first; nothing for no site, or a sound one. */
     fun warnings(site: Site?, known: Collection<String>, breached: BreachedSites): List<HostWarning> {
         if (site == null) return emptyList()
         val found = PhishingGuard.assess(site.host, known, breached)
         return found.filter { it.kind != WarningKind.BREACHED } + listOfNotNull(site.notice?.let { HostWarning(it) }) + found.filter { it.kind == WarningKind.BREACHED }
     }
+
+    /** What the person is told about [target] before a fill, most serious first; nothing for an app or a sound site. */
+    fun warnings(target: Target?, known: Collection<String>, breached: BreachedSites): List<HostWarning> =
+        warnings(forTarget(target), known, breached)
 }
