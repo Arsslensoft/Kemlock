@@ -123,7 +123,7 @@ class _SignSheetState extends ConsumerState<SignSheet> with ClosesOnLock {
   void _addKey() {
     final under = Navigator.of(context, rootNavigator: true).context;
     Navigator.of(context).pop();
-    unawaited(showAddToVaultSheet(under));
+    unawaited(showAddKeysAndPeopleSheet(under));
   }
 
   Future<void> _share() async {

@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/app_shell.dart';
 import 'app/autofill_host.dart';
 import 'features/accounts/accounts_page.dart';
-import 'features/backup/backup_page.dart';
+import 'features/generator/generator_page.dart';
 import 'features/lock/lock_screen.dart';
 import 'features/lock/setup_screen.dart';
 import 'features/notes/note_page.dart';
@@ -24,40 +24,42 @@ import 'vault/vault_controller.dart';
 /// The routes of `router.tsx`, behind the vault gate `App.tsx` kept: setup
 /// until a vault exists, the lock screen while it is locked, and the tabs,
 /// About and Terms while it is open. Unlocking goes back to the page the
-/// vault was locked on.
+/// vault was locked on, though not to what a link asked the Codes page to
+/// open there.
 final routerProvider = Provider<GoRouter>((ref) {
   final phase = ValueNotifier(ref.read(vaultControllerProvider).phase);
   ref.listen(vaultControllerProvider.select((s) => s.phase), (_, next) => phase.value = next);
   ref.onDispose(phase.dispose);
-  var lastOpen = '/accounts';
+  var lastOpen = '/vault';
   // A note opens over the tab bar, on the root navigator, with the shell kept below it
   final root = GlobalKey<NavigatorState>();
 
   final router = GoRouter(
     navigatorKey: root,
-    initialLocation: '/accounts',
+    initialLocation: '/vault',
     refreshListenable: phase,
     redirect: (context, state) {
       final location = state.matchedLocation;
       switch (phase.value) {
         case VaultPhase.setup:
-          // A vault made here starts on the Codes tab, not on a page of the one it replaces
-          lastOpen = '/accounts';
+          // A vault made here starts on the Vault tab, not on a page of the one it replaces
+          lastOpen = '/vault';
           return location == '/setup' ? null : '/setup';
         case VaultPhase.locked:
           return location == '/lock' ? null : '/lock';
         case VaultPhase.unlocked:
           if (location == '/setup' || location == '/lock') return lastOpen;
-          // The old path for backup codes, kept so links still land somewhere useful
-          if (location == '/codes') return '/backup';
-          if (location == '/') return '/accounts';
-          lastOpen = state.uri.toString();
+          if (location == '/') return '/vault';
+          // The Codes page's query asks it to open or scroll to something, once: an unlock must not open recovery codes again
+          lastOpen = location == '/accounts' ? location : state.uri.toString();
           return null;
       }
     },
     routes: [
-      GoRoute(path: '/', redirect: (_, _) => '/accounts'),
-      GoRoute(path: '/codes', redirect: (_, _) => '/backup'),
+      GoRoute(path: '/', redirect: (_, _) => '/vault'),
+      // The old addresses of the recovery codes, kept so links still land on them
+      GoRoute(path: '/codes', redirect: (_, _) => '/accounts?recovery=1'),
+      GoRoute(path: '/backup', redirect: (_, state) => _recoveryCodes(state.uri)),
       GoRoute(path: '/setup', pageBuilder: (_, state) => _fade(state, const SetupScreen())),
       GoRoute(path: '/lock', pageBuilder: (_, state) => _fade(state, const LockScreen())),
       ...keySpikeRoutes(),
@@ -66,12 +68,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: AppShell(location: state.matchedLocation, child: child),
         ),
         routes: [
-          GoRoute(path: '/accounts', pageBuilder: (_, state) => _rise(state, const AccountsPage())),
           GoRoute(
-            path: '/backup',
-            // `?open=<id>` opens that service's card, as a link to backup codes does; `at` tells one such request from the last
-            pageBuilder: (_, state) =>
-                _rise(state, BackupPage(openId: state.uri.queryParameters['open'], request: state.uri.queryParameters['at'])),
+            path: '/accounts',
+            // `?open=<id>` opens that service's recovery codes, as a link to them does, and `?recovery=1` scrolls to the group;
+            // `at` tells one such request from the last
+            pageBuilder: (_, state) {
+              final query = state.uri.queryParameters;
+              return _rise(state, AccountsPage(openBackup: query['open'], recovery: query['recovery'] == '1', request: query['at']));
+            },
           ),
           GoRoute(
             path: '/vault',
@@ -108,6 +112,7 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          GoRoute(path: '/generator', pageBuilder: (_, state) => _rise(state, const GeneratorPage())),
           GoRoute(path: '/settings', pageBuilder: (_, state) => _rise(state, const SettingsPage())),
           GoRoute(path: '/about', pageBuilder: (_, state) => _rise(state, const AboutPage())),
           GoRoute(path: '/terms', pageBuilder: (_, state) => _rise(state, const TermsPage())),
@@ -118,6 +123,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// Where `/backup` lands, the address of the tab the recovery codes had: the Codes page at the card `open` names, or else at the
+/// recovery codes.
+String _recoveryCodes(Uri uri) {
+  final open = uri.queryParameters['open'];
+  return Uri(
+    path: '/accounts',
+    queryParameters: {if (open != null) 'open': open else 'recovery': '1', 'at': ?uri.queryParameters['at']},
+  ).toString();
+}
 
 /// A page that rises into place, as the layout animated each new page.
 CustomTransitionPage<void> _rise(GoRouterState state, Widget child) => CustomTransitionPage(
