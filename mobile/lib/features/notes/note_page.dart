@@ -18,6 +18,7 @@ import '../../models/json.dart';
 import '../../models/secure_note.dart';
 import '../../platform/files.dart';
 import '../../platform/network.dart';
+import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_sealer.dart';
 import '../../vault/attachment_store.dart';
@@ -472,20 +473,23 @@ class _NotePageState extends ConsumerState<NotePage> {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        TextField(
-                          enableIMEPersonalizedLearning: false,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          controller: _text,
-                          minLines: 8,
-                          maxLines: null,
-                          keyboardType: TextInputType.multiline,
-                          textCapitalization: TextCapitalization.sentences,
-                          decoration: InputDecoration(
-                            labelText: context.t('notes.field.text'),
-                            alignLabelWithHint: true,
-                            errorText: _over > 0 ? context.t('notes.error.tooLong', {'count': _over, 'limit': noteTextLimit}) : null,
-                            errorMaxLines: 3,
+                        SecretSelection(
+                          child: TextField(
+                            enableIMEPersonalizedLearning: false,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            controller: _text,
+                            minLines: 8,
+                            maxLines: null,
+                            keyboardType: TextInputType.multiline,
+                            textCapitalization: TextCapitalization.sentences,
+                            contextMenuBuilder: secretTextMenu,
+                            decoration: InputDecoration(
+                              labelText: context.t('notes.field.text'),
+                              alignLabelWithHint: true,
+                              errorText: _over > 0 ? context.t('notes.error.tooLong', {'count': _over, 'limit': noteTextLimit}) : null,
+                              errorMaxLines: 3,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 20),
