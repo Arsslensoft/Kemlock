@@ -377,6 +377,8 @@
   "passkey.error.failed": "L’enregistrement a échoué.",
 
   "enableBiometric.platform.ios.label": "Face ID / Touch ID",
+  "enableBiometric.platform.ios.face": "Face ID",
+  "enableBiometric.platform.ios.touch": "Touch ID",
   "enableBiometric.platform.ios.hint": "Utilisez la biom\u00e9trie de votre iPhone ou iPad pour d\u00e9verrouiller le coffre.",
   "enableBiometric.platform.mac.label": "Touch ID",
   "enableBiometric.platform.mac.hint": "Utilisez Touch ID sur votre Mac pour d\u00e9verrouiller le coffre instantan\u00e9ment.",

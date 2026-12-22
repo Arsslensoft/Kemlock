@@ -377,6 +377,8 @@
   "passkey.error.failed": "Registration failed.",
 
   "enableBiometric.platform.ios.label": "Face ID / Touch ID",
+  "enableBiometric.platform.ios.face": "Face ID",
+  "enableBiometric.platform.ios.touch": "Touch ID",
   "enableBiometric.platform.ios.hint": "Use your iPhone or iPad biometrics to unlock the vault.",
   "enableBiometric.platform.mac.label": "Touch ID",
   "enableBiometric.platform.mac.hint": "Use Touch ID on your Mac to unlock the vault instantly.",
