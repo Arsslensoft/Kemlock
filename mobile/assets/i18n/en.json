@@ -3035,6 +3035,8 @@
   "kemlock.acct.problem.accountChanged": "The account was changed somewhere else while this ran. Nothing was saved: try again.",
   "kemlock.acct.problem.passwordlessNotReady": "Passwordless sign-in needs at least two passkeys that can open the vault, and a current Recovery Kit.",
   "kemlock.acct.problem.keyVersionStale": "The account’s keys were replaced after this phone unlocked. Lock and unlock the vault, then try again.",
+  "kemlock.acct.problem.lastWayIn": "This passkey is the only way into the account. Add another passkey before removing it.",
+  "kemlock.acct.problem.emailChangeStale": "This change of address is no longer valid: the account’s sign-in details changed since it was asked for. Ask again.",
   "kemlock.acct.proof.body": "Enter a fresh code: from your authenticator, mailed to you, or a recovery code.",
   "kemlock.acct.proof.field": "Code",
   "kemlock.acct.proof.send": "Send me a code",

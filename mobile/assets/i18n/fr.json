@@ -3035,6 +3035,8 @@
   "kemlock.acct.problem.accountChanged": "Le compte a été modifié ailleurs pendant ce temps. Rien n’a été enregistré : réessayez.",
   "kemlock.acct.problem.passwordlessNotReady": "La connexion sans mot de passe demande au moins deux clés d’accès capables d’ouvrir le coffre, et un kit de récupération à jour.",
   "kemlock.acct.problem.keyVersionStale": "Les clés du compte ont été remplacées après le déverrouillage de ce téléphone. Verrouillez puis déverrouillez le coffre, et réessayez.",
+  "kemlock.acct.problem.lastWayIn": "Cette clé d’accès est le seul moyen d’accéder au compte. Ajoutez-en une autre avant de la retirer.",
+  "kemlock.acct.problem.emailChangeStale": "Ce changement d’adresse n’est plus valable : les identifiants du compte ont changé depuis la demande. Refaites la demande.",
   "kemlock.acct.proof.body": "Saisissez un code récent : celui de votre application d’authentification, un code reçu par e-mail, ou un code de récupération.",
   "kemlock.acct.proof.field": "Code",
   "kemlock.acct.proof.send": "M’envoyer un code",

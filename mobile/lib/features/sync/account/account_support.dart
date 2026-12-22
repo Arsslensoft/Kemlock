@@ -52,6 +52,8 @@ const _refusalSlugs = {
   'account-changed': 'accountChanged',
   'passwordless-not-ready': 'passwordlessNotReady',
   'key-version-stale': 'keyVersionStale',
+  'last-way-in': 'lastWayIn',
+  'email-change-stale': 'emailChangeStale',
   // An account with nothing to prove it with (no password, no step, no passkey), and a session too old to add its first passkey
   'add-passkey-first': 'addPasskeyFirst',
   'sign-in-again': 'signInAgain',
