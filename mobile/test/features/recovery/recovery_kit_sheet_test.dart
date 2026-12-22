@@ -11,6 +11,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_files.dart';
+import '../../fakes/fake_owner_check.dart';
 import '../../fakes/fake_printer.dart';
 import '../../helpers/test_app.dart';
 import 'pdf_text.dart';
@@ -22,6 +23,7 @@ class _KitSheet {
   final vaults = RecoveryVaults();
   final printer = FakePrinter(holds: AutoLockHolds());
   final files = FakeFiles();
+  final ownerCheck = FakeOwnerCheck();
   late VaultSession session;
 
   VaultStore get store => vaults.vaults;
@@ -33,7 +35,7 @@ class _KitSheet {
       tester,
       vaults,
       (context) => showAppBottomSheet<void>(context, label: 'Recovery Kit', builder: (_) => const RecoveryKitSheet()),
-      overrides: [autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride, files.asOverride],
+      overrides: [autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride, files.asOverride, ownerCheck.asOverride],
       before: (container) async {
         final controller = container.read(vaultControllerProvider.notifier);
         if (unlocked) await controller.open(session);
@@ -299,6 +301,51 @@ void main() {
     final page = PdfText(sheet.printer.jobs.single.pdf).pages.single;
     expect(page.fonts, containsAll(['Geist-Bold', 'Geist-Regular', 'GeistMono-Regular']));
     expect(page.images, 0);
+  });
+
+  testWidgets('refusing the owner check makes no kit', (tester) async {
+    final sheet = _KitSheet()..ownerCheck.passes = false;
+    await sheet.open(tester);
+
+    await _tap(tester, _button('recovery.kit.make'));
+
+    expect(sheet.ownerCheck.reasons, [t('recovery.kit.make.confirm')]);
+    expect(sheet.store.recoveryKitInfo(), isNull);
+    expect(find.textContaining(RegExp('^BMCKIT1-')), findsNothing);
+    expect(find.text(t('recovery.kit.body')), findsOneWidget);
+  });
+
+  testWidgets('refusing the owner check keeps the existing kit', (tester) async {
+    final sheet = _KitSheet()..ownerCheck.passes = false;
+    final kit = makeKit(2, 3);
+    await sheet.open(
+      tester,
+      setUp: (_) => sheet.store.setRecoveryKey(
+        sheet.session,
+        RecoveryKey(kitId: kit.kitId, key: kit.key, threshold: 2, shares: 3, createdAt: isoString(testNow)),
+      ),
+    );
+
+    await _tap(tester, _button('recovery.kit.remove'));
+
+    expect(sheet.ownerCheck.reasons, [t('recovery.kit.remove.confirm')]);
+    expect(sheet.store.recoveryKitInfo()!.kitId, kit.kitId);
+    expect(find.text(t('recovery.kit.remove')), findsOneWidget);
+  });
+
+  testWidgets('asks the owner before making and before removing a kit', (tester) async {
+    final sheet = _KitSheet();
+    await sheet.open(tester);
+
+    await _tap(tester, _button('recovery.kit.make'));
+    expect(sheet.ownerCheck.reasons, [t('recovery.kit.make.confirm')]);
+    expect(sheet.store.recoveryKitInfo(), isNotNull);
+
+    await _tap(tester, _button('enableBiometric.done'));
+    await _tap(tester, find.text('Open'));
+    await _tap(tester, _button('recovery.kit.remove'));
+    expect(sheet.ownerCheck.reasons, [t('recovery.kit.make.confirm'), t('recovery.kit.remove.confirm')]);
+    expect(sheet.store.recoveryKitInfo(), isNull);
   });
 
   testWidgets('opens through showRecoveryKitSheet with its title', (tester) async {
