@@ -49,10 +49,10 @@ List<String?> watchClipboard() {
   return writes;
 }
 
-/// The whole app open on the Backup tab, on a vault that holds [services]
-/// and [accounts]. The screen is a
-/// phone's width and tall enough that no card hides under the tab bar.
-Future<TestApp> openBackupTab(
+/// The whole app open on the Codes tab, where the recovery codes are, on a
+/// vault that holds [services] and [accounts]. The screen is a phone's width
+/// and tall enough that no card hides under the tab bar.
+Future<TestApp> openRecoveryCodes(
   WidgetTester tester, {
   List<BackupService> services = const [],
   List<OtpAccount> accounts = const [],
@@ -69,7 +69,7 @@ Future<TestApp> openBackupTab(
   });
   await app.pump(tester, overrides: overrides);
   await app.unlock(tester, 'pw');
-  await tester.tap(find.text(t('nav.backup')));
+  await tester.tap(find.text(t('nav.codes')));
   await tester.pumpAndSettle();
   return app;
 }

@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/contacts/contacts_kit.dart';
 import '../features/contacts/lookup/lookup_kit.dart';
+import '../features/vault/vault_kit.dart';
 import '../flows/flow_kit.dart' show tab, tapOn;
 import '../helpers/app_harness.dart';
 import '../helpers/screenshots.dart';
@@ -55,6 +56,7 @@ void main() {
     );
     await app.unlock(tester, 'pw');
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     app.container.read(toastsProvider.notifier).dismiss();
     await tester.pumpAndSettle();
     return app;

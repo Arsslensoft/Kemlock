@@ -73,14 +73,14 @@ void main() {
         reason: tab.name,
       );
     }
-    expect(find.byTooltip(t('nav.addAccount')), findsOneWidget);
+    expect(find.byTooltip(t('nav.add')), findsOneWidget);
   });
 
   testWidgets('the rail changes tab, and only the Codes and Vault tabs have two panes', (tester) async {
     await startOn(tester, wide);
     expect(find.byType(TwoPane), findsOneWidget);
 
-    for (final (tab, twoPane) in [(AppTab.settings, false), (AppTab.vault, true), (AppTab.backup, false), (AppTab.codes, true)]) {
+    for (final (tab, twoPane) in [(AppTab.settings, false), (AppTab.codes, true), (AppTab.generator, false), (AppTab.vault, true)]) {
       await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t(tab.labelId))));
       expect(find.byType(TwoPane), twoPane ? findsOneWidget : findsNothing, reason: tab.name);
     }
@@ -90,6 +90,7 @@ void main() {
     final app = await startOn(tester, wide);
     await app.controller.addAccounts([_github, _gitlab]);
     await tester.pumpAndSettle();
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.codes'))));
     expect(find.text(t('app.detail.empty.title')), findsOneWidget);
 
     await tapOn(tester, accountRow('GitHub'));
@@ -113,6 +114,7 @@ void main() {
     final app = await startOn(tester, wide);
     await app.controller.addAccounts([_github, _gitlab]);
     await tester.pumpAndSettle();
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.codes'))));
 
     await tapOn(tester, accountRow('GitHub'));
     await tapOn(tester, accountRow('GitLab'));
@@ -137,7 +139,7 @@ void main() {
   testWidgets('the Add button of the rail still opens its sheet over everything', (tester) async {
     await startOn(tester, wide);
 
-    await tapOn(tester, find.byTooltip(t('nav.addAccount')));
+    await tapOn(tester, find.byTooltip(t('nav.add')));
 
     expect(find.byType(AppBottomSheet), findsOneWidget);
   });

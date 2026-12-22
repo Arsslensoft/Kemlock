@@ -18,6 +18,7 @@ import '../../fakes/fake_files.dart';
 import '../../fakes/fake_scanner.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
+import '../vault/vault_kit.dart';
 import 'contacts_kit.dart';
 
 /// The app with a vault open on the Vault tab, at the contact tests' clock,
@@ -47,6 +48,7 @@ class ContactsApp {
     await app.pump(tester, overrides: overrides);
     await createVault(tester);
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
   }
 
   List<Contact> get contacts => app.state.contacts;

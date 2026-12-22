@@ -9,7 +9,7 @@ import 'flow_kit.dart';
 const _secret = 'JBSWY3DPEHPK3PXP';
 
 /// The search box, named "Search accounts" as the web field was by its aria-label.
-Finder get _search => find.descendant(of: find.bySemanticsLabel(RegExp('^${t('accounts.searchLabel')}')), matching: find.byType(TextField));
+Finder get _search => find.descendant(of: find.bySemanticsLabel(RegExp('^${t('accounts.searchAll')}')), matching: find.byType(TextField));
 
 /// The look the app is in, as the `light` and `dark` classes on the page showed it.
 ThemeMode _themeMode(WidgetTester tester) => tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode!;
@@ -64,11 +64,12 @@ void main() {
     await submitPassword(tester, masterPassword);
     await pumpUntil(tester, find.text('GitHub'));
 
-    // Start the app again: it asks for the password, and the pin survived
+    // Start the app again: it asks for the password, opens on the Vault tab, and the pin survived
     await app.restart(tester);
     expect(passwordField, findsOneWidget);
     await submitPassword(tester, masterPassword);
-    await pumpUntil(tester, find.text('GitHub'));
+    await pumpUntil(tester, tab('nav.codes'));
+    await tapOn(tester, tab('nav.codes'));
     expect(section('accounts.section.pinned'), findsOneWidget);
   });
 
@@ -90,16 +91,21 @@ void main() {
 
     await app.restart(tester);
     await submitPassword(tester, masterPassword);
-    await pumpUntil(tester, accountRow('GitHub'));
+    await pumpUntil(tester, tab('nav.codes'));
+    await tapOn(tester, tab('nav.codes'));
+    expect(accountRow('GitHub'), findsOneWidget);
   });
 
   testWidgets('switches between tabs and changes the look', (tester) async {
     await startApp(tester, TestApp());
     await createVault(tester);
 
-    await tapOn(tester, tab('nav.backup'));
-    expect(find.text(t('app.empty.backup.title')), findsOneWidget);
-    expect(tester.getSemantics(tab('nav.backup')), selected);
+    await tapOn(tester, tab('nav.codes'));
+    expect(find.text(t('app.empty.otp.title')), findsOneWidget);
+    expect(tester.getSemantics(tab('nav.codes')), selected);
+
+    await tapOn(tester, tab('nav.generator'));
+    expect(tester.getSemantics(tab('nav.generator')), selected);
 
     await tapOn(tester, tab('nav.settings'));
     expect(find.text(t('settings.health.label').toUpperCase()), findsOneWidget);

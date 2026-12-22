@@ -54,6 +54,8 @@ void main() {
     expect(accountRow('GitHub'), findsNothing);
 
     await submitPassword(tester, masterPassword);
-    await pumpUntil(tester, accountRow('GitHub'));
+    await pumpUntil(tester, tab('nav.codes'));
+    await tapOn(tester, tab('nav.codes'));
+    expect(accountRow('GitHub'), findsOneWidget);
   });
 }

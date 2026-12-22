@@ -1,5 +1,5 @@
-// The four PGP actions on the Vault tab: under the Keys filter and under
-// an empty vault, and nowhere else.
+// The four PGP actions on the Vault tab: under the Keys filter and on the
+// start page of an empty vault, and nowhere else.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/pgp/decrypt_sheet.dart';
@@ -25,21 +25,21 @@ List<String> _shown(WidgetTester tester) => [
 ];
 
 void main() {
-  testWidgets('an empty vault shows the four actions under its empty state', (tester) async {
+  testWidgets('an empty vault shows the four actions under its first steps', (tester) async {
     final pgp = PgpApp(tester);
     await pgp.start();
-    expect(find.text(t('vault.empty.title')), findsOneWidget);
+    expect(find.byKey(const ValueKey('vault-start')), findsOneWidget);
     expect(_shown(tester), [for (final action in _actions) 'pgp.action.$action']);
-    // In that order, left to right, under the empty state's own button
+    // In that order, left to right, under the steps and the way to move codes in
     final xs = [for (final action in _actions) tester.getCenter(find.text(t('pgp.action.$action'))).dx];
     expect(xs, [...xs]..sort());
-    expect(tester.getTopLeft(find.byType(PgpActionsRow)).dy, greaterThan(tester.getBottomLeft(find.text(t('vault.empty.action'))).dy));
+    expect(tester.getTopLeft(find.byType(PgpActionsRow)).dy, greaterThan(tester.getBottomLeft(find.text(t('vault.start.codes'))).dy));
   });
 
   testWidgets('under Keys, with a PGP key and with an SSH key alone; not under the other filters', (tester) async {
     final pgp = PgpApp(tester);
     await pgp.start(keys: ['ed']);
-    // All is the filter the tab opens on
+    // The kit shows every kind
     expect(find.byType(PgpActionsRow), findsNothing);
 
     await tapOn(tester, find.text(t('vault.filter.keys')));

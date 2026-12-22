@@ -97,7 +97,7 @@ void main() {
     app.controller.lock();
     await tester.pumpAndSettle();
     await app.unlock(tester, 'first-password');
-    for (final path in ['/accounts', '/backup', '/vault', '/settings']) {
+    for (final path in ['/vault', '/accounts', '/generator', '/settings']) {
       await goTo(tester, app, path);
       await tester.pump(const Duration(minutes: 1));
     }

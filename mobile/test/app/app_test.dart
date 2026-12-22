@@ -6,18 +6,19 @@ import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/features/accounts/accounts_page.dart';
-import 'package:kemlock/features/backup/backup_page.dart';
+import 'package:kemlock/features/generator/generator_page.dart';
 import 'package:kemlock/features/lock/lock_screen.dart';
 import 'package:kemlock/features/lock/setup_screen.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
+import 'package:kemlock/features/vault/vault_page.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../flows/flow_kit.dart' show createVault, useTallPhone;
+import '../flows/flow_kit.dart' show createVault, location, useTallPhone;
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 
@@ -73,13 +74,13 @@ void main() {
       expect(find.byType(LockScreen), findsOneWidget);
     });
 
-    testWidgets('opens on the Codes tab and locks back to the lock screen', (tester) async {
+    testWidgets('opens on the Vault tab and locks back to the lock screen', (tester) async {
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));
       await app.pump(tester);
 
       await app.unlock(tester, 'pw');
-      expect(find.byType(AccountsPage), findsOneWidget);
+      expect(find.byType(VaultPage), findsOneWidget);
       expect(find.byType(AppTabBar), findsOneWidget);
 
       app.controller.lock();
@@ -93,7 +94,7 @@ void main() {
       await app.pump(tester);
       await app.unlock(tester, 'pw');
       unawaited(
-        showAppBottomSheet<void>(tester.element(find.byType(AccountsPage)), label: 'Secret', builder: (_) => const Text('A shown secret')),
+        showAppBottomSheet<void>(tester.element(find.byType(VaultPage)), label: 'Secret', builder: (_) => const Text('A shown secret')),
       );
       await tester.pumpAndSettle();
       expect(find.text('A shown secret'), findsOneWidget);
@@ -103,7 +104,7 @@ void main() {
 
       expect(find.byType(LockScreen), findsOneWidget);
       // Neither is painted under the lock screen while it comes in
-      expect(find.byType(AccountsPage), findsNothing);
+      expect(find.byType(VaultPage), findsNothing);
       expect(find.text('A shown secret'), findsNothing);
     });
 
@@ -112,14 +113,32 @@ void main() {
       await tester.runAsync(() => app.createVault('pw'));
       await app.pump(tester);
       await app.unlock(tester, 'pw');
-      await tester.tap(find.text(t('nav.backup')));
+      await tester.tap(find.text(t('nav.codes')));
       await tester.pumpAndSettle();
 
       app.controller.lock();
       await tester.pumpAndSettle();
       await app.unlock(tester, 'pw');
 
-      expect(find.byType(BackupPage), findsOneWidget);
+      expect(find.byType(AccountsPage), findsOneWidget);
+    });
+
+    testWidgets('does not open again, after an unlock, what a link had opened on the Codes page', (tester) async {
+      final app = TestApp();
+      await tester.runAsync(() => app.createVault('pw'));
+      await app.pump(tester);
+      await app.unlock(tester, 'pw');
+      app.container.read(routerProvider).go('/accounts?open=go&at=1');
+      await tester.pumpAndSettle();
+      expect(tester.widget<AccountsPage>(find.byType(AccountsPage)).openBackup, 'go');
+
+      app.controller.lock();
+      await tester.pumpAndSettle();
+      await app.unlock(tester, 'pw');
+
+      expect(location(app), '/accounts');
+      final page = tester.widget<AccountsPage>(find.byType(AccountsPage));
+      expect((page.openBackup, page.recovery, page.request), (null, false, null));
     });
 
     testWidgets('goes to setup after the last vault is deleted', (tester) async {
@@ -134,70 +153,88 @@ void main() {
       expect(find.byType(SetupScreen), findsOneWidget);
     });
 
-    testWidgets('opens a vault made after a reset on the Codes tab, not where the old one was', (tester) async {
+    testWidgets('opens a vault made after a reset on the Vault tab, not where the old one was', (tester) async {
       useTallPhone(tester);
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));
       await app.pump(tester);
       await app.unlock(tester, 'pw');
-      await tester.tap(find.text(t('nav.backup')));
+      await tester.tap(find.text(t('nav.codes')));
       await tester.pumpAndSettle();
       app.controller.deleteVault();
       await tester.pumpAndSettle();
 
       await createVault(tester);
 
-      expect(find.byType(AccountsPage), findsOneWidget);
+      expect(find.byType(VaultPage), findsOneWidget);
+      expect(location(app), '/vault');
     });
   });
 
   group('the tabs', () {
-    testWidgets('switch between Codes, Backup and Settings', (tester) async {
+    testWidgets('switch between Vault, Codes, Generator and Settings', (tester) async {
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));
       await app.pump(tester);
       await app.unlock(tester, 'pw');
 
-      await tester.tap(find.text(t('nav.settings')));
-      await tester.pumpAndSettle();
-      expect(find.byType(SettingsPage), findsOneWidget);
-      final tab = find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.settings')));
-      expect(tester.getSemantics(tab), isSemantics(isSelected: true));
-
-      await tester.tap(find.text(t('nav.codes')));
-      await tester.pumpAndSettle();
-      expect(find.byType(AccountsPage), findsOneWidget);
+      for (final (id, page) in [
+        ('nav.settings', SettingsPage),
+        ('nav.codes', AccountsPage),
+        ('nav.generator', GeneratorPage),
+        ('nav.vault', VaultPage),
+      ]) {
+        await tester.tap(find.descendant(of: find.byType(AppTabBar), matching: find.text(t(id))));
+        await tester.pumpAndSettle();
+        expect(find.byType(page), findsOneWidget, reason: id);
+        final tab = find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t(id)));
+        expect(tester.getSemantics(tab), isSemantics(isSelected: true), reason: id);
+      }
     });
 
-    testWidgets('name the Add button after what it adds on each tab', (tester) async {
+    testWidgets('keep one Add button, named Add, on every tab', (tester) async {
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));
       await app.pump(tester);
       await app.unlock(tester, 'pw');
 
-      // In the tab bar: an empty tab offers the same in its own button
-      Finder inTabBar(String label) => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(label));
-      expect(inTabBar(t('nav.addAccount')), findsOneWidget);
-      await tester.tap(find.text(t('nav.backup')));
-      await tester.pumpAndSettle();
-      expect(inTabBar(t('nav.addBackup')), findsOneWidget);
+      // In the tab bar: an empty tab offers its own buttons
+      final add = find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add')));
+      for (final tab in AppTab.values) {
+        app.container.read(routerProvider).go(tab.path);
+        await tester.pumpAndSettle();
+        expect(add, findsOneWidget, reason: tab.name);
+      }
     });
 
-    testWidgets('send the old /codes path to Backup', (tester) async {
+    testWidgets('send the old /codes and /backup paths to the recovery codes on Codes', (tester) async {
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));
       await app.pump(tester);
       await app.unlock(tester, 'pw');
+      AccountsPage page() => tester.widget<AccountsPage>(find.byType(AccountsPage));
 
       app.container.read(routerProvider).go('/codes');
       await tester.pumpAndSettle();
+      expect(location(app), '/accounts');
+      expect(page().recovery, isTrue);
 
-      expect(find.byType(BackupPage), findsOneWidget);
+      app.container.read(routerProvider).go('/backup?open=go&at=2');
+      await tester.pumpAndSettle();
+      expect(location(app), '/accounts');
+      expect((page().openBackup, page().recovery, page().request), ('go', false, '2'));
+
+      app.container.read(routerProvider).go('/backup');
+      await tester.pumpAndSettle();
+      expect((page().openBackup, page().recovery), (null, true));
     });
 
     test('belong to the location', () {
+      expect(AppTab.of('/'), AppTab.vault);
+      expect(AppTab.of('/vault'), AppTab.vault);
       expect(AppTab.of('/accounts'), AppTab.codes);
-      expect(AppTab.of('/backup'), AppTab.backup);
+      expect(AppTab.of('/backup'), AppTab.codes);
+      expect(AppTab.of('/generator'), AppTab.generator);
       expect(AppTab.of('/about'), AppTab.settings);
       expect(AppTab.of('/terms'), AppTab.settings);
     });

@@ -22,6 +22,7 @@ import '../../fakes/fake_sealer.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 PickedFile _pdf({int size = 2048, String name = 'lease.pdf'}) =>
     PickedFile(name: name, bytes: Uint8List.fromList([for (var i = 0; i < size; i++) i & 0xff]), mimeType: 'application/pdf');
@@ -36,11 +37,12 @@ void main() {
     await createVault(tester);
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     return app;
   }
 
   List<VaultFile> items(TestApp app) => app.container.read(vaultControllerProvider).files;
-  Finder addButton() => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault')));
+  Finder addButton() => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add')));
 
   /// Picks the next file from the add menu. Past the saved toast, which covers the sheet's buttons, unless [pastToast] is false:
   /// a toast that says why nothing was added is what the test then looks for.
@@ -202,7 +204,7 @@ void main() {
         ],
         ['Apple receipt', 'Lease'],
       );
-      expect(VaultFilter.values.indexOf(VaultFilter.files), VaultFilter.values.indexOf(VaultFilter.notes) + 1);
+      expect(VaultFilter.values.indexOf(VaultFilter.files), VaultFilter.values.indexOf(VaultFilter.identities) + 1);
     });
 
     test("finds a File item by its name, notes, and its file's name and type", () {

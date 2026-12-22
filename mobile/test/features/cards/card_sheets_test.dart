@@ -18,6 +18,7 @@ import '../../fakes/fake_owner_check.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 const _visa = PaymentCard(
   id: 'c1',
@@ -63,6 +64,7 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     return app;
   }
 
@@ -78,7 +80,7 @@ void main() {
   List<Identity> identities(TestApp app) => app.container.read(vaultControllerProvider).identities;
   Finder inSheet(Finder finder) => find.descendant(of: find.byType(CardSheet), matching: finder);
   Finder inEdit(Finder finder) => find.descendant(of: find.byType(CardEditSheet), matching: finder);
-  Finder addButton() => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault')));
+  Finder addButton() => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add')));
 
   testWidgets('the add button lists a new card and a new identity, each opening its form', (tester) async {
     await open(tester);

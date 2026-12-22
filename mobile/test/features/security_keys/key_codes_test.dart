@@ -370,6 +370,24 @@ void main() {
       });
     });
 
+    test('is still read again when a second Codes page opened over the first closes', () async {
+      final rig = await CodesRig.open();
+      rig.present(kinds: usbKey);
+      await rig.codes.read();
+
+      fakeAsync((async) {
+        rig.codes.listening(true);
+        rig.codes.listening(true);
+        rig.codes.listening(false);
+        rig.phone.elapse(const Duration(seconds: 20));
+        async.elapse(const Duration(seconds: 20));
+        async.flushMicrotasks();
+        expect(_count(rig.oath, _list), 2);
+        rig.codes.listening(false);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
     test('goes stale once it is unplugged, with the codes already read showing until they run out', () async {
       final rig = await CodesRig.open();
       final device = rig.present(kinds: usbKey);

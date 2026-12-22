@@ -22,6 +22,7 @@ import '../../fakes/fake_files.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 /// A fixture file under test/fixtures.
 File fixtureFile(String path) => File('test/fixtures/$path');
@@ -171,6 +172,7 @@ class PgpApp {
       await addKey(key);
     }
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
   }
 
   /// Puts a fixture key in the vault, under the id `pgp-<name>`.

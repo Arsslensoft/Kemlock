@@ -64,6 +64,7 @@ void main() {
       final hides = permission.hidesPasswords;
       expect(inSheet(find.byType(RevealPasswordButton)), hides ? findsNothing : findsOneWidget);
       expect(inSheet(find.byTooltip(t('logins.copy.password'))), hides ? findsNothing : findsOneWidget);
+      expect(inSheet(find.byKey(const ValueKey('login-copy-password'))), hides ? findsNothing : findsOneWidget);
       expect(find.byKey(const ValueKey('login-password-space-hidden')), hides ? findsOneWidget : findsNothing);
       expect(find.text(t('logins.password.spaceHidden')), hides ? findsOneWidget : findsNothing);
       expect(inSheet(find.text(larkspur.password!)), findsNothing, reason: 'the password is not on screen unless it is shown');

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
+import 'package:kemlock/features/accounts/service_tile.dart';
 import 'package:kemlock/features/generator/generator_sheet.dart';
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
@@ -112,6 +113,32 @@ void main() {
     expect(find.text(t('logins.copied.password')), findsOneWidget);
   });
 
+  testWidgets('heads the login with its tile, and copies its password with the main button and its code with a tap', (tester) async {
+    final copies = <String>[];
+    answerSensitiveCopies(copies.add);
+    await openLogins(
+      tester,
+      logins: [_larkspur.copyWith(accountId: 'a1')],
+      accounts: [_account],
+    );
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.byType(ServiceTile)), findsOneWidget);
+    expect(inSheet(find.text(t('logins.autofill.active'))), findsOneWidget);
+    expect(inSheet(find.text(t('logins.autofill.on', {'domain': 'larkspur.example'}))), findsOneWidget);
+
+    await tapOn(tester, inSheet(find.byKey(const ValueKey('login-copy-password'))));
+    expect(copies, [_larkspur.password]);
+    expect(find.text(t('logins.copied.password')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+
+    final code = tester.widget<CodeDigits>(inSheet(find.byType(CodeDigits))).code;
+    await tapOn(tester, inSheet(find.byKey(const ValueKey('login-code'))));
+    expect(copies.last, code);
+    expect(find.text(t('logins.copied.code')), findsOneWidget);
+  });
+
   testWidgets('asks who it is before showing a password when Settings says so, and copies it without asking', (tester) async {
     final copies = <String>[];
     answerSensitiveCopies(copies.add);
@@ -135,9 +162,11 @@ void main() {
     expect(inSheet(find.text(_larkspur.password!)), findsNothing);
     expect(inSheet(find.text(old)), findsNothing);
 
-    // Copy stays one tap
+    // Copy stays one tap, from the row and from the main button
     await tapOn(tester, inSheet(find.byTooltip(t('logins.copy.password'))).first);
     expect(copies, contains(_larkspur.password));
+    await tapOn(tester, inSheet(find.byKey(const ValueKey('login-copy-password'))));
+    expect(copies, [_larkspur.password, _larkspur.password]);
     expect(check.reasons, hasLength(2));
 
     check.passes = true;
@@ -177,7 +206,7 @@ void main() {
 
   testWidgets('adds a login from Add to vault, offering the code found in the vault', (tester) async {
     final app = await openLogins(tester, logins: const [], accounts: [_account]);
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
 
     await tester.enterText(inEdit(field(t('logins.field.name'))), 'Larkspur Mail');
@@ -201,7 +230,7 @@ void main() {
 
   testWidgets('keeps the website, username and password typed from the phone’s password manager', (tester) async {
     await openLogins(tester, logins: const []);
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
 
     for (final id in ['logins.field.website', 'logins.field.username', 'logins.field.password']) {
@@ -246,7 +275,7 @@ void main() {
 
   testWidgets('refuses a website field that isn’t a website', (tester) async {
     await openLogins(tester, logins: const []);
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
 
     await tester.enterText(inEdit(field(t('logins.field.name'))), 'Bank');
@@ -291,6 +320,7 @@ void main() {
     await createVault(tester);
     await app.container.read(vaultControllerProvider.notifier).addAccount(_account);
     await tester.pump(const Duration(seconds: 10));
+    await tapOn(tester, tab('nav.codes'));
     await tapOn(tester, accountRow('Larkspur Mail'));
 
     final row = find.descendant(of: find.byType(AccountSheet), matching: find.text(t('accountLogin.link')));
@@ -319,7 +349,7 @@ void main() {
       LoginInboxRecord.generated(password: 'Xk9-news-generated', site: 'news.example', at: at),
       LoginInboxRecord.generated(password: 'Qz4-app-generated', at: at + 1),
     ]);
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
     await tapOn(tester, inEdit(find.text(t('generator.open'))));
 
@@ -354,7 +384,7 @@ void main() {
     await app.container
         .read(vaultControllerProvider.notifier)
         .rememberGenerated(GeneratedPassword(password: 'word-alias@example.com', at: at, kind: GeneratedKind.username));
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
     await tapOn(tester, inEdit(find.text(t('generator.open'))));
     // The usernames are listed on the Username tab; the Password tab lists passwords only
@@ -379,7 +409,7 @@ void main() {
         wordListProvider.overrideWith((ref) => const ['alpha', 'bravo']),
       ],
     );
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
     await enterWebsite(tester);
     await tapOn(tester, inEdit(find.byTooltip(t('generator.username.action'))));

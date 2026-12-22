@@ -173,7 +173,8 @@ void main() {
     // openspec: add-post-quantum-pgp, task 7.4: Generate.dc.html
     testScreenshot('sheets: generate a PGP key, $name', (tester) async {
       await keysFilter(tester, brightness);
-      await act(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+      await act(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+      await act(tester, find.text(t('vault.add.keys')));
       await act(tester, find.text(t('vault.add.generateKey')));
       await act(tester, find.text(t('keys.generate.kind.pgp')));
       await tester.enterText(find.widgetWithText(TextField, t('keys.generate.pgp.name')), 'Ada Lovelace');

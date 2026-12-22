@@ -15,6 +15,7 @@ import '../../../flows/flow_kit.dart';
 import '../../../helpers/app_harness.dart';
 import '../../../helpers/test_app.dart' show t;
 import '../../sync/fake_webdav.dart';
+import '../../vault/vault_kit.dart';
 import '../contacts_kit.dart';
 import 'lookup_kit.dart';
 
@@ -71,6 +72,7 @@ void main() {
     expect(dav.files[_syncPath], isNotNull);
 
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     await tester.pump(const Duration(minutes: 1));
     await tapOn(tester, find.text('Grace Hopper'));
     expect(find.byType(ContactSheet), findsOneWidget);

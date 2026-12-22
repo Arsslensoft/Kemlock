@@ -22,6 +22,7 @@ import '../../fakes/fake_files.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 /// A key file from test/fixtures/keys.
 File keyFixture(String path) => File('test/fixtures/keys/$path');
@@ -105,12 +106,17 @@ class KeysApp {
     await startApp(tester, app, overrides: overrides);
     await createVault(tester);
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
   }
 
   List<VaultKey> get keys => app.container.read(vaultControllerProvider).keys;
 
+  /// Opens "Add", then the entry [rowId]: a key or a person is under "Keys and people".
   Future<void> openAdd(String rowId) async {
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+    if (const ['vault.add.generateKey', 'vault.add.importKey', 'vault.add.contact', 'contacts.person.add'].contains(rowId)) {
+      await tapOn(tester, find.text(t('vault.add.keys')));
+    }
     await tapOn(tester, find.text(t(rowId)));
   }
 

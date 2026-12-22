@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/theme_choice.dart';
 import 'package:kemlock/core/build_kind.dart';
+import 'package:kemlock/features/accounts/accounts_page.dart';
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
-import 'package:kemlock/features/backup/backup_page.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/router.dart';
@@ -17,8 +17,9 @@ import '../helpers/app_harness.dart';
 import '../helpers/screenshots.dart';
 import '../helpers/test_app.dart';
 
-/// Renders the Backup tab: its services and coverage, the empty tab, a
-/// card adding codes, and the sheet that adds a service, in dark and light:
+/// Renders the recovery codes on the Codes tab: their services and coverage,
+/// accounts without any, a card adding codes, and the sheet that adds a
+/// service, in dark and light:
 ///
 ///     flutter test --dart-define=SCREENSHOTS=true --update-goldens test/screenshots/backup_tab_test.dart
 void main() {
@@ -50,7 +51,7 @@ void main() {
     account('6', 'Proton'),
   ];
 
-  /// The whole app on a phone, unlocked on the Backup tab, in [brightness].
+  /// The whole app on a phone, unlocked on the Codes tab at the recovery codes, in [brightness].
   Future<TestApp> open(
     WidgetTester tester,
     Brightness brightness, {
@@ -88,13 +89,15 @@ void main() {
       await takeScreenshot(tester, 'backup_low_$name');
     });
 
-    testScreenshot('backup: empty, $name', (tester) async {
+    testScreenshot('backup: accounts with no recovery codes, $name', (tester) async {
       await open(tester, brightness, accounts: accounts.take(2).toList());
       await takeScreenshot(tester, 'backup_empty_$name');
     });
 
     testScreenshot('backup: adding codes to a service, $name', (tester) async {
       await open(tester, brightness, services: services.take(1).toList(), height: 1300);
+      await tester.tap(find.text('GitHub'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip(t('backupCard.addButton')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'k1l2m-3n4o5\nb4c5d-6e7f8\ng9h0i-1j2k3');
@@ -108,7 +111,7 @@ void main() {
       final readers = FakeCodeReaders();
       readers.images.text = 'Google backup codes\n1234 5678  8765 4321\n2468 1357  9753 8642\n1357 2468  8642 9753';
       await open(tester, brightness, accounts: accounts, overrides: [files.asOverride, ...readers.overrides]);
-      final context = tester.element(find.byType(BackupPage));
+      final context = tester.element(find.byType(AccountsPage));
       showAddBackupServiceSheet(context, initialName: 'Google').ignore();
       await tester.pumpAndSettle();
       await tester.tap(find.text(t('codeImport.button')));
@@ -123,8 +126,8 @@ void main() {
       final files = FakeFiles()..nextPick = FakeFiles.image('cat.png');
       final readers = FakeCodeReaders();
       readers.images.text = 'A cat on a sofa';
-      await open(tester, brightness, overrides: [files.asOverride, ...readers.overrides]);
-      await tester.tap(find.text(t('app.empty.backup.action')));
+      await open(tester, brightness, accounts: accounts.take(2).toList(), overrides: [files.asOverride, ...readers.overrides]);
+      await tester.tap(find.text(t('backup.addRow')));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, t('addBackup.field.codes')), ' , ,');
       await tester.tap(find.text(t('codeImport.button')));
@@ -137,6 +140,8 @@ void main() {
 
     testScreenshot('backup: deleting a service, $name', (tester) async {
       await open(tester, brightness, services: services.take(1).toList());
+      await tester.tap(find.text('GitHub'));
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel(t('backupCard.tooltip.delete')));
       await takeScreenshot(tester, 'backup_delete_$name');
     });
@@ -145,7 +150,7 @@ void main() {
     if (buildKind == BuildKind.free) {
       testScreenshot('backup: the add sheet, text files only, the free build, $name', (tester) async {
         await open(tester, brightness, accounts: accounts);
-        showAddBackupServiceSheet(tester.element(find.byType(BackupPage)), initialName: 'Google').ignore();
+        showAddBackupServiceSheet(tester.element(find.byType(AccountsPage)), initialName: 'Google').ignore();
         await tester.pumpAndSettle();
         FocusManager.instance.primaryFocus?.unfocus();
         await takeScreenshot(tester, 'backup_sheet_free_build_$name');

@@ -8,6 +8,7 @@ import 'package:kemlock/crypto/keys/keys.dart' as crypto;
 import 'package:kemlock/features/keys/card_keys.dart';
 import 'package:kemlock/features/keys/key_bridge.dart';
 import 'package:kemlock/features/vault/vault_items.dart';
+import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_key.dart';
@@ -21,6 +22,7 @@ import '../fakes/fake_autofill.dart';
 import '../features/backup/backup_test_kit.dart' show realDirectory;
 import '../features/contacts/contacts_kit.dart';
 import '../features/keys/expiry_kit.dart';
+import '../features/vault/vault_kit.dart';
 import '../flows/flow_kit.dart' show tab, tapOn;
 import '../helpers/app_harness.dart';
 import '../helpers/screenshots.dart';
@@ -112,6 +114,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     return app;
   }
 
@@ -121,6 +124,31 @@ void main() {
     testScreenshot('vault: the Vault tab, $name', (tester) async {
       await vault(tester, brightness);
       await takeScreenshot(tester, 'vault_tab_$name');
+    });
+
+    testScreenshot('vault: logins, with their copy buttons, $name', (tester) async {
+      final app = await vault(tester, brightness);
+      await tester.runAsync(() async {
+        await app.controller.addLogin(
+          const Login(id: 'l1', name: 'GitHub', username: 'octocat@example.com', password: 'kT9#vq2L-wPz8!mR4x', addedAt: 0),
+        );
+        await app.controller.addLogin(const Login(id: 'l2', name: 'Harborlight Bank', username: 'mira.solen', addedAt: 0));
+      });
+      await tester.pump(const Duration(seconds: 10));
+      await showKinds(tester, VaultFilter.logins);
+      await takeScreenshot(tester, 'vault_logins_$name');
+    });
+
+    testScreenshot('vault: the first steps of an empty vault, $name', (tester) async {
+      usePhoneScreen(tester);
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final app = TestApp();
+      await tester.runAsync(() => app.createVault('pw'));
+      await app.pump(tester, overrides: [realDirectory]);
+      await app.unlock(tester, 'pw');
+      await tapOn(tester, tab('nav.vault'));
+      await takeScreenshot(tester, 'vault_start_$name');
     });
 
     testScreenshot('vault: the Keys filter a week before a key expires, $name', (tester) async {
@@ -143,7 +171,7 @@ void main() {
 
     testScreenshot('vault: add to vault, $name', (tester) async {
       await vault(tester, brightness);
-      await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+      await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
       await takeScreenshot(tester, 'vault_add_$name');
     });
 
@@ -162,7 +190,8 @@ void main() {
 
     testScreenshot('vault: generate a key, $name', (tester) async {
       await vault(tester, brightness);
-      await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+      await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+      await tapOn(tester, find.text(t('vault.add.keys')));
       await tapOn(tester, find.text(t('vault.add.generateKey')));
       await takeScreenshot(tester, 'vault_generate_$name');
     });

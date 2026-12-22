@@ -55,7 +55,7 @@ void main() {
     if (buildKind != BuildKind.free) continue;
 
     testScreenshot('listing: codes, ${locale.name}', (tester) async {
-      await open(tester, '/');
+      await open(tester, '/accounts');
       await takeScreenshot(tester, 'listing_${locale.name}_1_codes');
     });
 
@@ -65,7 +65,7 @@ void main() {
     });
 
     testScreenshot('listing: a scan, ${locale.name}', (tester) async {
-      await open(tester, '/', scanner: FakeScanner(animated: true));
+      await open(tester, '/accounts', scanner: FakeScanner(animated: true));
       unawaited(showAddAccountSheet(tester.element(find.byType(AccountsPage))));
       // The viewfinder never settles while it looks; the sheet is up after a second.
       await tester.pump();

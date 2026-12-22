@@ -24,7 +24,7 @@ void main() {
     await createVault(tester);
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.login')));
     await tester.enterText(inEdit(field(t('logins.field.name'))), 'Example Co SSO');
     await tester.enterText(inEdit(field(t('logins.field.password'))), 'kT9#vq2L-wPz8!mR4x');

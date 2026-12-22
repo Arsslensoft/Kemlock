@@ -495,7 +495,7 @@ void main() {
     testWidgets('count in the total, and a vault holding only them is not shown the empty state', (tester) async {
       await open(tester, [contactOf(grace1), contactOf(alan, id: 'c2', name: 'Alan Turing')]);
 
-      expect(find.text(t('vault.empty.title')), findsNothing);
+      expect(find.byKey(const ValueKey('vault-start')), findsNothing);
       expect(section(), findsOneWidget);
       expect(find.text(t('vault.section.all').toUpperCase()), findsNothing);
       expect(find.text(t('vault.search', {'count': 2})), findsOneWidget);
@@ -547,15 +547,16 @@ void main() {
   });
 
   // openspec: add-pgp-contacts, task 4.3
-  testWidgets('"Add someone’s key" in Add to vault, after Import a key, opens the add sheet', (tester) async {
+  testWidgets('"Add someone’s key" under Keys and people, after Import a key, opens the add sheet', (tester) async {
     final contacts = ContactsApp(tester);
     await contacts.start();
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+    await tapOn(tester, find.text(t('vault.add.keys')));
 
     final row = find.text(t('vault.add.contact'));
     expect(row, findsOneWidget);
     expect(tester.getTopLeft(row).dy, greaterThan(tester.getTopLeft(find.text(t('vault.add.importKey'))).dy));
-    expect(tester.getTopLeft(row).dy, lessThan(tester.getTopLeft(find.text(t('vault.add.note'))).dy));
+    expect(tester.getTopLeft(row).dy, lessThan(tester.getTopLeft(find.text(t('contacts.person.add'))).dy));
     await tapOn(tester, row);
 
     expect(find.byType(AddToVaultSheet), findsNothing);

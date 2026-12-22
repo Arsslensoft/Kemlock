@@ -19,7 +19,7 @@ void main() {
       Builder(
         builder: (context) => SegmentedControl<VaultFilter>(
           options: [for (final filter in VaultFilter.values) SegmentOption(value: filter, label: context.t(filter.labelId))],
-          value: VaultFilter.all,
+          value: VaultFilter.logins,
           onChanged: picked.add,
           semanticLabel: 'Filter',
           size: SegmentSize.small,
