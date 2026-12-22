@@ -85,6 +85,9 @@
 - name: dependencies
   color: 0366d6
   description: Updates a dependency
+- name: automerge
+  color: 0366d6
+  description: Renovate's; approved and merged once the checks pass
 - name: dart
   color: 00b4ab
   description: Updates or concerns a Dart (pub) package

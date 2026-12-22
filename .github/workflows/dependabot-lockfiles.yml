@@ -9,16 +9,25 @@ name: Dependabot lockfiles
 #
 # On a Dependabot pull request for pub or Gradle this workflow refreshes both, with the store build's
 # pubspec.lock refreshed too (a change to a package under mobile/packages doesn't reach it), and
-# pushes one commit to the pull request's branch. That push has to be made with a token of the
-# owner's, because a push made with the workflow's own token starts no workflow, so CI would never
-# run on the fix:
+# adds one commit to the pull request's branch. A GitHub App of the owner's makes that commit:
 #
-#   LOCKFILE_BOT_TOKEN, a fine-grained personal access token for this repository with
-#   Contents: read and write, kept as BOTH an Actions secret and a Dependabot secret (a workflow
-#   run for a Dependabot pull request reads only the Dependabot ones).
+#   - one made with the workflow's own token starts no checks until a person approves the runs;
+#   - one made with the owner's token could never merge by itself: the main ruleset does not count
+#     the approval of whoever pushed last, and the owner is who approves
+#     (dependabot-automerge.yml).
 #
-# With no such secret the refresh still runs, and the push job fails with the diff it would have
-# pushed. Once someone else has pushed to a Dependabot branch, Dependabot stops rebasing it.
+# The app needs only "Contents: read and write" on this repository. Kept as Dependabot secrets (a run
+# Dependabot causes reads only those):
+#
+#   LOCKFILE_APP_CLIENT_ID    the app's client ID
+#   LOCKFILE_APP_PRIVATE_KEY  a private key of the app
+#
+# and, as an Actions variable, LOCKFILE_APP_SLUG: the app's name as in its address,
+# github.com/apps/<slug>, by which dependabot-automerge.yml knows its commits.
+#
+# Without them the refresh still runs, and the push job fails with the diff it would have pushed.
+# The commit's message holds [dependabot skip], which lets Dependabot rebase over it; this workflow
+# then runs again and makes it anew.
 #
 # Both jobs run only when Dependabot itself caused the run (github.actor), on a pull request it opened
 # from this repository, and check out the pull request's commit, never a branch name that can move.
@@ -31,9 +40,9 @@ name: Dependabot lockfiles
 #            regenerates the files and uploads one patch, which is all it can hand on.
 #   push     runs no dependency code and has only the three files above in its working tree. It checks
 #            out the commit the run started on, accepts the patch only if it
-#            touches nothing but the three files above, commits it with a sign-off, and pushes with
-#            hooks off and the token in an http header for that one command, never in a URL or in
-#            .git/config.
+#            touches nothing but the three files above, and commits it through GitHub's API, which
+#            signs it and refuses it if the branch has moved. The app's token is made after that
+#            check, for this repository and its contents only.
 
 on:
   pull_request:
@@ -231,22 +240,46 @@ jobs:
           git apply --index "$patch"
           git diff --cached --stat
 
-      - name: Commit and push
+      - name: Check that the app is set up
         env:
-          TOKEN: ${{ secrets.LOCKFILE_BOT_TOKEN }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CLIENT_ID: ${{ secrets.LOCKFILE_APP_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.LOCKFILE_APP_PRIVATE_KEY }}
         run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::The lockfiles are stale, and there is no LOCKFILE_BOT_TOKEN secret to push the fix with. Run tool/build/use_free.sh, flutter pub upgrade and ./gradlew --write-verification-metadata sha256 by hand, or add the secret (see this workflow's header)."
-            git diff --cached --stat
+          if [ -z "$CLIENT_ID" ] || [ -z "$PRIVATE_KEY" ]; then
+            echo "::error::The lockfiles are stale, and there is no LOCKFILE_APP_CLIENT_ID and LOCKFILE_APP_PRIVATE_KEY Dependabot secret to commit the fix with. Add them (see this workflow's header), or run tool/build/use_free.sh, flutter pub upgrade and ./gradlew --write-verification-metadata sha256 by hand."
             exit 1
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -c core.hooksPath=/dev/null commit -s -m "chore(deps): refresh the lockfiles of #${PR_NUMBER}" \
-            -m "Dependabot updates pubspec.yaml and pubspec.lock. This also moves pubspec.free.lock, the free build's, and the checksums Gradle verifies dependencies against."
-          basic="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
-          echo "::add-mask::$basic"
-          git -c core.hooksPath=/dev/null -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" \
-            push origin "HEAD:refs/heads/$BRANCH"
+
+      - id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.LOCKFILE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.LOCKFILE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Commit to the pull request's branch
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          additions="$RUNNER_TEMP/additions.ndjson"
+          git diff --cached --name-only | while read -r file; do
+            base64 -w0 "$file" > "$RUNNER_TEMP/contents"
+            jq -n --arg path "$file" --rawfile contents "$RUNNER_TEMP/contents" '{path: $path, contents: $contents}'
+          done > "$additions"
+          jq -n --slurpfile additions "$additions" '{
+            query: "mutation ($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+            variables: { input: {
+              branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: env.BRANCH },
+              expectedHeadOid: env.HEAD_SHA,
+              message: {
+                headline: "chore(deps): refresh the lockfiles of #\(env.PR_NUMBER)",
+                body: "Dependabot updates pubspec.yaml and pubspec.lock. This also moves pubspec.free.lock, the free build\u0027s, and the checksums Gradle verifies dependencies against.\n\n[dependabot skip]"
+              },
+              fileChanges: { additions: $additions }
+            } }
+          }' > "$RUNNER_TEMP/commit.json"
+          gh api graphql --input "$RUNNER_TEMP/commit.json" --jq '.data.createCommitOnBranch.commit.oid'
