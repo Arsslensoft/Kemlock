@@ -189,6 +189,35 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(try AutofillKey.decrypt(sealed, with: key), plain)
   }
 
+  /// iOS gives the app and the extension different fingerprints of the same faces and fingers, so
+  /// the extension keeps its own, and only once the key has opened a copy there.
+  func testKeepsTheBiometricsTheExtensionSeesOnceTheKeyOpensACopy() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    var error: Unmanaged<CFError>?
+    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
+    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let older = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let appSees = Data([1])
+    let extensionSees = Data([2])
+    try store.write(appSees, to: store.stateURL)
+    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8), to: key), to: store.copyURL("main"))
+
+    // A key that opens nothing here is refused, and nothing is kept or removed
+    XCTAssertFalse(store.confirmKey(with: older, state: extensionSees))
+    XCTAssertNil(store.read(store.extensionStateURL))
+    XCTAssertNotNil(store.read(store.copyURL("main")))
+
+    XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
+    XCTAssertEqual(store.read(store.extensionStateURL), extensionSees)
+    XCTAssertEqual(store.read(store.stateURL), appSees)
+
+    // The app makes a new key: the folder goes, and what the extension saw with it
+    store.removeAll()
+    XCTAssertNil(store.read(store.extensionStateURL))
+  }
+
   // ─── Logins (openspec: add-passwords, task 6.2) ────────────────────────────
 
   func testReadsTheLoginsOfACopyWithTheirPasswords() throws {
