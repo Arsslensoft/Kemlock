@@ -127,7 +127,7 @@ fun interface AssetLinksSource {
  * site hands an app its links without handing it its sign-ins. `include` statements aren't
  * followed, so the one request goes to the site being signed in to. Sites that list their apps
  * are kept for a few minutes, so the request the provider answers and the screen that signs it
- * fetch once.
+ * fetch once. At most [MAX_HOSTS] are kept, since any app may name any site.
  */
 class AssetLinks(
     private val source: AssetLinksSource,
@@ -195,12 +195,27 @@ class AssetLinks(
         val now = clock()
         cache[host]?.let { (at, statements) -> if (now - at in 0 until KEEP_MS) return statements }
         val statements = parse(source.fetch(host))
-        cache[host] = now to statements
+        keep(host, now, statements)
         return statements
+    }
+
+    /** Keeps what [host] listed when asked [at], first dropping what has expired and, when full, the oldest. */
+    private fun keep(host: String, at: Long, statements: List<AppStatement>) {
+        synchronized(cache) {
+            // Read in here: another thread's entry must not look like one from the future
+            val now = clock()
+            cache.entries.removeAll { now - it.value.first !in 0 until KEEP_MS }
+            while (cache.size >= MAX_HOSTS && !cache.containsKey(host)) {
+                val oldest = cache.entries.minByOrNull { it.value.first } ?: break
+                cache.remove(oldest.key)
+            }
+            cache[host] = at to statements
+        }
     }
 
     companion object {
         private const val KEEP_MS = 5 * 60 * 1000L
+        private const val MAX_HOSTS = 64
         private val POOL: ExecutorService = Executors.newFixedThreadPool(3) { runnable ->
             Thread(runnable, "kemlock-asset-links").apply { isDaemon = true }
         }
