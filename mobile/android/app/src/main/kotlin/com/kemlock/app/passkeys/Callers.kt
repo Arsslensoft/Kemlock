@@ -11,6 +11,8 @@ import java.net.IDN
 import java.net.URI
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
 
 /**
@@ -127,8 +129,13 @@ fun interface AssetLinksSource {
  * are kept for a few minutes, so the request the provider answers and the screen that signs it
  * fetch once.
  */
-class AssetLinks(private val source: AssetLinksSource, private val clock: () -> Long = System::currentTimeMillis) {
+class AssetLinks(
+    private val source: AssetLinksSource,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val pool: ExecutorService = POOL,
+) {
     private val cache = ConcurrentHashMap<String, Pair<Long, List<AppStatement>>>()
+    private val asking: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** One `android_app` target a site names for signing in. */
     data class AppStatement(val packageName: String, val fingerprints: Set<String>)
@@ -140,10 +147,47 @@ class AssetLinks(private val source: AssetLinksSource, private val clock: () -> 
      * answered under names the current one. Throws [IOException] when the file can't be fetched,
      * and [JSONException] when it isn't asset links.
      */
-    fun lists(host: String, caller: Caller): Boolean {
-        val statements = statements(host).filter { it.packageName == caller.packageName }
-        if (statements.isEmpty()) return false
-        val listed = statements.flatMap { it.fingerprints }.toSet()
+    fun lists(host: String, caller: Caller): Boolean = matches(statements(host.lowercase()), caller)
+
+    /**
+     * Whether [host] names [caller] for signing in, from what is kept in memory; null when no
+     * fresh answer is held. Never fetches over the network.
+     */
+    fun cachedLists(host: String, caller: Caller): Boolean? {
+        val key = host.lowercase()
+        val now = clock()
+        val statements = cache[key]?.let { (at, list) -> if (now - at in 0 until KEEP_MS) list else null } ?: return null
+        return matches(statements, caller)
+    }
+
+    /**
+     * Starts fetching [host]'s asset links in the background when no fresh answer is held, and
+     * returns at once so listing passkeys never waits on the network. A host already being
+     * fetched is not asked twice.
+     */
+    fun warm(host: String) {
+        val key = host.lowercase()
+        val now = clock()
+        if (cache[key]?.let { (at, _) -> now - at in 0 until KEEP_MS } == true || !asking.add(key)) return
+        try {
+            pool.execute {
+                try {
+                    statements(key)
+                } catch (_: Exception) {
+                    // Asked again by a later request or the selection screen
+                } finally {
+                    asking.remove(key)
+                }
+            }
+        } catch (_: Exception) {
+            asking.remove(key)
+        }
+    }
+
+    private fun matches(statements: List<AppStatement>, caller: Caller): Boolean {
+        val matching = statements.filter { it.packageName == caller.packageName }
+        if (matching.isEmpty()) return false
+        val listed = matching.flatMap { it.fingerprints }.toSet()
         return caller.signers.isNotEmpty() && caller.signers.all { fingerprint(it) in listed }
     }
 
@@ -157,6 +201,9 @@ class AssetLinks(private val source: AssetLinksSource, private val clock: () -> 
 
     companion object {
         private const val KEEP_MS = 5 * 60 * 1000L
+        private val POOL: ExecutorService = Executors.newFixedThreadPool(3) { runnable ->
+            Thread(runnable, "kemlock-asset-links").apply { isDaemon = true }
+        }
 
         val RELATIONS = setOf("delegate_permission/common.get_login_creds")
 
@@ -326,8 +373,7 @@ class CallerCheck(
     private val assetLinks: AssetLinks,
     private val suffixes: PublicSuffixList = PublicSuffixList.EMPTY,
 ) {
-    fun check(caller: Caller, rpId: String): Verdict {
-        val rp = rpId.lowercase()
+    private fun localCheck(caller: Caller, rp: String): Verdict? {
         if (!domain.matches(rp)) return Verdict.Refused(Refusal.BAD_RP_ID)
         if (caller.forWebsite) {
             if (rp != "localhost" && suffixes.registrableDomain(rp) == null) return Verdict.Refused(Refusal.BAD_RP_ID)
@@ -336,6 +382,12 @@ class CallerCheck(
             return if (originFits(origin, rp)) Verdict.Allowed(origin) else Verdict.Refused(Refusal.WRONG_SITE)
         }
         if (!rp.contains('.') || suffixes.registrableDomain(rp) == null || caller.signers.isEmpty()) return Verdict.Refused(Refusal.BAD_RP_ID)
+        return null
+    }
+
+    fun check(caller: Caller, rpId: String): Verdict {
+        val rp = rpId.lowercase()
+        localCheck(caller, rp)?.let { return it }
         val listed = try {
             assetLinks.lists(rp, caller)
         } catch (_: OfflineException) {
@@ -346,6 +398,24 @@ class CallerCheck(
             return Verdict.Refused(Refusal.NO_ASSET_LINKS)
         }
         return if (listed) Verdict.Allowed(appOrigin(caller)) else Verdict.Refused(Refusal.NOT_LISTED)
+    }
+
+    /**
+     * Whether to answer [caller] for [rpId] from local checks and cached asset links only; null
+     * when [caller] is an Android app whose site's asset links are not yet cached. Never blocks
+     * on the network.
+     */
+    fun cached(caller: Caller, rpId: String): Verdict? {
+        val rp = rpId.lowercase()
+        localCheck(caller, rp)?.let { return it }
+        val listed = assetLinks.cachedLists(rp, caller) ?: return null
+        return if (listed) Verdict.Allowed(appOrigin(caller)) else Verdict.Refused(Refusal.NOT_LISTED)
+    }
+
+    /** Starts fetching [rpId]'s asset links in the background when [caller] is an Android app. */
+    fun warm(caller: Caller, rpId: String) {
+        val rp = rpId.lowercase()
+        if (localCheck(caller, rp) == null) assetLinks.warm(rp)
     }
 
     companion object {
