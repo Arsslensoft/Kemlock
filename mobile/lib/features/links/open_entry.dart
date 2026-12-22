@@ -79,15 +79,19 @@ var _backupRequests = 0;
 
 /// Opens the page at [location] with the sheets above the current page closed. The page goes on top of the one the link was
 /// followed from, so what that page holds unsaved (a note being written, with its link to this one) is still there when the person
-/// comes back. A page that is a tab ([tab]) and is what is on screen is the one place it replaces itself: it is told what to open.
+/// comes back. A page that is a tab ([tab]) and is what is on screen takes its own place instead, as it is told what to open.
 void _openPage(BuildContext context, String location, {String? tab}) {
   final router = GoRouter.of(context);
   Navigator.of(context, rootNavigator: true).popUntil((route) => route is! PopupRoute);
   // The topmost page, not the address: a page pushed over the tab, such as a note, leaves the address at the tab's
-  if (tab != null && router.routerDelegate.currentConfiguration.last.matchedLocation == tab) {
-    router.go(location);
-  } else {
+  final top = router.routerDelegate.currentConfiguration.last;
+  if (tab == null || top.matchedLocation != tab) {
     unawaited(router.push<void>(location));
+  } else if (top is ImperativeRouteMatch) {
+    // The tab's page pushed over another: going to it would drop the pages under it, so only the pushed one is replaced
+    unawaited(router.pushReplacement<void>(location));
+  } else {
+    router.go(location);
   }
 }
 
