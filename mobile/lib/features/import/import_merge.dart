@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:kemlock_core/models/item_history.dart' show keepingChange, versionsOf, withVersions;
+import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/trash.dart';
 
 import '../../core/ids.dart';
@@ -15,6 +16,7 @@ import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
 import '../../models/secure_note.dart';
+import '../../models/vault_entry.dart';
 import '../../models/vault_file.dart';
 import '../../models/vault_key.dart';
 import '../../vault/vault_export.dart' show VaultExportPayload;
@@ -172,12 +174,63 @@ class ImportPreview {
   final Map<String, String> unitOf;
   final CxfCuts? cuts;
 
+  /// The preview with whatever names an account of [accountIds] (the id it came with, to the id it is kept under, as
+  /// [mergeImport] gives them) naming that one: each login's `accountId` and every item's links. The accounts and backup
+  /// services come back from [mergeImport] with theirs done, so they are left as they are.
+  ImportPreview relinked(Map<String, String> accountIds) => accountIds.isEmpty
+      ? this
+      : ImportPreview(
+          accounts: accounts,
+          backupServices: backupServices,
+          skipped: skipped,
+          passkeys: movedLinks(passkeys, accountIds),
+          keys: movedLinks(keys, accountIds),
+          notes: movedLinks(notes, accountIds),
+          keyAccounts: movedLinks(keyAccounts, accountIds),
+          contacts: movedLinks(contacts, accountIds),
+          logins: movedLogins(logins, accountIds),
+          cards: movedLinks(cards, accountIds),
+          identities: movedLinks(identities, accountIds),
+          files: movedLinks(files, accountIds),
+          skips: skips,
+          notices: notices,
+          units: units,
+          unitOf: unitOf,
+          cuts: cuts,
+        );
+
   /// How many keys, notes and passkeys it holds.
   int get items => keys.length + notes.length + passkeys.length;
 
   /// Entries in another app's backup that Kemlock can't represent.
   final int skipped;
 }
+
+final _linkId = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+
+/// [items] with each link that names an account of [accountIds] naming the one it is kept under. A link holds a UUID, so one
+/// to an account kept under another kind of id stays as it was.
+List<T> movedLinks<T extends VaultEntry<T>>(List<T> items, Map<String, String> accountIds) {
+  final moved = {
+    for (final MapEntry(:key, :value) in accountIds.entries)
+      if (_linkId.hasMatch(value.toLowerCase())) key.toLowerCase(): value.toLowerCase(),
+  };
+  return [
+    for (final item in items)
+      item.links.any((link) => link.isReadable && moved.containsKey(link.key))
+          ? item.withLinks([
+              for (final link in item.links)
+                if (moved[link.key] case final id? when link.isReadable) ItemLink(id, extra: link.extra) else link,
+            ])
+          : item,
+  ];
+}
+
+/// [movedLinks] for logins, whose `accountId` follows too.
+List<Login> movedLogins(List<Login> logins, Map<String, String> accountIds) => [
+  for (final login in movedLinks(logins, accountIds))
+    if (accountIds[login.accountId] case final id?) login.copyWith(accountId: id) else login,
+];
 
 /// Whether the vault's [services] hold [service] already: a list with its id or its set of codes.
 bool _isHeldList(BackupService service, List<BackupService> services) => services.any((held) => sameBackupCodes(held, service));
@@ -207,8 +260,11 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
 /// same set of codes, whatever the service's name. An imported account that
 /// matches none by its secret, but whose id a live account (or an earlier
 /// imported one) has, is added under a new id from [newId] (a UUID by
-/// default), so two accounts never share an id.
-({List<OtpAccount> accounts, List<BackupService> backupServices}) mergeImport(
+/// default), so two accounts never share an id. `accountIds` says where each
+/// imported account that isn't under its own id went (the new id, or the
+/// account it was folded into), for [ImportPreview.relinked] to move what names
+/// it; the links of the accounts and services returned are moved already.
+({List<OtpAccount> accounts, List<BackupService> backupServices, Map<String, String> accountIds}) mergeImport(
   ImportPreview preview, {
   required List<OtpAccount> accounts,
   required List<BackupService> services,
@@ -217,7 +273,7 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
   String Function()? newId,
 }) {
   if (mode == ImportMode.replace) {
-    return (accounts: preview.accounts, backupServices: keepServices ? services : preview.backupServices);
+    return (accounts: preview.accounts, backupServices: keepServices ? services : preview.backupServices, accountIds: const {});
   }
   final held = [...accounts];
   final index = <String, int>{};
@@ -230,6 +286,8 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
   }
   final added = <OtpAccount>[];
   final liveIds = {for (final account in liveItems(accounts)) account.id};
+  // Where each imported account ends up; the first with an id answers for that id
+  final kept = <String, String>{};
   for (final account in preview.accounts) {
     final secret = codeSecret(account);
     final at = secret == null ? null : index[secret];
@@ -238,21 +296,28 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
       liveIds.add(entry.id);
       if (secret != null) index[secret] = held.length + added.length;
       added.add(entry);
-    } else if (at < held.length) {
-      if (raisedCounter(held[at], account) case final counter?) {
-        held[at] = held[at].copyWith(counter: counter);
+      kept.putIfAbsent(account.id, () => entry.id);
+    } else {
+      final list = at < held.length ? held : added;
+      final i = at < held.length ? at : at - held.length;
+      if (raisedCounter(list[i], account) case final counter?) {
+        list[i] = list[i].copyWith(counter: counter);
       }
-    } else if (raisedCounter(added[at - held.length], account) case final counter?) {
-      added[at - held.length] = added[at - held.length].copyWith(counter: counter);
+      kept.putIfAbsent(account.id, () => list[i].id);
     }
   }
+  kept.removeWhere((from, to) => from == to);
   final liveServices = liveItems(services);
   return (
-    accounts: addingImported(held, added),
-    backupServices: addingImported(services, [
-      for (final service in preview.backupServices)
-        if (!_isHeldList(service, liveServices)) service,
-    ]),
+    accounts: addingImported(held, movedLinks(added, kept)),
+    backupServices: addingImported(
+      services,
+      movedLinks([
+        for (final service in preview.backupServices)
+          if (!_isHeldList(service, liveServices)) service,
+      ], kept),
+    ),
+    accountIds: kept,
   );
 }
 

@@ -8,11 +8,12 @@ import '../../models/backup_service.dart';
 import '../../models/otp_account.dart';
 import '../../vault/qr_transfer.dart';
 import '../duplicates/duplicate_rules.dart' show codeSecret, codesTagInput, sameBackupCodes;
+import 'import_merge.dart' show movedLinks, movedLogins;
 
 /// [transfer] ready to merge into a vault that holds [accounts] and [services]:
 ///
-/// - a code the vault holds already (by secret) is left as it is, and the logins that named it name the held one;
-/// - a code whose id the vault holds for a different code gets a new id, and the logins that named it follow;
+/// - a code the vault holds already (by secret) is left as it is, and the logins and links that named it name the held one;
+/// - a code whose id the vault holds for a different code gets a new id, and the logins and links that named it follow;
 /// - a backup service whose id the vault holds for a different list gets a new id.
 ///
 /// A transfer of version 1 (new ids already) and one that clashes with nothing come back as they were.
@@ -59,18 +60,15 @@ QrTransfer withIdsFor(QrTransfer transfer, {required List<OtpAccount> accounts, 
   }
   if (!changed && remap.isEmpty) return transfer;
   return QrTransfer(
-    accounts: newAccounts,
-    backupServices: newServices,
-    logins: [
-      for (final login in transfer.logins)
-        if (remap[login.accountId] case final id?) login.copyWith(accountId: id) else login,
-    ],
-    cards: transfer.cards,
-    identities: transfer.identities,
-    notes: transfer.notes,
-    keys: transfer.keys,
-    passkeys: transfer.passkeys,
-    contacts: transfer.contacts,
+    accounts: movedLinks(newAccounts, remap),
+    backupServices: movedLinks(newServices, remap),
+    logins: movedLogins(transfer.logins, remap),
+    cards: movedLinks(transfer.cards, remap),
+    identities: movedLinks(transfer.identities, remap),
+    notes: movedLinks(transfer.notes, remap),
+    keys: movedLinks(transfer.keys, remap),
+    passkeys: movedLinks(transfer.passkeys, remap),
+    contacts: movedLinks(transfer.contacts, remap),
     version: transfer.version,
   );
 }

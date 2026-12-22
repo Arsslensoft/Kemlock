@@ -170,6 +170,8 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
       mode: ImportMode.merge,
       keepServices: true,
     );
+    // A login whose code the merge folded into another names that one, as does any link to it
+    final ids = merged.accountIds;
     final owners = {for (final login in logins) login.id, for (final note in notes) note.id};
     var files = [
       for (final file in newFiles(preview, vault.allFiles))
@@ -199,9 +201,9 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
     await controller.imported(
       merged.accounts,
       merged.backupServices,
-      logins: [for (final login in logins) login.copyWith(links: keep(login.links))],
-      notes: [for (final note in notes) note.copyWith(links: keep(note.links))],
-      files: files,
+      logins: [for (final login in movedLogins(logins, ids)) login.copyWith(links: keep(login.links))],
+      notes: [for (final note in movedLinks(notes, ids)) note.copyWith(links: keep(note.links))],
+      files: movedLinks(files, ids),
     );
   }
 

@@ -182,7 +182,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
 
   /// What the transfer's items would add to [vault]: those it doesn't hold already, by id (and, for a login, by site, username
   /// and password), as an import file's items are taken.
-  _NewItems _newItems(VaultState vault, QrTransfer transfer) {
+  _NewItems _newItems(VaultState vault, QrTransfer transfer, [Map<String, String> accountIds = const {}]) {
     final preview = ImportPreview(
       accounts: transfer.accounts,
       backupServices: transfer.backupServices,
@@ -193,7 +193,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       keys: transfer.keys,
       passkeys: transfer.passkeys,
       contacts: transfer.contacts,
-    );
+    ).relinked(accountIds);
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
     return _NewItems(
       logins: newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: _mode, sites: sites),
@@ -220,7 +220,8 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       services: vault.allBackupServices,
       mode: _mode,
     );
-    final added = _newItems(vault, preview);
+    // Two codes of one secret in the transfer are one in the vault, which is what names either
+    final added = _newItems(vault, preview, merged.accountIds);
     final controller = ref.read(vaultControllerProvider.notifier);
     final reader = ref.read(publicKeyReaderProvider);
     Navigator.of(context).pop();

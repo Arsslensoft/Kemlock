@@ -443,17 +443,19 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   }
 
   Future<void> _import() async {
-    final preview = _preview;
-    if (preview == null) return;
+    final scanned = _preview;
+    if (scanned == null) return;
     final vault = ref.read(vaultControllerProvider);
     final merged = mergeImport(
-      preview,
+      scanned,
       accounts: vault.allAccounts,
       services: vault.allBackupServices,
       mode: _mode,
       // Other apps' backups hold no backup codes, so replacing must not wipe ours
       keepServices: _detected?.foreign ?? false,
     );
+    // What names a code the merge folds into another, or gives a new id, names that one
+    final preview = scanned.relinked(merged.accountIds);
     final passkeys = newPasskeys(preview, vault.allPasskeys);
     final keys = [...newKeys(preview, vault.allKeys), ...keysToCombine(preview, vault.allKeys)];
     final notes = newNotes(preview, vault.allNotes);
