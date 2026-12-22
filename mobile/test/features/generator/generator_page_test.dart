@@ -126,7 +126,9 @@ void main() {
     addTearDown(tester.view.reset);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final state = openVault().copyWith(generated: const [GeneratedPassword(password: 'Xk9-news-generated', site: 'news.example', at: 0)]);
+    final state = openVault().copyWith(
+      generated: const [GeneratedPassword(password: 'Xk9-news-generated', site: 'news.example', at: 0)],
+    );
 
     await pumpScreen(
       tester,

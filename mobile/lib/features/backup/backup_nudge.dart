@@ -21,9 +21,7 @@ class BackupNudge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final accounts = ref.watch(vaultControllerProvider.select((state) => state.accounts));
     final services = ref.watch(vaultControllerProvider.select((state) => state.backupServices));
-    final backedUpUntil = ref.watch(
-      prefsProvider.select((prefs) => math.max(prefs.lastBackupAt ?? 0, prefs.backupNudgeDismissedAt ?? 0)),
-    );
+    final backedUpUntil = ref.watch(prefsProvider.select((prefs) => math.max(prefs.lastBackupAt ?? 0, prefs.backupNudgeDismissedAt ?? 0)));
     final count = entriesSince(accounts, services, backedUpUntil == 0 ? null : backedUpUntil);
     if (count < nudgeAt) return const SizedBox.shrink();
     final p = context.palette;

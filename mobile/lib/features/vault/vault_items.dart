@@ -439,10 +439,7 @@ shownVaultItems(
   bool tagged(VaultListItem item) => tags.isEmpty || tags.any((tag) => meta[item.id]?.tags.contains(tag) ?? false);
   final words = query.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
   bool show(VaultListItem item) =>
-      (filter == VaultFilter.all || item.kind.filter == filter) &&
-      item.matches(words) &&
-      tagged(item) &&
-      inSpace(item);
+      (filter == VaultFilter.all || item.kind.filter == filter) && item.matches(words) && tagged(item) && inSpace(item);
   final shown = rows.own.where(show).toList();
   // Other people's keys are never among the vault's own: a section of their own, never pinned
   int byName(VaultListItem a, VaultListItem b) {
