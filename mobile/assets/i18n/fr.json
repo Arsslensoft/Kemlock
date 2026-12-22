@@ -2821,7 +2821,7 @@
   "sync.removals.body": "Entrées que cette synchronisation supprimerait : {count}. Si c’est voulu, supprimez-les ; sinon, gardez tout et ce qui manque d’un côté reviendra de l’autre.",
   "sync.removals.remove": "Les supprimer",
   "sync.removals.keep": "Tout garder",
-  "sync.problem.missing": "Le fichier de synchronisation a disparu du serveur : rien n’a été synchronisé. Si vous ou quelqu’un d’autre avez vidé ou déplacé le dossier exprès, recréez le fichier à partir de cet appareil ; sinon, vérifiez le serveur.",
+  "sync.problem.missing": "Le fichier de synchronisation a disparu du serveur, ou y a été remis sans son historique : rien n’a été synchronisé. Si vous ou quelqu’un d’autre avez vidé ou déplacé le dossier exprès, recréez le fichier à partir de cet appareil ; sinon, vérifiez le serveur.",
   "sync.problem.signInAgain": "Votre enregistrement de connexion a été mis à jour et cette session a pris fin. Reconnectez-vous.",
   "sync.missing.body": "Recréer le fichier l’écrit à partir des seules entrées de cet appareil. Les entrées que vous avez supprimées sur vos autres appareils peuvent revenir. Sinon, patientez : Kemlock cherchera de nouveau le fichier.",
   "sync.missing.wait": "Patienter",

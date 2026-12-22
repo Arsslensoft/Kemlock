@@ -2821,7 +2821,7 @@
   "sync.removals.body": "Entries this sync would remove: {count}. If you meant that, remove them; if not, keep everything and what’s missing on one side comes back from the other.",
   "sync.removals.remove": "Remove them",
   "sync.removals.keep": "Keep everything",
-  "sync.problem.missing": "The sync file is gone from the server, so nothing was synced. If you or someone else emptied or moved the folder on purpose, start the file again from this device; otherwise check the server.",
+  "sync.problem.missing": "The sync file is gone from the server, or was put back there without its history, so nothing was synced. If you or someone else emptied or moved the folder on purpose, start the file again from this device; otherwise check the server.",
   "sync.problem.signInAgain": "Your sign-in record was updated and this session ended. Sign in again.",
   "sync.missing.body": "Starting the file again writes it from this device’s entries alone. Entries you deleted on your other devices may come back. Or wait, and Kemlock will look for the file again.",
   "sync.missing.wait": "Keep waiting",
