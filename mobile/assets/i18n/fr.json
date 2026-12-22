@@ -116,7 +116,7 @@
   "changePw.button": "Changer le mot de passe",
 
   "export.title": "Exporter le coffre",
-  "export.body": "Vos comptes OTP et codes de récupération seront export\u00e9s en JSON. Choisissez un mot de passe d\u2019export distinct pour prot\u00e9ger le fichier \u2014 il est ind\u00e9pendant de votre mot de passe principal.",
+  "export.body": "Votre coffre sera exporté dans un fichier JSON. Choisissez un mot de passe d’export distinct pour protéger le fichier — il est indépendant de votre mot de passe principal.",
   "export.mode.plaintext": "Texte brut",
   "export.mode.encrypted": "Chiffr\u00e9",
   "export.plaintext.warning": "Les exports en texte brut ne sont pas chiffr\u00e9s. Toute personne obtenant ce fichier peut lire vos secrets OTP. Utilisez l\u2019export chiffr\u00e9 pour des sauvegardes s\u00e9curis\u00e9es.",
@@ -490,7 +490,7 @@
   "qrScanner.torch": "Lampe",
   "app.about.tagline": "Vos codes. Votre appareil. Toujours sécurisé.",
   "app.about.developer": "Développé par {name}",
-  "app.about.description": "Kemlock conserve vos jetons OTP et codes de récupération chiffrés localement sur votre appareil — sans cloud, sans télémétrie, sans compte requis.",
+  "app.about.description": "Kemlock conserve vos mots de passe, codes à usage unique, clés et notes chiffrés localement sur votre appareil — sans cloud, sans télémétrie, sans compte requis.",
   "app.about.features.title": "Fonctionnalités",
   "app.about.feature.offline": "Hors ligne d’abord",
   "app.about.feature.offline.desc": "Votre coffre reste sur votre appareil. L’application ne se connecte que pour se synchroniser avec votre propre serveur si vous l’activez, et pour vérifier qu’un nouveau mot de passe principal n’a pas fuité ou mettre à jour la liste des fuites si vous les activez, et pour créer un alias e-mail quand vous le demandez au générateur.",
