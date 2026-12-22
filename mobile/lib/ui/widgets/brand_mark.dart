@@ -3,24 +3,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// The Kemlock icon: a K with a keyhole cut into its stem, on a gunmetal
-/// tile. It is decoration, so screen readers skip it.
+/// The app's icon: a white K with a keyhole cut into its stem, on blue, the
+/// same as on the home screen. It is decoration, so screen readers skip it.
 ///
-/// The icon is drawn from `assets/brand/`, where `tool/icons/build_svgs.mjs`
-/// writes it. At 48 and under it uses the plainer small icon, as the design
-/// does.
+/// It is drawn from `assets/brand/`, where `tool/icons/build_svgs.mjs` writes it.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 22});
 
   final double size;
 
   static const asset = 'assets/brand/kemlock-icon.svg';
-  static const smallAsset = 'assets/brand/kemlock-icon-small.svg';
 
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: SvgPicture.asset(size <= 48 ? smallAsset : asset, width: size, height: size),
+      child: SvgPicture.asset(asset, width: size, height: size),
     );
   }
 }
