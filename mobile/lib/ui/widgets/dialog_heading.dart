@@ -5,6 +5,11 @@ import '../theme/app_theme.dart';
 /// The colour of a dialog's icon tile.
 enum DialogTone { accent, danger }
 
+/// The space a form that starts with a labelled field leaves over it: the
+/// label floats on the field's top edge, and the scroll view cuts what stands
+/// out of it.
+const double floatingLabelRoom = 8;
+
 /// The shared header of every dialog: an icon in a soft 48px tile, Azure or
 /// red by [tone], over the [title] (19px, semibold). Without an [icon] it is
 /// the title alone, as MUI's DialogTitle.

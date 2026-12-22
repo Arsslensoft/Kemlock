@@ -182,7 +182,7 @@ class _VerifySheetState extends ConsumerState<VerifySheet> with ClosesOnLock {
         DialogHeading(icon: const Icon(Icons.verified_user_outlined), title: context.t('pgp.verify.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
