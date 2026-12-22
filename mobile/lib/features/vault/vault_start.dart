@@ -8,17 +8,16 @@ import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../autofill/autofill_sheet.dart';
+import '../generator/generator.dart';
 import '../import/import_sheet.dart';
 import '../logins/login_edit_sheet.dart';
 import '../pgp/pgp_actions.dart';
 import '../settings/vault_health_card.dart' show ScoreRing;
 
-/// The line beside the ring, by how many of the three steps are done.
-const _headlines = ['vault.start.none', 'vault.start.one', 'vault.start.two', 'vault.start.all'];
-
 /// What a vault with no login starts with: a ring of the steps done, and the three steps that make a password manager
 /// useful, each opening a screen the app already has. A step is ticked from what the vault and the phone say, never because
-/// it was tapped. With [whole], for a vault that holds nothing at all, the way to move 2FA codes in (while there is none)
+/// it was tapped: bringing passwords in and adding a login are done once there is a login, when this has made way for the
+/// list, so autofill is the one step seen ticked. With [whole], for a vault that holds nothing at all, the way to move 2FA codes in (while there is none)
 /// and the PGP actions, which need no key, follow.
 class VaultStart extends ConsumerStatefulWidget {
   const VaultStart({super.key, this.whole = false});
@@ -49,7 +48,7 @@ class _VaultStartState extends ConsumerState<VaultStart> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
-    final (hasLogin, hasCodes) = ref.watch(vaultControllerProvider.select((state) => (state.logins.isNotEmpty, state.accounts.isNotEmpty)));
+    final hasCodes = ref.watch(vaultControllerProvider.select((state) => state.accounts.isNotEmpty));
     final autofill = ref.watch(fillsLoginsProvider);
     final steps = [
       (
@@ -57,7 +56,7 @@ class _VaultStartState extends ConsumerState<VaultStart> {
         icon: Icons.download_rounded,
         title: 'vault.start.import',
         detail: 'vault.start.import.detail',
-        done: hasLogin,
+        done: false,
         open: () => showImportSheet(context),
       ),
       (
@@ -73,8 +72,9 @@ class _VaultStartState extends ConsumerState<VaultStart> {
         icon: Icons.password_rounded,
         title: 'vault.start.login',
         detail: 'vault.start.login.detail',
-        done: hasLogin,
-        open: () => showLoginEditSheet(context),
+        done: false,
+        // The strong password the step promises, as the generator makes one before anyone changes its settings
+        open: () => showLoginEditSheet(context, password: generatePassword(SecureByteSource(), const PasswordChoices())),
       ),
     ];
     final done = steps.where((step) => step.done).length;
@@ -106,7 +106,7 @@ class _VaultStartState extends ConsumerState<VaultStart> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.t(_headlines[done]),
+                          context.t(autofill ? 'vault.start.one' : 'vault.start.none'),
                           style: AppType.body1.copyWith(
                             fontSize: 19,
                             fontWeight: FontWeight.w600,

@@ -3969,8 +3969,6 @@
   "vault.login.copy": "Copier le mot de passe de {name}",
   "vault.start.none": "Faites entrer vos mots de passe",
   "vault.start.one": "Bon début",
-  "vault.start.two": "Plus qu’une étape",
-  "vault.start.all": "Tout est prêt",
   "vault.start.encrypted": "Tout reste chiffré sur ce téléphone.",
   "vault.start.import": "Importez vos mots de passe",
   "vault.start.import.detail": "Depuis un navigateur ou un autre gestionnaire de mots de passe",

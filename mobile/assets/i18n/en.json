@@ -3969,8 +3969,6 @@
   "vault.login.copy": "Copy the password of {name}",
   "vault.start.none": "Bring your passwords in",
   "vault.start.one": "Good start",
-  "vault.start.two": "One step left",
-  "vault.start.all": "You’re set",
   "vault.start.encrypted": "Everything stays encrypted on this phone.",
   "vault.start.import": "Import your passwords",
   "vault.start.import.detail": "From a browser or another password manager",

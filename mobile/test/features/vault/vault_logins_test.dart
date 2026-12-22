@@ -2,6 +2,7 @@
 // and a vault with no login starts with the three steps to one.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/generator/generator.dart';
 import 'package:kemlock/features/import/import_sheet.dart';
 import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
@@ -225,6 +226,18 @@ void main() {
       }
       await tapOn(tester, find.text(t('vault.start.autofill')));
       expect(find.text(t('autofill.title')), findsWidgets);
+    });
+
+    testWidgets('the add-a-login step opens the form with a password the generator made', (tester) async {
+      await open(tester, logins: const []);
+
+      await tapOn(tester, find.text(t('vault.start.login')));
+
+      final password = tester.widget<TextField>(
+        find.descendant(of: find.byType(LoginEditSheet), matching: field(t('logins.field.password'))),
+      );
+      expect(password.controller!.text, hasLength(const PasswordChoices().length));
+      expect(password.obscureText, isFalse);
     });
 
     testWidgets('ticks autofill once the phone fills this vault’s logins from Kemlock', (tester) async {
