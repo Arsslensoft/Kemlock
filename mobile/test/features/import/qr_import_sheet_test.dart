@@ -32,7 +32,8 @@ final many = [
       id: 'a$i',
       issuer: 'Service number $i',
       label: 'someone$i@example.com',
-      secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP',
+      // A secret of its own, as accounts have: two with one secret come in as one
+      secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PX${String.fromCharCode(65 + i)}',
       addedAt: 0,
     ),
 ];

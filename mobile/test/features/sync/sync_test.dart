@@ -356,7 +356,9 @@ void main() {
 
       await expectLater(
         () => sync(phone, t, 1000),
-        throwsA(isA<SyncFileError>().having((e) => e.problem, 'problem', SyncFileProblem.older)),
+        throwsA(
+          isA<SyncFileError>().having((e) => e.problem, 'problem', SyncFileProblem.missing).having((e) => e.uncounted, 'uncounted', isTrue),
+        ),
       );
       expect(phone.ids, ['a']);
       expect(phone.seen, 5);
