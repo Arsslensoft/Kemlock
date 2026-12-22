@@ -124,6 +124,25 @@ void main() {
       expect(find.byType(AccountsPage), findsOneWidget);
     });
 
+    testWidgets('does not come back to a page left with the system’s Back', (tester) async {
+      final app = TestApp();
+      await tester.runAsync(() => app.createVault('pw'));
+      await app.pump(tester);
+      await app.unlock(tester, 'pw');
+      app.container.read(routerProvider).go('/vault/trash');
+      await tester.pumpAndSettle();
+      expect(location(app), '/vault/trash');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(location(app), '/vault');
+
+      app.controller.lock();
+      await tester.pumpAndSettle();
+      await app.unlock(tester, 'pw');
+
+      expect(location(app), '/vault');
+    });
+
     testWidgets('does not open again, after an unlock, what a link had opened on the Codes page', (tester) async {
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));

@@ -28,7 +28,6 @@ import 'vault/vault_controller.dart';
 /// open there.
 final routerProvider = Provider<GoRouter>((ref) {
   final phase = ValueNotifier(ref.read(vaultControllerProvider).phase);
-  ref.listen(vaultControllerProvider.select((s) => s.phase), (_, next) => phase.value = next);
   ref.onDispose(phase.dispose);
   var lastOpen = '/vault';
   // A note opens over the tab bar, on the root navigator, with the shell kept below it
@@ -50,8 +49,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         case VaultPhase.unlocked:
           if (location == '/setup' || location == '/lock') return lastOpen;
           if (location == '/') return '/vault';
-          // The Codes page's query asks it to open or scroll to something, once: an unlock must not open recovery codes again
-          lastOpen = location == '/accounts' ? location : state.uri.toString();
           return null;
       }
     },
@@ -133,6 +130,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
   ref.onDispose(router.dispose);
+  ref.listen(vaultControllerProvider.select((s) => s.phase), (_, next) {
+    if (phase.value == VaultPhase.unlocked && next != VaultPhase.unlocked) {
+      // Asked of the router itself: the system's Back leaves a page without a redirect that could note it
+      final open = router.routerDelegate.currentConfiguration.uri;
+      // The Codes page's query asks it to open or scroll to something, once: an unlock must not open recovery codes again
+      lastOpen = open.path == '/accounts' ? open.path : open.toString();
+    }
+    phase.value = next;
+  });
   return router;
 });
 
