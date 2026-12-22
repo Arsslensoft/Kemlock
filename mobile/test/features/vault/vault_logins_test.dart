@@ -122,6 +122,25 @@ void main() {
     expect(find.text('Wi-Fi at home'), findsNothing);
   });
 
+  testWidgets('a search hides the kind filter and the actions of the Keys filter', (tester) async {
+    await open(tester, notes: [_note]);
+    await tapOn(tester, filter('vault.filter.keys'));
+    final verify = find.byKey(const ValueKey('verify-ssh'));
+    expect(find.byType(PgpActionsRow), findsOneWidget);
+    expect(verify, findsOneWidget);
+
+    await tester.enterText(search(), 'bookshelf');
+    await tester.pumpAndSettle();
+    expect(find.byType(SegmentedControl<VaultFilter>), findsNothing);
+    expect(find.byType(PgpActionsRow), findsNothing);
+    expect(verify, findsNothing);
+
+    await tester.enterText(search(), '');
+    await tester.pumpAndSettle();
+    expect(find.byType(SegmentedControl<VaultFilter>), findsOneWidget);
+    expect(find.byType(PgpActionsRow), findsOneWidget);
+  });
+
   testWidgets('a row copies the password, says so, lights up with a check and counts as a use', (tester) async {
     final (app, clipboard) = await open(tester);
 

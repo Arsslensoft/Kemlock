@@ -340,19 +340,22 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          SegmentedControl<VaultFilter>(
-            options: [for (final kind in VaultFilter.values) SegmentOption(value: kind, label: context.t(kind.labelId))],
-            value: filter,
-            onChanged: (kind) {
-              _arriving = false;
-              ref.read(shownVaultFilterProvider.notifier).show(kind);
-            },
-            semanticLabel: context.t('vault.filter.label'),
-            size: SegmentSize.small,
-            // Nine kinds don't share a phone's width: each takes what its label needs, and the row scrolls
-            scrollable: true,
-          ),
+          // A search covers every kind, so while one is on there is no kind to pick, and no action of one kind
+          if (!searching) ...[
+            const SizedBox(height: 12),
+            SegmentedControl<VaultFilter>(
+              options: [for (final kind in VaultFilter.values) SegmentOption(value: kind, label: context.t(kind.labelId))],
+              value: filter,
+              onChanged: (kind) {
+                _arriving = false;
+                ref.read(shownVaultFilterProvider.notifier).show(kind);
+              },
+              semanticLabel: context.t('vault.filter.label'),
+              size: SegmentSize.small,
+              // Nine kinds don't share a phone's width: each takes what its label needs, and the row scrolls
+              scrollable: true,
+            ),
+          ],
           if (allTags.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -380,7 +383,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                 _space = space;
               }),
             ),
-          if (filter == VaultFilter.keys) const PgpActionsRow(),
+          if (filter == VaultFilter.keys && !searching) const PgpActionsRow(),
           if (filter == VaultFilter.keys && !searching) const KeyHealthRow(),
           if (filter == VaultFilter.logins && !searching)
             const Padding(
@@ -418,7 +421,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             ],
           ],
           // Checking someone else's SSH signature needs no key of the vault
-          if (filter == VaultFilter.keys) ...[
+          if (filter == VaultFilter.keys && !searching) ...[
             const SizedBox(height: 26),
             Group(
               key: const ValueKey('verify-ssh'),
