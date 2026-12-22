@@ -1643,6 +1643,7 @@
   "websiteRules.edit.save": "Save",
   "logins.missing": "This login is no longer in the vault.",
   "logins.website": "Website",
+  "logins.website.fills": "Opens and fills on",
   "logins.username": "Username",
   "logins.password": "Password",
   "logins.hidden": "Hidden",

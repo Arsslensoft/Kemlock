@@ -76,7 +76,9 @@ class Group extends StatelessWidget {
 /// [muted] its primary text faint, for an item that is no longer in use.
 /// [warning] paints the tile and the secondary line amber, for something to
 /// put right. A [leading] tile of 44 takes the icon's place, and an
-/// [action] is a button of its own at the end, beside the row's.
+/// [action] is a button of its own at the end, beside the row's. With
+/// [labelled] the texts swap weights, a small label over a value, and
+/// [selected] says the row is the one shown beside the list.
 class GroupRow extends StatelessWidget {
   const GroupRow({
     super.key,
@@ -97,6 +99,8 @@ class GroupRow extends StatelessWidget {
     this.leading,
     this.action,
     this.tagBelow = false,
+    this.labelled = false,
+    this.selected = false,
   });
 
   final Widget? icon;
@@ -139,6 +143,12 @@ class GroupRow extends StatelessWidget {
 
   /// [tag] under the texts rather than beside them, for a row too narrow for both.
   final bool tagBelow;
+
+  /// [primary] as the small label over [secondary], which is the value: a field of an item's sheet.
+  final bool labelled;
+
+  /// Read out as selected: the row whose item the detail pane of the wide layout holds.
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -199,21 +209,27 @@ class GroupRow extends StatelessWidget {
                   children: [
                     Text(
                       primary,
-                      style: AppType.body1.copyWith(
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0,
-                        color: danger
-                            ? p.error
-                            : muted
-                            ? b.faint
-                            : p.text,
-                      ),
+                      style: labelled
+                          ? AppType.caption.copyWith(color: p.textSecondary)
+                          : AppType.body1.copyWith(
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0,
+                              color: danger
+                                  ? p.error
+                                  : muted
+                                  ? b.faint
+                                  : p.text,
+                            ),
                     ),
                     if (secondary != null)
                       Text(
                         secondary!,
                         semanticsLabel: secondarySemanticsLabel,
-                        style: AppType.caption.copyWith(color: warning ? p.warning : p.textSecondary).merge(secondaryStyle),
+                        style:
+                            (labelled
+                                    ? AppType.body1.copyWith(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: p.text)
+                                    : AppType.caption.copyWith(color: warning ? p.warning : p.textSecondary))
+                                .merge(secondaryStyle),
                       ),
                     if (tag != null && tagBelow) Padding(padding: const EdgeInsets.only(top: 4), child: tag),
                   ],
@@ -250,6 +266,7 @@ class GroupRow extends StatelessWidget {
         ? MergeSemantics(
             child: Semantics(
               button: true,
+              selected: selected ? true : null,
               child: InkWell(onTap: onTap, highlightColor: p.hover, child: content),
             ),
           )

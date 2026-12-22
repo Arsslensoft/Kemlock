@@ -213,7 +213,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                       if (login.username case final username?)
                         GroupRow(
                           first: true,
-                          icon: const Icon(Icons.person_outline_rounded),
+                          labelled: true,
                           primary: context.t('logins.username'),
                           secondary: username,
                           control: copyButton(username, 'logins.copied.username', context.t('logins.copy.username')),
@@ -221,7 +221,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                       if (password != null)
                         GroupRow(
                           first: login.username == null,
-                          icon: const Icon(Icons.key_rounded),
+                          labelled: true,
                           primary: context.t('logins.password'),
                           secondary: _shown && !hidden ? password : _dots,
                           secondaryStyle: mono,
@@ -363,17 +363,17 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                     ],
                   ),
                 if (login.rules.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
+                  SectionLabel(context.t('logins.website')),
                   Group(
                     children: [
                       for (final (i, website) in login.rules.indexed)
                         GroupRow(
                           first: i == 0,
-                          icon: const Icon(Icons.public_rounded),
-                          primary: context.t('logins.website'),
+                          labelled: true,
                           // A rule other than Default is named, so a website that fills nowhere says so
-                          secondary: website.match == null ? null : context.t(websiteRuleId(website.match)),
-                          value: Text(website.uri),
+                          primary: context.t(website.match == null ? 'logins.website.fills' : websiteRuleId(website.match)),
+                          secondary: website.uri,
                         ),
                     ],
                   ),

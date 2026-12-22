@@ -130,6 +130,7 @@ void main() {
     await tester.pumpAndSettle();
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pump();
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.codes'))));
 
     await tester.tap(accountRow('GitHub'));
     await tester.pump();
@@ -150,6 +151,14 @@ void main() {
     expect(find.byType(LoginSheet), findsOneWidget);
     expect(find.byType(AppBottomSheet), findsNothing);
     expect(tester.getTopLeft(find.byType(LoginSheet)).dx, greaterThan(listPaneWidth(wide.width - 89)));
+
+    // Its row in the list is marked, for the eye and for a screen reader, until the pane lets the login go
+    final row = find.byWidgetPredicate((widget) => widget is GroupRow && widget.primary == 'Larkspur Mail');
+    final name = find.descendant(of: row, matching: find.text('Larkspur Mail'));
+    expect(tester.getSemantics(name), isSemantics(isSelected: true));
+    await tapOn(tester, find.byTooltip('Close'));
+    expect(tester.widget<GroupRow>(row).selected, isFalse);
+    expect(tester.getSemantics(name), isNot(isSemantics(isSelected: true)));
   });
 
   testWidgets('the Add button of the rail still opens its sheet over everything', (tester) async {

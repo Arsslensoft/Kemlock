@@ -1643,6 +1643,7 @@
   "websiteRules.edit.save": "Enregistrer",
   "logins.missing": "Cet identifiant n’est plus dans le coffre.",
   "logins.website": "Site web",
+  "logins.website.fills": "Ouvre et remplit sur",
   "logins.username": "Nom d’utilisateur",
   "logins.password": "Mot de passe",
   "logins.hidden": "Masqué",

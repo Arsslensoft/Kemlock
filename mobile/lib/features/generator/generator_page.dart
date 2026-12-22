@@ -14,6 +14,8 @@ class GeneratorPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ShellPage(
     children: [
+      // The room above the title that Settings leaves too
+      const SizedBox(height: 40),
       PageTitle(title: context.t('nav.generator')),
       const SizedBox(height: 16),
       GeneratorBody(

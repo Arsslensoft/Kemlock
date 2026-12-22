@@ -11,6 +11,7 @@ import '../../core/now.dart';
 import '../../core/providers.dart';
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
+import '../../models/login.dart';
 import '../../models/vault_key.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
@@ -93,6 +94,20 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   /// Whether a copy is waiting to be told who it is, so that a second tap doesn't ask again over the first.
   var _copying = false;
 
+  /// In the wide layout, the login whose sheet the detail pane holds, and how many were opened there, so that one closing
+  /// because another took its place doesn't unmark that one.
+  String? _opened;
+  var _openings = 0;
+
+  /// Opens [login]'s sheet, marking its row for as long as the sheet is in the pane beside the list.
+  Future<void> _openLogin(Login login) async {
+    if (DetailPaneScope.maybeOf(context) == null) return showLoginSheet(context, login);
+    final opening = ++_openings;
+    setState(() => _opened = login.id);
+    await showLoginSheet(context, login);
+    if (mounted && opening == _openings) setState(() => _opened = null);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -142,7 +157,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     switch (item.kind) {
       case VaultItemKind.login:
         final login = ref.read(vaultControllerProvider).logins.where((l) => l.id == item.id).firstOrNull;
-        if (login != null) unawaited(showLoginSheet(context, login));
+        if (login != null) unawaited(_openLogin(login));
       case VaultItemKind.card:
         final card = ref.read(vaultControllerProvider).cards.where((c) => c.id == item.id).firstOrNull;
         if (card != null) unawaited(showCardSheet(context, card));
@@ -310,6 +325,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       onCopy: _copyPassword,
       rises: _arriving && filter == VaultFilter.logins,
       pgpGroup: pgpGroup,
+      // On a phone, or once the window is narrow again, no sheet is beside the list
+      selected: DetailPaneScope.maybeOf(context) == null ? null : _opened,
     );
 
     return ShellPage(
@@ -538,6 +555,7 @@ class _ItemCard extends StatelessWidget {
     required this.onCopy,
     this.rises = false,
     this.pgpGroup = false,
+    this.selected,
   });
 
   final List<VaultListItem> items;
@@ -551,6 +569,9 @@ class _ItemCard extends StatelessWidget {
   final bool rises;
   final bool pgpGroup;
 
+  /// The id of the login whose sheet is beside the list.
+  final String? selected;
+
   @override
   Widget build(BuildContext context) => Group(
     children: [
@@ -561,6 +582,7 @@ class _ItemCard extends StatelessWidget {
             item: item,
             index: i,
             rises: rises && i < _risingRows,
+            selected: item.id == selected,
             onOpen: () => onOpen(item),
             onCopy: copyable.contains(item.id) ? () => onCopy(item.id) : null,
           )
@@ -615,7 +637,15 @@ class _ItemCard extends StatelessWidget {
 /// A login's row: the tile of the service it is named after, its name and username, its tag, and a button that copies its
 /// password, when [onCopy] gives one. A copy lights the row and turns the button to a check for a moment, as a code's row does.
 class _LoginRow extends StatefulWidget {
-  const _LoginRow({super.key, required this.item, required this.index, required this.rises, required this.onOpen, required this.onCopy});
+  const _LoginRow({
+    super.key,
+    required this.item,
+    required this.index,
+    required this.rises,
+    required this.selected,
+    required this.onOpen,
+    required this.onCopy,
+  });
 
   final VaultListItem item;
 
@@ -624,6 +654,9 @@ class _LoginRow extends StatefulWidget {
 
   /// Whether the row rises into place when it is made; read once.
   final bool rises;
+
+  /// Whether its sheet is beside the list, which lights the row.
+  final bool selected;
   final VoidCallback onOpen;
   final Future<bool> Function()? onCopy;
 
@@ -658,7 +691,7 @@ class _LoginRowState extends State<_LoginRow> {
         duration: reduced ? Duration.zero : const Duration(milliseconds: 450),
         curve: Ease.standard,
         decoration: BoxDecoration(
-          color: copied ? b.accentSoft : b.accentSoft.withValues(alpha: 0),
+          color: copied || widget.selected ? b.accentSoft : b.accentSoft.withValues(alpha: 0),
           borderRadius: BorderRadius.circular(20),
         ),
         child: GroupRow(
@@ -673,6 +706,7 @@ class _LoginRowState extends State<_LoginRow> {
                 )
               : null,
           tagBelow: narrow,
+          selected: widget.selected,
           onTap: widget.onOpen,
           action: widget.onCopy == null
               ? null

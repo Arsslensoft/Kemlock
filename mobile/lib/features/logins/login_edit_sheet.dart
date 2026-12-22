@@ -250,6 +250,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     final otherApps = otherAppsLines(context.t, rules, WebsiteKind.login, suffixes: suffixes);
     final incomplete = _name.text.trim().isNotEmpty && !draft.isComplete;
     final changed = widget.login == null || draft != widget.login;
+    final canSave = draft.isComplete && websiteOk && changed && !_saving;
     final allTags = {for (final login in ref.watch(vaultControllerProvider.select((state) => state.logins))) ...?login.tags}.toList()
       ..sort();
 
@@ -398,10 +399,14 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                   hideSecrets: hidden,
                 ),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
-                FilledButton(
-                  style: largeButtonStyle,
-                  onPressed: draft.isComplete && websiteOk && changed && !_saving ? () => unawaited(_save(draft)) : null,
-                  child: Text(context.t('logins.save')),
+                // The sweep marks the main button of the new-login form, once there is something to save
+                Sheen(
+                  enabled: editing == null && canSave,
+                  child: FilledButton(
+                    style: largeButtonStyle,
+                    onPressed: canSave ? () => unawaited(_save(draft)) : null,
+                    child: Text(context.t('logins.save')),
+                  ),
                 ),
               ],
             ),
