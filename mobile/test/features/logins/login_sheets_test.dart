@@ -11,6 +11,7 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -59,7 +60,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
     // An empty vault shows no filters
-    if (logins.isNotEmpty) await tapOn(tester, find.text(t('vault.filter.logins')));
+    if (logins.isNotEmpty) await tapOn(tester, find.byKey(const ValueKey(VaultFilter.logins)));
     return app;
   }
 
@@ -154,7 +155,7 @@ void main() {
     expect(find.text(t('logins.copied.code')), findsOneWidget);
   });
 
-  testWidgets('asks who it is before showing a password when Settings says so, and copies it without asking', (tester) async {
+  testWidgets('asks who it is before showing or copying a password when Settings says so', (tester) async {
     final copies = <String>[];
     answerSensitiveCopies(copies.add);
     final check = FakeOwnerCheck(passes: false);
@@ -177,24 +178,39 @@ void main() {
     expect(inSheet(find.text(_larkspur.password!)), findsNothing);
     expect(inSheet(find.text(old)), findsNothing);
 
-    // Copy stays one tap, from the row and from the main button
-    await tapOn(tester, inSheet(find.byTooltip(t('logins.copy.password'))).first);
-    expect(copies, contains(_larkspur.password));
-    await tapOn(tester, inSheet(find.byKey(const ValueKey('login-copy-password'))));
-    expect(copies, [_larkspur.password, _larkspur.password]);
-    expect(check.reasons, hasLength(2));
+    // Nor is either copied, from its row or from the main button
+    final copy = inSheet(find.byTooltip(t('logins.copy.password')));
+    final main = inSheet(find.byKey(const ValueKey('login-copy-password')));
+    await tapOn(tester, copy.first);
+    await tapOn(tester, copy.last);
+    await tapOn(tester, main);
+    expect(copies, isEmpty);
+    expect(check.reasons, hasLength(5));
 
     check.passes = true;
+    await tapOn(tester, copy.first);
+    await tapOn(tester, copy.last);
+    await tapOn(tester, main);
+    expect(copies, [_larkspur.password, old, _larkspur.password]);
+    expect(check.reasons, hasLength(8));
+
     await tapOn(tester, reveal().first);
     expect(inSheet(find.text(_larkspur.password!)), findsOneWidget);
     await tapOn(tester, reveal().last);
     expect(inSheet(find.text(old)), findsOneWidget);
-    expect(check.reasons, hasLength(4));
+    expect(check.reasons, hasLength(10));
 
-    // Hiding asks nothing
+    // One that shows was asked about already, and hiding asks nothing
+    await tapOn(tester, main);
+    expect(copies, hasLength(4));
     await tapOn(tester, reveal().first);
     expect(inSheet(find.text(_larkspur.password!)), findsNothing);
-    expect(check.reasons, hasLength(4));
+    expect(check.reasons, hasLength(10));
+
+    // Locked while the question is up, no password is copied: the lock only empties the clipboard
+    check.whileAsking = () => app.container.read(vaultControllerProvider.notifier).lock();
+    await tapOn(tester, main);
+    expect(copies.where((copy) => copy.isNotEmpty), hasLength(4));
   });
 
   testWidgets('the edit sheet asks before showing the saved password, and not one the person typed', (tester) async {

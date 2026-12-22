@@ -2046,7 +2046,7 @@
   "settings.lockOnHide": "Verrouiller quand masqué",
   "settings.lockOnHide.detail": "Verrouille dès que vous passez à une autre app ou un autre onglet",
   "settings.askBeforeSecret": "Demander avant d’afficher un secret",
-  "settings.askBeforeSecret.detail": "Afficher le secret d’un code, son QR code ou un mot de passe enregistré demande d’abord la biométrie ou le mot de passe principal",
+  "settings.askBeforeSecret.detail": "Afficher le secret d’un code ou son QR code, ou afficher ou copier un mot de passe enregistré, demande d’abord la biométrie ou le mot de passe principal",
   "settings.askBeforeSecret.off": "Confirmez que c’est vous pour afficher les secrets sans demander",
   "settings.autofill": "Remplissage auto",
   "settings.autofill.hint": "Remplit les codes et les mots de passe dans d’autres apps et sites",

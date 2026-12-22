@@ -2046,7 +2046,7 @@
   "settings.lockOnHide": "Lock when hidden",
   "settings.lockOnHide.detail": "Lock as soon as you switch to another app or tab",
   "settings.askBeforeSecret": "Ask before showing a secret",
-  "settings.askBeforeSecret.detail": "Showing a code’s secret, its QR code or a saved password asks for biometrics or the master password first",
+  "settings.askBeforeSecret.detail": "Showing a code’s secret or its QR code, or showing or copying a saved password, asks for biometrics or the master password first",
   "settings.askBeforeSecret.off": "Confirm it’s you to show secrets without asking",
   "settings.autofill": "AutoFill",
   "settings.autofill.hint": "Fills codes and passwords into other apps and websites",

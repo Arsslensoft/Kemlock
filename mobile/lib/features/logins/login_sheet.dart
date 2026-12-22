@@ -78,17 +78,28 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     }
   }
 
-  /// The main button's Copy. Whether the space hides the password is asked again at the tap, as a chain may have reported since
-  /// the button was drawn.
-  Future<void> _copyPassword(Login login) async {
-    final password = login.password;
-    if (password == null || ref.read(hiddenPasswordsProvider).hides(login)) return;
+  /// Copies [password], the login's own or an earlier one, once Settings' question of who it is has been answered, when it asks
+  /// one; one already [shown] was asked about. Whether the space hides it is read at the tap and again after the answer, as a
+  /// chain may have reported, or the vault locked, by then.
+  Future<void> _copyPassword(String password, {required bool shown}) async {
+    if (!_mayCopy()) return;
+    if (!shown) {
+      final session = ref.read(vaultControllerProvider).session;
+      if (!await _mayReveal() || !mounted) return;
+      if (ref.read(vaultControllerProvider).session != session || !_mayCopy()) return;
+    }
     await _copy(password, 'logins.copied.password');
   }
 
-  /// Whether a password may show: at once, unless Settings asks first who
-  /// it is, as for an account's secret; then once the person has shown it
-  /// is them. Copying it asks nothing.
+  bool _mayCopy() {
+    final state = ref.read(vaultControllerProvider);
+    final login = state.logins.firstWhereOrNull((l) => l.id == widget.loginId);
+    return state.isUnlocked && login != null && !ref.read(hiddenPasswordsProvider).hides(login);
+  }
+
+  /// Whether a password may show or be copied: at once, unless Settings asks
+  /// first who it is, as for an account's secret; then once the person has
+  /// shown it is them.
   Future<bool> _mayReveal() async {
     if (!ref.read(prefsProvider).askBeforeSecret) return true;
     final reason = context.t('logins.reveal.confirm');
@@ -188,6 +199,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     Widget copyButton(String text, String messageId, String label) =>
         IconButton(tooltip: label, icon: const Icon(Icons.copy_rounded, size: 20), onPressed: () => unawaited(_copy(text, messageId)));
 
+    Widget copyPasswordButton(String password, {required bool shown}) => IconButton(
+      tooltip: context.t('logins.copy.password'),
+      icon: const Icon(Icons.copy_rounded, size: 20),
+      onPressed: () => unawaited(_copyPassword(password, shown: shown)),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,7 +249,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     RevealPasswordButton(shown: _shown, onPressed: () => unawaited(_toggleShown())),
-                                    copyButton(password, 'logins.copied.password', context.t('logins.copy.password')),
+                                    copyPasswordButton(password, shown: _shown),
                                     // A password the space hides offers no Send either, as it offers no copy
                                     IconButton(
                                       tooltip: context.t('sends.fromItem.login'),
@@ -392,7 +409,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                     child: FilledButton.icon(
                       key: const ValueKey('login-copy-password'),
                       style: largeButtonStyle,
-                      onPressed: () => unawaited(_copyPassword(login)),
+                      onPressed: () => unawaited(_copyPassword(password, shown: _shown)),
                       icon: const Icon(Icons.copy_rounded, size: 20),
                       label: Text(context.t('logins.copy.password'), textAlign: TextAlign.center),
                     ),
@@ -416,7 +433,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                             children: [
                               if (!hidden) ...[
                                 RevealPasswordButton(shown: _shownPrevious.contains(i), onPressed: () => unawaited(_togglePrevious(i))),
-                                copyButton(old.password, 'logins.copied.password', context.t('logins.copy.password')),
+                                copyPasswordButton(old.password, shown: _shownPrevious.contains(i)),
                               ],
                               IconButton(
                                 tooltip: context.t('logins.previous.delete'),

@@ -61,14 +61,25 @@ class _CustomFieldsViewState extends ConsumerState<CustomFieldsView> {
     }
   }
 
+  /// Whether a hidden field may show or be copied: at once when it shows already, else once Settings' question of who it is has
+  /// been answered, when it asks one.
+  Future<bool> _mayReveal(int index) async {
+    if (_shown.contains(index) || !ref.read(prefsProvider).askBeforeSecret) return true;
+    final reason = context.t('fields.reveal.confirm');
+    return await ref.read(ownerCheckProvider)(context, ref, reason) && mounted;
+  }
+
   Future<void> _toggle(int index) async {
-    if (!_shown.contains(index) && ref.read(prefsProvider).askBeforeSecret) {
-      final reason = context.t('fields.reveal.confirm');
-      if (!await ref.read(ownerCheckProvider)(context, ref, reason) || !mounted) {
-        return;
-      }
-    }
+    if (!await _mayReveal(index)) return;
     setState(() => _shown.contains(index) ? _shown.remove(index) : _shown.add(index));
+  }
+
+  Future<void> _copyHidden(int index, String text) async {
+    final fields = widget.fields;
+    if (!await _mayReveal(index)) return;
+    // By the answer a space may hide the item's secrets, or the field be another
+    if (widget.hideSecrets || !listEquals(fields, widget.fields)) return;
+    await _copy(text);
   }
 
   Future<void> _copy(String text) async {
@@ -105,11 +116,11 @@ class _CustomFieldsViewState extends ConsumerState<CustomFieldsView> {
 
   Widget _row(int index, ({String name, String kind, String value, bool admin}) field, {required bool first}) {
     final tag = field.admin ? AccentTag(label: context.t('fields.admin')) : null;
-    Widget copyButton(String text) => IconButton(
+    Widget copyButton(String text, {bool hidden = false}) => IconButton(
       key: ValueKey('field-copy-$index'),
       tooltip: context.t('fields.copy', {'name': field.name}),
       icon: const Icon(Icons.copy_rounded, size: 20),
-      onPressed: () => unawaited(_copy(text)),
+      onPressed: () => unawaited(hidden ? _copyHidden(index, text) : _copy(text)),
     );
     if (field.kind == CustomFieldKind.boolean) {
       final answer = context.t(field.value == 'true' ? 'fields.yes' : 'fields.no');
@@ -141,7 +152,7 @@ class _CustomFieldsViewState extends ConsumerState<CustomFieldsView> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   RevealPasswordButton(shown: shown, onPressed: () => unawaited(_toggle(index))),
-                  copyButton(field.value),
+                  copyButton(field.value, hidden: true),
                 ],
               ),
       );

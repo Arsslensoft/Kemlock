@@ -5,6 +5,7 @@ import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock_core/models/item_history.dart';
@@ -33,7 +34,7 @@ void main() {
     await app.container.read(vaultControllerProvider.notifier).addLogin(login);
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.text(t('vault.filter.logins')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.logins)));
     return app;
   }
 
@@ -71,6 +72,14 @@ void main() {
     expect(inHistory(find.text('ada@example.org')), findsOneWidget);
     expect(inHistory(find.text('ada@work.example')), findsOneWidget);
     expect(inHistory(find.text(_larkspur.password!)), findsNothing);
+    // Refused, it is neither copied nor shown
+    check.passes = false;
+    await tapOn(tester, inHistory(find.byTooltip(t('history.copy'))));
+    expect(copies, isEmpty);
+    expect(check.reasons, [t('history.reveal.confirm')]);
+    check
+      ..passes = true
+      ..reasons.clear();
     await tapOn(tester, inHistory(find.byType(RevealPasswordButton)));
     expect(check.reasons, [t('history.reveal.confirm')]);
     expect(inHistory(find.text(_larkspur.password!)), findsOneWidget);
