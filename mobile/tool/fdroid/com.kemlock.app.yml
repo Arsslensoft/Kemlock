@@ -8,20 +8,20 @@
 # /home/vagrant/build/srclib/flutter, OpenJDK 17 and NDK r28c. F-Droid then
 # copies the signature of the APK on the releases page onto its own build and
 # publishes that APK only if they match (binary, AllowedAPKSigningKeys).
-# The addresses are placeholders until the repo is public, and the key's
-# fingerprint is the owner's to fill in (mobile/tool/release/release-key.sha256).
+# The key's fingerprint is the owner's to fill in
+# (mobile/tool/release/release-key.sha256).
 Categories:
   - Security
 License: AGPL-3.0-only
-WebSite: https://github.com/kemlock/kemlock
-SourceCode: https://github.com/kemlock/kemlock
-IssueTracker: https://github.com/kemlock/kemlock/issues
-Changelog: https://github.com/kemlock/kemlock/releases
+WebSite: https://github.com/Arsslensoft/Kemlock
+SourceCode: https://github.com/Arsslensoft/Kemlock
+IssueTracker: https://github.com/Arsslensoft/Kemlock/issues
+Changelog: https://github.com/Arsslensoft/Kemlock/releases
 
 AutoName: Kemlock
 
 RepoType: git
-Repo: https://github.com/kemlock/kemlock.git
+Repo: https://github.com/Arsslensoft/Kemlock.git
 
 Builds:
   - versionName: 0.1.0
@@ -33,7 +33,7 @@ Builds:
       - apt-get install -y openjdk-17-jdk-headless
       - update-alternatives --auto java
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-    binary: https://github.com/kemlock/kemlock/releases/download/v%v/kemlock-%v-armeabi-v7a.apk
+    binary: https://github.com/Arsslensoft/Kemlock/releases/download/v%v/kemlock-%v-armeabi-v7a.apk
     srclibs:
       - flutter@3.50.3
     prebuild:
@@ -52,7 +52,7 @@ Builds:
       - apt-get install -y openjdk-17-jdk-headless
       - update-alternatives --auto java
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/kemlock/kemlock/releases/download/v%v/kemlock-%v-arm64-v8a.apk
+    binary: https://github.com/Arsslensoft/Kemlock/releases/download/v%v/kemlock-%v-arm64-v8a.apk
     srclibs:
       - flutter@3.50.3
     prebuild:
@@ -71,7 +71,7 @@ Builds:
       - apt-get install -y openjdk-17-jdk-headless
       - update-alternatives --auto java
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/kemlock/kemlock/releases/download/v%v/kemlock-%v-x86_64.apk
+    binary: https://github.com/Arsslensoft/Kemlock/releases/download/v%v/kemlock-%v-x86_64.apk
     srclibs:
       - flutter@3.50.3
     prebuild:

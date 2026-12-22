@@ -74,7 +74,7 @@ With Docker (or Podman, `CONTAINER_ENGINE=podman`) installed, from a checkout of
 release's tag:
 
 ```bash
-git clone https://github.com/kemlock/kemlock.git && cd kemlock
+git clone https://github.com/Arsslensoft/Kemlock.git && cd Kemlock
 git checkout v1.2.0
 mobile/tool/release/verify.sh v1.2.0 ~/Downloads/kemlock-1.2.0-arm64-v8a.apk
 ```
