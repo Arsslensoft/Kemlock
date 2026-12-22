@@ -26,6 +26,12 @@ class BackupNudge extends ConsumerWidget {
     if (count < nudgeAt) return const SizedBox.shrink();
     final p = context.palette;
     final b = context.bmc;
+    final text = Text(context.t('accounts.backupNudge', {'count': count}), style: AppType.body2.copyWith(color: p.text));
+    final backUp = FilledButton(
+      onPressed: () => unawaited(showExportSheet(context)),
+      style: smallButtonStyle,
+      child: Text(context.t('settings.health.backUp')),
+    );
     return Semantics(
       container: true,
       liveRegion: true,
@@ -37,30 +43,33 @@ class BackupNudge extends ConsumerWidget {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: p.divider),
         ),
-        child: Row(
-          children: [
-            Icon(Icons.cloud_upload_outlined, color: p.warning),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(context.t('accounts.backupNudge', {'count': count}), style: AppType.body2.copyWith(color: p.text)),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(
-              onPressed: () => unawaited(showExportSheet(context)),
-              style: smallButtonStyle,
-              child: Text(context.t('settings.health.backUp')),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              onPressed: () {
-                final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-                ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(backupNudgeDismissedAt: now));
-              },
-              tooltip: context.t('accounts.backupNudge.dismiss'),
-              color: p.textSecondary,
-              icon: const Icon(Icons.close_rounded, size: 20),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // A narrow phone or large text leaves the button no room beside the sentence: it goes under it
+            final stacked = constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 300;
+            return Row(
+              children: [
+                Icon(Icons.cloud_upload_outlined, color: p.warning),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: stacked
+                      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 8), backUp])
+                      : text,
+                ),
+                if (!stacked) ...[const SizedBox(width: 12), backUp],
+                const SizedBox(width: 4),
+                IconButton(
+                  onPressed: () {
+                    final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+                    ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(backupNudgeDismissedAt: now));
+                  },
+                  tooltip: context.t('accounts.backupNudge.dismiss'),
+                  color: p.textSecondary,
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
