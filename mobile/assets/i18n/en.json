@@ -1471,6 +1471,7 @@
   "pgp.decrypt.title": "Decrypt",
   "pgp.decrypt.field": "Encrypted message",
   "pgp.decrypt.paste": "Paste",
+  "pgp.paste.empty": "There’s no text to paste.",
   "pgp.decrypt.chooseFile": "Choose a file",
   "pgp.decrypt.button": "Decrypt",
   "pgp.decrypted.title": "Decrypted",

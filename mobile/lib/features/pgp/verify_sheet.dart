@@ -84,7 +84,7 @@ class _VerifySheetState extends ConsumerState<VerifySheet> with ClosesOnLock {
   });
 
   Future<void> _paste() async {
-    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    final text = await pastedText(context, ref);
     if (text != null && mounted) _input.text = text;
   }
 
