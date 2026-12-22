@@ -1958,7 +1958,7 @@
   "unlockMethod.recovery.keys": "Il s’ouvrira avec le nouveau mot de passe seul, et ses clés de sécurité seront retirées.",
   "unlockMethod.recovery.lastWayBack": "Ce coffre exige sa clé de sécurité et n’en a qu’une : son kit de récupération est son seul moyen d’y revenir, il reste donc. Ajoutez d’abord une deuxième clé ou choisissez Mot de passe.",
 
-  "backup.usedToast": "{code} copié · marqué comme utilisé",
+  "backup.usedToast": "Code copié · marqué comme utilisé",
   "backup.undo": "Annuler",
 
   "settings.health.label": "Santé du coffre",

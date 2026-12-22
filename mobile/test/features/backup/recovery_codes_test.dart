@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
 import 'package:kemlock/features/backup/recovery_codes.dart';
+import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show goTo;
@@ -95,7 +96,7 @@ void main() {
     expect(clipboard, ['bbbbb-22222']);
     expect(app.state.backupServices.single.codes[1].used, isTrue);
     expect(app.state.backupServices.single.codes[1].usedAt, testNow.millisecondsSinceEpoch);
-    expect(find.text(t('backup.usedToast', {'code': 'bbbbb-22222'})), findsOneWidget);
+    expect(find.text(t('backup.usedToast')), findsOneWidget);
 
     await tester.tap(find.text(t('backup.undo')));
     await tester.pumpAndSettle();
@@ -104,6 +105,22 @@ void main() {
     // The code doesn't stay on the clipboard, as Settings has it by default.
     await tester.pump(const Duration(seconds: 30));
     expect(clipboard, ['bbbbb-22222', '']);
+  });
+
+  testWidgets('the toast of a used code leaves the code out, and goes when the vault locks', (tester) async {
+    watchClipboard();
+    final app = await openRecoveryCodes(tester, services: [github]);
+    await _open(tester, 'GitHub');
+    await tester.tap(find.text(t('backupCard.useNext')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('backup.usedToast')), findsOneWidget);
+    expect(t('backup.usedToast'), isNot(contains('bbbbb-22222')));
+
+    app.container.read(vaultControllerProvider.notifier).lock();
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('backup.usedToast')), findsNothing);
+    await tester.pump(const Duration(seconds: 30));
   });
 
   testWidgets('crosses a code off and keeps it', (tester) async {

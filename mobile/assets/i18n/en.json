@@ -1958,7 +1958,7 @@
   "unlockMethod.recovery.keys": "It will open with the new password alone, and its security keys will be removed.",
   "unlockMethod.recovery.lastWayBack": "This vault needs its security key and has one key: its Recovery Kit is its only way back in, so it stays. Add a second key or choose Password first.",
 
-  "backup.usedToast": "Copied {code} · marked used",
+  "backup.usedToast": "Code copied · marked used",
   "backup.undo": "Undo",
 
   "settings.health.label": "Vault health",

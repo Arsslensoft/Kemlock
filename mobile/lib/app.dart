@@ -96,6 +96,12 @@ class _ToastBridge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The toast draws above the lock screen and may name what the vault holds, so it goes when the vault locks
+    ref.listen(vaultControllerProvider.select((s) => s.isUnlocked), (_, unlocked) {
+      if (unlocked) return;
+      ref.read(toastsProvider.notifier).dismiss();
+      ToastHost.of(context).hide();
+    });
     ref.listen(toastsProvider, (_, toast) {
       if (toast == null) return;
       final onAction = toast.onAction;

@@ -51,14 +51,13 @@ class RecoveryCodes extends ConsumerWidget {
   Future<void> _takeNextCode(BuildContext context, WidgetRef ref, BackupService service) async {
     final index = service.codes.indexWhere((code) => !code.used);
     if (index == -1) return;
-    final code = service.codes[index].code;
-    if (!await ref.read(secretClipboardProvider).copy(code) || !context.mounted) return;
+    if (!await ref.read(secretClipboardProvider).copy(service.codes[index].code) || !context.mounted) return;
     final vault = ref.read(vaultControllerProvider.notifier);
     unawaited(vault.setBackupCodeUsed(service.id, index, true));
     ref
         .read(toastsProvider.notifier)
         .show(
-          context.t('backup.usedToast', {'code': code}),
+          context.t('backup.usedToast'),
           actionLabel: context.t('backup.undo'),
           onAction: () => unawaited(vault.setBackupCodeUsed(service.id, index, false)),
         );
