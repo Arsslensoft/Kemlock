@@ -70,11 +70,15 @@ class _AccountCardState extends ConsumerState<AccountCard> {
     final p = context.palette;
     final b = context.bmc;
     final account = widget.account;
-    final nowSec = ref.watch(nowSecondsProvider);
     final reduced = Motion.reduced(context);
     final timeBased = isTimeBased(account);
-    final remaining = remainingIn(nowSec, account.period);
-    final urgent = timeBased && remaining <= 5;
+    // The card is built anew only when its code changes or turns urgent; the seconds in between tick in the ring alone
+    final (_, urgent) = ref.watch(
+      nowSecondsProvider.select(
+        (now) => (timeBased && account.period > 0 ? now ~/ account.period : 0, timeBased && remainingIn(now, account.period) <= 5),
+      ),
+    );
+    final nowSec = ref.read(nowSecondsProvider);
     final code = codeAt(account, nowSec);
     final name = accountTitle(context, account);
     final subLabel = accountSubLabel(account);
@@ -85,9 +89,11 @@ class _AccountCardState extends ConsumerState<AccountCard> {
       widget.onCopied?.call(account);
     }
 
+    // Only the first dozen make an entrance: further down, the growing delay would leave the rows blank for seconds
+    final enters = widget.index < 12;
     return Rise(
-      duration: const Duration(milliseconds: 550),
-      delay: Duration(milliseconds: widget.index * 45 + 60),
+      duration: enters ? const Duration(milliseconds: 550) : Duration.zero,
+      delay: enters ? Duration(milliseconds: widget.index * 45 + 60) : Duration.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -157,7 +163,16 @@ class _AccountCardState extends ConsumerState<AccountCard> {
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
                                             if (timeBased && account.period != 30) ...[
-                                              CountdownRing(remaining: remaining, period: account.period, size: 18, stroke: 2),
+                                              Consumer(
+                                                builder: (context, ref, _) => CountdownRing(
+                                                  remaining: ref.watch(
+                                                    nowSecondsProvider.select((now) => remainingIn(now, account.period)),
+                                                  ),
+                                                  period: account.period,
+                                                  size: 18,
+                                                  stroke: 2,
+                                                ),
+                                              ),
                                               const SizedBox(width: 8),
                                             ],
                                             CodeDigits(

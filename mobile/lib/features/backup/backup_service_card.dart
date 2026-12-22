@@ -129,9 +129,11 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
     final directory = widget.open ? ref.watch(twoFactorDirectoryProvider).value : null;
     final entry = directory?.findService(_service.serviceName);
 
+    // Only the first dozen make an entrance: further down, the growing delay would leave the cards blank for seconds
+    final enters = widget.index < 12;
     return Rise(
-      delay: Duration(milliseconds: widget.index * 70 + 80),
-      duration: const Duration(milliseconds: 550),
+      delay: enters ? Duration(milliseconds: widget.index * 70 + 80) : Duration.zero,
+      duration: enters ? const Duration(milliseconds: 550) : Duration.zero,
       child: Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Semantics(

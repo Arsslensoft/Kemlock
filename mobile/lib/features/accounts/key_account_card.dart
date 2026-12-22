@@ -95,9 +95,11 @@ class _KeyAccountCardState extends ConsumerState<KeyAccountCard> {
       }
     }
 
+    // Only the first dozen make an entrance, as the other account cards do
+    final enters = widget.index < 12;
     return Rise(
-      duration: const Duration(milliseconds: 550),
-      delay: Duration(milliseconds: widget.index * 45 + 60),
+      duration: enters ? const Duration(milliseconds: 550) : Duration.zero,
+      delay: enters ? Duration(milliseconds: widget.index * 45 + 60) : Duration.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
