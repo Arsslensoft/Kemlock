@@ -1,17 +1,22 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/encrypted_bar.dart';
 import '../../app/shell_page.dart';
+import '../../core/now.dart';
 import '../../core/providers.dart';
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
+import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
+import '../accounts/service_tile.dart';
 import '../cards/card_sheet.dart';
 import '../contacts/contact_keys.dart';
 import '../contacts/contact_person.dart' show personLine;
@@ -41,22 +46,32 @@ import '../spaces/hidden_passwords.dart';
 import '../spaces/space_policies_provider.dart';
 import '../sync/sync_store.dart';
 import '../trash/trash_page.dart' show TrashEntryRow;
-import 'add_to_vault_sheet.dart';
 import 'last_used.dart';
+import 'owner_check.dart';
+import 'shown_filter.dart';
 import 'vault_filters.dart';
 import 'vault_items.dart';
 import 'vault_organise.dart';
+import 'vault_start.dart';
 
-/// The Vault tab: the vault's keys, notes and passkeys, searched by what
-/// they hold and filtered by kind, pinned ones first. A PGP key that is
-/// expiring soon, expired or revoked carries a tag saying so, and under the
-/// Keys filter the PGP keys sit in a group of their own. Each opens where
-/// it is edited; Add opens "Add to vault". The first time the vault holds a
-/// PGP key that will expire, a card offers to warn before it does, once. The
-/// Keys filter ends with "Verify an SSH signature", whatever keys the vault
-/// holds. Other people's public keys are listed under All and Keys in a
-/// section of their own, after the vault's own items, each with its initials
-/// and whether its fingerprint was checked.
+/// How long a copied login's row stays lit.
+const _copiedFor = Duration(milliseconds: 1600);
+
+/// The rows that rise into place as the tab is arrived at; further down none would be seen doing it.
+const _risingRows = 12;
+
+/// The Vault tab, the app's first: the vault's logins, keys, notes and more,
+/// filtered by kind starting on Logins, pinned ones first, and searched by
+/// what they hold, whatever the filter. A login's row copies its password
+/// too, unless it has none or a space hides it. A PGP key that is expiring
+/// soon, expired or revoked carries a tag saying so, and under the Keys
+/// filter the PGP keys sit in a group of their own. Each opens where it is
+/// edited. The first time the vault holds a PGP key that will expire, a card
+/// offers to warn before it does, once. The Keys filter ends with "Verify an
+/// SSH signature", whatever keys the vault holds. Other people's public keys
+/// are listed under All and Keys in a section of their own, after the vault's
+/// own items, each with its initials and whether its fingerprint was checked.
+/// A vault with no login starts with [VaultStart].
 class VaultPage extends ConsumerStatefulWidget {
   const VaultPage({super.key});
 
@@ -66,16 +81,53 @@ class VaultPage extends ConsumerStatefulWidget {
 
 class _VaultPageState extends ConsumerState<VaultPage> {
   final _query = TextEditingController();
-  var _filter = VaultFilter.all;
 
   /// The tags the list is narrowed to (an item with any of them), and the space ([vaultOwnSpace] for the vault's own); not kept.
   final _tags = <String>{};
   String? _space;
 
+  /// True until the page has been drawn once or its list changed by hand: only rows made until then rise into place.
+  var _arriving = true;
+
+  /// Whether a copy is waiting to be told who it is, so that a second tap doesn't ask again over the first.
+  var _copying = false;
+
   @override
   void initState() {
     super.initState();
-    _query.addListener(() => setState(() {}));
+    _query.addListener(
+      () => setState(() {
+        _arriving = false;
+      }),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _arriving = false);
+  }
+
+  /// Copies the password of the login [id], once Settings' question of who it is has been answered, when it asks one. True
+  /// when it was copied. The login is read after the answer: by then it may be changed or gone, its password hidden by a
+  /// space, or the vault locked.
+  Future<bool> _copyPassword(String id) async {
+    if (_copying) return false;
+    _copying = true;
+    try {
+      final copied = context.t('logins.copied.password');
+      final session = ref.read(vaultControllerProvider).session;
+      if (ref.read(prefsProvider).askBeforeSecret) {
+        final reason = context.t('logins.reveal.confirm');
+        if (!await ref.read(ownerCheckProvider)(context, ref, reason) || !mounted) return false;
+      }
+      final state = ref.read(vaultControllerProvider);
+      final login = state.logins.firstWhereOrNull((l) => l.id == id);
+      final password = login?.password;
+      if (!state.isUnlocked || state.session != session || login == null || password == null || password.isEmpty) return false;
+      if (ref.read(hiddenPasswordsProvider).hides(login)) return false;
+      if (!await ref.read(secretClipboardProvider).copy(password) || !mounted) return false;
+      ref.read(lastUsedProvider.notifier).record(id);
+      ref.read(toastsProvider.notifier).show(copied);
+      return true;
+    } finally {
+      _copying = false;
+    }
   }
 
   @override
@@ -180,6 +232,11 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final requests = ref.watch(changePasswordRequestsProvider);
     final hidden = ref.watch(hiddenPasswordsProvider);
     final policies = ref.watch(spacePoliciesProvider);
+    // The logins whose row can copy a password: one there is, that no space hides
+    final copyable = {
+      for (final login in state.logins)
+        if ((login.password?.isNotEmpty ?? false) && !hidden.hides(login)) login.id,
+    };
     final requested = requests.requestedIds([
       for (final login in state.logins)
         if (login.spaceId != null && mayEditRequestedLogin(policies, hidden, login)) login,
@@ -215,9 +272,12 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
     final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
     final prefs = ref.watch(prefsProvider);
+    final filter = ref.watch(shownVaultFilterProvider);
+    final searching = _query.text.trim().isNotEmpty;
     final items = vaultListItems(
       state,
-      filter: _filter,
+      // A search covers every kind, whichever one is on show
+      filter: searching ? VaultFilter.all : filter,
       query: _query.text,
       tags: activeTags,
       space: activeSpace,
@@ -230,34 +290,34 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       cardTags: cardTags,
       fileLines: fileLines,
     );
-    final searching = _query.text.trim().isNotEmpty;
     final shown = items.pgp.length + items.ssh.length + items.pinned.length + items.rest.length + items.contacts.length;
     // With the PGP or the SSH keys in their group, what follows them is the other keys
     final restLabel = items.pgp.isNotEmpty || items.ssh.isNotEmpty
         ? 'vault.section.otherKeys'
         : searching
         ? 'accounts.section.results'
-        : 'vault.section.all';
+        : filter == VaultFilter.logins
+        ? 'vault.section.logins'
+        : filter == VaultFilter.all
+        ? 'vault.section.all'
+        : filter.labelId;
+    Widget itemCard(List<VaultListItem> list, {Key? key, bool pgpGroup = false}) => _ItemCard(
+      key: key,
+      items: list,
+      onOpen: _open,
+      copyable: copyable,
+      onCopy: _copyPassword,
+      rises: _arriving && filter == VaultFilter.logins,
+      pgpGroup: pgpGroup,
+    );
 
     return ShellPage(
       children: [
-        const SizedBox(height: 40),
-        PageTitle(title: context.t('vault.title'), count: items.total, subtitle: context.t('vault.subtitle')),
-        if (items.total == 0) ...[
-          EmptyState(
-            icon: const Icon(Icons.inventory_2_outlined),
-            title: context.t('vault.empty.title'),
-            body: context.t('vault.empty.body'),
-            action: FilledButton.icon(
-              style: largeButtonStyle,
-              onPressed: () => unawaited(showAddToVaultSheet(context)),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(context.t('vault.empty.action')),
-            ),
-          ),
-          // Encrypting with a passphrase needs no key, so an empty vault has the four actions too
-          const PgpActionsRow(),
-        ] else ...[
+        const EncryptedBar(),
+        PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
+        if (items.total == 0)
+          const VaultStart(key: ValueKey('vault-start'), whole: true)
+        else ...[
           if (offerReminders) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
           const SizedBox(height: 20),
           Row(
@@ -279,9 +339,12 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           ),
           const SizedBox(height: 12),
           SegmentedControl<VaultFilter>(
-            options: [for (final filter in VaultFilter.values) SegmentOption(value: filter, label: context.t(filter.labelId))],
-            value: _filter,
-            onChanged: (filter) => setState(() => _filter = filter),
+            options: [for (final kind in VaultFilter.values) SegmentOption(value: kind, label: context.t(kind.labelId))],
+            value: filter,
+            onChanged: (kind) {
+              _arriving = false;
+              ref.read(shownVaultFilterProvider.notifier).show(kind);
+            },
             semanticLabel: context.t('vault.filter.label'),
             size: SegmentSize.small,
             // Nine kinds don't share a phone's width: each takes what its label needs, and the row scrolls
@@ -293,8 +356,14 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               child: VaultTagFilter(
                 tags: allTags,
                 active: activeTags,
-                onToggle: (tag) => setState(() => _tags.contains(tag) ? _tags.remove(tag) : _tags.add(tag)),
-                onClear: () => setState(_tags.clear),
+                onToggle: (tag) => setState(() {
+                  _arriving = false;
+                  _tags.contains(tag) ? _tags.remove(tag) : _tags.add(tag);
+                }),
+                onClear: () => setState(() {
+                  _arriving = false;
+                  _tags.clear();
+                }),
               ),
             ),
           if (spaces.isNotEmpty)
@@ -303,51 +372,48 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               nameOf: (id) => spaceName(syncSettings, id) ?? policies.nameOf(id) ?? context.t('vault.space.unnamed'),
               active: activeSpace,
               ownSpace: vaultOwnSpace,
-              onSelect: (space) => setState(() => _space = space),
+              onSelect: (space) => setState(() {
+                _arriving = false;
+                _space = space;
+              }),
             ),
-          if (_filter == VaultFilter.keys) const PgpActionsRow(),
-          if (_filter == VaultFilter.keys && !searching) const KeyHealthRow(),
-          if (_filter == VaultFilter.logins && !searching)
+          if (filter == VaultFilter.keys) const PgpActionsRow(),
+          if (filter == VaultFilter.keys && !searching) const KeyHealthRow(),
+          if (filter == VaultFilter.logins && !searching)
             const Padding(
               padding: EdgeInsets.only(top: 12),
               child: Group(key: ValueKey('security-entry'), children: [SecurityEntryRow()]),
             ),
-          if (shown == 0)
+          // Under Logins, a vault that holds other things but no login yet offers the steps to one
+          if (filter == VaultFilter.logins && !searching && state.logins.isEmpty)
+            const VaultStart(key: ValueKey('vault-start'))
+          else if (shown == 0)
             EmptyState(
-              icon: Icon(searching ? Icons.search_off_rounded : _filterIcon(_filter)),
+              icon: Icon(searching ? Icons.search_off_rounded : _filterIcon(filter)),
               title: searching ? context.t('vault.noMatches.title', {'query': _query.text.trim()}) : context.t('vault.noneOfKind'),
               body: searching ? context.t('vault.noMatches.body') : null,
             )
           else ...[
             if (items.pgp.isNotEmpty) ...[
               SectionLabel(context.t('vault.section.pgp')),
-              _ItemCard(key: const ValueKey('pgp-keys'), items: items.pgp, onOpen: _open, pgpGroup: true),
+              itemCard(items.pgp, key: const ValueKey('pgp-keys'), pgpGroup: true),
             ],
             if (items.ssh.isNotEmpty) ...[
               SectionLabel(context.t('vault.section.ssh')),
-              Rise(
-                key: const ValueKey('ssh-keys'),
-                child: _ItemCard(items: items.ssh, onOpen: _open),
-              ),
+              Rise(key: const ValueKey('ssh-keys'), child: itemCard(items.ssh)),
             ],
             if (items.pinned.isNotEmpty) ...[
               SectionLabel(context.t('accounts.section.pinned')),
-              _ItemCard(items: items.pinned, onOpen: _open),
+              itemCard(items.pinned, key: const ValueKey('pinned-items')),
             ],
-            // A vault of other people's keys alone has nothing to head with "Everything"
-            if (items.rest.isNotEmpty || (items.pgp.isEmpty && items.ssh.isEmpty && items.contacts.isEmpty))
-              SectionLabel(context.t(restLabel)),
-            if (items.rest.isNotEmpty) _ItemCard(items: items.rest, onOpen: _open),
+            if (items.rest.isNotEmpty) ...[SectionLabel(context.t(restLabel)), itemCard(items.rest, key: const ValueKey('rest-items'))],
             if (items.contacts.isNotEmpty) ...[
               SectionLabel(context.t('vault.section.contacts')),
-              Rise(
-                key: const ValueKey('contacts'),
-                child: _ItemCard(items: items.contacts, onOpen: _open),
-              ),
+              Rise(key: const ValueKey('contacts'), child: itemCard(items.contacts)),
             ],
           ],
           // Checking someone else's SSH signature needs no key of the vault
-          if (_filter == VaultFilter.keys) ...[
+          if (filter == VaultFilter.keys) ...[
             const SizedBox(height: 26),
             Group(
               key: const ValueKey('verify-ssh'),
@@ -448,7 +514,7 @@ class _RemindersOffer extends StatelessWidget {
   }
 }
 
-/// A rounded card of item rows. A key that needs attention has its tag
+/// A rounded card of item rows. A login's row is its own ([_LoginRow]). A key that needs attention has its tag
 /// where the chevron would be, popping in once the row is there. In the PGP
 /// group ([pgpGroup]) each row has a "PGP" tile and the key's address and
 /// algorithm under its name, and a key that is over is written faint. An
@@ -456,59 +522,171 @@ class _RemindersOffer extends StatelessWidget {
 /// fingerprint, shortened and in the monospace face, under its name; it is
 /// read out whole.
 class _ItemCard extends StatelessWidget {
-  const _ItemCard({super.key, required this.items, required this.onOpen, this.pgpGroup = false});
+  const _ItemCard({
+    super.key,
+    required this.items,
+    required this.onOpen,
+    required this.copyable,
+    required this.onCopy,
+    this.rises = false,
+    this.pgpGroup = false,
+  });
 
   final List<VaultListItem> items;
   final ValueChanged<VaultListItem> onOpen;
+
+  /// The ids of the logins whose rows copy a password, and how one is copied.
+  final Set<String> copyable;
+  final Future<bool> Function(String id) onCopy;
+
+  /// Whether login rows made now rise into place.
+  final bool rises;
   final bool pgpGroup;
 
   @override
   Widget build(BuildContext context) => Group(
     children: [
       for (final (i, item) in items.indexed)
-        GroupRow(
-          key: ValueKey('${item.kind.name}:${item.id}'),
-          first: i == 0,
-          icon: pgpGroup
-              ? const Text('PGP')
-              : item.kind == VaultItemKind.contact
-              ? Text(contactInitials(item.title))
-              : item.isSsh
-              ? Text(context.t('keys.ssh.tile'))
-              : Icon(item.kind.icon),
-          accent: pgpGroup && !(item.standing?.standing.isOver ?? false),
-          muted: pgpGroup && (item.standing?.standing.isOver ?? false),
-          primary: item.title,
-          secondary: pgpGroup ? item.pgpLine ?? item.subtitle : item.subtitle,
-          secondaryStyle: item.unchecked
-              ? TextStyle(color: context.palette.warning)
-              : item.fingerprint == null
-              ? null
-              : AppType.mono(),
-          secondarySemanticsLabel: item.fingerprint,
-          tag: item.tagTone != null && item.tag != null
-              ? PopIn(
-                  delay: Duration(milliseconds: 200 + 60 * i),
-                  child: StatusTag(label: item.tag!, tone: item.tagTone!),
-                )
-              : item.cardTag == null && (item.standing == null || item.tag == null) && !item.version6
-              ? null
-              : PopIn(
-                  delay: Duration(milliseconds: 200 + 60 * i),
-                  // The row caps its tag slot, so the badges wrap onto a second line rather than overflow
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      if (item.cardTag != null) const KeyOnCardTag(),
-                      if (item.standing != null && item.tag != null) KeyStandingTag(standing: item.standing!),
-                      if (item.version6) const AccentTag(key: ValueKey('v6'), label: 'v6'),
-                    ],
+        if (item.kind == VaultItemKind.login)
+          _LoginRow(
+            key: ValueKey('${item.kind.name}:${item.id}'),
+            item: item,
+            index: i,
+            rises: rises && i < _risingRows,
+            onOpen: () => onOpen(item),
+            onCopy: copyable.contains(item.id) ? () => onCopy(item.id) : null,
+          )
+        else
+          GroupRow(
+            key: ValueKey('${item.kind.name}:${item.id}'),
+            first: i == 0,
+            icon: pgpGroup
+                ? const Text('PGP')
+                : item.kind == VaultItemKind.contact
+                ? Text(contactInitials(item.title))
+                : item.isSsh
+                ? Text(context.t('keys.ssh.tile'))
+                : Icon(item.kind.icon),
+            accent: pgpGroup && !(item.standing?.standing.isOver ?? false),
+            muted: pgpGroup && (item.standing?.standing.isOver ?? false),
+            primary: item.title,
+            secondary: pgpGroup ? item.pgpLine ?? item.subtitle : item.subtitle,
+            secondaryStyle: item.unchecked
+                ? TextStyle(color: context.palette.warning)
+                : item.fingerprint == null
+                ? null
+                : AppType.mono(),
+            secondarySemanticsLabel: item.fingerprint,
+            tag: item.tagTone != null && item.tag != null
+                ? PopIn(
+                    delay: Duration(milliseconds: 200 + 60 * i),
+                    child: StatusTag(label: item.tag!, tone: item.tagTone!),
+                  )
+                : item.cardTag == null && (item.standing == null || item.tag == null) && !item.version6
+                ? null
+                : PopIn(
+                    delay: Duration(milliseconds: 200 + 60 * i),
+                    // The row caps its tag slot, so the badges wrap onto a second line rather than overflow
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        if (item.cardTag != null) const KeyOnCardTag(),
+                        if (item.standing != null && item.tag != null) KeyStandingTag(standing: item.standing!),
+                        if (item.version6) const AccentTag(key: ValueKey('v6'), label: 'v6'),
+                      ],
+                    ),
                   ),
-                ),
-          onTap: () => onOpen(item),
-        ),
+            onTap: () => onOpen(item),
+          ),
     ],
   );
+}
+
+/// A login's row: the tile of the service it is named after, its name and username, its tag, and a button that copies its
+/// password, when [onCopy] gives one. A copy lights the row and turns the button to a check for a moment, as a code's row does.
+class _LoginRow extends StatefulWidget {
+  const _LoginRow({super.key, required this.item, required this.index, required this.rises, required this.onOpen, required this.onCopy});
+
+  final VaultListItem item;
+
+  /// Position in its card, for the staggered entrance and the hairline above.
+  final int index;
+
+  /// Whether the row rises into place when it is made; read once.
+  final bool rises;
+  final VoidCallback onOpen;
+  final Future<bool> Function()? onCopy;
+
+  @override
+  State<_LoginRow> createState() => _LoginRowState();
+}
+
+class _LoginRowState extends State<_LoginRow> {
+  final _copied = Flash(_copiedFor);
+  late final bool _rises = widget.rises;
+
+  @override
+  void dispose() {
+    _copied.dispose();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    if (await widget.onCopy!() && mounted) _copied.trigger();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = context.bmc;
+    final item = widget.item;
+    final reduced = Motion.reduced(context);
+    // A narrow phone, or large text, has no room for the tag beside the name and the button
+    final narrow = MediaQuery.sizeOf(context).width < 380 || MediaQuery.textScalerOf(context).scale(10) > 13;
+    final row = ValueListenableBuilder<bool>(
+      valueListenable: _copied,
+      builder: (context, copied, _) => AnimatedContainer(
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 450),
+        curve: Ease.standard,
+        decoration: BoxDecoration(
+          color: copied ? b.accentSoft : b.accentSoft.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: GroupRow(
+          first: widget.index == 0,
+          leading: ServiceTile(name: item.title),
+          primary: item.title,
+          secondary: item.subtitle,
+          tag: item.tagTone != null && item.tag != null
+              ? PopIn(
+                  delay: Duration(milliseconds: 200 + 60 * widget.index),
+                  child: StatusTag(label: item.tag!, tone: item.tagTone!),
+                )
+              : null,
+          tagBelow: narrow,
+          onTap: widget.onOpen,
+          action: widget.onCopy == null
+              ? null
+              : IconButton(
+                  onPressed: () => unawaited(_copy()),
+                  tooltip: context.t('vault.login.copy', {'name': item.title}),
+                  style: IconButton.styleFrom(
+                    foregroundColor: b.accentText,
+                    fixedSize: const Size.square(48),
+                    minimumSize: const Size.square(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: copied ? const PopIn(child: Icon(Icons.check_rounded, size: 20)) : const Icon(Icons.content_copy_rounded, size: 20),
+                ),
+        ),
+      ),
+    );
+    if (!_rises) return row;
+    return Rise(
+      duration: const Duration(milliseconds: 550),
+      delay: Duration(milliseconds: widget.index * 45 + 60),
+      child: row,
+    );
+  }
 }

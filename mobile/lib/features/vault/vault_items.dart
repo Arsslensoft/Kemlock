@@ -18,16 +18,17 @@ import '../keys/ssh_fingerprint.dart';
 import '../settings/prefs.dart' show VaultSort;
 import 'vault_organise.dart';
 
-/// What the Vault tab shows: everything, or one kind.
+/// What the Vault tab shows: one kind, or everything. In the order the filter offers them, the one the extension lists
+/// them in, with Keys and All at the end. Nothing keeps a filter by its place here.
 enum VaultFilter {
-  all('vault.filter.all'),
   logins('vault.filter.logins'),
+  passkeys('vault.filter.passkeys'),
+  notes('vault.filter.notes'),
   cards('vault.filter.cards'),
   identities('vault.filter.identities'),
-  keys('vault.filter.keys'),
-  notes('vault.filter.notes'),
   files('files.filter'),
-  passkeys('vault.filter.passkeys');
+  keys('vault.filter.keys'),
+  all('vault.filter.all');
 
   const VaultFilter(this.labelId);
 

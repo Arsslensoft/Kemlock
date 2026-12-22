@@ -656,7 +656,15 @@ class _Credits extends ConsumerWidget {
   }
 }
 
-/// The Security row of the Vault tab and Settings: how many things need a look, and the hub it opens.
+/// The reports [SecurityEntryRow] names, worst first, with the words for each.
+const _entryWorst = [
+  (FindingKind.exposed, 'security.entry.leaked'),
+  (FindingKind.reused, 'security.entry.reused'),
+  (FindingKind.weak, 'security.entry.weak'),
+];
+
+/// The Security row of the Vault tab: what needs a look, and the hub it opens. With findings it turns amber and names the two
+/// worst kinds, with how many logins each touches ("1 leaked, 3 reused"); with findings of other kinds alone it counts them.
 class SecurityEntryRow extends ConsumerWidget {
   const SecurityEntryRow({super.key, this.first = true});
 
@@ -664,14 +672,28 @@ class SecurityEntryRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count =
-        ref.watch(securityReportProvider.select((result) => result?.findings.length ?? 0)) +
-        ref.watch(breachFindingsProvider.select((findings) => findings.alerts.length));
+    final findings = ref.watch(securityReportProvider.select((result) => result?.findings)) ?? const <Finding>[];
+    final count = findings.length + ref.watch(breachFindingsProvider.select((breaches) => breaches.alerts.length));
+    final logins = {for (final login in ref.watch(vaultControllerProvider.select((state) => state.logins))) login.id};
+    // Each login once a kind, however many findings of the kind it is in
+    int loginsWith(String kind) => {
+      for (final finding in findings)
+        if (finding.kind == kind) ...finding.itemIds.where(logins.contains),
+    }.length;
+    final worst = [
+      for (final (kind, message) in _entryWorst)
+        if (loginsWith(kind) case final touched when touched > 0) context.t(message, {'count': touched}),
+    ].take(2).join(', ');
     return GroupRow(
       first: first,
       icon: const Icon(Icons.health_and_safety_outlined),
       primary: context.t('security.title'),
-      secondary: count == 0 ? context.t('security.entry.none') : context.t('security.entry.some', {'count': count}),
+      secondary: count == 0
+          ? context.t('security.entry.none')
+          : worst.isEmpty
+          ? context.t('security.entry.some', {'count': count})
+          : worst,
+      warning: count > 0,
       onTap: () => context.go(securityPath),
     );
   }
