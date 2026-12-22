@@ -7,14 +7,17 @@
 # The main ruleset wants a code owner's approval, and the code owner is the maintainer, so the
 # approval is given as the maintainer, with DEPENDABOT_APPROVE_TOKEN: a fine-grained personal access
 # token of theirs with only "Pull requests: read and write" on the Arsslensoft repositories, kept as a
-# Dependabot secret (a run for a Dependabot pull request reads only those) and, for Renovate, as an
-# Actions secret of the same name. Without it the job fails and says so; nothing is approved with
+# Dependabot secret (a run Dependabot causes reads only those) and as an Actions secret of the same
+# name, for Renovate, the lockfile commits and dependabot-rebase.yml. Without it the job fails and says so; nothing is approved with
 # another token. The merge is turned on with the workflow's own token.
 #
 # Nobody else's code is approved. The job runs only for a pull request the bot opened, and before
 # approving it checks that every commit of the pull request is that bot's and carries GitHub's
-# verified signature (Renovate commits through the API, platformCommit), and approves nothing
-# otherwise: a commit someone else pushed to the bot's branch stops it, and that push dismisses an
+# verified signature (Renovate commits through the API, platformCommit). One other commit is allowed on
+# a Dependabot pull request: the one the app of dependabot-lockfiles.yml makes (LOCKFILE_APP_SLUG),
+# signed too, and only if it changes nothing but the lockfiles and Gradle's checksums. That commit
+# starts this workflow as the app, not Dependabot, so the token must be an Actions secret for it as
+# well. Anything else is not approved: a commit someone else pushed to the bot's branch stops it, and that push dismisses an
 # earlier approval. Who started the run (github.actor)
 # is not checked: it is the last one to act on the pull request, which zizmor's bot-conditions audit
 # shows can be Dependabot over someone else's commits. The merge is tied to the commit that was
@@ -47,13 +50,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BOT: ${{ github.event.pull_request.user.login }}
-          COMMITS_URL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/commits
+          LOCKFILE_APP: ${{ vars.LOCKFILE_APP_SLUG }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          others="$(gh api --paginate "$COMMITS_URL" \
-            --jq '.[] | select(.author.login != env.BOT or .committer.login != "web-flow" or .commit.verification.verified != true) | .sha')"
+          # Whether a commit changes the lockfiles and Gradle's checksums, and nothing else
+          only_lockfiles() {
+            local files
+            files="$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$1" --jq '.files[] | "\(.status) \(.filename)"')"
+            [ -n "$files" ] && ! grep -qvxE 'modified mobile/(pubspec\.lock|pubspec\.free\.lock|android/gradle/verification-metadata\.xml)' <<<"$files"
+          }
+          commits="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" \
+            --jq '.[] | "\(.sha) \(.author.login) \(.committer.login) \(.commit.verification.verified)"')"
+          [ -n "$commits" ]
+          others=""
+          while read -r sha author committer verified; do
+            if [ "$committer" = web-flow ] && [ "$verified" = true ]; then
+              if [ "$author" = "$BOT" ]; then continue; fi
+              if [ "$BOT" = "dependabot[bot]" ] && [ -n "$LOCKFILE_APP" ] && [ "$author" = "${LOCKFILE_APP}[bot]" ] \
+                && only_lockfiles "$sha"; then continue; fi
+            fi
+            others="$others $sha"
+          done <<<"$commits"
           if [ -n "$others" ]; then
-            echo "::error title=Dependabot auto-merge::commits not made and signed by $BOT, left for the code owner: $others"
+            echo "::error title=Dependabot auto-merge::commits not made and signed by $BOT, left for the code owner:$others"
             exit 1
           fi
       - name: Approve as the code owner
