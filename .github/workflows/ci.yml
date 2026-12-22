@@ -84,6 +84,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # Here, and not in a job of its own, because the gate already waits for this one
+      - name: The pinned Flutter and its checksum
+        working-directory: .
+        run: node tool/ci/check_flutter_pin.mjs
+
       - uses: ./.github/actions/setup-flutter
 
       # The page width, 140, is in analysis_options.yaml's formatter section: never pass -l.
