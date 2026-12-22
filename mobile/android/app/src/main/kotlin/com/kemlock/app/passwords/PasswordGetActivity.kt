@@ -94,7 +94,7 @@ class PasswordGetActivity : PasskeyActivity() {
                         setResult(Activity.RESULT_OK, data)
                         finish()
                     }
-                    val finishDeliver = {
+                    val finishDeliver: () -> Unit = {
                         // Android lets a copy through only from a window with focus, which the prompt has only just given back
                         if (login.totp == null || hasWindowFocus()) deliver() else window.decorView.postDelayed(deliver, FOCUS_WAIT_MS)
                     }
