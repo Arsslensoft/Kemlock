@@ -62,6 +62,34 @@ const _copiedFor = Duration(milliseconds: 1600);
 /// The rows that rise into place as the tab is arrived at; further down none would be seen doing it.
 const _risingRows = 12;
 
+/// How long typing has to pause before the list is searched.
+const _searchDelay = Duration(milliseconds: 100);
+
+/// The rows of the vault and what else is worked out of everything it holds, with what they were worked out [from].
+class _Listed {
+  const _Listed({
+    required this.from,
+    required this.rows,
+    required this.meta,
+    required this.tags,
+    required this.spaces,
+    required this.copyable,
+    required this.standings,
+  });
+
+  final List<Object?> from;
+  final VaultRows rows;
+  final Map<String, VaultItemMeta> meta;
+  final List<String> tags;
+  final List<String> spaces;
+
+  /// The logins whose row can copy a password: one there is, that no space hides.
+  final Set<String> copyable;
+
+  /// Each PGP key's standing.
+  final List<KeyStanding> standings;
+}
+
 /// The Vault tab, the app's first: the vault's logins, keys, notes and more,
 /// filtered by kind starting on Logins, pinned ones first, and searched by
 /// what they hold, whatever the filter. A login's row copies its password
@@ -91,6 +119,14 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   /// True until the page has been drawn once or its list changed by hand: only rows made until then rise into place.
   var _arriving = true;
 
+  /// What the search looks for: the field's text once typing pauses, and at once when it is emptied.
+  var _searched = '';
+  Timer? _searching;
+
+  /// The rows, kept from one build to the next, so that a keystroke or a tap reads them instead of making them. They hold the
+  /// names of secrets, so they go with the page, and at once when the vault is no longer open. No password is ever part of one.
+  _Listed? _listed;
+
   /// Whether a copy is waiting to be told who it is, so that a second tap doesn't ask again over the first.
   var _copying = false;
 
@@ -111,12 +147,26 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   @override
   void initState() {
     super.initState();
-    _query.addListener(
-      () => setState(() {
-        _arriving = false;
-      }),
-    );
+    _query.addListener(_onQuery);
     WidgetsBinding.instance.addPostFrameCallback((_) => _arriving = false);
+  }
+
+  void _onQuery() {
+    _searching?.cancel();
+    final text = _query.text;
+    if (text.trim().isEmpty) {
+      _search(text);
+    } else if (text != _searched) {
+      _searching = Timer(_searchDelay, () => _search(text));
+    }
+  }
+
+  void _search(String text) {
+    if (!mounted || text == _searched) return;
+    setState(() {
+      _arriving = false;
+      _searched = text;
+    });
   }
 
   /// Copies the password of the login [id], once Settings' question of who it is has been answered, when it asks one. True
@@ -148,6 +198,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
 
   @override
   void dispose() {
+    _searching?.cancel();
+    _listed = null;
     _query.dispose();
     super.dispose();
   }
@@ -190,20 +242,17 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     if (!await turnKeyRemindersOn(ref)) toasts.show(denied, severity: ToastSeverity.error);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(vaultControllerProvider);
-    // Each PGP key's standing, against the clock now: read from the key, never stored
-    final now = ref.watch(clockProvider)();
+  /// Works the rows out of the open vault. [from] is what they are worked out of, which the build watched.
+  _Listed _list(VaultState state, DateTime now, String locale, List<Object?> from) {
     final messages = context.messages;
     final keyListings = <String, KeyListing>{};
     for (final key in state.keys) {
       // An SSH key's fingerprint, hashed once per unlock
       if (key.kind == KeyKind.ssh) {
-        keyListings[key.id] = KeyListing(sshFingerprint: ref.watch(sshFingerprintProvider(key.id)));
+        keyListings[key.id] = KeyListing(sshFingerprint: ref.read(sshFingerprintProvider(key.id)));
       }
       if (key.kind != KeyKind.pgp) continue;
-      final info = ref.watch(pgpKeyInfoProvider(key.id));
+      final info = ref.read(pgpKeyInfoProvider(key.id));
       final standing = keyStanding(info, now);
       keyListings[key.id] = KeyListing(
         standing: standing,
@@ -223,7 +272,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         contactListings[contact.id] = ContactListing(checked: true, line: personLine(contact) ?? context.t('contacts.person.noKeyShort'));
         continue;
       }
-      final info = ref.watch(contactKeyInfoProvider(contact.id));
+      final info = ref.read(contactKeyInfoProvider(contact.id));
       final standing = contactStanding(contact, now, info: info);
       contactListings[contact.id] = ContactListing(
         checked: standing.checked,
@@ -234,26 +283,13 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         fingerprint: standing.fingerprint,
       );
     }
-    final offerReminders = offersKeyReminders(
-      vault: state.vault,
-      listed: ref.watch(vaultRegistryProvider).isListed(state.vault.id),
-      prefs: ref.watch(prefsProvider),
-      standings: [for (final listing in keyListings.values) ?listing.standing],
-    );
     // Each login's tag: a health warning, else New for a few days after AutoFill saved it, else Code when one is linked
     final accountIds = {for (final account in state.accounts) account.id};
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final health = ref.watch(loginHealthProvider);
+    final health = ref.read(loginHealthProvider);
     // A login a space's manager asked to change is tagged for the members who can change it
-    final requests = ref.watch(changePasswordRequestsProvider);
-    final hidden = ref.watch(hiddenPasswordsProvider);
-    final policies = ref.watch(spacePoliciesProvider);
-    // The logins whose row can copy a password: one there is, that no space hides
-    final copyable = {
-      for (final login in state.logins)
-        if ((login.password?.isNotEmpty ?? false) && !hidden.hides(login)) login.id,
-    };
-    final requested = requests.requestedIds([
+    final hidden = ref.read(hiddenPasswordsProvider);
+    final policies = ref.read(spacePoliciesProvider);
+    final requested = ref.read(changePasswordRequestsProvider).requestedIds([
       for (final login in state.logins)
         if (login.spaceId != null && mayEditRequestedLogin(policies, hidden, login)) login,
     ]);
@@ -276,10 +312,76 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     };
     // A File item's line: its size and the day it was added
     final fileLines = {for (final file in state.files) file.id: fileLine(context, file, locale)};
-    // The tags and spaces the list can be narrowed to, and the order it is in
+    // The tags and spaces the list can be narrowed to
     final meta = vaultItemMeta(state);
-    final allTags = vaultTags(meta);
-    final spaces = vaultSpaces(meta);
+    return _Listed(
+      from: from,
+      rows: vaultRows(
+        state,
+        keyListings: keyListings,
+        contactListings: contactListings,
+        loginListings: loginListings,
+        cardTags: cardTags,
+        fileLines: fileLines,
+      ),
+      meta: meta,
+      tags: vaultTags(meta),
+      spaces: vaultSpaces(meta),
+      copyable: {
+        for (final login in state.logins)
+          if ((login.password?.isNotEmpty ?? false) && !hidden.hides(login)) login.id,
+      },
+      standings: [for (final listing in keyListings.values) ?listing.standing],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Only what the page shows of the vault: a change to anything else doesn't build it
+    final (open, vault, logins, cards, identities, keys, notes, files, passkeys, contacts, accounts) = ref.watch(
+      vaultControllerProvider.select(
+        (s) => (s.isUnlocked, s.vault, s.logins, s.cards, s.identities, s.keys, s.notes, s.files, s.passkeys, s.contacts, s.accounts),
+      ),
+    );
+    if (!open) _listed = null;
+    final now = ref.watch(clockProvider)();
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final policies = ref.watch(spacePoliciesProvider);
+    // Everything a row says comes of these: while they are the same, so are the rows
+    final from = <Object?>[
+      ...[logins, cards, identities, keys, notes, files, passkeys, contacts, accounts],
+      context.messages,
+      locale,
+      // Ages and expiry dates are told against the clock
+      now.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute,
+      ref.watch(loginHealthProvider),
+      ref.watch(changePasswordRequestsProvider),
+      ref.watch(hiddenPasswordsProvider),
+      policies,
+      // Read from each key, and kept by their providers
+      for (final key in keys)
+        if (key.kind == KeyKind.ssh)
+          ref.watch(sshFingerprintProvider(key.id))
+        else if (key.kind == KeyKind.pgp)
+          ref.watch(pgpKeyInfoProvider(key.id)),
+      for (final contact in contacts)
+        if (contact.hasKey) ref.watch(contactKeyInfoProvider(contact.id)),
+    ];
+    final held = _listed;
+    final listed = held != null && const ListEquality<Object?>().equals(held.from, from)
+        ? held
+        : _list(ref.read(vaultControllerProvider), now, locale, from);
+    _listed = open ? listed : null;
+    final (sort, _, _) = ref.watch(prefsProvider.select((p) => (p.vaultSort, p.keyReminders, p.keyRemindersOffered)));
+    final offerReminders = offersKeyReminders(
+      vault: vault,
+      listed: ref.watch(vaultRegistryProvider).isListed(vault.id),
+      prefs: ref.read(prefsProvider),
+      standings: listed.standings,
+    );
+    final allTags = listed.tags;
+    final spaces = listed.spaces;
+    final copyable = listed.copyable;
     // A tag or space that no item has any more narrows nothing
     final activeTags = {
       for (final tag in _tags)
@@ -287,24 +389,18 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     };
     final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
     final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
-    final prefs = ref.watch(prefsProvider);
     final filter = ref.watch(shownVaultFilterProvider);
-    final searching = _query.text.trim().isNotEmpty;
-    final items = vaultListItems(
-      state,
+    final searching = _searched.trim().isNotEmpty;
+    final items = shownVaultItems(
+      listed.rows,
       // A search covers every kind, whichever one is on show
       filter: searching ? VaultFilter.all : filter,
-      query: _query.text,
+      query: _searched,
       tags: activeTags,
       space: activeSpace,
-      sort: prefs.vaultSort,
-      meta: meta,
-      lastUsed: prefs.vaultSort == VaultSort.lastUsed ? ref.watch(lastUsedProvider) : const {},
-      keyListings: keyListings,
-      contactListings: contactListings,
-      loginListings: loginListings,
-      cardTags: cardTags,
-      fileLines: fileLines,
+      sort: sort,
+      meta: listed.meta,
+      lastUsed: sort == VaultSort.lastUsed ? ref.watch(lastUsedProvider) : const {},
     );
     final shown = items.pgp.length + items.ssh.length + items.pinned.length + items.rest.length + items.contacts.length;
     // With the PGP or the SSH keys in their group, what follows them is the other keys
@@ -318,7 +414,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         ? 'vault.section.all'
         : filter.labelId;
     // Under Logins, a vault that holds other things but no login yet offers the steps to one, in place of the list
-    final startSteps = filter == VaultFilter.logins && !searching && state.logins.isEmpty;
+    final startSteps = filter == VaultFilter.logins && !searching && logins.isEmpty;
     // On a phone, or once the window is narrow again, no sheet is beside the list
     final selected = DetailPaneScope.maybeOf(context) == null ? null : _opened;
     // A section: its label and its card, whose rows are built as they come into view
@@ -365,7 +461,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
                   ),
                   const SizedBox(width: 8),
                   VaultSortButton(
-                    sort: prefs.vaultSort,
+                    sort: sort,
                     onSelect: (sort) => ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(vaultSort: sort)),
                   ),
                 ],
@@ -427,7 +523,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               else if (shown == 0)
                 EmptyState(
                   icon: Icon(searching ? Icons.search_off_rounded : _filterIcon(filter)),
-                  title: searching ? context.t('vault.noMatches.title', {'query': _query.text.trim()}) : context.t('vault.noneOfKind'),
+                  title: searching ? context.t('vault.noMatches.title', {'query': _searched.trim()}) : context.t('vault.noneOfKind'),
                   body: searching ? context.t('vault.noMatches.body') : null,
                 ),
             ],

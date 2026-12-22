@@ -122,6 +122,21 @@ void main() {
     expect(find.text('Wi-Fi at home'), findsNothing);
   });
 
+  testWidgets('searches once typing pauses, and gives the list back at once when the field is emptied', (tester) async {
+    await open(tester, notes: [_note]);
+
+    await tester.enterText(search(), 'bookshelf');
+    await tester.pump();
+    expect(find.text('Wi-Fi at home'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('Wi-Fi at home'), findsOneWidget);
+
+    await tester.enterText(search(), '');
+    await tester.pump();
+    expect(find.text('GitHub'), findsOneWidget);
+    expect(find.text('Wi-Fi at home'), findsNothing);
+  });
+
   testWidgets('a search hides the kind filter and the actions of the Keys filter', (tester) async {
     await open(tester, notes: [_note]);
     await tapOn(tester, filter('vault.filter.keys'));
