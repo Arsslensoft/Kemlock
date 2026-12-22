@@ -529,6 +529,8 @@ class SyncScheduler {
     required bool writeFile,
     required void Function(BridgeSignal? signal, SpaceCopyClosed? reason) told,
   }) => (local, state, now) async {
+    // The file is only started again by a run that writes it
+    final restart = writeFile && store.restartsFile(space.id);
     final run = await runBridged(
       webDav: webDav,
       target: space.target,
@@ -539,9 +541,11 @@ class SyncScheduler {
       writeFile: writeFile,
       files: files,
       fetchFiles: fetchFiles,
+      allowMissingFile: restart,
       server: (entries, kept) =>
           backend.syncSpace(target, uuid, rescopedTo(entries, uuid), kept, now: now, joining: !writeFile, bridged: true),
     );
+    if (restart && run.failure == null) _restarted.add(space.id);
     told(run.signal, run.reason);
     return (doc: run.doc, known: run.known, state: run.state, count: run.skipped, failure: run.failure);
   };

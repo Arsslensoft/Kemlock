@@ -56,6 +56,21 @@ void main() {
   /// The requests the folder has seen so far.
   int touches(MovedFamily family) => family.dav.requests.length;
 
+  test('a bridged space whose file is gone stops, and starts it again once the person said to', () async {
+    final (:family, :mover, joined: _, older: _) = await moved();
+    family.dav.files.remove(familyFilePath);
+
+    await mover.sync();
+    expect(mover.status[familyId]!.problem, SyncProblem.missing);
+    expect(family.dav.files, isNot(contains(familyFilePath)));
+
+    mover.store.decideMissingFile(familyId);
+    await mover.sync();
+    expect(mover.status[familyId]!.problem, isNull);
+    expect((await family.file()).accounts, hasLength(mover.lists.accounts.length));
+    expect(mover.store.restartsFile(familyId), isFalse, reason: 'the choice was for one run');
+  }, timeout: timeout);
+
   group('the Owner closes the copy', () {
     test('no moved phone reads or writes the file afterwards, the file stays as it was, and the server space goes on', () async {
       final (:family, :mover, :joined, :older) = await moved();
