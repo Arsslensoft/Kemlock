@@ -254,7 +254,10 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.keyboard_alt_outlined),
               primary: context.t('settings.autofill'),
               secondary: context.t('settings.autofill.hint'),
-              value: onOff(prefs.autofill && !hidden),
+              // Codes, logins, passkeys, cards and identities are each turned on alone
+              value: onOff(
+                !hidden && (prefs.autofill || prefs.passwords || prefs.passkeys || prefs.autofillCards || prefs.autofillIdentities),
+              ),
               onTap: () => unawaited(showAutofillSheet(context)),
             ),
             _AutoLockRow(minutes: prefs.autoLockMinutes),

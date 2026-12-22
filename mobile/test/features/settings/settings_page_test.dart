@@ -1210,4 +1210,9 @@ void main() {
       expect(find.byType(UnlockMethodSheet), findsOneWidget);
     });
   });
+
+  testWidgets('says AutoFill is on when it fills logins alone', (tester) async {
+    await _openSettings(tester, before: (app, _) async => _setPrefs(app, {'autofill': false, 'passwords': true}));
+    expect(find.descendant(of: _row(t('autofill.title')), matching: find.text(t('settings.value.on'))), findsOneWidget);
+  });
 }
