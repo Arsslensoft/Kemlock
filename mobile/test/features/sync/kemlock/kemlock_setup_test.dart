@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
@@ -575,6 +576,21 @@ void main() {
       expect(find.text(t('kemlock.ways.passkey')), findsNothing);
     });
 
+    testWidgets('holds auto-lock while the prompt is up', (tester) async {
+      final server = await serverNaming(named);
+      final passkeys = _Passkeys(supported: true, error: const KmPlatformPasskeyError('noCredential'));
+      final kit = await _open(tester, server, overrides: [platformPasskeysProvider.overrideWithValue(passkeys)]);
+      final holds = kit.container.read(autoLockHoldsProvider);
+      bool? held;
+      passkeys.onGet = () => held = holds.isHeld;
+
+      await _connect(tester);
+      await tapButton(tester, t('kemlock.ways.passkey'));
+
+      expect(held, isTrue);
+      expect(holds.isHeld, isFalse);
+    });
+
     testWidgets('a phone with no passkey for the account says so and stays signed out', (tester) async {
       final server = await serverNaming(named);
       final kit = await _open(
@@ -600,11 +616,17 @@ class _Passkeys implements KmPlatformPasskeys {
   final bool supported;
   final KmPlatformPasskeyError? error;
 
+  /// Runs while the prompt would be up.
+  void Function()? onGet;
+
   @override
   Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.kemlock.app');
 
   @override
-  Future<String> get(String requestJson) async => throw error ?? const KmPlatformPasskeyError('failed');
+  Future<String> get(String requestJson) async {
+    onGet?.call();
+    throw error ?? const KmPlatformPasskeyError('failed');
+  }
 }
 
 /// The policies the phone holds of its verified spaces, set in place of the reports a run would make.
