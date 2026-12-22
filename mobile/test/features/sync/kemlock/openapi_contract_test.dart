@@ -873,6 +873,7 @@ void main() {
       ('POST', '/account/email/confirm', 'km_account_changes.dart, KmAccountChanges.confirmEmail'),
       ('DELETE', '/account', 'km_account_changes.dart, KmAccountChanges.deleteAccount'),
       ('POST', '/account/two-factor/proof', 'km_account_changes.dart, KmAccountChanges.mailProofCode; km_two_step_api.dart, mailProof'),
+      ('POST', '/account/two-factor/proof/webauthn/options', 'km_two_step_api.dart, KmTwoStepApi.proofWebauthnOptions'),
       ('GET', '/account/two-step', 'km_two_step_api.dart, KmTwoStepApi.list'),
       ('GET', '/account/two-step/setup', 'km_two_step_api.dart, KmTwoStepApi.list'),
       ('POST', '/account/two-factor/totp', 'km_two_step_api.dart, KmTwoStepApi.totpBegin'),

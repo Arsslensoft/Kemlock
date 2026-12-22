@@ -189,6 +189,57 @@ void main() {
       expect(tester.widget<ButtonStyleButton>(button).onPressed, isNotNull);
     });
 
+    testWidgets('a passkey-only account sees proof fields when turning on TOTP and sends a passkey proof', (tester) async {
+      final routes = noProof(passkeys: 1)
+        ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+        ..on('POST /account/two-factor/totp/confirm', <String, Object?>{});
+      answerPasskeyProofOptions(routes);
+      final passkeys = FakePlatformPasskeys();
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [passkeys.asOverride]);
+
+      await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('account-proof-password')), findsNothing);
+      expect(find.byKey(const ValueKey('account-proof-passkey')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const ValueKey('twostep-code')), '123456');
+      await tester.pump();
+      await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+
+      expect(routes.count('POST /account/two-factor/proof/webauthn/options'), 1);
+      expect(routes.bodies['POST /account/two-factor/totp/confirm'], {
+        'code': '123456',
+        'proof': {'webauthn': passkeys.expectedCredential},
+      });
+      expect(find.text(t('kemlock.acct.twoStep.totpOn')), findsOneWidget);
+    });
+
+    testWidgets('a passkey-only account is offered a mailed code for the recovery code, never the master password', (tester) async {
+      final routes = noProof(passkeys: 1)
+        ..on('POST /account/two-factor/proof', <String, Object?>{})
+        ..on('POST /account/two-factor/recovery-code', {'code': 'WXYZ-1234'});
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+
+      await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
+      await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('twostep-password')), findsNothing);
+      expect(find.byKey(const ValueKey('account-proof')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-proof-send')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('account-proof-send')));
+      await tester.pumpAndSettle();
+      expect(routes.count('POST /account/two-factor/proof'), 1);
+
+      await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
+      await tester.pump();
+      await tapButton(tester, t('kemlock.continue'));
+
+      expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '654321'});
+      expect(find.byKey(const ValueKey('twostep-recovery-code')), findsOneWidget);
+    });
+
     testWidgets('an account with a password is never held back by the hint', (tester) async {
       await openAccountWidget(tester, _routes()..on('GET /account/passkeys', {'passkeys': <Object?>[]}), () => const KemlockTwoStepSheet());
 
@@ -226,6 +277,38 @@ void main() {
     await tapButton(tester, t('kemlock.continue'));
 
     expect(routes.bodies['DELETE /account/two-factor/totp'], {'proof': '654321'});
+  });
+
+  testWidgets('turning a step off can also prove with a passkey', (tester) async {
+    final routes =
+        _routes(
+            methods: [
+              {'method': 'totp', 'enabled': true},
+            ],
+          )
+          ..on('GET /account/passkeys', {
+            'passkeys': [
+              {'id': 'pk-1', 'name': 'Pixel', 'prf': true},
+            ],
+          })
+          ..on('DELETE /account/two-factor/totp', <String, Object?>{});
+    answerPasskeyProofOptions(routes);
+    final passkeys = FakePlatformPasskeys();
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [passkeys.asOverride]);
+
+    await tester.tap(find.byKey(const ValueKey('twostep-totp-off')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('account-proof-use-passkey')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('account-proof-passkey')), findsOneWidget);
+
+    await tapButton(tester, t('kemlock.continue'));
+
+    expect(routes.count('POST /account/two-factor/proof/webauthn/options'), 1);
+    expect(routes.bodies['DELETE /account/two-factor/totp'], {
+      'proof': {'webauthn': passkeys.expectedCredential},
+    });
+    expect(find.text(t('kemlock.acct.twoStep.turnedOff')), findsOneWidget);
   });
 
   group('adding a security key on the server\'s page', () {

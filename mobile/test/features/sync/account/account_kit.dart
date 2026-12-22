@@ -13,10 +13,13 @@ import 'package:kemlock/crypto/hkdf.dart';
 import 'package:kemlock/crypto/p256.dart';
 import 'package:kemlock/features/sync/account/browser_passkey_creator.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/platform_passkeys.dart';
+import 'package:kemlock/platform/security_keys.dart' show SecurityKeyCancelled;
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -203,6 +206,74 @@ Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
   },
   'clientExtensionResults': <String, Object?>{},
 };
+
+/// A platform passkey provider for tests: answers assertions with a valid WebAuthn assertion JSON, or throws
+/// [SecurityKeyCancelled] when [cancelled] is true.
+class FakePlatformPasskeys implements KmPlatformPasskeys {
+  FakePlatformPasskeys({this.supported = true, this.cancelled = false, String? rawId})
+    : _rawId = rawId ?? b64urlEncode([1, 2, 3]);
+
+  final bool supported;
+  final bool cancelled;
+  final String _rawId;
+  final requests = <String>[];
+
+  static final _clientData = b64urlEncode(utf8.encode('{"type":"webauthn.get"}'));
+  static final _authData = b64urlEncode(List.filled(37, 7));
+  static final _signature = b64urlEncode(List.filled(70, 9));
+  static final _userHandle = b64urlEncode([7, 8]);
+
+  /// The credential map sent inside `{"webauthn": ...}` on the wire.
+  Map<String, Object?> get expectedCredential => {
+    'id': _rawId,
+    'rawId': _rawId,
+    'type': 'public-key',
+    'response': {
+      'authenticatorData': _authData,
+      'clientDataJSON': _clientData,
+      'signature': _signature,
+      'userHandle': _userHandle,
+    },
+    'clientExtensionResults': <String, Object?>{},
+  };
+
+  @override
+  Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.kemlock.app');
+
+  @override
+  Future<String> get(String requestJson) async {
+    requests.add(requestJson);
+    if (cancelled) throw const SecurityKeyCancelled();
+    return jsonEncode({
+      'id': _rawId,
+      'rawId': _rawId,
+      'type': 'public-key',
+      'response': {
+        'authenticatorData': _authData,
+        'clientDataJSON': _clientData,
+        'signature': _signature,
+        'userHandle': _userHandle,
+      },
+      'clientExtensionResults': <String, Object?>{},
+    });
+  }
+
+  Override get asOverride => platformPasskeysProvider.overrideWithValue(this);
+}
+
+/// Makes [routes] answer `POST /account/two-factor/proof/webauthn/options` for `kem.example.com`.
+void answerPasskeyProofOptions(AccountRoutes routes) {
+  routes.on('POST /account/two-factor/proof/webauthn/options', {
+    'options': {
+      'challenge': b64urlEncode(List.generate(32, (i) => i)),
+      'rpId': 'kem.example.com',
+      'allowCredentials': [
+        {'type': 'public-key', 'id': b64urlEncode([1, 2, 3])},
+      ],
+      'userVerification': 'required',
+    },
+  });
+}
 
 /// Makes [routes] answer the fresh OPAQUE login of a password account (`profile`, `prelogin`, `opaque/start`), the way a master
 /// password is proved again. Returns the `finalization` the proof sends for [password], base64url.

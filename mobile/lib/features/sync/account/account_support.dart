@@ -6,21 +6,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
+import '../../../core/public_suffixes.dart';
+import '../../../crypto/account/prf_wrap.dart' show prfEvalInput;
+import '../../../crypto/bytes.dart' show wipe;
 import '../../../i18n/messages.dart';
+import '../../../platform/platform_passkeys.dart';
+import '../../../platform/security_keys.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
+import '../../security_keys/pin_forms.dart';
+import '../../settings/auto_lock.dart';
 import '../kemlock/km_account.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
+import '../kemlock/km_auth_api.dart' show KmPasskeyOptions;
 import '../kemlock/km_emergency_access.dart';
 import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_models.dart';
+import '../kemlock/km_passkey.dart';
+import '../kemlock/km_platform_passkey.dart';
 import '../kemlock/km_register.dart';
 import '../kemlock/km_secret_key_entry.dart';
+import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_webauthn_create.dart';
 import '../kemlock_flow.dart';
 import '../kemlock_host_factory.dart';
+import '../kemlock_key_step.dart';
 import '../kemlock_setup.dart' show kemlockProblemText;
 import '../sync_sheet_frame.dart' show SheetText;
 import '../sync_store.dart';
@@ -133,6 +145,8 @@ mixin AccountRun<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       final result = await kemlockAccountRun(ref, action);
       if (mounted && done != null) setState(() => notice = done);
       return result;
+    } on SecurityKeyCancelled {
+      return null;
     } catch (e) {
       if (mounted) setState(() => error = e);
       return null;
@@ -257,17 +271,43 @@ class AccountTile extends StatelessWidget {
 Widget accountClose(BuildContext context, {required bool busy}) =>
     FilledButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: Text(context.t('export.close')));
 
-/// What the person typed as the fresh proof of a change: a code (an authenticator code, a mailed one or the recovery code), or the
-/// master password. A password is taken as typed, never trimmed.
+/// Which kind of fresh proof the person is giving in [FreshProofFields].
+enum ProofMode { password, passkey, code }
+
+/// Resolves a chosen [mode] against what this account can prove with: master password only when [passwordAllowed],
+/// passkey or security key only when [passkeyAllowed], else a code.
+ProofMode resolveProofMode(ProofMode mode, {required bool passwordAllowed, required bool passkeyAllowed}) => switch (mode) {
+  ProofMode.password when passwordAllowed => ProofMode.password,
+  ProofMode.passkey when passkeyAllowed => ProofMode.passkey,
+  ProofMode.code => ProofMode.code,
+  _ when passwordAllowed => ProofMode.password,
+  _ when passkeyAllowed => ProofMode.passkey,
+  _ => ProofMode.code,
+};
+
+/// The proof a form starts with: master password when allowed (password account with no second step on), a code when a
+/// second step is on, or a passkey for a passkey-only account.
+ProofMode defaultProofMode({required bool passwordAllowed, required bool twoStepOn, required bool passkeyAllowed}) {
+  if (passwordAllowed) return ProofMode.password;
+  if (twoStepOn) return ProofMode.code;
+  if (passkeyAllowed) return ProofMode.passkey;
+  return ProofMode.code;
+}
+
+/// What the person chose as the fresh proof of a change: a code (an authenticator code, a mailed one or the recovery code), the
+/// master password, or a passkey / security key assertion. A password is taken as typed, never trimmed.
 class TypedProof {
-  const TypedProof({this.code = '', this.password});
+  const TypedProof({this.code = '', this.password, this.passkey = false});
 
   final String code;
 
   /// The master password, when the person chose to prove with it; else null.
   final String? password;
 
-  bool get isEmpty => (password == null || password!.isEmpty) && code.trim().isEmpty;
+  /// Whether the person chose to prove with a passkey or security key (prompted when the request runs).
+  final bool passkey;
+
+  bool get isEmpty => !passkey && (password == null || password!.isEmpty) && code.trim().isEmpty;
 }
 
 /// The master password proved again as `{loginState, finalization}`: a fresh OPAQUE login, with the Secret Key this phone holds.
@@ -287,10 +327,76 @@ Future<Map<String, Object?>> provePassword(WidgetRef ref, KmConnection connectio
   }
 }
 
-/// The fresh proof [typed] stands for, to hand to a call of the account's API, or null when nothing was typed (the server then says
-/// whether it wanted one). A password is proved when the call is about to send it (`KmFreshProof.later`), so after any authenticator
-/// touch the call makes first, and its login state has not run out; the password itself goes no further than this closure.
-KmFreshProof? freshProofOf(WidgetRef ref, KmConnection connection, TypedProof typed) {
+/// Signs [options] for [server] to answer a fresh account proof (`POST /account/two-factor/proof/webauthn/options`),
+/// throwing [SecurityKeyCancelled] when the person dismisses the prompt.
+typedef KemlockProofAsserter = Future<KmPasskeyAssertion> Function(BuildContext context, WidgetRef ref, KmPasskeyOptions options, Uri server);
+
+/// The asserter that answers WebAuthn fresh proofs on account sheets. Tests may override this provider, or
+/// [platformPasskeysProvider] / [securityKeysProvider].
+final kemlockProofAsserterProvider = Provider<KemlockProofAsserter>((ref) => _assertAccountProof);
+
+Future<KmPasskeyAssertion> _assertAccountProof(BuildContext context, WidgetRef ref, KmPasskeyOptions options, Uri server) async {
+  final nfcMessage = context.t('kemlock.key.hold.ios');
+  final nfcFailure = context.t('securityKeys.nfc.failed');
+  final pinBody = context.t('kemlock.key.pin');
+  final suffixes = await ref.read(publicSuffixListProvider.future);
+  if (!kmPasskeyRpIdAllowed(options.rpId, server, suffixes: suffixes)) {
+    throw KmKeyStepError(KmKeyProblem.otherAddress, rpId: options.rpId);
+  }
+  final platform = ref.read(platformPasskeysProvider);
+  final info = await platform.info().timeout(const Duration(seconds: 3), onTimeout: () => KmPlatformPasskeyInfo.unsupported);
+  if (info.supported) {
+    try {
+      return await KmPlatformAsserter(platform, suffixes: suffixes).assertion(options, prfEvalInput, server);
+    } on SecurityKeyCancelled {
+      rethrow;
+    } on KmPlatformPasskeyError catch (e) {
+      if (e.code != 'noCredential' && e.code != 'unsupported') rethrow;
+      if (!kmCanReachKey(await ref.read(securityKeysProvider).capabilities())) rethrow;
+    }
+  }
+  if (!kmCanReachKey(await ref.read(securityKeysProvider).capabilities())) {
+    throw const KmWebauthnError(KmWebauthnIssue.unavailable);
+  }
+  final step = KmKeyStep(
+    keys: ref.read(securityKeysProvider),
+    hold: ref.read(autoLockHoldsProvider).hold,
+    nfcMessage: nfcMessage,
+    nfcFailure: nfcFailure,
+    now: ref.read(clockProvider),
+    suffixes: suffixes,
+    withPrf: false,
+    askPin: (wrong) async => context.mounted ? showKeyPinPromptFor(context, body: pinBody, wrong: wrong) : null,
+  );
+  return step.assertion(options, prfEvalInput, server);
+}
+
+/// Proves the owner with a passkey or security key registered on the account: fetches single-use options from
+/// `POST /account/two-factor/proof/webauthn/options`, asks the phone's credential provider or a security key to sign
+/// them, and returns `PublicKeyCredential.toJSON()` for [KmFreshProof.webauthn]. Throws [SecurityKeyCancelled] when
+/// the prompt is dismissed, or `KmAccountError(proofNeeded)` when the server reports no credentials (404).
+Future<Map<String, Object?>> proveWebauthn(BuildContext context, WidgetRef ref, KmConnection connection) async {
+  final options = await KmTwoStepApi(connection).proofWebauthnOptions();
+  if (options == null) throw const KmAccountError(KmAccountIssue.proofNeeded);
+  if (!context.mounted) throw const SecurityKeyCancelled();
+  final asserter = ref.read(kemlockProofAsserterProvider);
+  final assertion = await asserter(context, ref, options, connection.server);
+  final prf = assertion.prfOutput;
+  try {
+    return kmPasskeyCredential(assertion);
+  } finally {
+    if (prf != null) wipe(prf);
+  }
+}
+
+/// The fresh proof [typed] stands for, to hand to a call of the account's API, or null when nothing was given (the server then says
+/// whether it wanted one). Passwords and passkey assertions are made when the call is about to send them (`KmFreshProof.later`), so
+/// after any authenticator touch the call makes first, and their login state or challenge has not run out; the password itself goes
+/// no further than this closure.
+KmFreshProof? freshProofOf(BuildContext context, WidgetRef ref, KmConnection connection, TypedProof typed) {
+  if (typed.passkey) {
+    return KmFreshProof.later(() async => KmFreshProof.webauthn(await proveWebauthn(context, ref, connection)));
+  }
   final password = typed.password;
   if (password != null && password.isNotEmpty) {
     return KmFreshProof.later(() async => KmFreshProof.password(await provePassword(ref, connection, password)));
@@ -309,16 +415,17 @@ Future<bool> accountHasPassword(WidgetRef ref, KmConnection connection) async {
   }
 }
 
-/// The fresh proof a change asks for. With no second step on the master password is the way in ([passwordAllowed]), and a mailed code
-/// the other; with one on, a code of it (the server refuses the password beside a step that is on).
+/// The fresh proof a change asks for: the master password while no second step is on ([passwordAllowed]), a passkey or security key
+/// when the account holds one ([passkeyAllowed]), or a code (authenticator, mailed, or recovery).
 class FreshProofFields extends StatelessWidget {
   const FreshProofFields({
     super.key,
     required this.code,
     required this.password,
-    required this.usePassword,
-    required this.onUsePassword,
+    required this.mode,
+    required this.onMode,
     required this.passwordAllowed,
+    required this.passkeyAllowed,
     required this.enabled,
     required this.onSend,
     this.sent = false,
@@ -328,10 +435,11 @@ class FreshProofFields extends StatelessWidget {
   final TextEditingController code;
   final TextEditingController password;
 
-  /// Whether the person chose the password; only honoured while [passwordAllowed].
-  final bool usePassword;
-  final ValueChanged<bool> onUsePassword;
+  /// Which proof the person chose; honoured only when allowed.
+  final ProofMode mode;
+  final ValueChanged<ProofMode> onMode;
   final bool passwordAllowed;
+  final bool passkeyAllowed;
   final bool enabled;
   final VoidCallback onSend;
   final bool sent;
@@ -339,46 +447,46 @@ class FreshProofFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!passwordAllowed || !usePassword) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
-          ProofField(controller: code, enabled: enabled, onSend: onSend, sent: sent, canSend: canSend),
-          if (passwordAllowed)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                key: const ValueKey('account-proof-use-password'),
-                onPressed: enabled ? () => onUsePassword(true) : null,
-                child: Text(context.t('kemlock.acct.proof.usePassword')),
-              ),
-            ),
-        ],
-      );
-    }
+    final active = resolveProofMode(mode, passwordAllowed: passwordAllowed, passkeyAllowed: passkeyAllowed);
+    final switches = <Widget>[
+      if (passwordAllowed && active != ProofMode.password)
+        TextButton(
+          key: const ValueKey('account-proof-use-password'),
+          onPressed: enabled ? () => onMode(ProofMode.password) : null,
+          child: Text(context.t('kemlock.acct.proof.usePassword')),
+        ),
+      if (passkeyAllowed && active != ProofMode.passkey)
+        TextButton(
+          key: const ValueKey('account-proof-use-passkey'),
+          onPressed: enabled ? () => onMode(ProofMode.passkey) : null,
+          child: Text(context.t('kemlock.acct.proof.usePasskey')),
+        ),
+      if (active != ProofMode.code)
+        TextButton(
+          key: const ValueKey('account-proof-use-code'),
+          onPressed: enabled ? () => onMode(ProofMode.code) : null,
+          child: Text(context.t('kemlock.acct.proof.useCode')),
+        ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        accountField(
-          context,
-          controller: password,
-          label: context.t('kemlock.acct.proof.password'),
-          helper: context.t('kemlock.acct.proof.passwordHint'),
-          enabled: enabled,
-          obscure: true,
-          autofill: const [AutofillHints.password],
-          fieldKey: const ValueKey('account-proof-password'),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
-            key: const ValueKey('account-proof-use-code'),
-            onPressed: enabled ? () => onUsePassword(false) : null,
-            child: Text(context.t('kemlock.acct.proof.useCode')),
+        switch (active) {
+          ProofMode.password => accountField(
+            context,
+            controller: password,
+            label: context.t('kemlock.acct.proof.password'),
+            helper: context.t('kemlock.acct.proof.passwordHint'),
+            enabled: enabled,
+            obscure: true,
+            autofill: const [AutofillHints.password],
+            fieldKey: const ValueKey('account-proof-password'),
           ),
-        ),
+          ProofMode.passkey => SheetText(context.t('kemlock.acct.proof.passkeyBody'), key: const ValueKey('account-proof-passkey')),
+          ProofMode.code => ProofField(controller: code, enabled: enabled, onSend: onSend, sent: sent, canSend: canSend),
+        },
+        if (switches.isNotEmpty) Wrap(spacing: 8, children: switches),
       ],
     );
   }
