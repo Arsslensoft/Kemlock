@@ -11,6 +11,8 @@ import 'package:http/http.dart' as http;
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/spaces/space_head_store.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -104,6 +106,9 @@ class Setup {
   final String key;
   late final SyncScheduler scheduler;
 
+  /// Where the phone keeps its space anchors, when the test gave it some.
+  SpaceAnchorStorage? anchors;
+
   /// The vault's lists, as the scheduler sees them.
   Lists lists;
 
@@ -140,6 +145,7 @@ Future<Setup> setup({
   bool start = true,
   PendingDeletions? deletions,
   Future<void> Function()? afterSync,
+  SpaceAnchors? anchors,
 }) async {
   final kv = KeyValueStore.memory();
   final server = FakeWebDav();
@@ -160,6 +166,10 @@ Future<Setup> setup({
     session,
   );
   final s = Setup._(container, server, session, FakeTimers(), key, Lists(accounts: local ?? [acct('phone')]));
+  if (anchors != null) {
+    s.anchors = SyncedSpaceAnchorStore(vault, syncs: () => true);
+    await s.anchors!.save(anchors, session);
+  }
   var clock = unlockedAt;
   s.scheduler = SyncScheduler(
     store: s.store,
@@ -172,6 +182,7 @@ Future<Setup> setup({
     },
     deletions: deletions,
     afterSync: afterSync,
+    anchors: s.anchors,
     clock: () => clock = clock.add(const Duration(seconds: 1)),
     startTimer: s.timers.start,
     startPeriodicTimer: s.timers.periodic,
@@ -401,6 +412,24 @@ void main() {
   });
 
   group('each run', () {
+    test('carries a forgotten space when that is all the anchors hold', () async {
+      const space = '00000000-0000-4000-8000-000000000001';
+      final s = await setup(
+        anchors: SpaceAnchors.fromJson(<String, Object?>{
+          'v': 2,
+          'anchors': <String, Object?>{},
+          'forgotten': {
+            'v': 1,
+            'spaces': {space: 1},
+          },
+        }),
+      );
+
+      expect(SpaceAnchors.fromJson((await s.remote())!.extra[syncAnchorsKey]).isForgotten(space), isTrue);
+      // The same for a Kemlock Server run
+      expect(SpaceAnchors.fromJson(await kmAnchorsOf(s.anchors!, s.session).load()).isForgotten(space), isTrue);
+    });
+
     test('syncs the vault’s entries and each space’s to their own files', () async {
       final spaceKey = b64(randomBytes(32));
       final s = await setup(

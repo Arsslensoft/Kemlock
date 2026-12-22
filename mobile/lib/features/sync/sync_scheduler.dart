@@ -472,7 +472,7 @@ class SyncScheduler {
       now: now,
       files: files,
       fetchFiles: fetchFiles,
-      anchors: held == null || (held.length == 0 && held.extra.isEmpty) ? null : held.toJson(),
+      anchors: held == null || held.isEmpty ? null : held.toJson(),
       allowMissingFile: restart,
     );
     if (restart) _restarted.add(key);
