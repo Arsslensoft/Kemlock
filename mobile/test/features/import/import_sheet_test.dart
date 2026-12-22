@@ -228,7 +228,7 @@ void main() {
 
       expect(find.text(t('import.chip.duplicate')), findsOneWidget);
       expect(find.text(t('import.info.merge', {'newCount': 0, 'dupCount': 1})), findsOneWidget);
-      await tapOn(tester, find.text(t('import.button.merge', {'count': 0})));
+      await tapOn(tester, find.text(t('import.button.items')));
       expect(sheet.vault.imports, isEmpty);
 
       await tapOn(tester, find.text(t('import.mode.replace')));
@@ -248,7 +248,7 @@ void main() {
 
       expect(find.text(t('import.chip.duplicate')), findsOneWidget);
       expect(find.text(t('import.info.merge', {'newCount': 0, 'dupCount': 1})), findsOneWidget);
-      await tapOn(tester, find.text(t('import.button.merge', {'count': 0})));
+      await tapOn(tester, find.text(t('import.button.items')));
       expect(sheet.vault.imports, isEmpty);
     });
 

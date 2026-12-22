@@ -567,7 +567,8 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
                 ? context.t('import.button.replace')
                 : (counts?.newAccounts ?? 0) == 0 && addedAll > 0 && addedAll == addedPasskeys
                 ? context.t('import.button.passkeys', {'count': addedPasskeys})
-                : (counts?.newAccounts ?? 0) == 0 && addedAll > 0
+                // The count is of codes alone: with other items too, or before a file is read, it would say too little
+                : (counts?.newAccounts ?? 0) == 0 || addedAll > 0
                 ? context.t('import.button.items')
                 : context.t('import.button.merge', {'count': counts?.newAccounts ?? 0}),
           ),
