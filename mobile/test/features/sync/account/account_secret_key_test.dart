@@ -11,7 +11,8 @@ import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/platform/secret_clipboard.dart';
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:kemlock/platform/secret_selection.dart';
+import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../fakes/fake_clipboard.dart';
@@ -268,5 +269,13 @@ void main() {
     expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
     expect(find.text(t('kemlock.acct.secretKey.removed')), findsOneWidget);
     expect(find.text(t('kemlock.acct.secretKey.missing')), findsOneWidget);
+  });
+
+  testWidgets('secret key entry routes selection through the secret clipboard', (tester) async {
+    await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
+
+    final field = find.byKey(const ValueKey('secret-key-field'));
+    expect(find.ancestor(of: field, matching: find.byType(SecretSelection)), findsOneWidget);
+    expect(tester.widget<TextField>(field).contextMenuBuilder, secretTextMenu);
   });
 }

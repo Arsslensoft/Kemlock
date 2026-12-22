@@ -490,7 +490,13 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
             ),
           ),
           SheetText(context.t('kemlock.acct.twoStep.totpSecret')),
-          SelectableText(groupSecret(totp.secret), style: AppType.mono(fontSize: 15, color: context.palette.text)),
+          SecretSelection(
+            child: SelectableText(
+              groupSecret(totp.secret),
+              style: AppType.mono(fontSize: 15, color: context.palette.text),
+              contextMenuBuilder: secretTextMenu,
+            ),
+          ),
         ],
         accountField(
           context,
@@ -649,10 +655,13 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.twoStep.recoverySpent')))
         else ...[
           SheetText(context.t('kemlock.acct.twoStep.recoveryBody')),
-          SelectableText(
-            code,
-            key: const ValueKey('twostep-recovery-code'),
-            style: AppType.mono(fontSize: 18, color: context.palette.text),
+          SecretSelection(
+            child: SelectableText(
+              code,
+              key: const ValueKey('twostep-recovery-code'),
+              style: AppType.mono(fontSize: 18, color: context.palette.text),
+              contextMenuBuilder: secretTextMenu,
+            ),
           ),
           AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.twoStep.recoveryWarning'))),
         ],

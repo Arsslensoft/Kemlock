@@ -7,7 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/argon2id.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/sync/account/account_two_step.dart';
-import 'package:material_ui/material_ui.dart' show ButtonStyleButton, TextField, ValueKey;
+import 'package:kemlock/platform/secret_selection.dart';
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton, SelectableText, TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../helpers/test_app.dart';
@@ -494,5 +495,35 @@ void main() {
     await tester.pump();
     await tapButton(tester, t('kemlock.continue'));
     expect(routes.bodies['POST /account/two-factor/recovery-code'], {'proof': '123456'});
+  });
+
+  testWidgets('the authenticator secret and recovery code route selection through the secret clipboard', (tester) async {
+    final routes = _routes(
+      methods: [
+        {'method': 'email', 'enabled': true},
+      ],
+      recovery: true,
+    )
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+
+    await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
+    await tester.pumpAndSettle();
+    final secret = find.widgetWithText(SelectableText, 'JBSW Y3DP EHPK 3PXP');
+    expect(find.ancestor(of: secret, matching: find.byType(SecretSelection)), findsOneWidget);
+    expect(tester.widget<SelectableText>(secret).contextMenuBuilder, secretTextMenu);
+
+    await tapButton(tester, t('kemlock.back'));
+    await tester.ensureVisible(find.byKey(const ValueKey('twostep-recovery')));
+    await tester.tap(find.byKey(const ValueKey('twostep-recovery')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+
+    final recovery = find.byKey(const ValueKey('twostep-recovery-code'));
+    expect(find.ancestor(of: recovery, matching: find.byType(SecretSelection)), findsOneWidget);
+    expect(tester.widget<SelectableText>(recovery).contextMenuBuilder, secretTextMenu);
   });
 }

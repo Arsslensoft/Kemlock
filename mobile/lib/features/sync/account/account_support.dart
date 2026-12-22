@@ -11,6 +11,7 @@ import '../../../crypto/account/prf_wrap.dart' show prfEvalInput;
 import '../../../crypto/bytes.dart' show wipe;
 import '../../../i18n/messages.dart';
 import '../../../platform/platform_passkeys.dart';
+import '../../../platform/secret_selection.dart';
 import '../../../platform/security_keys.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
@@ -37,6 +38,8 @@ import '../kemlock_setup.dart' show kemlockProblemText;
 import '../sync_sheet_frame.dart' show SheetText;
 import '../sync_store.dart';
 import 'kemlock_secret_keys.dart';
+
+export '../../../platform/secret_selection.dart' show SecretSelection, secretTextMenu;
 
 /// The server's own refusals of an account step, by the problem's slug (the end of its `type`), and the end of the
 /// `kemlock.acct.problem.*` message id each has. [KmApi] files a 401 or 403 as `auth` and a 409 as `stale`, whatever the slug,
@@ -166,6 +169,7 @@ mixin AccountRun<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 /// A text field of the account sheets: no suggestions, no learning, the keyboard of what it takes.
+/// Fields marked [secret] or [obscure] route selection copy/cut through [SecretSelection] and [secretTextMenu].
 Widget accountField(
   BuildContext context, {
   required TextEditingController controller,
@@ -173,25 +177,49 @@ Widget accountField(
   bool enabled = true,
   bool obscure = false,
   bool mono = false,
+  bool secret = false,
   String? helper,
   TextInputType? keyboard,
   Iterable<String>? autofill,
   ValueChanged<String>? onSubmitted,
   Key? fieldKey,
-}) => TextField(
-  key: fieldKey,
-  enableIMEPersonalizedLearning: false,
-  controller: controller,
-  enabled: enabled,
-  obscureText: obscure,
-  autocorrect: false,
-  enableSuggestions: false,
-  keyboardType: keyboard,
-  autofillHints: autofill,
-  onSubmitted: onSubmitted,
-  style: mono ? AppType.mono(fontSize: 14, color: context.palette.text) : null,
-  decoration: InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3),
-);
+}) {
+  final style = mono ? AppType.mono(fontSize: 14, color: context.palette.text) : null;
+  final decoration = InputDecoration(labelText: label, helperText: helper, helperMaxLines: 3);
+  if (secret || obscure) {
+    return SecretSelection(
+      child: TextField(
+        key: fieldKey,
+        enableIMEPersonalizedLearning: false,
+        controller: controller,
+        enabled: enabled,
+        obscureText: obscure,
+        autocorrect: false,
+        enableSuggestions: false,
+        keyboardType: keyboard,
+        autofillHints: autofill,
+        onSubmitted: onSubmitted,
+        contextMenuBuilder: secretTextMenu,
+        style: style,
+        decoration: decoration,
+      ),
+    );
+  }
+  return TextField(
+    key: fieldKey,
+    enableIMEPersonalizedLearning: false,
+    controller: controller,
+    enabled: enabled,
+    obscureText: obscure,
+    autocorrect: false,
+    enableSuggestions: false,
+    keyboardType: keyboard,
+    autofillHints: autofill,
+    onSubmitted: onSubmitted,
+    style: style,
+    decoration: decoration,
+  );
+}
 
 /// The fresh proof of a second step: a code typed, with "Send me a code" when the server can mail one.
 class ProofField extends StatelessWidget {
