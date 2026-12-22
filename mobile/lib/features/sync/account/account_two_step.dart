@@ -58,6 +58,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   var _proofMode = ProofMode.password;
   var _usePasskeyProof = false;
   var _hasPassword = true;
+  var _phonePasskeys = true;
 
   /// How many passkeys the account holds, or null while unknown (or when the list can't be read).
   int? _passkeyCount;
@@ -91,7 +92,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
           : const <KmSecurityKey>[];
       // Best effort: only the hint of an account with nothing to prove it with needs it
       final passkeys = await api.passkeys().then<int?>((rows) => rows.length, onError: (Object _) => null);
-      return (list, keys, await accountHasPassword(ref, connection), passkeys);
+      return (list, keys, await accountHasPassword(ref, connection), passkeys, await phoneHasPasskeys(ref));
     }, keepNotice: true);
     if (loaded != null && mounted) {
       setState(() {
@@ -99,6 +100,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
         _keys = loaded.$2;
         _hasPassword = loaded.$3;
         _passkeyCount = loaded.$4;
+        _phonePasskeys = loaded.$5;
         _resetProofMode();
       });
     }
@@ -126,7 +128,12 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   ProofMode get _activeProofMode => resolveProofMode(_proofMode, passwordAllowed: _passwordProves, passkeyAllowed: _hasWebauthnProof);
 
   void _resetProofMode() {
-    _proofMode = defaultProofMode(passwordAllowed: _passwordProves, twoStepOn: _list?.anyOn ?? false, passkeyAllowed: _hasWebauthnProof);
+    _proofMode = defaultProofMode(
+      passwordAllowed: _passwordProves,
+      twoStepOn: _list?.anyOn ?? false,
+      passkeyAllowed: _hasWebauthnProof,
+      codeBeforeKey: !_phonePasskeys && (_list?.emailOffered ?? false),
+    );
   }
 
   /// What the person chose as the fresh proof of an addition, and whether the button may go: a proof is always asked while the account

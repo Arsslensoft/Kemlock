@@ -164,7 +164,7 @@ void main() {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys();
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [passkeys.asOverride]);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
 
     await askToRemove(tester);
     expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'no password to prove with');
@@ -211,11 +211,24 @@ void main() {
     expect(routes.bodies['DELETE /account/passkeys/pk-1'], {'proof': '654321'});
   });
 
+  testWidgets('a passkey-only account on a phone with no passkeys of its own, as on iOS, starts with a code', (tester) async {
+    final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+    final passkeys = FakePlatformPasskeys(supported: false);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+
+    await askToRemove(tester);
+
+    expect(find.byKey(const ValueKey('account-proof')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-proof-send')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-proof-passkey')), findsNothing);
+    expect(find.byKey(const ValueKey('account-proof-use-passkey')), findsOneWidget, reason: 'a security key still can');
+  });
+
   testWidgets('dismissing the passkey proof prompt removes nothing and shows no error', (tester) async {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys(cancelled: true);
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [passkeys.asOverride]);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
 
     await askToRemove(tester);
     final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
@@ -232,7 +245,7 @@ void main() {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys();
-    final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [passkeys.asOverride]);
+    final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
     final holds = kit.container.read(autoLockHoldsProvider);
     bool? held;
     passkeys.onGet = () => held = holds.isHeld;
@@ -258,7 +271,7 @@ void main() {
       answerPasskeyProofOptions(routes);
       if (!named) routes.on('GET /.well-known/assetlinks.json', <Object?>[]);
       final passkeys = FakePlatformPasskeys(error: code == null ? null : KmPlatformPasskeyError(code));
-      final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [passkeys.asOverride]);
+      final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
       // An NFC sheet the person closes: enough to see that the key was asked for, and that closing it is a cancel
       kit.phone
         ..phone = FakeSecurityKeys.iphone
@@ -437,7 +450,7 @@ void main() {
       answerPasskeyProofOptions(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
       final passkeys = FakePlatformPasskeys();
-      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride, passkeys.asOverride]);
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride], passkeys: passkeys);
 
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-add')));
       await tester.tap(find.byKey(const ValueKey('passkey-add')));

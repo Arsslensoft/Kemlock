@@ -45,6 +45,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   final _password = TextEditingController();
   var _proofMode = ProofMode.password;
   var _hasPassword = true;
+  var _phonePasskeys = true;
 
   /// The passkey being removed, which asks for its proof first.
   String? _removing;
@@ -73,13 +74,14 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       final list = await api.passkeys();
       // Best effort: without it, adding asks for a proof only if the server then wants one
       final steps = await api.list().then<KmTwoStep?>((steps) => steps, onError: (Object _) => null);
-      return (list, steps, await accountHasPassword(ref, connection));
+      return (list, steps, await accountHasPassword(ref, connection), await phoneHasPasskeys(ref));
     }, done: done);
     if (loaded != null && mounted) {
       setState(() {
         _passkeys = loaded.$1;
         _twoStep = loaded.$2;
         _hasPassword = loaded.$3;
+        _phonePasskeys = loaded.$4;
         _resetProofMode();
       });
     }
@@ -107,7 +109,12 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   ProofMode get _activeProofMode => resolveProofMode(_proofMode, passwordAllowed: _passwordProves, passkeyAllowed: _hasWebauthnProof);
 
   void _resetProofMode() {
-    _proofMode = defaultProofMode(passwordAllowed: _passwordProves, twoStepOn: _twoStep?.anyOn ?? false, passkeyAllowed: _hasWebauthnProof);
+    _proofMode = defaultProofMode(
+      passwordAllowed: _passwordProves,
+      twoStepOn: _twoStep?.anyOn ?? false,
+      passkeyAllowed: _hasWebauthnProof,
+      codeBeforeKey: !_phonePasskeys && (_twoStep?.emailOffered ?? false),
+    );
   }
 
   TypedProof get _typed => switch (_activeProofMode) {

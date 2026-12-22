@@ -105,6 +105,7 @@ Future<SyncSheetKit> openAccountWidget(
   FakeSensitiveClipboard? clipboard,
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
+  KmPlatformPasskeys? passkeys,
 }) {
   return openAccountPage(
     tester,
@@ -114,6 +115,7 @@ Future<SyncSheetKit> openAccountWidget(
     clipboard: clipboard,
     signedIn: signedIn,
     before: before,
+    passkeys: passkeys,
   );
 }
 
@@ -126,6 +128,7 @@ Future<SyncSheetKit> openAccountPage(
   FakeSensitiveClipboard? clipboard,
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
+  KmPlatformPasskeys? passkeys,
 }) async {
   final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
   final host = await signedInHost(server, accountOwner);
@@ -137,6 +140,8 @@ Future<SyncSheetKit> openAccountPage(
     overrides: [
       kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
       kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+      // Android's, with passkeys of its own, unless the test says otherwise: the phone's channel answers nothing here
+      platformPasskeysProvider.overrideWithValue(passkeys ?? FakePlatformPasskeys()),
       kemlockSetupPartsProvider.overrideWithValue(
         KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
@@ -257,8 +262,6 @@ class FakePlatformPasskeys implements KmPlatformPasskeys {
       'clientExtensionResults': <String, Object?>{},
     });
   }
-
-  Override get asOverride => platformPasskeysProvider.overrideWithValue(this);
 }
 
 /// Makes [routes] answer `POST /account/two-factor/proof/webauthn/options` for `kem.example.com`, whose asset links name

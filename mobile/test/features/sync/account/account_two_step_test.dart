@@ -196,7 +196,7 @@ void main() {
         ..on('POST /account/two-factor/totp/confirm', <String, Object?>{});
       answerPasskeyProofOptions(routes);
       final passkeys = FakePlatformPasskeys();
-      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [passkeys.asOverride]);
+      await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), passkeys: passkeys);
 
       await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
       await tester.pumpAndSettle();
@@ -295,7 +295,7 @@ void main() {
           ..on('DELETE /account/two-factor/totp', <String, Object?>{});
     answerPasskeyProofOptions(routes);
     final passkeys = FakePlatformPasskeys();
-    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), overrides: [passkeys.asOverride]);
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet(), passkeys: passkeys);
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-off')));
     await tester.pumpAndSettle();

@@ -316,12 +316,27 @@ ProofMode resolveProofMode(ProofMode mode, {required bool passwordAllowed, requi
 };
 
 /// The proof a form starts with: master password when allowed (password account with no second step on), a code when a
-/// second step is on, or a passkey for a passkey-only account.
-ProofMode defaultProofMode({required bool passwordAllowed, required bool twoStepOn, required bool passkeyAllowed}) {
+/// second step is on, or a passkey for a passkey-only account. That account starts with a code too when [codeBeforeKey]:
+/// the phone has no passkeys of its own, so a passkey proof would ask for a security key, and a code can be mailed.
+ProofMode defaultProofMode({
+  required bool passwordAllowed,
+  required bool twoStepOn,
+  required bool passkeyAllowed,
+  bool codeBeforeKey = false,
+}) {
   if (passwordAllowed) return ProofMode.password;
   if (twoStepOn) return ProofMode.code;
-  if (passkeyAllowed) return ProofMode.passkey;
+  if (passkeyAllowed && !codeBeforeKey) return ProofMode.passkey;
   return ProofMode.code;
+}
+
+/// Whether the phone's credential provider can be asked for a passkey, which it never can on iOS.
+Future<bool> phoneHasPasskeys(WidgetRef ref) async {
+  final info = await ref
+      .read(platformPasskeysProvider)
+      .info()
+      .timeout(const Duration(seconds: 3), onTimeout: () => KmPlatformPasskeyInfo.unsupported);
+  return info.supported;
 }
 
 /// What the person chose as the fresh proof of a change: a code (an authenticator code, a mailed one or the recovery code), the
