@@ -13,13 +13,17 @@ import 'package:kemlock/crypto/hkdf.dart';
 import 'package:kemlock/crypto/p256.dart';
 import 'package:kemlock/features/sync/account/browser_passkey_creator.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/platform_passkeys.dart';
+import 'package:kemlock/platform/security_keys.dart' show SecurityKeyCancelled;
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../fakes/fake_clipboard.dart';
 import '../kemlock/fake_kemlock_accounts.dart';
 import '../kemlock/fake_kemlock_server.dart';
 import '../kemlock/km_phone_kit.dart';
@@ -98,16 +102,20 @@ Future<SyncSheetKit> openAccountWidget(
   AccountRoutes routes,
   Widget Function() sheet, {
   List<Override> overrides = const [],
+  FakeSensitiveClipboard? clipboard,
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
+  KmPlatformPasskeys? passkeys,
 }) {
   return openAccountPage(
     tester,
     routes,
     (context) => showAppBottomSheet<void>(context, label: 'account', builder: (_) => sheet()),
     overrides: overrides,
+    clipboard: clipboard,
     signedIn: signedIn,
     before: before,
+    passkeys: passkeys,
   );
 }
 
@@ -117,12 +125,14 @@ Future<SyncSheetKit> openAccountPage(
   AccountRoutes routes,
   Future<void> Function(BuildContext context) show, {
   List<Override> overrides = const [],
+  FakeSensitiveClipboard? clipboard,
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
+  KmPlatformPasskeys? passkeys,
 }) async {
   final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
   final host = await signedInHost(server, accountOwner);
-  final kit = SyncSheetKit();
+  final kit = SyncSheetKit(clipboard: clipboard);
   await kit.pump(
     tester,
     show,
@@ -130,6 +140,8 @@ Future<SyncSheetKit> openAccountPage(
     overrides: [
       kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
       kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+      // Android's, with passkeys of its own, unless the test says otherwise: the phone's channel answers nothing here
+      platformPasskeysProvider.overrideWithValue(passkeys ?? FakePlatformPasskeys()),
       kemlockSetupPartsProvider.overrideWithValue(
         KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
@@ -203,6 +215,78 @@ Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
   },
   'clientExtensionResults': <String, Object?>{},
 };
+
+/// A platform passkey provider for tests: answers assertions with a valid WebAuthn assertion JSON, throws
+/// [SecurityKeyCancelled] when [cancelled] is true, or [error] when there is one.
+class FakePlatformPasskeys implements KmPlatformPasskeys {
+  FakePlatformPasskeys({this.supported = true, this.cancelled = false, this.error, String? rawId})
+    : _rawId = rawId ?? b64urlEncode([1, 2, 3]);
+
+  final bool supported;
+  final bool cancelled;
+  final KmPlatformPasskeyError? error;
+
+  /// Runs while the prompt would be up.
+  void Function()? onGet;
+  final String _rawId;
+  final requests = <String>[];
+
+  static final _clientData = b64urlEncode(utf8.encode('{"type":"webauthn.get"}'));
+  static final _authData = b64urlEncode(List.filled(37, 7));
+  static final _signature = b64urlEncode(List.filled(70, 9));
+  static final _userHandle = b64urlEncode([7, 8]);
+
+  /// The credential map sent inside `{"webauthn": ...}` on the wire.
+  Map<String, Object?> get expectedCredential => {
+    'id': _rawId,
+    'rawId': _rawId,
+    'type': 'public-key',
+    'response': {'authenticatorData': _authData, 'clientDataJSON': _clientData, 'signature': _signature, 'userHandle': _userHandle},
+    'clientExtensionResults': <String, Object?>{},
+  };
+
+  @override
+  Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.kemlock.app');
+
+  @override
+  Future<String> get(String requestJson) async {
+    requests.add(requestJson);
+    onGet?.call();
+    if (cancelled) throw const SecurityKeyCancelled();
+    if (error case final error?) throw error;
+    return jsonEncode({
+      'id': _rawId,
+      'rawId': _rawId,
+      'type': 'public-key',
+      'response': {'authenticatorData': _authData, 'clientDataJSON': _clientData, 'signature': _signature, 'userHandle': _userHandle},
+      'clientExtensionResults': <String, Object?>{},
+    });
+  }
+}
+
+/// Makes [routes] answer `POST /account/two-factor/proof/webauthn/options` for `kem.example.com`, whose asset links name
+/// the app.
+void answerPasskeyProofOptions(AccountRoutes routes) {
+  routes.on('GET /.well-known/assetlinks.json', [
+    {
+      'relation': ['delegate_permission/common.get_login_creds'],
+      'target': {'namespace': 'android_app', 'package_name': 'com.kemlock.app'},
+    },
+  ]);
+  routes.on('POST /account/two-factor/proof/webauthn/options', {
+    'options': {
+      'challenge': b64urlEncode(List.generate(32, (i) => i)),
+      'rpId': 'kem.example.com',
+      'allowCredentials': [
+        {
+          'type': 'public-key',
+          'id': b64urlEncode([1, 2, 3]),
+        },
+      ],
+      'userVerification': 'required',
+    },
+  });
+}
 
 /// Makes [routes] answer the fresh OPAQUE login of a password account (`profile`, `prelogin`, `opaque/start`), the way a master
 /// password is proved again. Returns the `finalization` the proof sends for [password], base64url.

@@ -3,9 +3,12 @@ import 'package:kemlock/core/public_suffixes.dart';
 import 'package:kemlock/features/duplicates/duplicate_sites.dart';
 import 'package:kemlock/features/import/import_merge.dart';
 import 'package:kemlock/models/backup_service.dart';
+import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
+import 'package:kemlock/models/vault_key.dart';
+import 'package:kemlock_core/models/trash.dart';
 
 import '../keys/pgp_kit.dart';
 
@@ -70,6 +73,23 @@ void main() {
 
     expect(merged.backupServices.map((s) => s.id), ['s1', 's3', 's4']);
     expect(countImport(preview, accounts: const [], services: [codes], mode: ImportMode.merge).newServices, 2);
+  });
+
+  test('counts two accounts of the import with one secret as the one it adds', () {
+    final preview = ImportPreview(
+      accounts: [
+        github,
+        github.copyWith(id: 'again', issuer: 'github.com'),
+      ],
+      backupServices: const [],
+    );
+
+    expect(mergeImport(preview, accounts: const [], services: const [], mode: ImportMode.merge).accounts, hasLength(1));
+    expect(countImport(preview, accounts: const [], services: const [], mode: ImportMode.merge), (
+      newAccounts: 1,
+      duplicates: 1,
+      newServices: 0,
+    ));
   });
 
   test('replacing takes the import whole, or keeps the vault’s backup services when asked', () {
@@ -140,6 +160,72 @@ void main() {
     // The key GnuPG changed is the same key: it is combined with the held one, not added
     expect(newKeys(preview, [before]), [other]);
     expect(newKeys(preview, const []), [again, other]);
+  });
+
+  test('merging gives a fresh id to an account whose id a live one has', () {
+    final preview = ImportPreview(accounts: [_account('1', 'GitLab', 'CCCC')], backupServices: const []);
+
+    final merged = mergeImport(preview, accounts: [gitlab], services: const [], mode: ImportMode.merge, newId: () => 'fresh');
+
+    expect(merged.accounts.map((account) => (account.id, account.secret)), [('1', 'AAAA'), ('fresh', 'CCCC')]);
+  });
+
+  test('merging adds only one account when two imported rows share a secret, keeping the higher HOTP counter', () {
+    final preview = ImportPreview(
+      accounts: [
+        _account('a1', 'GitHub', 'JBSWY3DPEHPK3PXP'),
+        _account('a2', 'github.com', 'jbsw y3dp ehpk 3pxp'),
+        _hotp('h1', 4).copyWith(secret: 'GEZDGNBVGY3TQOJQ'),
+        _hotp('h2', 11).copyWith(secret: 'GEZDGNBVGY3TQOJQ'),
+      ],
+      backupServices: const [],
+    );
+
+    final merged = mergeImport(preview, accounts: const [], services: const [], mode: ImportMode.merge);
+
+    expect(merged.accounts.map((a) => a.id), ['a1', 'h1']);
+    expect(merged.accounts[1].counter, 11);
+  });
+
+  test('newKeys gives a fresh id when an incoming key clashes with a live key id or an earlier imported key', () {
+    VaultKey ssh(String id, String priv) => VaultKey(
+      id: id,
+      name: id,
+      kind: KeyKind.ssh,
+      algorithm: 'ed25519',
+      privateKey: priv,
+      publicKey: 'PUB-$priv',
+      origin: KeyOrigin.imported,
+      addedAt: 0,
+    );
+    final held = ssh('k1', 'HELD');
+    final trashed = ssh('k-trash', 'TRASH').movedToTrash(5);
+    final preview = ImportPreview(
+      accounts: const [],
+      backupServices: const [],
+      keys: [ssh('k1', 'A'), ssh('k2', 'B'), ssh('k2', 'C'), ssh('k-trash', 'D')],
+    );
+    var next = 0;
+
+    final added = newKeys(preview, [held, trashed], newId: () => 'fresh-${next++}');
+
+    expect(added.map((k) => (k.id, k.privateKey)), [('fresh-0', 'A'), ('k2', 'B'), ('fresh-1', 'C'), ('k-trash', 'D')]);
+  });
+
+  test('newKeyAccounts gives a fresh id when an incoming account clashes with a live id or an earlier imported one', () {
+    KeyAccount onKey(String id, String name) => KeyAccount(id: id, device: '01020304', name: name, issuer: name, label: 'me', addedAt: 0);
+    final held = onKey('ka1', 'Held');
+    final trashed = onKey('ka-trash', 'Old').movedToTrash(5);
+    final preview = ImportPreview(
+      accounts: const [],
+      backupServices: const [],
+      keyAccounts: [onKey('ka1', 'A'), onKey('ka2', 'B'), onKey('ka2', 'C'), onKey('ka-trash', 'D')],
+    );
+    var next = 0;
+
+    final added = newKeyAccounts(preview, [held, trashed], newId: () => 'fresh-${next++}');
+
+    expect(added.map((a) => (a.id, a.name)), [('fresh-0', 'A'), ('ka2', 'B'), ('fresh-1', 'C'), ('ka-trash', 'D')]);
   });
 
   group('newPasskeys', () {

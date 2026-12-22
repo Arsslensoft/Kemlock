@@ -28,6 +28,73 @@ object PasskeyMatching {
         }
     }
 
+    /**
+     * The passkeys of [held] to offer for a sign-in request: calls [warm] first for every request
+     * (matched or not), then reads only [cached] so listing never waits on the network or leaks
+     * membership via timing. When no verdict is cached yet (`null`), matching entries are offered
+     * anyway and [PasskeyGetActivity] verifies the caller before signing.
+     */
+    fun offer(
+        allowed: List<ByteArray>,
+        held: List<PasskeyEntry>,
+        warm: () -> Unit,
+        cached: () -> Pair<String?, Verdict?>,
+    ): List<PasskeyEntry> {
+        warm()
+        val (rpId, verdict) = cached()
+        if (rpId == null || (verdict != null && !verdict.offers)) return emptyList()
+        return matching(rpId, allowed, held)
+    }
+
+    /** Convenience overload over [CallerCheck] for JVM tests and pure callers. */
+    fun offer(
+        caller: Caller,
+        selfPackage: String,
+        requestedRpId: String?,
+        allowed: List<ByteArray>,
+        held: List<PasskeyEntry>,
+        check: CallerCheck,
+    ): List<PasskeyEntry> = offer(
+        allowed = allowed,
+        held = held,
+        warm = {
+            if (caller.packageName != selfPackage) {
+                val rpId = requestedRpId ?: caller.origin?.let(CallerCheck::hostOf)
+                if (rpId != null) check.warm(caller, rpId)
+            }
+        },
+        cached = {
+            if (caller.packageName == selfPackage) {
+                null to Verdict.Refused(Refusal.NOT_LISTED)
+            } else {
+                val rpId = requestedRpId ?: caller.origin?.let(CallerCheck::hostOf)
+                if (rpId == null) null to Verdict.Refused(Refusal.BAD_RP_ID) else rpId to check.cached(caller, rpId)
+            }
+        },
+    )
+
+    /** What [PasskeyGetActivity] does after verifying the caller when the user picks an entry. */
+    sealed class GetDecision {
+        data class Allow(val rpId: String, val origin: String) : GetDecision()
+
+        data class Offline(val rpId: String) : GetDecision()
+
+        data class Refuse(val rpId: String?) : GetDecision()
+    }
+
+    /**
+     * Decides whether the passkey selection screen may proceed with signing, failing closed on any
+     * error, missing relying party, or unverified caller.
+     */
+    fun decideGet(result: Result<Pair<String?, Verdict>>): GetDecision {
+        val (rpId, verdict) = result.getOrElse { return GetDecision.Refuse(null) }
+        return when {
+            rpId != null && verdict == Verdict.Refused(Refusal.OFFLINE) -> GetDecision.Offline(rpId)
+            rpId != null && verdict is Verdict.Allowed -> GetDecision.Allow(rpId, verdict.origin)
+            else -> GetDecision.Refuse(rpId)
+        }
+    }
+
     /** [vaults], the one used last first: by when the app last wrote its copy, then by id. */
     fun byLastUse(vaults: List<String>, lastUsed: (String) -> Long?): List<String> =
         vaults.sortedWith(compareByDescending<String> { lastUsed(it) ?: Long.MIN_VALUE }.thenBy { it })

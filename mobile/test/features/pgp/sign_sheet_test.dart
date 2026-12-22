@@ -179,7 +179,7 @@ void main() {
     expect(find.text(t('pgp.sign.button')), findsNothing);
     await pgp.tap(find.text(t('pgp.sign.addKey')));
     expect(find.byType(SignSheet), findsNothing);
-    expect(find.byType(AddToVaultSheet), findsOneWidget);
+    expect(find.byType(AddKeysAndPeopleSheet), findsOneWidget);
   });
 
   testWidgets('closing and reopening shows no earlier text', (tester) async {

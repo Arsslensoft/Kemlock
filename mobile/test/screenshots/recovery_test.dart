@@ -15,6 +15,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf/pdf.dart';
 
+import '../fakes/fake_owner_check.dart';
 import '../fakes/fake_scanner.dart';
 import '../features/recovery/recovery_harness.dart';
 import '../helpers/screenshots.dart';
@@ -98,6 +99,7 @@ void main() {
         tester,
         vaults,
         (context) async => unawaited(showRecoveryKitSheet(context)),
+        overrides: [FakeOwnerCheck().asOverride],
         brightness: brightness,
         before: (container) async {
           final controller = container.read(vaultControllerProvider.notifier);

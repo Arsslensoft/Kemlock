@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/accounts/add_account_sheet.dart';
-import '../features/backup/add_backup_service_sheet.dart';
 import '../features/export/android_export.dart';
 import '../features/export/credential_export_sheet.dart';
 import '../features/import/credential_exchange.dart';
@@ -20,6 +19,7 @@ import '../features/security/security_report.dart';
 import '../features/sends/received_send_sheet.dart';
 import '../features/share/share_flow.dart';
 import '../features/vault/add_to_vault_sheet.dart';
+import '../features/vault/shown_filter.dart';
 import '../i18n/messages.dart';
 import '../platform/credential_exchange.dart';
 import '../platform/network.dart';
@@ -33,10 +33,9 @@ import 'tab_bar.dart';
 import 'two_pane.dart';
 
 /// The open vault's frame, as `routes/_layout.tsx` drew it: the page, the
-/// floating tab bar and its Add button, which adds an account, a backup
-/// service on the Backup tab, or opens "Add to vault" on the Vault tab. It
-/// also offers biometric unlock after an
-/// unlock, when the vault controller says the phone can.
+/// floating tab bar and its Add button, which opens the one Add sheet on
+/// every tab, led by what the tab shows. It also offers biometric unlock
+/// after an unlock, when the vault controller says the phone can.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.location, required this.child});
 
@@ -151,16 +150,11 @@ class _AppShellState extends ConsumerState<AppShell> {
     }, fireImmediately: true);
   }
 
+  /// Opens the Add sheet. On the Vault tab the kind its filter shows leads; on the Codes tab the codes do.
   void _add(AppTab tab) => unawaited(switch (tab) {
-    AppTab.backup => showAddBackupServiceSheet(context),
-    AppTab.vault => showAddToVaultSheet(context),
-    AppTab.codes || AppTab.settings => showAddAccountSheet(context),
-  });
-
-  String _addLabel(AppTab tab) => context.t(switch (tab) {
-    AppTab.backup => 'nav.addBackup',
-    AppTab.vault => 'nav.addToVault',
-    AppTab.codes || AppTab.settings => 'nav.addAccount',
+    AppTab.vault => showAddToVaultSheet(context, lead: ref.read(shownVaultFilterProvider)),
+    AppTab.codes => showAddToVaultSheet(context, codesFirst: true),
+    AppTab.generator || AppTab.settings => showAddToVaultSheet(context),
   });
 
   /// The wide layout (a tablet or a desktop window): a navigation rail with the Add button above it in place of the floating tab
@@ -195,7 +189,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                       child: FloatingActionButton(
                         heroTag: null,
                         onPressed: () => _add(tab),
-                        tooltip: _addLabel(tab),
+                        tooltip: context.t('nav.add'),
                         backgroundColor: p.primary,
                         foregroundColor: p.onPrimary,
                         child: const Icon(Icons.add_rounded, size: 28),
@@ -246,7 +240,12 @@ class _AppShellState extends ConsumerState<AppShell> {
               right: 16,
               bottom: safe.bottom + 22,
               child: Center(
-                child: AppTabBar(active: tab, onSelect: (next) => context.go(next.path), addLabel: _addLabel(tab), onAdd: () => _add(tab)),
+                child: AppTabBar(
+                  active: tab,
+                  onSelect: (next) => context.go(next.path),
+                  addLabel: context.t('nav.add'),
+                  onAdd: () => _add(tab),
+                ),
               ),
             ),
           ],

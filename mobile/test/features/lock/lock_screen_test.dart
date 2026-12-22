@@ -1027,7 +1027,7 @@ void main() {
       expect(mail.finished, [(call.requestId, true)]);
       expect(holds.isHeld, isTrue, reason: 'the grant holds the lock until the mail app sends again');
       // The share waited behind the request, and is offered now
-      expect(find.text(t('share.encrypt')), findsOneWidget);
+      expect(find.text(t('share.encrypt.hint')), findsOneWidget);
 
       mail.app.container.read(mailGrantsProvider).end(call.requestId);
       expect(holds.isHeld, isFalse);

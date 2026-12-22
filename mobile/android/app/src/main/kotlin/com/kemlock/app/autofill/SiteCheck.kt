@@ -29,6 +29,12 @@ object SiteCheck {
         return Site(host, notice)
     }
 
+    /**
+     * The website [target] names, to hand to [warnings], or null when [target] is an app. A [Target.Web]
+     * comes from a trusted browser over https, so it carries no scheme notice.
+     */
+    fun forTarget(target: Target?): Site? = (target as? Target.Web)?.let { Site(it.host, null) }
+
     /** What the person is told about [site] before a fill, most serious first; nothing for no site, or a sound one. */
     fun warnings(site: Site?, known: Collection<String>, breached: BreachedSites): List<HostWarning> {
         if (site == null) return emptyList()

@@ -2,11 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/files/file_sheet.dart';
 import 'package:kemlock/features/links/link_picker_sheet.dart';
+import 'package:kemlock/features/links/linked_items_section.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
+import 'package:kemlock/features/notes/note_page.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
+import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_file.dart';
+import 'package:kemlock/router.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/trash.dart' show TrashableItem;
@@ -21,6 +26,7 @@ import '../../helpers/test_app.dart';
 const _loginId = '11111111-1111-4111-8111-111111111111';
 const _cardId = '22222222-2222-4222-8222-222222222222';
 const _fileId = '33333333-3333-4333-8333-333333333333';
+const _noteId = '44444444-4444-4444-8444-444444444444';
 const _goneId = '99999999-9999-4999-8999-999999999999';
 
 const _visa = PaymentCard(id: _cardId, name: 'Everyday Visa', cardholder: 'Ada Lovelace', number: '4111111111111111', addedAt: 0);
@@ -69,7 +75,7 @@ void main() {
 
   testWidgets('the linked item lists the login too: a link shows on both items', (tester) async {
     await open(tester, login: _proton(), card: _visa, linked: true);
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     expect(inCard(find.text('Proton')), findsOneWidget);
@@ -78,7 +84,7 @@ void main() {
 
   testWidgets('a link that only one end names shows normally, and Fix writes the other end', (tester) async {
     final app = await open(tester, login: _proton(), card: _visa.withLinks(const [ItemLink(_loginId)]));
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     expect(inCard(find.text('Proton')), findsOneWidget);
@@ -156,7 +162,7 @@ void main() {
     tester,
   ) async {
     final app = await open(tester, login: _proton(), card: _visa, linked: true);
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     await tapOn(tester, inCard(find.text(t('cards.delete'))));
@@ -189,5 +195,28 @@ void main() {
     expect(find.byType(FileSheet), findsOneWidget);
     expect(find.descendant(of: find.byType(FileSheet), matching: find.text('Proton')), findsOneWidget);
     expect(vault(app).files.single.links.ids, {_loginId});
+  });
+
+  testWidgets('a link followed from the Codes page opened over a note keeps what the note holds unsaved', (tester) async {
+    final app = await open(tester);
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    await controller.addNote(const SecureNote(id: _noteId, title: 'Wi-Fi', text: 'hunter2', addedAt: 0));
+    await controller.addBackupService('Alpha', ['1111-2222']);
+    await controller.addBackupService('Beta', ['3333-4444']);
+    BackupService service(String name) => vault(app).backupServices.firstWhere((s) => s.serviceName == name);
+    await controller.linkItems(vault(app).notes.single, service('Alpha'));
+    await controller.linkItems(service('Alpha'), service('Beta'));
+    await tester.pump(const Duration(seconds: 10));
+    await goTo(tester, app, '/vault/notes/$_noteId');
+    await tester.enterText(field(t('notes.field.text')), 'changed');
+
+    await tapOn(tester, find.descendant(of: find.byType(NotePage), matching: find.text('Alpha')));
+    await tapOn(tester, find.descendant(of: find.byType(LinkedItemsSection), matching: find.text('Beta')));
+
+    // One page back is the note: the second recovery-code page took the first one's place
+    app.container.read(routerProvider).pop();
+    await tester.pumpAndSettle();
+    expect(location(app), '/vault/notes/$_noteId');
+    expect(find.widgetWithText(TextField, 'changed'), findsOneWidget);
   });
 }

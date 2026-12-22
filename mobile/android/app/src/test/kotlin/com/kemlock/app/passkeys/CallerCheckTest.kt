@@ -1,6 +1,7 @@
 package com.kemlock.app.passkeys
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -174,6 +175,26 @@ class CallerCheckTest {
         failing.check(app(), "example.com")
         failing.check(app(), "example.com")
         assertEquals(2, down.asked.size)
+    }
+
+    @Test
+    fun keepsOnlySoManySitesAndDropsTheExpiredOnes() {
+        var now = 0L
+        val assetLinks = AssetLinks(Site(links("com.example.shop", appCert))) { now }
+        for (i in 0..64) {
+            assetLinks.lists("site$i.example", app())
+            now += 1
+        }
+        // One more than fits: the oldest went
+        assertNull(assetLinks.cachedLists("site0.example", app()))
+        assertEquals(true, assetLinks.cachedLists("site1.example", app()))
+        assertEquals(true, assetLinks.cachedLists("site64.example", app()))
+
+        now += 10 * 60_000
+        assetLinks.lists("late.example", app())
+        // Back to when site64 was fresh, so only its removal can hide it
+        now = 65
+        assertNull(assetLinks.cachedLists("site64.example", app()))
     }
 
     // openspec: add-offline-mode, "Passkey sign-in to apps waits on Android"

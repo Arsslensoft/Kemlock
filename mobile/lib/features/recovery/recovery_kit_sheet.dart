@@ -19,6 +19,7 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../settings/auto_lock.dart';
+import '../vault/owner_check.dart';
 import 'kit_printout.dart';
 import 'recovery_shares.dart';
 import 'recovery_sheet_layout.dart';
@@ -105,6 +106,9 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
   });
 
   Future<void> _make() async {
+    if (_busy) return;
+    setState(() => _error = null);
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('recovery.kit.make.confirm')) || !context.mounted) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -135,7 +139,10 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
     }
   }
 
-  void _remove() {
+  Future<void> _remove() async {
+    if (_busy) return;
+    setState(() => _error = null);
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('recovery.kit.remove.confirm')) || !context.mounted) return;
     try {
       ref.read(vaultStoreProvider).removeRecoveryKey();
     } on SafetyNetError {
@@ -228,7 +235,7 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
           AppAlert(severity: AlertSeverity.info, child: Text(context.t('recovery.kit.replaceHint'))),
         ],
         TextButton(
-          onPressed: _remove,
+          onPressed: _busy ? null : _remove,
           style: TextButton.styleFrom(foregroundColor: p.error),
           child: Text(context.t('recovery.kit.remove')),
         ),

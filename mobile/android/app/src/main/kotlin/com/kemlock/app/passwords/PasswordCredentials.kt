@@ -2,9 +2,13 @@ package com.kemlock.app.passwords
 
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.kemlock.app.autofill.BreachedSites
+import com.kemlock.app.autofill.CopyAccount
+import com.kemlock.app.autofill.HostWarning
 import com.kemlock.app.autofill.LoginEntry
 import com.kemlock.app.autofill.Matching
 import com.kemlock.app.autofill.Pick
+import com.kemlock.app.autofill.SiteCheck
 import com.kemlock.app.autofill.Target
 import com.kemlock.app.passkeys.Caller
 import com.kemlock.app.passkeys.CallerCheck
@@ -31,6 +35,21 @@ object PasswordCredentials {
         }
         return Matching.target(null, null, caller, browsers)
     }
+
+    /**
+     * The breached-site and phishing warnings for a password credential request to [target],
+     * matching [com.kemlock.app.autofill.AutofillUnlockActivity]'s checks over the vault's domains.
+     */
+    fun warnings(
+        target: Target?,
+        logins: Collection<LoginEntry>,
+        accounts: Collection<CopyAccount>,
+        breached: BreachedSites,
+    ): List<HostWarning> = SiteCheck.warnings(
+        SiteCheck.forTarget(target),
+        logins.flatMap { it.domains } + accounts.flatMap { it.domains },
+        breached,
+    )
 
     /**
      * The login a password saved in [vault] becomes, from a request for [target]: an update of the

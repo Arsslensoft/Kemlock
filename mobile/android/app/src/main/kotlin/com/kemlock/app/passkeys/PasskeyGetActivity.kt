@@ -49,12 +49,11 @@ class PasskeyGetActivity : PasskeyActivity() {
         }
 
         background({ CallingApps.verdict(this, provider.callingAppInfo, options.rpId) }) { result ->
-            val (rpId, verdict) = result.getOrElse { null to Verdict.Refused(Refusal.NO_ASSET_LINKS) }
-            when {
+            when (val decision = PasskeyMatching.decideGet(result)) {
                 // Offline mode kept Kemlock from asking the site which apps are its own
-                rpId != null && verdict == Verdict.Refused(Refusal.OFFLINE) -> showMessage(getString(R.string.passkeys_offline, rpId))
-                rpId == null || verdict !is Verdict.Allowed -> fail(GetPublicKeyCredentialDomException(SecurityError(), "Kemlock doesn't answer this caller for ${rpId ?: "this site"}"))
-                else -> prepareAndPrompt(vault, credentialId, rpId, options, verdict.origin, option.clientDataHash?.takeIf { provider.callingAppInfo.isOriginPopulated() })
+                is PasskeyMatching.GetDecision.Offline -> showMessage(getString(R.string.passkeys_offline, decision.rpId))
+                is PasskeyMatching.GetDecision.Refuse -> fail(GetPublicKeyCredentialDomException(SecurityError(), "Kemlock doesn't answer this caller for ${decision.rpId ?: "this site"}"))
+                is PasskeyMatching.GetDecision.Allow -> prepareAndPrompt(vault, credentialId, decision.rpId, options, decision.origin, option.clientDataHash?.takeIf { provider.callingAppInfo.isOriginPopulated() })
             }
         }
     }

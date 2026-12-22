@@ -100,7 +100,7 @@ class AppLinks(
     private val clock: () -> Long = System::currentTimeMillis,
     private val pool: ExecutorService = POOL,
 ) {
-    private val assetLinks = AssetLinks(source, clock)
+    private val assetLinks = AssetLinks(source, clock = clock)
 
     /**
      * The hosts of [hosts] whose asset links name [app], from what is kept; nothing is fetched. A

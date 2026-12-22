@@ -74,6 +74,11 @@ class Group extends StatelessWidget {
 /// [danger] paints it red, for actions like deleting; [accent] paints its
 /// tile in the accent colour with a soft standing glow, and
 /// [muted] its primary text faint, for an item that is no longer in use.
+/// [warning] paints the tile and the secondary line amber, for something to
+/// put right. A [leading] tile of 44 takes the icon's place, and an
+/// [action] is a button of its own at the end, beside the row's. With
+/// [labelled] the texts swap weights, a small label over a value, and
+/// [selected] says the row is the one shown beside the list.
 class GroupRow extends StatelessWidget {
   const GroupRow({
     super.key,
@@ -90,6 +95,12 @@ class GroupRow extends StatelessWidget {
     this.accent = false,
     this.muted = false,
     this.first = false,
+    this.warning = false,
+    this.leading,
+    this.action,
+    this.tagBelow = false,
+    this.labelled = false,
+    this.selected = false,
   });
 
   final Widget? icon;
@@ -121,6 +132,24 @@ class GroupRow extends StatelessWidget {
   final bool muted;
   final bool first;
 
+  /// The tile and the secondary line in the warning colour.
+  final bool warning;
+
+  /// A tile of its own, 44 wide, in place of [icon].
+  final Widget? leading;
+
+  /// A button at the row's end, outside what [onTap] answers, which takes the chevron's place.
+  final Widget? action;
+
+  /// [tag] under the texts rather than beside them, for a row too narrow for both.
+  final bool tagBelow;
+
+  /// [primary] as the small label over [secondary], which is the value: a field of an item's sheet.
+  final bool labelled;
+
+  /// Read out as selected: the row whose item the detail pane of the wide layout holds.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -128,16 +157,21 @@ class GroupRow extends StatelessWidget {
     final tappable = onTap != null && control == null;
     final tileInk = danger
         ? p.error
+        : warning
+        ? p.warning
         : accent
         ? b.accentText
         : p.textSecondary;
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 54),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: EdgeInsets.only(left: 14, right: action == null ? 14 : 4),
         child: Row(
           children: [
-            if (icon != null) ...[
+            if (leading != null) ...[
+              leading!,
+              const SizedBox(width: 14),
+            ] else if (icon != null) ...[
               ExcludeSemantics(
                 child: Container(
                   width: 32,
@@ -146,11 +180,13 @@ class GroupRow extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: danger
                         ? b.dangerSoft
+                        : warning
+                        ? b.warnSoft
                         : accent
                         ? b.accentSoft
                         : b.raised,
                     borderRadius: BorderRadius.circular(10),
-                    boxShadow: accent && !danger ? StandingGlow.tile(b) : null,
+                    boxShadow: accent && !danger && !warning ? StandingGlow.tile(b) : null,
                   ),
                   // A tile holds an icon, or a few letters such as "PGP"
                   child: DefaultTextStyle.merge(
@@ -173,22 +209,29 @@ class GroupRow extends StatelessWidget {
                   children: [
                     Text(
                       primary,
-                      style: AppType.body1.copyWith(
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0,
-                        color: danger
-                            ? p.error
-                            : muted
-                            ? b.faint
-                            : p.text,
-                      ),
+                      style: labelled
+                          ? AppType.caption.copyWith(color: p.textSecondary)
+                          : AppType.body1.copyWith(
+                              fontWeight: FontWeight.w500,
+                              letterSpacing: 0,
+                              color: danger
+                                  ? p.error
+                                  : muted
+                                  ? b.faint
+                                  : p.text,
+                            ),
                     ),
                     if (secondary != null)
                       Text(
                         secondary!,
                         semanticsLabel: secondarySemanticsLabel,
-                        style: AppType.caption.copyWith(color: p.textSecondary).merge(secondaryStyle),
+                        style:
+                            (labelled
+                                    ? AppType.body1.copyWith(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: p.text)
+                                    : AppType.caption.copyWith(color: warning ? p.warning : p.textSecondary))
+                                .merge(secondaryStyle),
                       ),
+                    if (tag != null && tagBelow) Padding(padding: const EdgeInsets.only(top: 4), child: tag),
                   ],
                 ),
               ),
@@ -202,14 +245,14 @@ class GroupRow extends StatelessWidget {
             ],
             if (control != null) ...[const SizedBox(width: 14), control!],
             // A long tag wraps within two fifths of the screen, so the texts keep their room on a narrow phone
-            if (tag != null) ...[
+            if (tag != null && !tagBelow) ...[
               const SizedBox(width: 14),
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
                 child: tag!,
               ),
             ],
-            if (tappable && tag == null) ...[
+            if (tappable && action == null && (tag == null || tagBelow)) ...[
               const SizedBox(width: 14),
               ExcludeSemantics(child: Icon(Icons.chevron_right_rounded, size: 20, color: b.faint)),
             ],
@@ -218,19 +261,36 @@ class GroupRow extends StatelessWidget {
       ),
     );
 
-    final row = CustomPaint(
-      painter: first ? null : _SeparatorPainter(color: p.divider, inset: icon != null ? 60 : 14),
-      // A tappable row reads as one button; otherwise the row holds its texts and its control keeps its own semantics.
-      child: tappable
-          ? MergeSemantics(
-              child: Semantics(
-                button: true,
-                child: InkWell(onTap: onTap, highlightColor: p.hover, child: content),
-              ),
-            )
-          : Semantics(container: true, child: content),
+    // A tappable row reads as one button; otherwise the row holds its texts and its control keeps its own semantics.
+    final body = tappable
+        ? MergeSemantics(
+            child: Semantics(
+              button: true,
+              selected: selected ? true : null,
+              child: InkWell(onTap: onTap, highlightColor: p.hover, child: content),
+            ),
+          )
+        : Semantics(container: true, child: content);
+    return CustomPaint(
+      painter: first
+          ? null
+          : _SeparatorPainter(
+              color: p.divider,
+              inset: leading != null
+                  ? 72
+                  : icon != null
+                  ? 60
+                  : 14,
+            ),
+      child: action == null
+          ? body
+          : Row(
+              children: [
+                Expanded(child: body),
+                Padding(padding: const EdgeInsets.only(right: 4), child: action),
+              ],
+            ),
     );
-    return row;
   }
 }
 

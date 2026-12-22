@@ -94,7 +94,7 @@ class VaultKmFiles implements KmFileStore {
 KmAnchors kmAnchorsOf(SpaceAnchorStorage store, VaultSession session) => KmAnchors(
   load: () async {
     final anchors = await store.load(session);
-    return anchors.length == 0 && anchors.extra.isEmpty ? null : anchors.toJson();
+    return anchors.isEmpty ? null : anchors.toJson();
   },
   save: (anchors) => store.save(SpaceAnchors.fromJson(anchors), session),
 );

@@ -1,13 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/fields/custom_fields_provider.dart';
 import 'package:kemlock/features/fields/custom_fields_view.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
+import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/sync/kemlock/km_custom_fields.dart';
 import 'package:kemlock/models/custom_field.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_clipboard.dart';
+import '../../fakes/fake_owner_check.dart';
 import '../../helpers/test_app.dart';
 
 const _dots = '••••••••••';
@@ -18,6 +21,7 @@ Future<void> _pump(
   KmCustomFields definitions = KmCustomFields.none,
   FakeSensitiveClipboard? clipboard,
   bool hideSecrets = false,
+  FakeOwnerCheck? check,
 }) async {
   tester.view
     ..physicalSize = const Size(900, 2400)
@@ -29,7 +33,7 @@ Future<void> _pump(
       child: CustomFieldsView(fields: fields, hideSecrets: hideSecrets),
     ),
     center: false,
-    overrides: [kmCustomFieldsProvider.overrideWith((ref) async => definitions), ?clipboard?.asOverride],
+    overrides: [kmCustomFieldsProvider.overrideWith((ref) async => definitions), ?clipboard?.asOverride, ?check?.asOverride],
   );
   // The definitions arrive after the first frame
   await tester.pump();
@@ -117,6 +121,29 @@ void main() {
     // A hidden value copies whole, masked or not
     expect([for (final copy in clipboard.copies) copy.text], ['E-42', '1234', t('fields.yes')]);
     // Let the toasts go, and the clipboard clear after its 30 s
+    await tester.pump(const Duration(seconds: 31));
+  });
+
+  testWidgets('copying a hidden value asks who it is when Settings says so, and copying any other does not', (tester) async {
+    final clipboard = FakeSensitiveClipboard();
+    final check = FakeOwnerCheck(passes: false);
+    await _pump(tester, [text, hidden], clipboard: clipboard, check: check);
+    ProviderScope.containerOf(tester.element(find.byType(CustomFieldsView)))
+        .read(prefsProvider.notifier)
+        .update((prefs) => prefs.copyWith(askBeforeSecret: true));
+
+    await tester.tap(find.byKey(const ValueKey('field-copy-0')));
+    await tester.pump();
+    expect(check.reasons, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('field-copy-1')));
+    await tester.pump();
+    expect(check.reasons, [t('fields.reveal.confirm')]);
+    expect([for (final copy in clipboard.copies) copy.text], ['E-42']);
+
+    check.passes = true;
+    await tester.tap(find.byKey(const ValueKey('field-copy-1')));
+    await tester.pump();
+    expect([for (final copy in clipboard.copies) copy.text], ['E-42', '1234']);
     await tester.pump(const Duration(seconds: 31));
   });
 

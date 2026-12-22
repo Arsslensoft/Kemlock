@@ -10,6 +10,7 @@ import '../../fakes/fake_clipboard.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 const _key = 'MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgSECRETKEYMATERIAL';
 
@@ -32,6 +33,7 @@ void main() {
     await createVault(tester);
     await app.container.read(vaultControllerProvider.notifier).addPasskeys(passkeys);
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     return app;
   }
 

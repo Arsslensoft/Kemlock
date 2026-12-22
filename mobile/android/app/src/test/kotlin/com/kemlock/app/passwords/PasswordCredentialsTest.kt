@@ -1,8 +1,13 @@
 package com.kemlock.app.passwords
 
+import com.kemlock.app.autofill.BreachedSites
+import com.kemlock.app.autofill.CopyAccount
+import com.kemlock.app.autofill.HostWarning
+import com.kemlock.app.autofill.Kind
 import com.kemlock.app.autofill.LoginEntry
 import com.kemlock.app.autofill.Pick
 import com.kemlock.app.autofill.Target
+import com.kemlock.app.autofill.WarningKind
 import com.kemlock.app.passkeys.Caller
 import com.kemlock.app.passkeys.TrustedBrowsers
 import com.kemlock.app.passkeys.fingerprint
@@ -87,5 +92,37 @@ class PasswordCredentialsTest {
     @Test
     fun savesNothingWithoutAPassword() {
         assertNull(PasswordCredentials.record(Target.web("github.com"), "v1", "ada", "", logins, emptyList(), "x", 5L) { "new" })
+    }
+
+    @Test
+    fun warnsOnBreachedAndPhishingWebTargetsLikeAutofillDoes() {
+        val accounts = listOf(CopyAccount("v1", "a1", "PayPal", "ada", Kind.TOTP, "SHA1", 6, 30, ByteArray(10), listOf("paypal.com")))
+        val breached = BreachedSites.parse(BreachedSites.toJson(listOf("github.com", "githhub.com")))
+
+        // Known site in the breach list gets a breach warning
+        assertEquals(
+            listOf(WarningKind.BREACHED),
+            PasswordCredentials.warnings(Target.web("github.com"), logins, accounts, breached).map { it.kind },
+        )
+
+        // Lookalike of a login or account domain gets phishing warning before breach warning
+        val both = PasswordCredentials.warnings(Target.web("githhub.com"), logins, accounts, breached)
+        assertEquals(listOf(WarningKind.LOOKALIKE, WarningKind.BREACHED), both.map { it.kind })
+        assertEquals("github.com", both.first().detail)
+
+        val accountLookalike = PasswordCredentials.warnings(Target.web("paypa1.com"), logins, accounts, BreachedSites.NONE)
+        assertEquals(listOf(WarningKind.LOOKALIKE), accountLookalike.map { it.kind })
+        assertEquals("paypal.com", accountLookalike.single().detail)
+
+        // Confusable punycode host triggers phishing warning
+        val confusable = java.net.IDN.toASCII("аррӏе.com", java.net.IDN.ALLOW_UNASSIGNED)
+        assertEquals(
+            listOf(WarningKind.CONFUSABLE_SCRIPT),
+            PasswordCredentials.warnings(Target.web(confusable), logins, accounts, BreachedSites.NONE).map { it.kind },
+        )
+
+        // Clean web target and native app targets produce no site warnings
+        assertEquals(emptyList<HostWarning>(), PasswordCredentials.warnings(Target.web("github.com"), logins, accounts, BreachedSites.NONE))
+        assertEquals(emptyList<HostWarning>(), PasswordCredentials.warnings(Target.App("com.bank.app", "aa"), logins, accounts, breached))
     }
 }

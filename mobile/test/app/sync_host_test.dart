@@ -81,7 +81,7 @@ void main() {
   testWidgets('turning offline mode on during a run stops it and leaves the vault as it was', (tester) async {
     final (:kit, :key) = await _synced(tester);
     final syncedAt = kit.container.read(syncProvider).status[personalScope]?.lastSyncAt;
-    kit.server.put(_path, await encryptSyncFile(SyncDoc(accounts: [_account('other-phone')]), unb64(key)));
+    kit.server.put(_path, await encryptSyncFile(SyncDoc(accounts: [_account('other-phone')], seq: 2), unb64(key)));
     kit.server.requests.clear();
     final held = Completer<void>();
     kit.server.respond = (request) async {

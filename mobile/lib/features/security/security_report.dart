@@ -6,13 +6,13 @@
 // (`features/logins/login_health.dart`); the security hub reads the [ReportResult] itself.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show Random;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kemlock_core/features/reports/report_engine.dart';
 import 'package:kemlock_core/features/reports/report_input_builder.dart';
 import 'package:kemlock_core/features/reports/report_lists.dart';
 import 'package:kemlock_core/features/reports/report_lists_refresh.dart';
@@ -28,6 +28,7 @@ import '../links/link_account.dart';
 import '../lock/password_strength.dart';
 import '../spaces/hidden_passwords.dart';
 import 'report_settings.dart';
+import 'report_strength.dart';
 import 'security_local.dart';
 
 /// Where the bundled copies of the data sets are: core's `data/reports`, byte for byte.
@@ -197,8 +198,16 @@ final reportDataProvider = Provider<ReportData?>((ref) {
   return lists.toData(SiteMatcher(suffixes: ref.watch(publicSuffixListProvider).value));
 });
 
+/// The open vault session's [StrengthSession]. It goes with the report that reads it, so nothing of it outlives the session.
+final strengthSessionProvider = Provider.autoDispose<StrengthSession>((ref) {
+  ref.watch(vaultControllerProvider.select((state) => state.session));
+  final held = StrengthSession();
+  ref.onDispose(held.clear);
+  return held;
+});
+
 /// The findings of the open vault's logins, cards, identity documents and keys, or null while the vault is locked or the data and the
-/// estimator are loading.
+/// estimator are loading, or the first strengths are being worked out. While new passwords are estimated, the report before them.
 final securityReportProvider = Provider<ReportResult?>((ref) {
   final (unlocked, logins, passkeys, accounts, cards, identities, keys) = ref.watch(
     vaultControllerProvider.select(
@@ -235,5 +244,26 @@ final securityReportProvider = Provider<ReportResult?>((ref) {
     deviceIgnores: ref.watch(localHealthIgnoreProvider),
     account: ref.watch(linkAccountProvider),
   );
-  return report(input, strength: strength);
+  // A few passwords are estimated at once; more than that in chunks with the event loop between them, so no frame waits
+  final held = ref.watch(strengthSessionProvider);
+  final missing = held.missing(input);
+  for (final login in missing.take(strengthChunk)) {
+    held.estimate(login, strength);
+  }
+  if (missing.length <= strengthChunk) return held.last = held.reportOf(input, strength);
+  var dropped = false;
+  ref.onDispose(() => dropped = true);
+  final session = ref.read(vaultControllerProvider).session;
+  unawaited(() async {
+    for (var from = strengthChunk; from < missing.length; from += strengthChunk) {
+      await Future<void>.delayed(Duration.zero);
+      // Stops once the inputs changed, which starts over with what is left, or the vault locked
+      if (dropped || !ref.mounted || !identical(ref.read(vaultControllerProvider).session, session)) return;
+      for (final login in missing.skip(from).take(strengthChunk)) {
+        held.estimate(login, strength);
+      }
+    }
+    ref.invalidateSelf();
+  }());
+  return held.last;
 });

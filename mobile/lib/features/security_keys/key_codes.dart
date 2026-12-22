@@ -6,6 +6,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -281,10 +282,12 @@ final keyCodesProvider = NotifierProvider<KeyCodesController, KeyCodesState>(Key
 class KeyCodesController extends Notifier<KeyCodesState> {
   SecurityKeyHub? _hub;
   Timer? _repeat;
-  bool _listening = false;
+  int _listeners = 0;
   int _running = 0;
   int _generation = 0;
   String? _pluggedId;
+
+  bool get _listening => _listeners > 0;
 
   @override
   KeyCodesState build() {
@@ -573,8 +576,10 @@ class KeyCodesController extends Notifier<KeyCodesState> {
   /// that stays plugged in is read again by itself (decision 6). Leaving
   /// drops the counter codes that were asked for.
   void listening(bool on) {
-    if (_listening == on) return;
-    _listening = on;
+    // Counted: a link from a note opens a second Codes page over the first, and closing it must not silence the one below
+    final before = _listening;
+    _listeners = max(0, _listeners + (on ? 1 : -1));
+    if (_listening == before) return;
     if (!on) {
       _repeat?.cancel();
       _repeat = null;

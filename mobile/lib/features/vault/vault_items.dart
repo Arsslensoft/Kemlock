@@ -18,20 +18,24 @@ import '../keys/ssh_fingerprint.dart';
 import '../settings/prefs.dart' show VaultSort;
 import 'vault_organise.dart';
 
-/// What the Vault tab shows: everything, or one kind.
+/// What the Vault tab shows: one kind, or everything. In the order the filter offers them, the one the extension lists
+/// them in, with Keys and All at the end. Nothing keeps a filter by its place here.
 enum VaultFilter {
-  all('vault.filter.all'),
-  logins('vault.filter.logins'),
-  cards('vault.filter.cards'),
-  identities('vault.filter.identities'),
-  keys('vault.filter.keys'),
-  notes('vault.filter.notes'),
-  files('files.filter'),
-  passkeys('vault.filter.passkeys');
+  logins('vault.filter.logins', Icons.password_rounded),
+  passkeys('vault.filter.passkeys', Icons.fingerprint_rounded),
+  notes('vault.filter.notes', Icons.sticky_note_2_outlined),
+  cards('vault.filter.cards', Icons.credit_card_rounded),
+  identities('vault.filter.identities', Icons.badge_outlined),
+  files('files.filter', Icons.insert_drive_file_outlined),
+  keys('vault.filter.keys', Icons.key_rounded),
+  all('vault.filter.all', Icons.grid_view_rounded);
 
-  const VaultFilter(this.labelId);
+  const VaultFilter(this.labelId, this.icon);
 
   final String labelId;
+
+  /// Stands for the label where the names don't fit: the icon of the kind's items.
+  final IconData icon;
 }
 
 /// What the space filter says for the vault's own items, which are in no space.
@@ -143,7 +147,7 @@ class LoginListing {
 /// search reads it.
 @immutable
 class VaultListItem {
-  const VaultListItem({
+  VaultListItem({
     required this.kind,
     required this.id,
     required this.title,
@@ -367,15 +371,40 @@ class VaultListItem {
   /// How a login's [tag] is coloured; null for any other kind.
   final StatusTone? tagTone;
 
-  /// Whether every word of [query] is in what search reads, ignoring case.
-  bool matches(String query) {
-    final words = query.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty);
-    final haystack = searchText.map((text) => text.toLowerCase()).toList();
-    return words.every((word) => haystack.any((text) => text.contains(word)));
-  }
+  /// [searchText] and [title] in lower case, worked out once and kept with the row: a search reads every row at each change.
+  late final List<String> _haystack = [for (final text in searchText) text.toLowerCase()];
+  late final String sortName = title.toLowerCase();
+
+  /// Whether each of [words], in lower case, is in what search reads.
+  bool matches(Iterable<String> words) => words.every((word) => _haystack.any((text) => text.contains(word)));
 }
 
-/// The open vault's items as the Vault tab lists them, filtered by [filter],
+/// Every row of the open vault, before any filter or order: the vault's own items, and other people's keys. What a list keeps
+/// from one search to the next.
+typedef VaultRows = ({List<VaultListItem> own, List<VaultListItem> people});
+
+/// The rows of everything [state] holds, with what each listing map says of its items, by id.
+VaultRows vaultRows(
+  VaultState state, {
+  Map<String, KeyListing> keyListings = const {},
+  Map<String, ContactListing> contactListings = const {},
+  Map<String, LoginListing> loginListings = const {},
+  Map<String, String> cardTags = const {},
+  Map<String, String> fileLines = const {},
+}) => (
+  own: [
+    for (final login in state.logins) VaultListItem.login(login, loginListings[login.id] ?? const LoginListing()),
+    for (final card in state.cards) VaultListItem.card(card, tag: cardTags[card.id]),
+    for (final identity in state.identities) VaultListItem.identity(identity),
+    for (final key in state.keys) VaultListItem.key(key, keyListings[key.id] ?? const KeyListing()),
+    for (final note in state.notes) VaultListItem.note(note),
+    for (final file in state.files) VaultListItem.file(file, line: fileLines[file.id]),
+    for (final passkey in state.passkeys) VaultListItem.passkey(passkey),
+  ],
+  people: [for (final contact in state.contacts) VaultListItem.contact(contact, contactListings[contact.id] ?? const ContactListing())],
+);
+
+/// The rows of [rows] as the Vault tab lists them, filtered by [filter],
 /// [query], [tags] (an item with any of them) and [space] (the id of a space, or
 /// [vaultOwnSpace] for the vault's own items), pinned first, then in [sort]'s
 /// order ([lastUsed] and [meta] are what the last-used and modified orders and
@@ -384,10 +413,58 @@ class VaultListItem {
 /// first; under any other filter [pgp] is empty and they are listed with
 /// the rest. The SSH keys that are not pinned come apart the same way in
 /// [ssh], unless a search is on, whose results stay one list; a pinned SSH
-/// key stays with the pinned items. [keyListings] holds what the list shows
-/// of each PGP and SSH key, by id. Other people's keys come apart in
-/// [contacts], under All and under Keys, by name; [contactListings] holds
-/// what the list shows of each. The total counts them.
+/// key stays with the pinned items. Other people's keys come apart in
+/// [contacts], under All and under Keys, by name. The total counts them.
+({
+  List<VaultListItem> pgp,
+  List<VaultListItem> ssh,
+  List<VaultListItem> pinned,
+  List<VaultListItem> rest,
+  List<VaultListItem> contacts,
+  int total,
+})
+shownVaultItems(
+  VaultRows rows, {
+  VaultFilter filter = VaultFilter.all,
+  String query = '',
+  Set<String> tags = const {},
+  String? space,
+  VaultSort sort = VaultSort.name,
+  Map<String, VaultItemMeta> meta = const {},
+  Map<String, int> lastUsed = const {},
+}) {
+  bool inSpace(VaultListItem item) {
+    if (space == null) return true;
+    final held = meta[item.id]?.spaceId;
+    return space == vaultOwnSpace ? held == null || held.isEmpty : held == space;
+  }
+
+  bool tagged(VaultListItem item) => tags.isEmpty || tags.any((tag) => meta[item.id]?.tags.contains(tag) ?? false);
+  final words = query.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+  bool show(VaultListItem item) =>
+      (filter == VaultFilter.all || item.kind.filter == filter) && item.matches(words) && tagged(item) && inSpace(item);
+  final shown = rows.own.where(show).toList();
+  // Other people's keys are never among the vault's own: a section of their own, never pinned
+  int byName(VaultListItem a, VaultListItem b) {
+    final name = a.sortName.compareTo(b.sortName);
+    return name != 0 ? name : a.addedAt.compareTo(b.addedAt);
+  }
+
+  final order = vaultComparator(sort, meta: meta, lastUsed: lastUsed);
+  final grouped = filter == VaultFilter.keys ? shown.where((item) => item.isPgp).toList() : const <VaultListItem>[];
+  bool inSshGroup(VaultListItem item) => filter == VaultFilter.keys && query.trim().isEmpty && item.isSsh && !item.pinned;
+  final loose = filter == VaultFilter.keys ? shown.where((item) => !item.isPgp && !inSshGroup(item)).toList() : shown;
+  return (
+    pgp: [...grouped.where((item) => item.pinned).sorted(byName), ...grouped.where((item) => !item.pinned).sorted(byName)],
+    ssh: shown.where(inSshGroup).sorted(byName),
+    pinned: loose.where((item) => item.pinned).sorted(order),
+    rest: loose.where((item) => !item.pinned).sorted(order),
+    contacts: rows.people.where(show).sorted(byName),
+    total: rows.own.length + rows.people.length,
+  );
+}
+
+/// [shownVaultItems] of the rows of the open vault, both at once.
 ({
   List<VaultListItem> pgp,
   List<VaultListItem> ssh,
@@ -410,48 +487,20 @@ vaultListItems(
   VaultSort sort = VaultSort.name,
   Map<String, VaultItemMeta> meta = const {},
   Map<String, int> lastUsed = const {},
-}) {
-  final all = [
-    for (final login in state.logins) VaultListItem.login(login, loginListings[login.id] ?? const LoginListing()),
-    for (final card in state.cards) VaultListItem.card(card, tag: cardTags[card.id]),
-    for (final identity in state.identities) VaultListItem.identity(identity),
-    for (final key in state.keys) VaultListItem.key(key, keyListings[key.id] ?? const KeyListing()),
-    for (final note in state.notes) VaultListItem.note(note),
-    for (final file in state.files) VaultListItem.file(file, line: fileLines[file.id]),
-    for (final passkey in state.passkeys) VaultListItem.passkey(passkey),
-  ];
-  bool inSpace(VaultListItem item) {
-    if (space == null) return true;
-    final held = meta[item.id]?.spaceId;
-    return space == vaultOwnSpace ? held == null || held.isEmpty : held == space;
-  }
-
-  bool tagged(VaultListItem item) => tags.isEmpty || tags.any((tag) => meta[item.id]?.tags.contains(tag) ?? false);
-  bool show(VaultListItem item) =>
-      (filter == VaultFilter.all || item.kind.filter == filter) &&
-      (query.trim().isEmpty || item.matches(query)) &&
-      tagged(item) &&
-      inSpace(item);
-  final shown = all.where(show).toList();
-  // Other people's keys are never among the vault's own: a section of their own, never pinned
-  final people = [
-    for (final contact in state.contacts) VaultListItem.contact(contact, contactListings[contact.id] ?? const ContactListing()),
-  ];
-  int byName(VaultListItem a, VaultListItem b) {
-    final name = a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    return name != 0 ? name : a.addedAt.compareTo(b.addedAt);
-  }
-
-  final order = vaultComparator(sort, meta: meta, lastUsed: lastUsed);
-  final grouped = filter == VaultFilter.keys ? shown.where((item) => item.isPgp).toList() : const <VaultListItem>[];
-  bool inSshGroup(VaultListItem item) => filter == VaultFilter.keys && query.trim().isEmpty && item.isSsh && !item.pinned;
-  final loose = filter == VaultFilter.keys ? shown.where((item) => !item.isPgp && !inSshGroup(item)).toList() : shown;
-  return (
-    pgp: [...grouped.where((item) => item.pinned).sorted(byName), ...grouped.where((item) => !item.pinned).sorted(byName)],
-    ssh: shown.where(inSshGroup).sorted(byName),
-    pinned: loose.where((item) => item.pinned).sorted(order),
-    rest: loose.where((item) => !item.pinned).sorted(order),
-    contacts: people.where(show).sorted(byName),
-    total: all.length + people.length,
-  );
-}
+}) => shownVaultItems(
+  vaultRows(
+    state,
+    keyListings: keyListings,
+    contactListings: contactListings,
+    loginListings: loginListings,
+    cardTags: cardTags,
+    fileLines: fileLines,
+  ),
+  filter: filter,
+  query: query,
+  tags: tags,
+  space: space,
+  sort: sort,
+  meta: meta,
+  lastUsed: lastUsed,
+);

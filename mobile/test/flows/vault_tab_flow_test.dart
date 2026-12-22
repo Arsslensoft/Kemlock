@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../fakes/fake_reminders.dart';
 import '../features/keys/expiry_kit.dart';
 import '../features/keys/ssh_kit.dart';
+import '../features/vault/vault_kit.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 import 'flow_kit.dart';
@@ -35,17 +36,17 @@ void main() {
     return app;
   }
 
-  testWidgets('opens from each other tab and shows the empty vault', (tester) async {
+  testWidgets('opens from each other tab and shows the first steps of an empty vault', (tester) async {
     final app = await openVault(tester);
 
-    for (final from in ['nav.codes', 'nav.backup', 'nav.settings']) {
+    for (final from in ['nav.codes', 'nav.generator', 'nav.settings']) {
       await tapOn(tester, tab(from));
       await tapOn(tester, tab('nav.vault'));
 
       expect(location(app), '/vault');
       expect(tester.getSemantics(tab('nav.vault')), selected);
       expect(tester.getSemantics(tab(from)), isNot(selected));
-      expect(find.text(t('vault.empty.title')), findsOneWidget);
+      expect(find.byKey(const ValueKey('vault-start')), findsOneWidget);
     }
   });
 
@@ -53,7 +54,7 @@ void main() {
     final app = await openVault(tester);
     await tapOn(tester, tab('nav.vault'));
 
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     expect(find.text(t('vault.add.title')), findsWidgets);
     await tapOn(tester, find.text(t('vault.add.note')));
 
@@ -64,7 +65,8 @@ void main() {
   testWidgets('a note written on its page is listed and found by search', (tester) async {
     final app = await openVault(tester);
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.text(t('vault.empty.action')));
+    await showKinds(tester);
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
     await tapOn(tester, find.text(t('vault.add.note')));
 
     await tester.enterText(field(t('notes.field.title')), 'Passport');
@@ -94,6 +96,7 @@ void main() {
         .read(vaultControllerProvider.notifier)
         .addNote(const SecureNote(id: 'n1', title: 'Wi-Fi', text: 'hunter2', addedAt: 0));
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
 
     await tapOn(tester, find.text('Wi-Fi'));
 
@@ -104,7 +107,7 @@ void main() {
   testWidgets('"Add to vault" says how passkeys are added', (tester) async {
     await openVault(tester);
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
 
     await tapOn(tester, find.text(t('vault.add.passkey')));
 
@@ -121,7 +124,7 @@ void main() {
     Finder row(String name) => find.byKey(ValueKey('key:pgp-$name'));
     Finder inRow(String name, Finder what) => find.descendant(of: row(name), matching: what);
     Finder tagOf(String name) => inRow(name, find.byType(KeyStandingTag));
-    Finder filter(String id) => find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t(id)));
+    Finder filter(String id) => find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)));
 
     /// The app a week before the `future` key expires, with [keys] in its vault, on the Vault tab.
     Future<TestApp> openWith(WidgetTester tester, List<VaultKey> keys) async {
@@ -131,6 +134,7 @@ void main() {
         expect(await app.controller.addKey(key), isTrue);
       }
       await tapOn(tester, tab('nav.vault'));
+      await showKinds(tester);
       return app;
     }
 
@@ -197,11 +201,14 @@ void main() {
       await createVault(tester);
       await app.controller.addKey(await expiryFixtureKey('future'));
       await tapOn(tester, tab('nav.vault'));
+      await showKinds(tester);
       expect(inRow('future', find.text('EXPIRES IN 7 DAYS')), findsOneWidget);
 
       now = futureExpiry.add(const Duration(seconds: 1));
       await tapOn(tester, tab('nav.settings'));
       await tapOn(tester, tab('nav.vault'));
+      // The tab was left, so it starts on Logins again
+      await showKinds(tester);
 
       expect(inRow('future', find.text(t('keys.standing.expired').toUpperCase())), findsOneWidget);
       // Nothing of the standing is kept with the key
@@ -301,6 +308,7 @@ void main() {
       // The toast of the last key would sit over the buttons
       await tester.pump(const Duration(seconds: 10));
       await tapOn(tester, tab('nav.vault'));
+      await showKinds(tester);
       return app;
     }
 
@@ -416,7 +424,7 @@ void main() {
     final print = sshFixtureFingerprints['ed25519']!;
     Finder row(String name) => find.byKey(ValueKey('key:ssh-$name'));
     Finder inRow(String name, Finder what) => find.descendant(of: row(name), matching: what);
-    Finder filter(String id) => find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t(id)));
+    Finder filter(String id) => find.byKey(ValueKey(VaultFilter.values.firstWhere((f) => f.labelId == id)));
     final group = find.byKey(const ValueKey('ssh-keys'));
 
     /// A key of test/fixtures/keys/openssl as the vault keeps an imported one.
@@ -434,6 +442,7 @@ void main() {
         expect(await app.controller.addKey(key), isTrue);
       }
       await tapOn(tester, tab('nav.vault'));
+      await showKinds(tester);
       return app;
     }
 
@@ -562,8 +571,9 @@ void main() {
       await tapOn(tester, filter('vault.filter.keys'));
       expect(find.descendant(of: entry, matching: find.text(t('keys.verify.entry'))), findsOneWidget);
       // After every key
-      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(group).dy));
-      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(find.byKey(const ValueKey('pgp-keys'))).dy));
+      Finder lastRowOf(Finder card) => find.descendant(of: card, matching: find.byType(GroupRow)).last;
+      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(lastRowOf(group)).dy));
+      expect(tester.getTopLeft(entry).dy, greaterThan(tester.getBottomLeft(lastRowOf(find.byKey(const ValueKey('pgp-keys')))).dy));
 
       await tapOn(tester, find.text(t('keys.verify.entry')));
       expect(find.byType(VerifySheet), findsOneWidget);

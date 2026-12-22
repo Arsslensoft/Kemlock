@@ -29,13 +29,17 @@ class _TwoPaneState extends State<TwoPane> {
     return navigator.push<T>(
       PageRouteBuilder<T>(
         settings: RouteSettings(name: label),
-        transitionDuration: Motion.reduced(context) ? Duration.zero : Motion.colour,
+        // Hide the placeholder on frame one instead of cross-fading over it
+        transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
-        pageBuilder: (context, _, _) => _Detail(
-          label: label,
-          child: Builder(builder: builder),
+        pageBuilder: (context, _, _) => FadeIn(
+          duration: Motion.colour,
+          curve: Curves.linear,
+          child: _Detail(
+            label: label,
+            child: Builder(builder: builder),
+          ),
         ),
-        transitionsBuilder: (context, animation, _, child) => FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -63,10 +67,14 @@ class _TwoPaneState extends State<TwoPane> {
             // Android's Back closes the detail first, and leaves the page only once the placeholder shows
             child: NavigatorPopHandler(
               onPopWithResult: (_) => _navigator.currentState?.maybePop(),
-              child: Navigator(
-                key: _navigator,
-                onGenerateRoute: (_) => PageRouteBuilder<void>(
-                  pageBuilder: (context, _, _) => const Material(type: MaterialType.transparency, child: _Placeholder()),
+              // A route hides from screen readers what is painted before it in its container: here that is the pane, not the list
+              child: Semantics(
+                container: true,
+                child: Navigator(
+                  key: _navigator,
+                  onGenerateRoute: (_) => PageRouteBuilder<void>(
+                    pageBuilder: (context, _, _) => const Material(type: MaterialType.transparency, child: _Placeholder()),
+                  ),
                 ),
               ),
             ),

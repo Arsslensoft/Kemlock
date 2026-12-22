@@ -5,10 +5,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
+import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
+import '../../../fakes/fake_security_keys.dart';
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
@@ -157,20 +160,135 @@ void main() {
     expect(find.text('Pixel'), findsOneWidget);
   });
 
-  testWidgets('an account that can give no proof from here is told what the server wants, and nothing is sent without one', (tester) async {
+  testWidgets('a passkey-only account sees proof fields when removing a passkey and sends a passkey proof', (tester) async {
     final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
-    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+    answerPasskeyProofOptions(routes);
+    final passkeys = FakePlatformPasskeys();
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
 
     await askToRemove(tester);
     expect(find.byKey(const ValueKey('account-proof-password')), findsNothing, reason: 'no password to prove with');
+    expect(find.byKey(const ValueKey('account-proof-passkey')), findsOneWidget);
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(routes.count('POST /account/two-factor/proof/webauthn/options'), 1);
+    expect(routes.bodies['DELETE /account/passkeys/pk-1'], {
+      'proof': {'webauthn': passkeys.expectedCredential},
+    });
+    expect(find.text('Pixel'), findsNothing);
+    expect(find.text(t('kemlock.acct.passkeys.removed', {'name': 'Pixel'})), findsOneWidget);
+  });
+
+  testWidgets('a passkey-only account can switch to a code when removing a passkey, and never sends a blank proof', (tester) async {
+    final routes = removeRoutes()
+      ..on('GET /account/profile', profileJson({'hasPassword': false}))
+      ..on('POST /account/two-factor/proof', <String, Object?>{});
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet());
+
+    await askToRemove(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('account-proof-use-code')));
+    await tester.tap(find.byKey(const ValueKey('account-proof-use-code')));
+    await tester.pumpAndSettle();
+
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull, reason: 'a blank proof is never sent');
+
+    await tester.tap(find.byKey(const ValueKey('account-proof-send')));
+    await tester.pumpAndSettle();
+    expect(routes.count('POST /account/two-factor/proof'), 1);
+
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '654321');
+    await tester.pump();
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(routes.bodies['DELETE /account/passkeys/pk-1'], {'proof': '654321'});
+  });
+
+  testWidgets('a passkey-only account on a phone with no passkeys of its own, as on iOS, starts with a code', (tester) async {
+    final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+    final passkeys = FakePlatformPasskeys(supported: false);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+
+    await askToRemove(tester);
+
+    expect(find.byKey(const ValueKey('account-proof')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-proof-send')), findsOneWidget);
+    expect(find.byKey(const ValueKey('account-proof-passkey')), findsNothing);
+    expect(find.byKey(const ValueKey('account-proof-use-passkey')), findsOneWidget, reason: 'a security key still can');
+  });
+
+  testWidgets('dismissing the passkey proof prompt removes nothing and shows no error', (tester) async {
+    final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+    answerPasskeyProofOptions(routes);
+    final passkeys = FakePlatformPasskeys(cancelled: true);
+    await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+
+    await askToRemove(tester);
     final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
     await tester.ensureVisible(confirm);
     await tester.tap(confirm);
     await tester.pumpAndSettle();
 
-    expect(routes.count('DELETE /account/passkeys/pk-1'), 0, reason: 'a blank proof is refused before anything is sent');
-    expect(find.text(t('kemlock.acct.problem.proofNeeded')), findsOneWidget);
+    expect(routes.count('DELETE /account/passkeys/pk-1'), 0);
+    expect(find.byType(AppAlert), findsNothing);
+    expect(find.text('Pixel'), findsOneWidget);
   });
+
+  testWidgets('auto-lock is held while the phone\'s passkey prompt is up', (tester) async {
+    final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+    answerPasskeyProofOptions(routes);
+    final passkeys = FakePlatformPasskeys();
+    final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+    final holds = kit.container.read(autoLockHoldsProvider);
+    bool? held;
+    passkeys.onGet = () => held = holds.isHeld;
+
+    await askToRemove(tester);
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(held, isTrue);
+    expect(holds.isHeld, isFalse);
+  });
+
+  // The credential provider is not the only holder of the account's passkeys: a hardware key is asked too
+  for (final (name, code, named) in [
+    ('the provider fails', 'failed', true),
+    ('the provider holds none', 'noCredential', true),
+    ('the site does not name the app', null, false),
+  ]) {
+    testWidgets('a passkey proof goes on to the security key when $name', (tester) async {
+      final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+      answerPasskeyProofOptions(routes);
+      if (!named) routes.on('GET /.well-known/assetlinks.json', <Object?>[]);
+      final passkeys = FakePlatformPasskeys(error: code == null ? null : KmPlatformPasskeyError(code));
+      final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), passkeys: passkeys);
+      // An NFC sheet the person closes: enough to see that the key was asked for, and that closing it is a cancel
+      kit.phone
+        ..phone = FakeSecurityKeys.iphone
+        ..cancelNextNfcSheet = true;
+
+      await askToRemove(tester);
+      final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      expect(passkeys.requests, hasLength(named ? 1 : 0));
+      expect(kit.phone.calls.where((call) => call.startsWith('beginNfc')), hasLength(1));
+      expect(routes.count('DELETE /account/passkeys/pk-1'), 0);
+      expect(find.byType(AppAlert), findsNothing);
+    });
+  }
 
   group('adding a passkey on the server\'s page', () {
     AccountRoutes addRoutes({bool twoStep = false}) => _routes([])
@@ -319,6 +437,38 @@ void main() {
       expect(routes.count('POST /account/passkeys/options'), 0, reason: 'nothing was started on the server');
       expect(browser.opened, isEmpty, reason: 'the connector page was never opened');
       expect(routes.count('POST /account/passkeys'), 0);
+    });
+
+    testWidgets('a passkey-only account adding another passkey sees proof fields and sends a passkey proof', (tester) async {
+      final routes = addRoutes()
+        ..on('GET /account/passkeys', {
+          'passkeys': [
+            {'id': 'pk-1', 'name': 'Pixel', 'prf': true},
+          ],
+        })
+        ..on('GET /account/profile', profileJson({'hasPassword': false}));
+      answerPasskeyProofOptions(routes);
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      final passkeys = FakePlatformPasskeys();
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride], passkeys: passkeys);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-add')));
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('account-proof-passkey')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      await tester.pumpAndSettle();
+
+      expect(routes.count('POST /account/two-factor/proof/webauthn/options'), 1);
+      final body = routes.bodies['POST /account/passkeys']! as Map<String, Object?>;
+      expect(body['proof'], {'webauthn': passkeys.expectedCredential});
+      // The proof challenge is fetched after the new credential options, right before sending the request
+      expect(
+        routes.calls.indexOf('POST /account/two-factor/proof/webauthn/options'),
+        greaterThan(routes.calls.indexOf('POST /account/passkeys/options')),
+      );
     });
 
     // An account with no password and no step, which the server may refuse to add its first passkey to

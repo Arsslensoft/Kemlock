@@ -5,7 +5,6 @@ import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../fakes/fake_scanner.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 
@@ -26,8 +25,7 @@ Future<List<bool>> _moving(WidgetTester tester, List<LoopState> loops) async {
 Future<TestApp> _open(WidgetTester tester, {EffectsMode effects = EffectsMode.pinned}) async {
   final app = TestApp();
   await tester.runAsync(() => app.createVault('pw'));
-  // A fake camera behind the QR viewfinder the Add account sheet opens on.
-  await app.pump(tester, overrides: [FakeScanner().asOverride], effects: effects);
+  await app.pump(tester, effects: effects);
   await app.unlock(tester, 'pw');
   return app;
 }
@@ -85,6 +83,9 @@ void main() {
   testWidgets('a sheet opened over a tab stops the tab'
       's lights, glow and halo and runs its own light', (tester) async {
     await _open(tester, effects: EffectsMode.running);
+    // The empty Codes tab has no loop of its own, so the shell's are all there is to count
+    await tester.tap(find.descendant(of: find.byType(AppTabBar), matching: find.text(t('nav.codes'))));
+    await tester.pumpAndSettle();
     // The harness reduces motion to settle the unlock; from here the phone asks for none of that.
     tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
     await tester.pump();

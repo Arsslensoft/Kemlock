@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/accounts/accounts_page.dart';
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
-import 'package:kemlock/features/backup/backup_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_code_readers.dart';
@@ -16,13 +16,13 @@ FilledButton saveButton(WidgetTester tester) =>
     tester.widget<FilledButton>(find.descendant(of: find.byType(AddBackupServiceSheet), matching: find.byType(FilledButton)));
 
 Future<void> openSheet(WidgetTester tester) async {
-  await tester.tap(find.bySemanticsLabel(t('nav.addBackup')));
+  showAddBackupServiceSheet(tester.element(find.byType(AccountsPage))).ignore();
   await tester.pumpAndSettle();
 }
 
 void main() {
   testWidgets('saves a service with the codes pasted, and says so', (tester) async {
-    final app = await openBackupTab(tester);
+    final app = await openRecoveryCodes(tester);
     await openSheet(tester);
 
     await tester.enterText(field('addBackup.field.serviceName'), '  GitHub ');
@@ -43,7 +43,7 @@ void main() {
   });
 
   testWidgets('saves only with a service and at least one code', (tester) async {
-    await openBackupTab(tester);
+    await openRecoveryCodes(tester);
     await openSheet(tester);
     expect(saveButton(tester).onPressed, isNull);
     expect(find.text(t('addBackup.save', {'count': 0})), findsOneWidget);
@@ -60,7 +60,7 @@ void main() {
   });
 
   testWidgets('shows each code it found, and warns when it finds none', (tester) async {
-    await openBackupTab(tester);
+    await openRecoveryCodes(tester);
     await openSheet(tester);
 
     await tester.enterText(field('addBackup.field.codes'), '1234 5678  8765 4321');
@@ -76,9 +76,9 @@ void main() {
   });
 
   testWidgets('starts with the service it was opened for', (tester) async {
-    await openBackupTab(tester);
+    await openRecoveryCodes(tester);
 
-    showAddBackupServiceSheet(tester.element(find.byType(BackupPage)), initialName: 'Steam').ignore();
+    showAddBackupServiceSheet(tester.element(find.byType(AccountsPage)), initialName: 'Steam').ignore();
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(field('addBackup.field.serviceName')).controller!.text, 'Steam');
@@ -88,7 +88,7 @@ void main() {
     final files = FakeFiles()..nextPick = FakeFiles.image('codes.png');
     final readers = FakeCodeReaders();
     readers.images.text = 'Google backup codes\n1234 5678  8765 4321';
-    await openBackupTab(tester, overrides: [files.asOverride, ...readers.overrides]);
+    await openRecoveryCodes(tester, overrides: [files.asOverride, ...readers.overrides]);
     await openSheet(tester);
     await tester.enterText(field('addBackup.field.codes'), 'zzzzz-99999\n');
     await tester.pump();
@@ -104,7 +104,7 @@ void main() {
   });
 
   testWidgets('closes without saving on Cancel', (tester) async {
-    final app = await openBackupTab(tester);
+    final app = await openRecoveryCodes(tester);
     await openSheet(tester);
     await tester.enterText(field('addBackup.field.serviceName'), 'GitHub');
     await tester.enterText(field('addBackup.field.codes'), 'aaaaa-11111');

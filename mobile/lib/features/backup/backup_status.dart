@@ -1,7 +1,7 @@
 import '../../models/backup_service.dart';
 import '../../models/otp_account.dart';
 
-/// Unbacked entries it takes before the Codes tab suggests a backup.
+/// Unbacked entries it takes before the Codes and Vault tabs suggest a backup.
 const nudgeAt = 3;
 
 /// How many accounts and backup-code services were added after [since] (epoch ms),

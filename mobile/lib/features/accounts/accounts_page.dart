@@ -2,20 +2,22 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/encrypted_bar.dart';
 import '../../app/shell_page.dart';
 import '../../core/now.dart';
-import '../../core/providers.dart';
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../models/key_account.dart';
 import '../../models/otp_account.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
-import '../backup/backup_status.dart';
-import '../export/export_sheet.dart';
+import '../backup/backup_details_sheet.dart' show backupTitle;
+import '../backup/backup_nudge.dart';
+import '../backup/recovery_codes.dart';
 import '../security_keys/key_codes.dart';
 import '../security_keys/key_codes_flow.dart';
 import '../settings/prefs.dart';
@@ -56,9 +58,20 @@ enum _SortChoice { name, custom, reorder }
 /// accounts up and down. It reminds the user to back up once a
 /// few entries are in no backup, and offers to add the first account when
 /// there is none. The accounts kept on a security key come under the
-/// vault's own, a section for each key (openspec: add-security-key-codes).
+/// vault's own, a section for each key (openspec: add-security-key-codes),
+/// and the recovery codes come last, found by the same search.
 class AccountsPage extends ConsumerStatefulWidget {
-  const AccountsPage({super.key});
+  const AccountsPage({super.key, this.openBackup, this.recovery = false, this.request});
+
+  /// The recovery code service to open and scroll to, when the page was asked for it (a link to it); one that is gone does nothing.
+  final String? openBackup;
+
+  /// Scroll to the recovery codes.
+  final bool recovery;
+
+  /// What tells one ask from the one before it: a link to the card that is open already, or that the person shut, is another
+  /// request with the same [openBackup], and opens it again.
+  final String? request;
 
   @override
   ConsumerState<AccountsPage> createState() => _AccountsPageState();
@@ -70,6 +83,16 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
   String? _tag;
   var _reordering = false;
 
+  /// The recovery code service whose card is open; none until one is tapped or asked for.
+  String? _openId;
+
+  /// The recovery codes and each service's card, so an ask can be scrolled to.
+  final _recoveryKey = GlobalKey();
+  final _cardKeys = <String, GlobalKey>{};
+
+  /// Counts the asks, so a scroll still under way for an earlier one gives up.
+  var _asks = 0;
+
   late final KeyCodesController _keyCodes = ref.read(keyCodesProvider.notifier);
 
   @override
@@ -78,6 +101,54 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     _query.addListener(() => setState(() {}));
     // While the tab is on screen, a key that stays plugged in keeps its codes fresh.
     _keyCodes.listening(true);
+    _ask();
+  }
+
+  @override
+  void didUpdateWidget(AccountsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.openBackup != oldWidget.openBackup || widget.recovery != oldWidget.recovery || widget.request != oldWidget.request) _ask();
+  }
+
+  /// Does what the page was asked to: opens the card of [AccountsPage.openBackup] and scrolls to it, or to the recovery codes.
+  void _ask() {
+    final id = widget.openBackup;
+    if (id == null && !widget.recovery) return;
+    if (id != null && !ref.read(vaultControllerProvider).backupServices.any((service) => service.id == id)) return;
+    final ask = ++_asks;
+    // A search, a tag filter or reorder mode would hide what was asked for.
+    if (_query.text.isNotEmpty) _query.clear();
+    _tag = null;
+    _reordering = false;
+    if (id != null) _openId = id;
+    WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_reveal(ask, id)));
+  }
+
+  /// Scrolls the card of the service [id], or the recovery codes when null, to the top of the page.
+  Future<void> _reveal(int ask, String? id) async {
+    if (!mounted || ask != _asks) return;
+    final target = (id == null ? _recoveryKey : _cardKeys[id])?.currentContext;
+    if (target == null) return;
+    final position = Scrollable.of(target).position;
+
+    Future<double> scroll() async {
+      final object = target.findRenderObject()!;
+      // Below the status bar, which the list runs under.
+      final top = RenderAbstractViewport.of(object).getOffsetToReveal(object, 0).offset - MediaQuery.paddingOf(context).top - 8;
+      final to = top.clamp(position.minScrollExtent, position.maxScrollExtent);
+      if (Motion.reduced(context)) {
+        position.jumpTo(to);
+      } else {
+        // Longer than a card takes to grow open
+        await position.animateTo(to, duration: const Duration(milliseconds: 550), curve: Ease.out);
+      }
+      return to;
+    }
+
+    final to = await scroll();
+    // Once more for a card that grew, or one above that shut, since the first look; not when the person has scrolled away.
+    if (!mounted || ask != _asks || !target.mounted || (position.pixels - to).abs() > 1) return;
+    await scroll();
   }
 
   @override
@@ -231,9 +302,18 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       mergeSort(group, compare: (a, b) => fold(a.displayName).compareTo(fold(b.displayName)));
     }
     final total = accounts.length + keyAccounts.length;
+    // With every account gone, reorder mode has no rows and no way out, and the search box no place.
+    final reordering = _reordering && accounts.isNotEmpty;
 
-    final backedUpUntil = math.max(prefs.lastBackupAt ?? 0, prefs.backupNudgeDismissedAt ?? 0);
-    final unbacked = entriesSince(accounts, services, backedUpUntil == 0 ? null : backedUpUntil);
+    // The recovery codes the search finds; a tag filter or reorder mode is about the codes alone.
+    final search = total == 0 ? '' : q;
+    final found = search.isEmpty
+        ? services
+        : [
+            for (final service in services)
+              if ('${backupTitle(service)} ${service.serviceName}'.toLowerCase().contains(search)) service,
+          ];
+    final showRecovery = !reordering && activeTag == null && (found.isNotEmpty || (search.isEmpty && total > 0));
 
     void move(_Section section, int index, int delta) {
       final list = [...(section == _Section.pinned ? pinned : rest)];
@@ -249,7 +329,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     Widget list(List<OtpAccount> list, int offset, _Section section) => _ListCard(
       children: [
         for (final (i, account) in list.indexed)
-          _reordering
+          reordering
               ? _ReorderRow(
                   key: ValueKey(account.id),
                   account: account,
@@ -277,181 +357,145 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       return context.t(keyAccounts.isEmpty ? 'accounts.section.all' : 'accounts.section.inVault');
     }
 
-    return ShellPage(
-      children: [
-        // Status and lock
-        SizedBox(
-          // 48, so the lock button's touch area is not cut at 40
-          height: 48,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                height: 30,
-                padding: const EdgeInsets.only(left: 9, right: 12),
-                decoration: BoxDecoration(color: b.accentSoft, borderRadius: BorderRadius.circular(999)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+    // One child of the list, so the recovery codes under a long list are laid out and can be scrolled to.
+    final children = <Widget>[
+      const EncryptedBar(),
+
+      PageTitle(title: context.t('nav.codes'), count: total > 0 ? total : null, trailing: total > 0 ? const _GlobalClock() : null),
+
+      if (!reordering) const BackupNudge(),
+
+      if (total == 0)
+        EmptyState(
+          icon: const Icon(Icons.password_rounded),
+          title: context.t('app.empty.otp.title'),
+          // Kept short over the recovery codes, which are what this vault has
+          body: services.isEmpty ? context.t('app.empty.otp.body') : null,
+          action: FilledButton.icon(
+            onPressed: () => unawaited(showAddAccountSheet(context)),
+            style: largeButtonStyle,
+            icon: const Icon(Icons.add_rounded),
+            label: Text(context.t('app.empty.otp.action')),
+          ),
+        )
+      else ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 20),
+          child: reordering
+              ? ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 46),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(context.t('accounts.reorder.hint'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                      ),
+                      const SizedBox(width: 12),
+                      FilledButton(onPressed: () => setState(() => _reordering = false), child: Text(context.t('accounts.reorder.done'))),
+                    ],
+                  ),
+                )
+              : Row(
                   children: [
-                    Icon(Icons.gpp_good_outlined, size: 16, color: b.accentText),
-                    const SizedBox(width: 6),
-                    Text(
-                      context.t('accounts.encrypted'),
-                      style: TextStyle(fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, color: b.accentText),
+                    Expanded(
+                      child: SearchField(
+                        controller: _query,
+                        label: context.t('accounts.searchAll'),
+                        hint: context.t('accounts.searchAll'),
+                        clearLabel: context.t('accounts.clearSearch'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    PressScale(
+                      scale: 0.94,
+                      child: IconButton(
+                        key: _sortButton,
+                        onPressed: () => unawaited(_openSortMenu(sort)),
+                        tooltip: context.t('accounts.sort'),
+                        padding: EdgeInsets.zero,
+                        style: IconButton.styleFrom(
+                          backgroundColor: p.paper,
+                          foregroundColor: p.textSecondary,
+                          fixedSize: const Size.square(48),
+                          minimumSize: const Size.square(48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                            side: BorderSide(color: p.divider),
+                          ),
+                        ),
+                        icon: const Icon(Icons.sort_rounded, size: 20),
+                      ),
                     ),
                   ],
                 ),
-              ),
-              PressScale(
-                scale: 0.94,
-                child: IconButton(
-                  onPressed: () => _vault.lock(),
-                  tooltip: context.t('app.tooltip.lockVault'),
-                  padding: EdgeInsets.zero,
-                  style: IconButton.styleFrom(
-                    backgroundColor: p.paper,
-                    foregroundColor: p.textSecondary,
-                    fixedSize: const Size.square(40),
-                    minimumSize: const Size.square(40),
-                    // A 40 circle that answers a touch within 48
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                    shape: CircleBorder(side: BorderSide(color: p.divider)),
-                  ),
-                  icon: const Icon(Icons.lock_rounded, size: 18),
-                ),
-              ),
-            ],
-          ),
         ),
 
-        PageTitle(title: context.t('nav.codes'), count: total > 0 ? total : null, trailing: total > 0 ? const _GlobalClock() : null),
-
-        if (unbacked >= nudgeAt && !_reordering)
-          _BackupNudge(
-            count: unbacked,
-            onBackUp: () => unawaited(showExportSheet(context)),
-            onDismiss: () {
-              final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-              ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(backupNudgeDismissedAt: now));
-            },
-          ),
-
-        if (total == 0)
-          EmptyState(
-            icon: const Icon(Icons.password_rounded),
-            title: context.t('app.empty.otp.title'),
-            body: context.t('app.empty.otp.body'),
-            action: FilledButton.icon(
-              onPressed: () => unawaited(showAddAccountSheet(context)),
-              style: largeButtonStyle,
-              icon: const Icon(Icons.add_rounded),
-              label: Text(context.t('app.empty.otp.action')),
-            ),
-          )
-        else ...[
+        if (allTags.isNotEmpty && !reordering)
           Padding(
-            padding: const EdgeInsets.only(top: 20),
-            child: _reordering
-                ? ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 46),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(context.t('accounts.reorder.hint'), style: AppType.body2.copyWith(color: p.textSecondary)),
-                        ),
-                        const SizedBox(width: 12),
-                        FilledButton(onPressed: () => setState(() => _reordering = false), child: Text(context.t('accounts.reorder.done'))),
-                      ],
-                    ),
-                  )
-                : Row(
-                    children: [
-                      Expanded(
-                        child: SearchField(
-                          controller: _query,
-                          label: context.t('accounts.searchLabel'),
-                          hint: context.t('accounts.search', {'count': total}),
-                          clearLabel: context.t('accounts.clearSearch'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      PressScale(
-                        scale: 0.94,
-                        child: IconButton(
-                          key: _sortButton,
-                          onPressed: () => unawaited(_openSortMenu(sort)),
-                          tooltip: context.t('accounts.sort'),
-                          padding: EdgeInsets.zero,
-                          style: IconButton.styleFrom(
-                            backgroundColor: p.paper,
-                            foregroundColor: p.textSecondary,
-                            fixedSize: const Size.square(48),
-                            minimumSize: const Size.square(48),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                              side: BorderSide(color: p.divider),
-                            ),
-                          ),
-                          icon: const Icon(Icons.sort_rounded, size: 20),
-                        ),
-                      ),
-                    ],
-                  ),
+            padding: const EdgeInsets.only(top: 12),
+            child: _TagFilter(tags: allTags, active: activeTag, onSelect: (tag) => setState(() => _tag = tag)),
           ),
 
-          if (allTags.isNotEmpty && !_reordering)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _TagFilter(tags: allTags, active: activeTag, onSelect: (tag) => setState(() => _tag = tag)),
-            ),
-
-          if (pinned.isNotEmpty) ...[
-            SectionLabel(context.t('accounts.section.pinned'), padding: const EdgeInsets.fromLTRB(6, 28, 6, 8)),
-            list(pinned, 0, _Section.pinned),
-          ],
-
-          if (rest.isNotEmpty) ...[
-            SectionLabel(sectionTitle(), padding: const EdgeInsets.fromLTRB(6, 28, 6, 8)),
-            list(rest, pinned.length, _Section.rest),
-          ],
-
-          if (!_reordering) ...[
-            for (final (n, group) in keyGroups.values.indexed) ...[
-              _KeySectionLabel(keyName: group.map((a) => a.keyName).nonNulls.firstOrNull),
-              _ListCard(
-                children: [
-                  for (final (i, account) in group.indexed)
-                    KeyAccountCard(
-                      key: ValueKey(account.id),
-                      account: account,
-                      index: pinned.length + rest.length + keyGroups.values.take(n).fold<int>(0, (sum, other) => sum + other.length) + i,
-                      divider: i > 0,
-                      allTags: allTags,
-                    ),
-                ],
-              ),
-            ],
-            if (keyAccounts.isNotEmpty && q.isEmpty) const _KeyCodesFooter(),
-          ],
-
-          if (q.isNotEmpty && matches.isEmpty && keyGroups.isEmpty)
-            EmptyState(
-              icon: const Icon(Icons.search_rounded),
-              title: context.t('accounts.noMatches.title', {'query': _query.text.trim()}),
-              body: context.t('accounts.noMatches.body'),
-            ),
-
-          if (q.isEmpty && !_reordering)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
-                context.t('accounts.hint'),
-                textAlign: TextAlign.center,
-                style: AppType.caption.copyWith(color: b.faint),
-              ),
-            ),
+        if (pinned.isNotEmpty) ...[
+          SectionLabel(context.t('accounts.section.pinned'), padding: const EdgeInsets.fromLTRB(6, 28, 6, 8)),
+          list(pinned, 0, _Section.pinned),
         ],
+
+        if (rest.isNotEmpty) ...[
+          SectionLabel(sectionTitle(), padding: const EdgeInsets.fromLTRB(6, 28, 6, 8)),
+          list(rest, pinned.length, _Section.rest),
+        ],
+
+        if (!reordering) ...[
+          for (final (n, group) in keyGroups.values.indexed) ...[
+            _KeySectionLabel(keyName: group.map((a) => a.keyName).nonNulls.firstOrNull),
+            _ListCard(
+              children: [
+                for (final (i, account) in group.indexed)
+                  KeyAccountCard(
+                    key: ValueKey(account.id),
+                    account: account,
+                    index: pinned.length + rest.length + keyGroups.values.take(n).fold<int>(0, (sum, other) => sum + other.length) + i,
+                    divider: i > 0,
+                    allTags: allTags,
+                  ),
+              ],
+            ),
+          ],
+          if (keyAccounts.isNotEmpty && q.isEmpty) const RepaintBoundary(child: _KeyCodesFooter()),
+        ],
+
+        if (q.isNotEmpty && matches.isEmpty && keyGroups.isEmpty && !showRecovery)
+          EmptyState(
+            icon: const Icon(Icons.search_rounded),
+            title: context.t('accounts.noMatches.title', {'query': _query.text.trim()}),
+            body: context.t('accounts.noMatches.body'),
+          ),
+
+        if (q.isEmpty && !reordering)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(
+              context.t('accounts.hint'),
+              textAlign: TextAlign.center,
+              style: AppType.caption.copyWith(color: b.faint),
+            ),
+          ),
       ],
+
+      if (showRecovery)
+        RecoveryCodes(
+          key: _recoveryKey,
+          accounts: accounts,
+          services: found,
+          searching: search.isNotEmpty,
+          openId: _openId,
+          onToggle: (id) => setState(() => _openId = _openId == id ? null : id),
+          cardKey: (id) => _cardKeys.putIfAbsent(id, GlobalKey.new),
+        ),
+    ];
+
+    return ShellPage(
+      children: [Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)],
     );
   }
 }
@@ -463,12 +507,15 @@ class _GlobalClock extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final remaining = remainingIn(ref.watch(nowSecondsProvider), 30);
-    return Semantics(
-      container: true,
-      image: true,
-      label: context.t('accounts.clock', {'seconds': remaining}),
-      excludeSemantics: true,
-      child: CountdownRing(remaining: remaining, period: 30, label: true),
+    // It turns every second, so it is painted apart from the rest of the page.
+    return RepaintBoundary(
+      child: Semantics(
+        container: true,
+        image: true,
+        label: context.t('accounts.clock', {'seconds': remaining}),
+        excludeSemantics: true,
+        child: CountdownRing(remaining: remaining, period: 30, label: true),
+      ),
     );
   }
 }
@@ -579,16 +626,18 @@ class _ListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: p.paper,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: p.divider),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: p.paper,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: p.divider),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+        ),
       ),
     );
   }
@@ -659,52 +708,6 @@ class _ReorderRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Reminds the user that recently added entries aren't in any backup yet.
-class _BackupNudge extends StatelessWidget {
-  const _BackupNudge({required this.count, required this.onBackUp, required this.onDismiss});
-
-  final int count;
-  final VoidCallback onBackUp;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final b = context.bmc;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
-        margin: const EdgeInsets.only(top: 16),
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        decoration: BoxDecoration(
-          color: b.warnSoft,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.divider),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.cloud_upload_outlined, color: p.warning),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(context.t('accounts.backupNudge', {'count': count}), style: AppType.body2.copyWith(color: p.text)),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(onPressed: onBackUp, style: smallButtonStyle, child: Text(context.t('settings.health.backUp'))),
-            const SizedBox(width: 4),
-            IconButton(
-              onPressed: onDismiss,
-              tooltip: context.t('accounts.backupNudge.dismiss'),
-              color: p.textSecondary,
-              icon: const Icon(Icons.close_rounded, size: 20),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

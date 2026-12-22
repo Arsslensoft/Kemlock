@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/platform/secret_selection.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -169,5 +170,13 @@ void main() {
 
     expect(location(app), '/vault/notes/$first');
     expect(find.widgetWithText(TextField, 'changed'), findsOneWidget);
+  });
+
+  testWidgets('the note body routes selection through the secret clipboard', (tester) async {
+    await openNote(tester);
+
+    final body = field(t('notes.field.text'));
+    expect(find.ancestor(of: body, matching: find.byType(SecretSelection)), findsOneWidget);
+    expect(tester.widget<TextField>(body).contextMenuBuilder, secretTextMenu);
   });
 }

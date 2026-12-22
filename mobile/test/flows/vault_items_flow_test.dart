@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../fakes/fake_files.dart';
 import '../features/keys/keys_kit.dart' show FakeKeyGeneration, keyFixture;
 import '../features/keys/ssh_kit.dart' show sshFixtureFingerprints, sshFixtureKey, sshsigFile;
+import '../features/vault/vault_kit.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 import '../vault/fast_kdf.dart';
@@ -68,7 +69,9 @@ void main() {
       // The last add's toast sits over the tab bar until it times out
       await tester.pump(const Duration(seconds: 10));
       await tester.pumpAndSettle();
-      await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+      await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+      // A key is made or imported under "Keys and people"
+      if (rowId == 'vault.add.generateKey' || rowId == 'vault.add.importKey') await tapOn(tester, find.text(t('vault.add.keys')));
       await tapOn(tester, find.text(t(rowId)));
     }
 
@@ -76,6 +79,7 @@ void main() {
     await createVault(tester);
     await addFirstAccount(tester, 'GitHub', rfcSecret);
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
 
     await openAdd('vault.add.note');
     await tester.enterText(field(t('notes.field.title')), 'Passport');
@@ -182,6 +186,7 @@ void main() {
     expect(code(rfcCode), findsOneWidget);
 
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     for (final name in ['Passport', 'laptop', before.keys.firstWhere((key) => key.origin == KeyOrigin.imported).name]) {
       expect(find.text(name), findsWidgets, reason: name);
     }
@@ -230,6 +235,7 @@ void main() {
 
     // Sign typed text with the key
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     await tapOn(tester, find.text('laptop'));
     await tapOn(tester, find.text(t('keys.sign.action')));
     await tapOn(tester, find.descendant(of: find.byType(SignSheet), matching: find.text(t('keys.sign.text'))));

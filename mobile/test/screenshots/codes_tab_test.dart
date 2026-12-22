@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/accounts/account_card.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
 import 'package:kemlock/features/accounts/accounts_page.dart';
 import 'package:kemlock/features/accounts/service_icons.dart';
@@ -126,7 +127,7 @@ void main() {
 
     testScreenshot('codes tab: copied, $name', (tester) async {
       await openPage(tester, accounts);
-      await tester.tap(find.text('Dropbox'));
+      await tester.tap(find.descendant(of: find.byType(AccountCard), matching: find.text('Dropbox')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await captureScreenshot('codes_tab_copied_$name');

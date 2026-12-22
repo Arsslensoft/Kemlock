@@ -57,7 +57,7 @@ class FakeBiometrics implements Biometrics {
 /// var app = TestApp();
 /// await app.createVault('pw');       // optional: a vault already on the phone
 /// await app.pump(tester);             // the lock screen
-/// await app.unlock(tester, 'pw');     // straight to the Codes tab
+/// await app.unlock(tester, 'pw');     // straight to the Vault tab
 /// app = await app.restart(tester);    // the same phone, back at the lock screen
 /// ```
 class TestApp {

@@ -15,6 +15,7 @@ import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/vault/vault_kit.dart';
 import '../flows/flow_kit.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
@@ -137,6 +138,7 @@ void main() {
       testWidgets('$name has targets a finger can hit, and labels', (tester) async {
         await _unlocked(tester);
         await tapOn(tester, tab('nav.vault'));
+        await showKinds(tester);
         await tapOn(tester, find.text(row));
         expect(find.byType(sheet), findsOneWidget);
 
@@ -147,6 +149,7 @@ void main() {
         for (final brightness in Brightness.values) {
           await _unlocked(tester, brightness: brightness);
           await tapOn(tester, tab('nav.vault'));
+          await showKinds(tester);
           await tapOn(tester, find.text(row));
 
           await _meetsContrast(tester);
@@ -156,6 +159,7 @@ void main() {
 
     testWidgets('an account has targets a finger can hit, and labels', (tester) async {
       await _unlocked(tester);
+      await tapOn(tester, tab('nav.codes'));
       await tapOn(tester, accountRow('GitHub'));
       expect(accountSheet, findsOneWidget);
 

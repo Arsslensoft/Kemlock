@@ -46,7 +46,7 @@ List<DuplicateGroup> filtered(DuplicateFilter filter, List<DuplicateGroup> group
     if (filterMatches(filter, group)) group,
 ];
 
-/// What a person calls [item] in the list: its name, as the Codes tab and the Backup tab call a code and a backup-codes entry.
+/// What a person calls [item] in the list: its name, as the Codes tab calls a code and a backup-codes entry.
 String duplicateName(Object item) => switch (item) {
   Login(:final name) => name,
   OtpAccount() => displayName(item),

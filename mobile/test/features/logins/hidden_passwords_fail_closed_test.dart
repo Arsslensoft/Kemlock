@@ -4,6 +4,7 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,7 +56,7 @@ void main() {
     // The toast of the login just saved would sit over what comes next: let it go
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.text(t('vault.filter.logins')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.logins)));
     await tapOn(tester, find.text(larkspur.name));
     return app;
   }

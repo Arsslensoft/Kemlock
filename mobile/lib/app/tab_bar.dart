@@ -7,9 +7,9 @@ import '../ui/ui.dart';
 
 /// The four tabs, in order.
 enum AppTab {
-  codes('/accounts', 'nav.codes', Icons.password_rounded),
-  backup('/backup', 'nav.backup', Icons.confirmation_number_outlined),
   vault('/vault', 'nav.vault', Icons.inventory_2_outlined),
+  codes('/accounts', 'nav.codes', Icons.timer_outlined),
+  generator('/generator', 'nav.generator', Icons.casino_outlined),
   settings('/settings', 'nav.settings', Icons.tune_rounded);
 
   const AppTab(this.path, this.labelId, this.icon);
@@ -18,11 +18,11 @@ enum AppTab {
   final String labelId;
   final IconData icon;
 
-  /// The tab a location belongs to: About and Terms sit under Settings.
+  /// The tab a location belongs to: the recovery codes' old address is part of Codes, and About and Terms sit under Settings.
   static AppTab of(String location) {
-    if (location.startsWith('/backup')) return backup;
-    if (location.startsWith('/vault')) return vault;
-    if (location.startsWith('/accounts') || location == '/') return codes;
+    if (location.startsWith('/vault') || location == '/') return vault;
+    if (location.startsWith('/accounts') || location.startsWith('/backup')) return codes;
+    if (location.startsWith('/generator')) return generator;
     return settings;
   }
 }
@@ -209,15 +209,24 @@ class _TabButton extends StatelessWidget {
                   child: Icon(tab.icon, key: ValueKey(selected), size: 22, color: foreground),
                 ),
                 const SizedBox(height: 3),
-                AnimatedDefaultTextStyle(
-                  duration: Motion.colour,
-                  style: TextStyle(
-                    fontFamily: fontSans,
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: foreground,
+                // A long label, or large text on a narrow phone, is scaled down to fit its tab rather than cut off
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AnimatedDefaultTextStyle(
+                        duration: Motion.colour,
+                        style: TextStyle(
+                          fontFamily: fontSans,
+                          fontSize: 11,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                          color: foreground,
+                        ),
+                        child: Text(context.t(tab.labelId), maxLines: 1, softWrap: false),
+                      ),
+                    ),
                   ),
-                  child: Text(context.t(tab.labelId), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ],
             ),

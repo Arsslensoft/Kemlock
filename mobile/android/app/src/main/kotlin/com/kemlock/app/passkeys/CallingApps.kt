@@ -88,6 +88,27 @@ object CallingApps {
     }
 
     /**
+     * Starts fetching the relying party's asset links in the background for [caller], without
+     * blocking this request. Kemlock never answers itself.
+     */
+    fun warm(context: Context, caller: Caller, requestedRpId: String?) {
+        if (caller.packageName == context.packageName) return
+        val rpId = requestedRpId ?: caller.origin?.let(CallerCheck::hostOf) ?: return
+        check(context).second.warm(caller, rpId)
+    }
+
+    /**
+     * The relying party [caller] asks for, [requestedRpId] or else the site a browser names, and
+     * the cached verdict, or null when the site's asset links are not yet cached. Never waits on
+     * the network. Kemlock never answers itself.
+     */
+    fun cached(context: Context, caller: Caller, requestedRpId: String?): Pair<String?, Verdict?> {
+        if (caller.packageName == context.packageName) return null to Verdict.Refused(Refusal.NOT_LISTED)
+        val rpId = requestedRpId ?: caller.origin?.let(CallerCheck::hostOf) ?: return null to Verdict.Refused(Refusal.BAD_RP_ID)
+        return rpId to check(context).second.cached(caller, rpId)
+    }
+
+    /**
      * The relying party [info] asks for, [requestedRpId] or else the site a browser names, and
      * whether to answer it. Kemlock never answers itself.
      */

@@ -12,6 +12,7 @@ import 'package:kemlock/features/generator/username_generator.dart';
 import 'package:kemlock/features/generator/username_service.dart';
 import 'package:kemlock/features/generator/username_state.dart';
 import 'package:kemlock/features/generator/word_list.dart';
+import 'package:kemlock/platform/secret_selection.dart';
 import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
 import 'package:material_ui/material_ui.dart';
 
@@ -220,5 +221,18 @@ void main() {
     await tester.tap(find.text(t('generator.mode.password')));
     await tester.pumpAndSettle();
     expect(find.text(t('generator.use')), findsOneWidget);
+  });
+
+  testWidgets('alias API key field routes selection through the secret clipboard', (tester) async {
+    await open(tester);
+    await tester.tap(find.text(t('generator.username.type.forwarded')));
+    await tester.pumpAndSettle();
+
+    final token = find.widgetWithText(TextField, t('generator.username.token'));
+    expect(find.ancestor(of: token, matching: find.byType(SecretSelection)), findsOneWidget);
+    expect(tester.widget<TextField>(token).contextMenuBuilder, secretTextMenu);
+
+    final baseUrl = find.widgetWithText(TextField, t('generator.username.baseUrl'));
+    expect(find.ancestor(of: baseUrl, matching: find.byType(SecretSelection)), findsNothing);
   });
 }

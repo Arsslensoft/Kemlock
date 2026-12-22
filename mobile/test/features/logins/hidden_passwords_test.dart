@@ -3,6 +3,7 @@ import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,7 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.text(t('vault.filter.logins')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.logins)));
     await tapOn(tester, find.text(login.name));
     return app;
   }
@@ -64,6 +65,7 @@ void main() {
       final hides = permission.hidesPasswords;
       expect(inSheet(find.byType(RevealPasswordButton)), hides ? findsNothing : findsOneWidget);
       expect(inSheet(find.byTooltip(t('logins.copy.password'))), hides ? findsNothing : findsOneWidget);
+      expect(inSheet(find.byKey(const ValueKey('login-copy-password'))), hides ? findsNothing : findsOneWidget);
       expect(find.byKey(const ValueKey('login-password-space-hidden')), hides ? findsOneWidget : findsNothing);
       expect(find.text(t('logins.password.spaceHidden')), hides ? findsOneWidget : findsNothing);
       expect(inSheet(find.text(larkspur.password!)), findsNothing, reason: 'the password is not on screen unless it is shown');

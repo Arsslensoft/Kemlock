@@ -15,6 +15,7 @@ import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
 import '../keys/keys_kit.dart' show keyFixture;
 import '../sync/sync_screen_kit.dart' show FakeSyncNotifier, fakeSync;
+import 'vault_kit.dart';
 
 /// Sync with one shared space, "Family".
 final _family = SyncSettings(
@@ -83,6 +84,7 @@ void main() {
     await app.controller.addKey(key);
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     await tapOn(tester, find.text('laptop'));
 
     await pick(tester, 'Family');
@@ -110,6 +112,7 @@ void main() {
     await app.controller.addPasskeys([passkey]);
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     await tapOn(tester, find.text('GitHub'));
     return app;
   }

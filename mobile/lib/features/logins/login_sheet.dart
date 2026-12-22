@@ -18,6 +18,8 @@ import '../../vault/vault_controller.dart';
 import '../accounts/account_sheet.dart' show displayName;
 import '../accounts/add_account_sheet.dart' show showAddAccountSheet;
 import '../accounts/otp.dart';
+import '../accounts/service_tile.dart';
+import '../autofill/autofill_sheet.dart' show fillsLoginsProvider;
 import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
@@ -49,11 +51,13 @@ Future<void> showLoginSheet(BuildContext context, Login login) => showAppBottomS
   inDetailPane: true,
 );
 
-/// A login (openspec: logins; the approved mockup `Login`): its websites,
-/// its username and password with Copy, the password hidden until shown, how
-/// strong it is and when it changed; the code linked to it, counting down,
-/// and its backup codes; the passwords it had before, each hidden, with
-/// Show, Copy and Delete; where AutoFill offers it; Edit and Delete.
+/// A login (openspec: logins; the approved mockup `Login`): its name beside
+/// its service's tile, with whether AutoFill offers it; its username and
+/// password with Copy, the password hidden until shown, how strong it is and
+/// when it changed; the code linked to it, counting down, which a tap on
+/// copies, and its backup codes; its websites; "Copy the password"; the
+/// passwords it had before, each hidden, with Show, Copy and Delete; Edit
+/// and Delete.
 class LoginSheet extends ConsumerStatefulWidget {
   const LoginSheet({super.key, required this.loginId});
 
@@ -74,9 +78,28 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     }
   }
 
-  /// Whether a password may show: at once, unless Settings asks first who
-  /// it is, as for an account's secret; then once the person has shown it
-  /// is them. Copying it asks nothing.
+  /// Copies [password], the login's own or an earlier one, once Settings' question of who it is has been answered, when it asks
+  /// one; one already [shown] was asked about. Whether the space hides it is read at the tap and again after the answer, as a
+  /// chain may have reported, or the vault locked, by then.
+  Future<void> _copyPassword(String password, {required bool shown}) async {
+    if (!_mayCopy()) return;
+    if (!shown) {
+      final session = ref.read(vaultControllerProvider).session;
+      if (!await _mayReveal() || !mounted) return;
+      if (ref.read(vaultControllerProvider).session != session || !_mayCopy()) return;
+    }
+    await _copy(password, 'logins.copied.password');
+  }
+
+  bool _mayCopy() {
+    final state = ref.read(vaultControllerProvider);
+    final login = state.logins.firstWhereOrNull((l) => l.id == widget.loginId);
+    return state.isUnlocked && login != null && !ref.read(hiddenPasswordsProvider).hides(login);
+  }
+
+  /// Whether a password may show or be copied: at once, unless Settings asks
+  /// first who it is, as for an account's secret; then once the person has
+  /// shown it is them.
   Future<bool> _mayReveal() async {
     if (!ref.read(prefsProvider).askBeforeSecret) return true;
     final reason = context.t('logins.reveal.confirm');
@@ -162,6 +185,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     // A grant of "passwords hidden" in a server space: no Show and no Copy, and AutoFill still fills it
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(login)));
     final domains = loginDomains(login, suffixes: ref.watch(publicSuffixListProvider).value);
+    final fills = ref.watch(fillsLoginsProvider);
     final mono = AppType.mono();
     final health = ref.watch(loginHealthProvider);
     final warnings = health.of(login.id);
@@ -175,62 +199,68 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     Widget copyButton(String text, String messageId, String label) =>
         IconButton(tooltip: label, icon: const Icon(Icons.copy_rounded, size: 20), onPressed: () => unawaited(_copy(text, messageId)));
 
+    Widget copyPasswordButton(String password, {required bool shown}) => IconButton(
+      tooltip: context.t('logins.copy.password'),
+      icon: const Icon(Icons.copy_rounded, size: 20),
+      onPressed: () => unawaited(_copyPassword(password, shown: shown)),
+    );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DialogHeading(icon: const Icon(Icons.password_rounded), title: login.name),
+        _Heading(
+          name: login.name,
+          // With a website to fill and AutoFill off, there is nothing to say: it is not on for this login
+          autofill: domains.isEmpty
+              ? context.t(login.rules.isEmpty ? 'logins.autofill.none' : 'websiteRules.phones.none')
+              : fills
+              ? context.t('logins.autofill.active')
+              : null,
+        ),
         Flexible(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Group(
-                  children: [
-                    for (final (i, website) in login.rules.indexed)
-                      GroupRow(
-                        first: i == 0,
-                        icon: const Icon(Icons.public_rounded),
-                        primary: context.t('logins.website'),
-                        // A rule other than Default is named, so a website that fills nowhere says so
-                        secondary: website.match == null ? null : context.t(websiteRuleId(website.match)),
-                        value: Text(website.uri),
-                      ),
-                    if (login.username case final username?)
-                      GroupRow(
-                        first: login.rules.isEmpty,
-                        icon: const Icon(Icons.person_outline_rounded),
-                        primary: context.t('logins.username'),
-                        secondary: username,
-                        control: copyButton(username, 'logins.copied.username', context.t('logins.copy.username')),
-                      ),
-                    if (password != null)
-                      GroupRow(
-                        first: login.rules.isEmpty && login.username == null,
-                        icon: const Icon(Icons.key_rounded),
-                        primary: context.t('logins.password'),
-                        secondary: _shown && !hidden ? password : _dots,
-                        secondaryStyle: mono,
-                        secondarySemanticsLabel: _shown && !hidden ? null : context.t('logins.hidden'),
-                        control: hidden
-                            ? null
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  RevealPasswordButton(shown: _shown, onPressed: () => unawaited(_toggleShown())),
-                                  copyButton(password, 'logins.copied.password', context.t('logins.copy.password')),
-                                  // A password the space hides offers no Send either, as it offers no copy
-                                  IconButton(
-                                    tooltip: context.t('sends.fromItem.login'),
-                                    icon: const Icon(Icons.send_rounded, size: 20),
-                                    onPressed: () => unawaited(_sendPassword(login, password)),
-                                  ),
-                                ],
-                              ),
-                      ),
-                  ],
-                ),
+                if (login.username != null || password != null)
+                  Group(
+                    children: [
+                      if (login.username case final username?)
+                        GroupRow(
+                          first: true,
+                          labelled: true,
+                          primary: context.t('logins.username'),
+                          secondary: username,
+                          control: copyButton(username, 'logins.copied.username', context.t('logins.copy.username')),
+                        ),
+                      if (password != null)
+                        GroupRow(
+                          first: login.username == null,
+                          labelled: true,
+                          primary: context.t('logins.password'),
+                          secondary: _shown && !hidden ? password : _dots,
+                          secondaryStyle: mono,
+                          secondarySemanticsLabel: _shown && !hidden ? null : context.t('logins.hidden'),
+                          control: hidden
+                              ? null
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    RevealPasswordButton(shown: _shown, onPressed: () => unawaited(_toggleShown())),
+                                    copyPasswordButton(password, shown: _shown),
+                                    // A password the space hides offers no Send either, as it offers no copy
+                                    IconButton(
+                                      tooltip: context.t('sends.fromItem.login'),
+                                      icon: const Icon(Icons.send_rounded, size: 20),
+                                      onPressed: () => unawaited(_sendPassword(login, password)),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                    ],
+                  ),
                 if (password != null && hidden)
                   Padding(
                     key: const ValueKey('login-password-space-hidden'),
@@ -336,7 +366,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                     ),
                   ),
                 if (account != null)
-                  _LinkedCode(account: account, onCopy: (code) => unawaited(_copy(code, 'logins.copied.code')))
+                  _LinkedCode(account: account, loginName: login.name, onCopy: (code) => unawaited(_copy(code, 'logins.copied.code')))
                 else
                   Group(
                     children: [
@@ -349,6 +379,42 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                       ),
                     ],
                   ),
+                if (login.rules.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  SectionLabel(context.t('logins.website')),
+                  Group(
+                    children: [
+                      for (final (i, website) in login.rules.indexed)
+                        GroupRow(
+                          first: i == 0,
+                          labelled: true,
+                          // A rule other than Default is named, so a website that fills nowhere says so
+                          primary: context.t(website.match == null ? 'logins.website.fills' : websiteRuleId(website.match)),
+                          secondary: website.uri,
+                        ),
+                    ],
+                  ),
+                ],
+                if (domains.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+                    child: Text(
+                      context.t('logins.autofill.on', {'domain': domains.first.replaceFirst('=', '')}),
+                      style: AppType.caption.copyWith(color: b.faint),
+                    ),
+                  ),
+                if (password != null && !hidden) ...[
+                  const SizedBox(height: 20),
+                  Sheen(
+                    child: FilledButton.icon(
+                      key: const ValueKey('login-copy-password'),
+                      style: largeButtonStyle,
+                      onPressed: () => unawaited(_copyPassword(password, shown: _shown)),
+                      icon: const Icon(Icons.copy_rounded, size: 20),
+                      label: Text(context.t('logins.copy.password'), textAlign: TextAlign.center),
+                    ),
+                  ),
+                ],
                 if (login.previousPasswords case final previous? when previous.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   SectionLabel(context.t('logins.previous')),
@@ -367,7 +433,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                             children: [
                               if (!hidden) ...[
                                 RevealPasswordButton(shown: _shownPrevious.contains(i), onPressed: () => unawaited(_togglePrevious(i))),
-                                copyButton(old.password, 'logins.copied.password', context.t('logins.copy.password')),
+                                copyPasswordButton(old.password, shown: _shownPrevious.contains(i)),
                               ],
                               IconButton(
                                 tooltip: context.t('logins.previous.delete'),
@@ -380,15 +446,6 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                     ],
                   ),
                 ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
-                  child: Text(
-                    domains.isEmpty
-                        ? context.t(login.rules.isEmpty ? 'logins.autofill.none' : 'websiteRules.phones.none')
-                        : context.t('logins.autofill.on', {'domain': domains.first.replaceFirst('=', '')}),
-                    style: AppType.caption.copyWith(color: b.faint),
-                  ),
-                ),
                 CustomFieldsView(fields: login.fields, hideSecrets: hidden),
                 LinkedItemsSection(entry: login),
                 ItemHistorySection(entry: login),
@@ -419,31 +476,111 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
   }
 }
 
-/// The linked account's code, counting down, with Copy, and how many of its
-/// service's backup codes are left, as the account sheet shows them.
+/// The login's heading: its service's tile, then its name over the line that says whether AutoFill offers it, when there is one.
+class _Heading extends StatelessWidget {
+  const _Heading({required this.name, required this.autofill});
+
+  final String name;
+  final String? autofill;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+      child: Row(
+        children: [
+          ServiceTile(name: name, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(name, style: AppType.h4.copyWith(color: p.text)),
+                ),
+                if (autofill case final line?) Text(line, style: AppType.caption.copyWith(color: p.textSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The linked account's code and how many of its service's backup codes are left, as the account sheet shows them. A code that
+/// runs on time is large, its digits rolling, beside its countdown, and a tap anywhere on the row copies it; a counter's code
+/// keeps its row with Copy.
 class _LinkedCode extends ConsumerWidget {
-  const _LinkedCode({required this.account, required this.onCopy});
+  const _LinkedCode({required this.account, required this.loginName, required this.onCopy});
 
   final OtpAccount account;
+
+  /// The login's name: the account is named under its code only when it goes by another one.
+  final String loginName;
   final ValueChanged<String> onCopy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
     final now = ref.watch(nowSecondsProvider);
     final code = codeAt(account, now);
     final service = backupFor(account, ref.watch(vaultControllerProvider.select((state) => state.backupServices)));
     final left = service?.codes.where((code) => !code.used).length;
+    final remaining = isTimeBased(account) ? remainingIn(now, account.period) : null;
+    final name = displayName(account);
     return Group(
       children: [
-        GroupRow(
-          first: true,
-          icon: isTimeBased(account)
-              ? CountdownRing(remaining: remainingIn(now, account.period), period: account.period, size: 24, stroke: 2.5)
-              : const Icon(Icons.pin_outlined),
-          primary: formatCode(code),
-          secondary: displayName(account),
-          control: TextButton(onPressed: () => onCopy(code), child: Text(context.t('logins.copy'))),
-        ),
+        if (remaining != null)
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              label: context.t('logins.copy.twoStep'),
+              child: InkWell(
+                key: const ValueKey('login-code'),
+                onTap: () => onCopy(code),
+                highlightColor: p.hover,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Smaller rather than clipped: eight digits, large text, a narrow phone
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: CodeDigits(
+                                code: code,
+                                style: TextStyle(fontSize: 28, color: remaining <= 5 ? p.warning : p.text),
+                              ),
+                            ),
+                            if (name != loginName) Text(name, style: AppType.caption.copyWith(color: p.textSecondary)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      CountdownRing(remaining: remaining, period: account.period, label: true),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          )
+        else
+          GroupRow(
+            first: true,
+            icon: const Icon(Icons.pin_outlined),
+            primary: formatCode(code),
+            secondary: name,
+            control: TextButton(onPressed: () => onCopy(code), child: Text(context.t('logins.copy'))),
+          ),
         if (account.noBackupCodes != true)
           GroupRow(
             icon: const Icon(Icons.confirmation_number_outlined),

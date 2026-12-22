@@ -1,5 +1,5 @@
-// Opens a linked item, whatever its kind, from the link that names it: the sheet of the kind, or for the kinds that have a page
-// (a note, a backup-codes entry) that page. One place, so a new kind of item is opened from every sheet by adding it here.
+// Opens a linked item, whatever its kind, from the link that names it: the sheet of the kind, or for a note its page and for a
+// backup-codes entry its card on the Codes page. One place, so a new kind of item is opened from every sheet by adding it here.
 
 import 'dart:async';
 
@@ -64,8 +64,8 @@ Future<void> openLinkedEntry(BuildContext context, WidgetRef ref, VaultEntry<Obj
     case final BackupService service:
       _openPage(
         context,
-        Uri(path: '/backup', queryParameters: {'open': service.id, 'at': '${++_backupRequests}'}).toString(),
-        tab: '/backup',
+        Uri(path: '/accounts', queryParameters: {'open': service.id, 'at': '${++_backupRequests}'}).toString(),
+        tab: '/accounts',
       );
     case final VaultFile file:
       await showFileSheet(context, file);
@@ -74,19 +74,24 @@ Future<void> openLinkedEntry(BuildContext context, WidgetRef ref, VaultEntry<Obj
   }
 }
 
-/// How many times a link has asked the Backup tab to open a card, so each asks again even for the card that is open.
+/// How many times a link has asked the Codes page to open a card, so each asks again even for the card that is open.
 var _backupRequests = 0;
 
 /// Opens the page at [location] with the sheets above the current page closed. The page goes on top of the one the link was
 /// followed from, so what that page holds unsaved (a note being written, with its link to this one) is still there when the person
-/// comes back. A page that is a tab ([tab]) the person is on already is the one place it replaces itself: it is told what to open.
+/// comes back. A page that is a tab ([tab]) and is what is on screen takes its own place instead, as it is told what to open.
 void _openPage(BuildContext context, String location, {String? tab}) {
   final router = GoRouter.of(context);
   Navigator.of(context, rootNavigator: true).popUntil((route) => route is! PopupRoute);
-  if (tab != null && router.routeInformationProvider.value.uri.path == tab) {
-    router.go(location);
-  } else {
+  // The topmost page, not the address: a page pushed over the tab, such as a note, leaves the address at the tab's
+  final top = router.routerDelegate.currentConfiguration.last;
+  if (tab == null || top.matchedLocation != tab) {
     unawaited(router.push<void>(location));
+  } else if (top is ImperativeRouteMatch) {
+    // The tab's page pushed over another: going to it would drop the pages under it, so only the pushed one is replaced
+    unawaited(router.pushReplacement<void>(location));
+  } else {
+    router.go(location);
   }
 }
 

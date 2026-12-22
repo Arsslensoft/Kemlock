@@ -374,32 +374,9 @@ class AutofillUnlockActivity : AppCompatActivity() {
     /** Runs [fill] now, or once the person has read the warnings about the site and gone on. */
     private fun confirmed(fill: () -> Unit) {
         if (warnings.isEmpty() || warned) return fill()
-        findViewById<View>(R.id.autofill_picker).visibility = View.GONE
-        val host = site?.host.orEmpty()
-        val unicode = PhishingGuard.unicodeHost(host)
-        val shown = if (unicode == host) host else "$unicode ($host)"
-        val lines = warnings.map { warning ->
-            when (warning.kind) {
-                WarningKind.MIXED_SCRIPT -> getString(R.string.autofill_warn_mixed_script)
-                WarningKind.CONFUSABLE_SCRIPT -> getString(R.string.autofill_warn_confusable)
-                WarningKind.LOOKALIKE -> getString(R.string.autofill_warn_lookalike, warning.detail.orEmpty())
-                WarningKind.UNDECODABLE -> getString(R.string.autofill_warn_undecodable)
-                WarningKind.BREACHED -> getString(R.string.autofill_warn_breached)
-                WarningKind.INSECURE -> getString(R.string.autofill_warn_insecure)
-                WarningKind.UNVERIFIED_SCHEME -> getString(R.string.autofill_warn_unverified)
-            }
-        }
-        findViewById<TextView>(R.id.autofill_message).apply {
-            text = (listOf(getString(R.string.autofill_warn_title), getString(R.string.autofill_warn_intro, shown)) + lines.map { "• $it" }).joinToString("\n\n")
-            visibility = View.VISIBLE
-        }
-        findViewById<Button>(R.id.autofill_continue).apply {
-            visibility = View.VISIBLE
-            setOnClickListener {
-                warned = true
-                visibility = View.GONE
-                fill()
-            }
+        showWarnings(this, site?.host.orEmpty(), warnings) {
+            warned = true
+            fill()
         }
     }
 
@@ -508,6 +485,39 @@ class AutofillUnlockActivity : AppCompatActivity() {
         private const val MODE_CARD = "card"
         private const val MODE_IDENTITY = "identity"
         private const val FOCUS_WAIT_MS = 1500L
+
+        /**
+         * Shows [warnings] about [host] on a screen backed by `R.layout.autofill_unlock`
+         * ([AutofillUnlockActivity] and `PasswordGetActivity`), and runs [onContinue] if the
+         * person chooses to go on.
+         */
+        fun showWarnings(activity: Activity, host: String, warnings: List<HostWarning>, onContinue: () -> Unit) {
+            activity.findViewById<View>(R.id.autofill_picker).visibility = View.GONE
+            val unicode = PhishingGuard.unicodeHost(host)
+            val shown = if (unicode == host) host else "$unicode ($host)"
+            val lines = warnings.map { warning ->
+                when (warning.kind) {
+                    WarningKind.MIXED_SCRIPT -> activity.getString(R.string.autofill_warn_mixed_script)
+                    WarningKind.CONFUSABLE_SCRIPT -> activity.getString(R.string.autofill_warn_confusable)
+                    WarningKind.LOOKALIKE -> activity.getString(R.string.autofill_warn_lookalike, warning.detail.orEmpty())
+                    WarningKind.UNDECODABLE -> activity.getString(R.string.autofill_warn_undecodable)
+                    WarningKind.BREACHED -> activity.getString(R.string.autofill_warn_breached)
+                    WarningKind.INSECURE -> activity.getString(R.string.autofill_warn_insecure)
+                    WarningKind.UNVERIFIED_SCHEME -> activity.getString(R.string.autofill_warn_unverified)
+                }
+            }
+            activity.findViewById<TextView>(R.id.autofill_message).apply {
+                text = (listOf(activity.getString(R.string.autofill_warn_title), activity.getString(R.string.autofill_warn_intro, shown)) + lines.map { "• $it" }).joinToString("\n\n")
+                visibility = View.VISIBLE
+            }
+            activity.findViewById<Button>(R.id.autofill_continue).apply {
+                visibility = View.VISIBLE
+                setOnClickListener {
+                    visibility = View.GONE
+                    onContinue()
+                }
+            }
+        }
 
         private fun Intent.withSite(site: SiteCheck.Site?, linked: Set<String>): Intent = this
             .putExtra(EXTRA_HOST, site?.host)

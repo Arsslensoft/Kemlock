@@ -70,7 +70,7 @@ class VaultHealthCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _ScoreRing(score: score, total: total, color: strong ? b.accentText : p.warning),
+                  ScoreRing(score: score, total: total, color: strong ? b.accentText : p.warning),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
@@ -112,8 +112,8 @@ class VaultHealthCard extends StatelessWidget {
 
 /// The ring that fills with the score, and the score in its middle. The
 /// ring draws itself in when it first shows and moves when the score does.
-class _ScoreRing extends StatelessWidget {
-  const _ScoreRing({required this.score, required this.total, required this.color});
+class ScoreRing extends StatelessWidget {
+  const ScoreRing({super.key, required this.score, required this.total, required this.color});
 
   final int score;
   final int total;

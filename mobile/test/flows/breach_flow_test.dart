@@ -34,7 +34,7 @@ void main() {
   testWidgets('an account\'s sheet warns of the breach, and lists it as an earlier one once dealt with', (tester) async {
     final app = await openVaultWith(
       tester,
-      route: '/',
+      route: '/accounts',
       accounts: [breachAccount('a1', 'Trello', label: 'me')],
     );
 

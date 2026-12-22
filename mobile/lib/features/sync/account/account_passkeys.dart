@@ -5,9 +5,8 @@
 /// WebAuthn binds a new credential to the origin of the page that makes it, so the app can't make one itself. An authenticator
 /// that gives a PRF output also stores a wrap of the root key, which lets the passkey open the vault at sign-in.
 ///
-/// Adding or removing a passkey takes a fresh proof: the master password proved again while no second step is on, else a code of a
-/// step that is on. An account with no password and no step (only passkeys) would prove with a passkey's own answer, which the app
-/// can't make yet: the server's refusal is shown.
+/// Adding or removing a passkey takes a fresh proof: the master password proved again while no second step is on, a code of a
+/// step that is on, or a passkey assertion (`POST /account/two-factor/proof/webauthn/options`).
 library;
 
 import 'dart:async';
@@ -18,7 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
-import '../kemlock/km_fresh_proof.dart';
+import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
 import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
@@ -44,8 +43,9 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   final _newName = TextEditingController();
   final _proof = TextEditingController();
   final _password = TextEditingController();
-  var _usePassword = true;
+  var _proofMode = ProofMode.password;
   var _hasPassword = true;
+  var _phonePasskeys = true;
 
   /// The passkey being removed, which asks for its proof first.
   String? _removing;
@@ -74,13 +74,15 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
       final list = await api.passkeys();
       // Best effort: without it, adding asks for a proof only if the server then wants one
       final steps = await api.list().then<KmTwoStep?>((steps) => steps, onError: (Object _) => null);
-      return (list, steps, await accountHasPassword(ref, connection));
+      return (list, steps, await accountHasPassword(ref, connection), await phoneHasPasskeys(ref));
     }, done: done);
     if (loaded != null && mounted) {
       setState(() {
         _passkeys = loaded.$1;
         _twoStep = loaded.$2;
         _hasPassword = loaded.$3;
+        _phonePasskeys = loaded.$4;
+        _resetProofMode();
       });
     }
   }
@@ -97,11 +99,29 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   /// Whether the master password may be the proof: the account has one and no second step is on (beside one the server refuses it).
   bool get _passwordProves => _hasPassword && !(_twoStep?.anyOn ?? false);
 
-  /// Whether the account has anything to prove with that the sheet knows of. Without it (only passkeys) the call goes out with no
-  /// proof, and the server says what it wants.
-  bool get _proofOwed => _passwordProves || (_twoStep?.anyOn ?? false);
+  bool get _hasPasskeys => _passkeys?.isNotEmpty ?? false;
 
-  TypedProof get _typed => TypedProof(code: _proof.text, password: _passwordProves && _usePassword ? _password.text : null);
+  bool get _hasWebauthnProof => _hasPasskeys || (_twoStep?.enabled('webauthn') ?? false);
+
+  /// Whether the account has anything to prove with (matching the server's `can_prove`): a password, a second step, or a passkey.
+  bool get _proofOwed => _passwordProves || (_twoStep?.anyOn ?? false) || _hasPasskeys;
+
+  ProofMode get _activeProofMode => resolveProofMode(_proofMode, passwordAllowed: _passwordProves, passkeyAllowed: _hasWebauthnProof);
+
+  void _resetProofMode() {
+    _proofMode = defaultProofMode(
+      passwordAllowed: _passwordProves,
+      twoStepOn: _twoStep?.anyOn ?? false,
+      passkeyAllowed: _hasWebauthnProof,
+      codeBeforeKey: !_phonePasskeys && (_twoStep?.emailOffered ?? false),
+    );
+  }
+
+  TypedProof get _typed => switch (_activeProofMode) {
+    ProofMode.password => TypedProof(password: _password.text),
+    ProofMode.passkey => const TypedProof(passkey: true),
+    ProofMode.code => TypedProof(code: _proof.text),
+  };
 
   bool get _proofGiven => !_proofOwed || !_typed.isEmpty;
 
@@ -115,24 +135,25 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   Widget _freshProof() => FreshProofFields(
     code: _proof,
     password: _password,
-    usePassword: _usePassword,
-    onUsePassword: (on) => setState(() => _usePassword = on),
+    mode: _proofMode,
+    onMode: (mode) => setState(() => _proofMode = mode),
     passwordAllowed: _passwordProves,
+    passkeyAllowed: _hasWebauthnProof,
     enabled: !busy,
     onSend: _mailProof,
     sent: _sent,
     canSend: _twoStep?.emailOffered ?? true,
   );
 
-  /// Removes [passkey] with the proof typed under it. A blank proof is refused before anything is sent (`proofNeeded`).
+  /// Removes [passkey] with the fresh proof chosen under it.
   Future<void> _remove(KmPasskeyRow passkey) async {
     final typed = _typed;
-    final ok = await run(
-      (connection, account) =>
-          KmTwoStepApi(connection)
-              .removePasskey(passkey.id, freshProofOf(ref, connection, typed) ?? const KmFreshProof.code(''))
-              .then((_) => true),
-    );
+    if (typed.isEmpty) return;
+    final ok = await run((connection, account) {
+      final proof = freshProofOf(context, ref, connection, typed);
+      if (proof == null) throw const KmAccountError(KmAccountIssue.proofNeeded);
+      return KmTwoStepApi(connection).removePasskey(passkey.id, proof).then((_) => true);
+    });
     _forgetProof();
     if (ok == true && mounted) {
       setState(() => _removing = null);
@@ -151,9 +172,10 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
     final made = await run((connection, account) async {
       // A wrong password is found before a credential is made, which it would leave on the device with nothing storing it
       await checkPasswordFirst(ref, connection, typed);
+      if (!mounted) return (null,);
       final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
-      // The password is proved after the authenticator was touched, right before the request: its login state is short-lived
-      return (await enrol.addPasskey(name, proof: freshProofOf(ref, connection, typed)),);
+      // The proof is made after the authenticator was touched, right before the request: its state or challenge is short-lived
+      return (await enrol.addPasskey(name, proof: freshProofOf(context, ref, connection, typed)),);
     });
     _forgetProof();
     if (made == null || !mounted) return;
@@ -183,7 +205,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                     _adding = true;
                     _removing = null;
                     _forgetProof();
-                    _usePassword = true;
+                    _resetProofMode();
                     _sent = false;
                   }),
             child: Text(context.t('kemlock.acct.passkeys.add')),
@@ -307,8 +329,9 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                             ? null
                             : () => setState(() {
                                 _removing = _removing == passkey.id ? null : passkey.id;
+                                _adding = false;
                                 _forgetProof();
-                                _usePassword = true;
+                                _resetProofMode();
                                 _sent = false;
                               }),
                         child: Text(context.t('kemlock.acct.passkeys.remove')),
@@ -317,14 +340,14 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
                   ),
                 if (_removing == passkey.id) ...[
                   SheetText(context.t('kemlock.acct.passkeys.removeBody')),
-                  if (_proofOwed) _freshProof(),
+                  _freshProof(),
                   Row(
                     spacing: 8,
                     children: [
                       FilledButton(
                         key: ValueKey('passkey-remove-confirm-${passkey.id}'),
                         style: FilledButton.styleFrom(backgroundColor: p.error),
-                        onPressed: busy || !_proofGiven ? null : () => _remove(passkey),
+                        onPressed: busy || _typed.isEmpty ? null : () => _remove(passkey),
                         child: Text(context.t('kemlock.acct.passkeys.removeConfirm')),
                       ),
                       TextButton(

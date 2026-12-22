@@ -75,7 +75,10 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t('vault.filter.keys'))));
+    await tapOn(
+      tester,
+      find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.byKey(const ValueKey(VaultFilter.keys))),
+    );
     // The toast of the added key would sit over the sheet
     app.container.read(toastsProvider.notifier).dismiss();
     await tester.pumpAndSettle();
@@ -107,7 +110,10 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     await tapOn(tester, tab('nav.vault'));
-    await tapOn(tester, find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.text(t('vault.filter.keys'))));
+    await tapOn(
+      tester,
+      find.descendant(of: find.byType(SegmentedControl<VaultFilter>), matching: find.byKey(const ValueKey(VaultFilter.keys))),
+    );
     app.container.read(toastsProvider.notifier).dismiss();
     await tester.pumpAndSettle();
     await act(tester, find.text('Fixture Signing').first);
@@ -173,7 +179,8 @@ void main() {
     // openspec: add-post-quantum-pgp, task 7.4: Generate.dc.html
     testScreenshot('sheets: generate a PGP key, $name', (tester) async {
       await keysFilter(tester, brightness);
-      await act(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault'))));
+      await act(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+      await act(tester, find.text(t('vault.add.keys')));
       await act(tester, find.text(t('vault.add.generateKey')));
       await act(tester, find.text(t('keys.generate.kind.pgp')));
       await tester.enterText(find.widgetWithText(TextField, t('keys.generate.pgp.name')), 'Ada Lovelace');

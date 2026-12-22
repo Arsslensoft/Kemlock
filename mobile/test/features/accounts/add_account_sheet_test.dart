@@ -436,7 +436,9 @@ void main() {
     await app.pump(tester, overrides: [FakeScanner().asOverride, nowSecondsProvider.overrideWith(_StillSecond.new)]);
     await app.unlock(tester, 'pw');
 
-    await tester.tap(find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addAccount'))));
+    await tester.tap(find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('vault.add.otp')));
     await tester.pumpAndSettle();
     await _tab(tester, 'addAccount.tab.manual');
     await _type(tester, 'addAccount.field.issuer', 'GitHub');

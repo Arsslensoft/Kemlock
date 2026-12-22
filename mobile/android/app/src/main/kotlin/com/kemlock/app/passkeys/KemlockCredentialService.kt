@@ -42,9 +42,10 @@ import java.util.concurrent.Executors
  * Kemlock as a passkey and password provider (design decision 6), from Android 14. It never opens the vault
  * and nothing here needs biometrics: a request to save a passkey gets one entry per vault whose
  * passkeys are on, the vault used last first, and a sign-in request an entry per passkey of the
- * indexes and the provider's own records whose relying party is exactly the request's. The caller
- * is checked first ([CallerCheck]); one Kemlock doesn't answer gets no entry. Each entry opens
- * [PasskeyCreateActivity] or [PasskeyGetActivity], which ask for biometrics.
+ * indexes and the provider's own records whose relying party is exactly the request's. Listing
+ * warms asset links in the background and consults only cached verdicts so it never blocks on the
+ * network or leaks membership via timing; each entry opens [PasskeyCreateActivity] or
+ * [PasskeyGetActivity], which verify the caller and ask for biometrics.
  *
  * Passwords go the same way for vaults whose logins are on: a sign-in request gets an entry per login
  * of the indexes that matches the website of a trusted browser's origin (https only) or the app,
@@ -211,8 +212,9 @@ class KemlockCredentialService : CredentialProviderService() {
     private fun beginGetPasskeys(request: BeginGetCredentialRequest, info: CallingAppInfo, response: BeginGetCredentialResponse.Builder): Boolean {
         val options = request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>()
         if (options.isEmpty()) return false
+        val (browsers, _) = CallingApps.check(this)
+        val caller = CallingApps.caller(info, browsers)
         val held = AutofillStore(this).indexPasskeys() + PasskeyStore(this).created()
-        if (held.isEmpty()) return false
 
         var locked = false
         for (option in options) {
@@ -221,11 +223,14 @@ class KemlockCredentialService : CredentialProviderService() {
             } catch (_: BadRequestException) {
                 continue
             }
-            // A site Kemlock holds nothing for isn't asked for its asset links
-            if (wanted.rpId != null && PasskeyMatching.matching(wanted.rpId, wanted.allowed, held).isEmpty()) continue
-            val (rpId, verdict) = CallingApps.verdict(this, info, wanted.rpId)
-            if (rpId == null || !verdict.offers) continue
-            val matches = PasskeyMatching.matching(rpId, wanted.allowed, held)
+            // Warm asset links for every request (matched or not) before matching, and read only
+            // cached verdicts so listing never waits on the network or leaks vault membership.
+            val matches = PasskeyMatching.offer(
+                allowed = wanted.allowed,
+                held = held,
+                warm = { CallingApps.warm(this, caller, wanted.rpId) },
+                cached = { CallingApps.cached(this, caller, wanted.rpId) },
+            )
             if (matches.isEmpty()) continue
             if (!AutofillStore(this).isValid()) {
                 locked = true

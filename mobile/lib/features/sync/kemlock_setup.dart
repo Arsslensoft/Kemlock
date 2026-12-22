@@ -325,7 +325,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   Future<void> _platformSignIn() => _run(() async {
     try {
-      await _after(await _flow!.platformPasskey(ref.read(platformPasskeysProvider)));
+      // The provider's screen covers the app, which must not lock under it
+      final step = await ref.read(autoLockHoldsProvider).withHeld(() => _flow!.platformPasskey(ref.read(platformPasskeysProvider)));
+      await _after(step);
     } on SecurityKeyCancelled {
       // The person closed the picker: the screen is as it was
     }

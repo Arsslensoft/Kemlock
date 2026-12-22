@@ -147,6 +147,8 @@ void main() {
       'account-changed': 'accountChanged',
       'passwordless-not-ready': 'passwordlessNotReady',
       'key-version-stale': 'keyVersionStale',
+      'last-way-in': 'lastWayIn',
+      'email-change-stale': 'emailChangeStale',
     };
     final words = <String, String>{};
     String? proof;

@@ -6,8 +6,10 @@ library;
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
+import 'package:kemlock/features/accounts/accounts_page.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/vault/owner_check.dart';
+import 'package:kemlock/features/vault/vault_page.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,20 +71,21 @@ Finder field(String label) => find.widgetWithText(TextField, label);
 
 /// Makes the vault on the setup screen of a phone without one, as
 /// `createVault` in `e2e/helpers.ts` did: the password, its confirmation,
-/// Create vault, and the wait until the empty Codes tab is up.
+/// Create vault, and the wait until the empty Vault tab is up.
 Future<void> createVault(WidgetTester tester, {String password = masterPassword}) async {
   expect(find.text(t('setup.title')), findsOneWidget);
   await tester.enterText(field(t('setup.field.password')), password);
   await tester.enterText(field(t('setup.field.confirm')), password);
   await tester.pump();
   await tapOn(tester, find.text(t('setup.button')));
-  await pumpUntil(tester, find.text(t('app.empty.otp.title')));
+  await pumpUntil(tester, find.byType(VaultPage));
 }
 
 /// Adds an account by typing its secret, from the empty Codes tab, as
-/// `addFirstAccount` in `e2e/helpers.ts` did. The tab bar's + button has
-/// the same name but no text, so this taps the empty state's own button.
+/// `addFirstAccount` in `e2e/helpers.ts` did: it goes to that tab first,
+/// and taps the empty state's own button.
 Future<void> addFirstAccount(WidgetTester tester, String issuer, String secret) async {
+  if (find.byType(AccountsPage).evaluate().isEmpty) await tapOn(tester, tab('nav.codes'));
   await tapOn(tester, find.text(t('app.empty.otp.action')));
   final sheet = find.byType(AddAccountSheet);
   await tapOn(tester, find.descendant(of: sheet, matching: find.text(t('addAccount.tab.manual'))));

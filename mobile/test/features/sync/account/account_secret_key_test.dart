@@ -10,10 +10,13 @@ import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
-import 'package:material_ui/material_ui.dart' show ValueKey;
+import 'package:kemlock/platform/secret_selection.dart';
+import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../fakes/fake_clipboard.dart';
 import '../../../fakes/fake_files.dart';
+import '../../../fakes/fake_owner_check.dart';
 import '../../../fakes/fake_printer.dart';
 import '../../../helpers/test_app.dart';
 import '../../recovery/pdf_text.dart';
@@ -109,10 +112,12 @@ void main() {
 
   testWidgets('a held key is hidden until shown, then shown with the QR of the Emergency Sheet', (tester) async {
     final key = KmSecretKey.generate();
+    final ownerCheck = FakeOwnerCheck();
     await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
+      overrides: [ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
@@ -120,24 +125,51 @@ void main() {
     expect(find.byType(QrImageView), findsNothing);
     await _tap(tester, 'secret-key-toggle');
 
+    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.show.confirm')]);
     expect(find.text(key.format()), findsOneWidget);
     // QrImageView keeps its data private: the payload itself is KmSecretKeySheet.toQrUri's, which kemlock-core tests
     expect(find.byKey(const ValueKey('secret-key-qr')), findsOneWidget);
+
+    // Hiding again needs no owner check
+    await _tap(tester, 'secret-key-toggle');
+    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.show.confirm')]);
+    expect(find.text(key.format()), findsNothing);
+  });
+
+  testWidgets('copying asks the owner first, then writes the key to the sensitive clipboard', (tester) async {
+    final key = KmSecretKey.generate();
+    final ownerCheck = FakeOwnerCheck();
+    final clipboard = FakeSensitiveClipboard();
+    await openAccountWidget(
+      tester,
+      AccountRoutes(),
+      () => const KemlockSecretKeySheet(profile: _profile),
+      overrides: [ownerCheck.asOverride],
+      clipboard: clipboard,
+      before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
+    );
+
+    await _tap(tester, 'secret-key-copy');
+
+    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.copy.confirm')]);
+    expect(clipboard.copies.single.text, key.format());
   });
 
   testWidgets('saving writes the sheet as text through the file service', (tester) async {
     final key = KmSecretKey.generate();
     final files = FakeFiles();
+    final ownerCheck = FakeOwnerCheck();
     await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
-      overrides: [files.asOverride],
+      overrides: [files.asOverride, ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
     await _tap(tester, 'secret-key-save');
 
+    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.save.confirm')]);
     final saved = files.saved.single;
     expect(saved.name, 'kemlock-emergency-sheet.txt');
     final text = utf8.decode(saved.bytes);
@@ -149,11 +181,12 @@ void main() {
   testWidgets('printing lays the sheet out with the key, the account and the server, holding auto-lock', (tester) async {
     final key = KmSecretKey.generate();
     final printer = FakePrinter(holds: AutoLockHolds());
+    final ownerCheck = FakeOwnerCheck();
     await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
-      overrides: [autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride],
+      overrides: [autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride, ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
@@ -168,12 +201,51 @@ void main() {
     });
     await tester.pumpAndSettle();
 
+    expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.print.confirm')]);
     final job = printer.jobs.single;
     expect(job.held, isTrue);
     final text = PdfText(job.pdf).pages.single.text;
     expect(text, contains(t('kemlock.acct.secretKey.sheet.title')));
     expect(text.replaceAll('\n', ''), contains(key.format()));
     expect(text, contains(accountEmail));
+  });
+
+  testWidgets('refusing the owner check prevents showing, copying, saving and printing the key', (tester) async {
+    final key = KmSecretKey.generate();
+    final ownerCheck = FakeOwnerCheck(passes: false);
+    final clipboard = FakeSensitiveClipboard();
+    final files = FakeFiles();
+    final printer = FakePrinter(holds: AutoLockHolds());
+    await openAccountWidget(
+      tester,
+      AccountRoutes(),
+      () => const KemlockSecretKeySheet(profile: _profile),
+      overrides: [ownerCheck.asOverride, files.asOverride, autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride],
+      clipboard: clipboard,
+      before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
+    );
+
+    await _tap(tester, 'secret-key-toggle');
+    expect(find.text(key.format()), findsNothing);
+    expect(find.byType(QrImageView), findsNothing);
+
+    await _tap(tester, 'secret-key-copy');
+    expect(clipboard.copies, isEmpty);
+
+    await _tap(tester, 'secret-key-save');
+    expect(files.saved, isEmpty);
+    expect(find.text(t('kemlock.acct.secretKey.saved')), findsNothing);
+
+    await _tap(tester, 'secret-key-print');
+    expect(printer.jobs, isEmpty);
+    expect(files.saved, isEmpty);
+
+    expect(ownerCheck.reasons, [
+      t('kemlock.acct.secretKey.show.confirm'),
+      t('kemlock.acct.secretKey.copy.confirm'),
+      t('kemlock.acct.secretKey.save.confirm'),
+      t('kemlock.acct.secretKey.print.confirm'),
+    ]);
   });
 
   testWidgets('removing the key asks first, then forgets it on this phone', (tester) async {
@@ -192,5 +264,13 @@ void main() {
     expect(await _store(kit).loadSecretKey(_server, accountUserId), isNull);
     expect(find.text(t('kemlock.acct.secretKey.removed')), findsOneWidget);
     expect(find.text(t('kemlock.acct.secretKey.missing')), findsOneWidget);
+  });
+
+  testWidgets('secret key entry routes selection through the secret clipboard', (tester) async {
+    await openAccountWidget(tester, AccountRoutes(), () => const KemlockSecretKeySheet(profile: _profile));
+
+    final field = find.byKey(const ValueKey('secret-key-field'));
+    expect(find.ancestor(of: field, matching: find.byType(SecretSelection)), findsOneWidget);
+    expect(tester.widget<TextField>(field).contextMenuBuilder, secretTextMenu);
   });
 }

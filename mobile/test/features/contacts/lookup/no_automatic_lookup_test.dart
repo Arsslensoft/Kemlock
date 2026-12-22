@@ -15,6 +15,7 @@ import '../../../flows/flow_kit.dart';
 import '../../../helpers/app_harness.dart';
 import '../../../helpers/test_app.dart' show t;
 import '../../sync/fake_webdav.dart';
+import '../../vault/vault_kit.dart';
 import '../contacts_kit.dart';
 import 'lookup_kit.dart';
 
@@ -26,6 +27,8 @@ const _syncPath = '/files/me/Kemlock/$syncFile';
 /// resolver is ever asked.
 void main() {
   testWidgets('unlocking, syncing and opening contacts found by lookup makes no lookup request', (tester) async {
+    // Tall enough that the contacts, under the vault's own items, are built: the list makes only the rows in view
+    useTallPhone(tester);
     final services = FakeKeyServices();
     final dav = FakeWebDav();
     final hibp = <http.Request>[];
@@ -71,6 +74,7 @@ void main() {
     expect(dav.files[_syncPath], isNotNull);
 
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     await tester.pump(const Duration(minutes: 1));
     await tapOn(tester, find.text('Grace Hopper'));
     expect(find.byType(ContactSheet), findsOneWidget);

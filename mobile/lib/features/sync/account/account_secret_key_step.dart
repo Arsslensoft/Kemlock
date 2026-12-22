@@ -61,6 +61,7 @@ class SecretKeyEntryFields extends StatelessWidget {
             helper: context.t('kemlock.acct.secretKey.fieldHelper'),
             enabled: enabled,
             mono: true,
+            secret: true,
             fieldKey: const ValueKey('secret-key-field'),
             onSubmitted: onSubmit == null ? null : (_) => onSubmit!(),
           ),

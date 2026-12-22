@@ -8,6 +8,7 @@ import 'package:kemlock/features/identities/identity_sheet.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/vault/add_to_vault_sheet.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -18,6 +19,7 @@ import '../../fakes/fake_owner_check.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 const _visa = PaymentCard(
   id: 'c1',
@@ -63,6 +65,7 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 10));
     await tapOn(tester, tab('nav.vault'));
+    await showKinds(tester);
     return app;
   }
 
@@ -78,7 +81,7 @@ void main() {
   List<Identity> identities(TestApp app) => app.container.read(vaultControllerProvider).identities;
   Finder inSheet(Finder finder) => find.descendant(of: find.byType(CardSheet), matching: finder);
   Finder inEdit(Finder finder) => find.descendant(of: find.byType(CardEditSheet), matching: finder);
-  Finder addButton() => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.addToVault')));
+  Finder addButton() => find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add')));
 
   testWidgets('the add button lists a new card and a new identity, each opening its form', (tester) async {
     await open(tester);
@@ -93,7 +96,7 @@ void main() {
 
   testWidgets('a card is listed under Cards, shows its last four digits and Expired when its month has ended', (tester) async {
     await open(tester, cards: [_visa.copyWith(expYear: 2020)]);
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
 
     expect(find.text('Everyday Visa'), findsOneWidget);
     expect(find.text('Visa · 1111'), findsOneWidget);
@@ -106,7 +109,7 @@ void main() {
     final copies = <String>[];
     answerSensitiveCopies(copies.add);
     await open(tester, cards: [_visa]);
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     expect(inSheet(find.text('•••• 1111')), findsOneWidget);
@@ -128,7 +131,7 @@ void main() {
     final check = FakeOwnerCheck(passes: false);
     final app = await open(tester, cards: [_visa], overrides: [check.asOverride]);
     app.container.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(askBeforeSecret: true));
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
 
     await tapOn(tester, inSheet(find.byType(RevealPasswordButton)).last);
@@ -165,7 +168,7 @@ void main() {
 
     // Edited, once the saved toast has gone from over the sheet's buttons
     await tester.pump(const Duration(seconds: 10));
-    await tapOn(tester, find.text(t('vault.filter.cards')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.cards)));
     await tapOn(tester, find.text('Everyday Visa'));
     await tapOn(tester, inSheet(find.text(t('cards.edit'))));
     await typeInto(tester, inEdit(field(t('cards.field.name'))), 'Travel Visa');
@@ -203,7 +206,7 @@ void main() {
     final copies = <String>[];
     answerSensitiveCopies(copies.add);
     await open(tester, identities: [_me]);
-    await tapOn(tester, find.text(t('vault.filter.identities')));
+    await tapOn(tester, find.byKey(const ValueKey(VaultFilter.identities)));
     expect(find.text('Ada Lovelace'), findsOneWidget);
     await tapOn(tester, find.text('Me'));
     Finder inIdentity(Finder finder) => find.descendant(of: find.byType(IdentitySheet), matching: finder);

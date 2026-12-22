@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/pgp/add_someone_sheet.dart';
+import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fakes/fake_files.dart';
@@ -56,7 +57,7 @@ void main() {
     // Main.dc.html
     testScreenshot('pgp: the Vault tab under Keys, with the four buttons, $name', (tester) async {
       final pgp = await vault(tester, brightness, keys: ['kemlock-ed', 'revoked']);
-      await tapOn(tester, find.text(t('vault.filter.keys')));
+      await tapOn(tester, find.byKey(const ValueKey(VaultFilter.keys)));
       expect(pgp.requests, isEmpty);
       await takeScreenshot(tester, 'pgp_main_keys_$name');
     });

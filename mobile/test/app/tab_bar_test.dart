@@ -7,7 +7,7 @@ import '../helpers/test_app.dart';
 
 /// The tab bar on [active], which a tap on a tab changes, as the shell does.
 class _Bar extends StatefulWidget {
-  const _Bar({this.active = AppTab.codes, this.onAdd});
+  const _Bar({this.active = AppTab.vault, this.onAdd});
 
   final AppTab active;
   final VoidCallback? onAdd;
@@ -21,7 +21,7 @@ class _BarState extends State<_Bar> {
 
   @override
   Widget build(BuildContext context) =>
-      AppTabBar(active: _active, onSelect: (tab) => setState(() => _active = tab), addLabel: 'Add account', onAdd: widget.onAdd ?? () {});
+      AppTabBar(active: _active, onSelect: (tab) => setState(() => _active = tab), addLabel: 'Add', onAdd: widget.onAdd ?? () {});
 }
 
 void main() {
@@ -32,16 +32,16 @@ void main() {
     await pumpOnPage(tester, const _Bar());
     expect(glow(), findsOneWidget);
     expect(tester.widget<Glow>(glow()).borderRadius, BorderRadius.circular(25));
-    expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t('nav.codes')))), isTrue);
-    for (final other in [AppTab.backup, AppTab.vault, AppTab.settings]) {
+    expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t('nav.vault')))), isTrue);
+    for (final other in [AppTab.codes, AppTab.generator, AppTab.settings]) {
       expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t(other.labelId)))), isFalse, reason: other.name);
     }
 
-    await tester.tap(find.text(t('nav.vault')));
+    await tester.tap(find.text(t('nav.generator')));
     await tester.pumpAndSettle();
     expect(glow(), findsOneWidget);
-    expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t('nav.vault')))), isTrue);
-    expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t('nav.codes')))), isFalse);
+    expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t('nav.generator')))), isTrue);
+    expect(tester.getRect(glow()).contains(tester.getCenter(find.text(t('nav.vault')))), isFalse);
   });
 
   testWidgets('gives the add button one halo and the glow token'
@@ -79,24 +79,44 @@ void main() {
       's name and the add button'
       's', (tester) async {
     var adds = 0;
-    await pumpOnPage(tester, _Bar(active: AppTab.backup, onAdd: () => adds++));
+    await pumpOnPage(tester, _Bar(active: AppTab.codes, onAdd: () => adds++));
     for (final each in AppTab.values) {
       expect(
         tester.getSemantics(tab(each)),
-        isSemantics(label: t(each.labelId), isButton: true, isSelected: each == AppTab.backup),
+        isSemantics(label: t(each.labelId), isButton: true, isSelected: each == AppTab.codes),
         reason: each.name,
       );
     }
     expect(find.bySemanticsLabel(t('nav.label')), findsOneWidget);
-    expect(tester.getSemantics(find.bySemanticsLabel('Add account')), isSemantics(label: 'Add account', isButton: true));
+    expect(tester.getSemantics(find.bySemanticsLabel('Add')), isSemantics(label: 'Add', isButton: true));
     // The bar, its four tabs and the add button: neither the glow nor the halo is a stop.
     expect(tester.semantics.simulatedAccessibilityTraversal().map((node) => node.label), [
       t('nav.label'),
       for (final each in AppTab.values) t(each.labelId),
-      'Add account',
+      'Add',
     ]);
 
     await tester.tap(find.byIcon(Icons.add_rounded));
     expect(adds, 1);
+  });
+
+  testWidgets('scales its labels down on a narrow phone with large text, rather than cutting or overflowing', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpOnPage(tester, const _Bar());
+
+    expect(tester.takeException(), isNull);
+    for (final each in AppTab.values) {
+      // What is painted, scaled, lies within the tab's own share of the bar
+      final label = tester.getRect(find.text(t(each.labelId)));
+      final button = tester.getRect(find.ancestor(of: find.text(t(each.labelId)), matching: find.byType(PressScale)).first);
+      expect(label.left, greaterThanOrEqualTo(button.left), reason: each.name);
+      expect(label.right, lessThanOrEqualTo(button.right), reason: each.name);
+      expect(label.bottom, lessThanOrEqualTo(button.bottom), reason: each.name);
+    }
   });
 }

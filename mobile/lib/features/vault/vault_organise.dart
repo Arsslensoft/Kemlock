@@ -56,7 +56,7 @@ int Function(VaultListItem a, VaultListItem b) vaultComparator(
   Map<String, int> lastUsed = const {},
 }) {
   int byName(VaultListItem a, VaultListItem b) {
-    final name = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    final name = a.sortName.compareTo(b.sortName);
     return name != 0 ? name : a.addedAt.compareTo(b.addedAt);
   }
 

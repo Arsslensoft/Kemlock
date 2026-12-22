@@ -67,6 +67,19 @@ void main() {
       expect(findCode('287 082'), findsOneWidget);
     });
 
+    testCodes('makes no entrance far down the list', (tester) async {
+      await pumpAt(
+        tester,
+        atMs: 55000,
+        Scaffold(
+          body: AccountCard(account: rfcAccount, index: 100, onDelete: (_) {}, onUpdate: (_) {}),
+        ),
+      );
+
+      final rise = tester.widget<Rise>(find.byType(Rise));
+      expect((rise.delay, rise.duration), (Duration.zero, Duration.zero));
+    });
+
     testCodes('rolls over to the next code when the period ends', (tester) async {
       await _pump(tester, rfcAccount);
 

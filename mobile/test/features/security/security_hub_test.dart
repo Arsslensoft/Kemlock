@@ -8,7 +8,8 @@ import 'package:kemlock/features/security/report_settings.dart';
 import 'package:kemlock/features/security/security_actions.dart' show restoreFinding;
 import 'package:kemlock/features/security/security_local.dart';
 import 'package:kemlock/features/security/security_page.dart';
-import 'package:kemlock/features/security/security_report.dart' show PwnedAnswers, PwnedSession, pwnedCountsProvider, pwnedSessionProvider;
+import 'package:kemlock/features/security/security_report.dart'
+    show PwnedAnswers, PwnedSession, pwnedCountsProvider, pwnedSessionProvider, securityReportProvider;
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/router.dart';
@@ -150,17 +151,39 @@ void main() {
       expect(find.text(t('security.noLogins')), findsOneWidget);
     });
 
-    testWidgets('is opened from the Vault tab’s Logins filter, which counts what needs a look', (tester) async {
+    testWidgets('is opened from the Vault tab, whose row turns amber and names the two worst kinds', (tester) async {
       await _openHub(tester, const [_mail, _forum, _blog, _github], route: '/vault');
-      await tapOn(tester, find.text(t('vault.filter.logins')));
 
       final entry = find.byKey(const ValueKey('security-entry'));
-      expect(_in(entry, t('security.entry.some', {'count': 4})), findsOneWidget);
+      // Two logins share a password, counted once each; one is weak. The other findings are not named.
+      final named = '${t('security.entry.reused', {'count': 2})}, ${t('security.entry.weak', {'count': 1})}';
+      expect(_in(entry, named), findsOneWidget);
+      expect(tester.widget<GroupRow>(find.descendant(of: entry, matching: find.byType(GroupRow))).warning, isTrue);
       // Password health left the tab for the hub
       expect(find.text('Password health'), findsNothing);
 
       await tapOn(tester, find.descendant(of: entry, matching: find.text(t('security.title'))));
       expect(find.byType(SecurityPage), findsOneWidget);
+    });
+
+    testWidgets('counts the findings on the Vault tab when none is of a kind the row names', (tester) async {
+      final app = await _openHub(tester, const [_github], route: '/vault');
+
+      final entry = find.byKey(const ValueKey('security-entry'));
+      final count = app.container.read(securityReportProvider)!.findings.length;
+      expect(count, greaterThan(0));
+      expect(_in(entry, t('security.entry.some', {'count': count})), findsOneWidget);
+      expect(tester.widget<GroupRow>(find.descendant(of: entry, matching: find.byType(GroupRow))).warning, isTrue);
+    });
+
+    testWidgets('says on the Vault tab that nothing needs a look, on a plain row', (tester) async {
+      await _openHub(tester, [
+        _github.copyWith(codeWarning: false, websites: const ['github.example']),
+      ], route: '/vault');
+
+      final entry = find.byKey(const ValueKey('security-entry'));
+      expect(_in(entry, t('security.entry.none')), findsOneWidget);
+      expect(tester.widget<GroupRow>(find.descendant(of: entry, matching: find.byType(GroupRow))).warning, isFalse);
     });
   });
 

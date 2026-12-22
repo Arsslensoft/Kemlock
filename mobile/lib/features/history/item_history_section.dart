@@ -162,7 +162,14 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     if (mounted) setState(() => _shown.contains(id) ? _shown.remove(id) : _shown.add(id));
   }
 
-  Future<void> _copy(String text) async {
+  /// Copies a secret of an earlier version, asked about as a reveal is unless it shows already.
+  Future<void> _copy(VaultEntry<Object?> held, String id, String text) async {
+    final session = ref.read(vaultControllerProvider).session;
+    if (!_shown.contains(id) && !await _mayReveal()) return;
+    if (!mounted) return;
+    // The vault may have locked, or a space hidden the item's passwords, by the answer
+    final state = ref.read(vaultControllerProvider);
+    if (!state.isUnlocked || state.session != session || ref.read(hiddenPasswordsProvider).hides(held)) return;
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
       ref.read(toastsProvider.notifier).show(context.t('history.copied'));
     }
@@ -274,7 +281,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
             hidden: hidden,
             shown: _shown.contains('$index:${change.key}'),
             onToggle: () => unawaited(_toggle('$index:${change.key}')),
-            onCopy: () => unawaited(_copy(change.before ?? '')),
+            onCopy: () => unawaited(_copy(held, '$index:${change.key}', change.before ?? '')),
           ),
         ),
       if (canRestore)

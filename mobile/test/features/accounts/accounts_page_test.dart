@@ -8,9 +8,14 @@ import 'package:kemlock/features/accounts/accounts_page.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/accounts/key_account_card.dart';
 import 'package:kemlock/features/accounts/otp.dart';
+import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
+import 'package:kemlock/features/backup/coverage_card.dart';
+import 'package:kemlock/features/backup/recovery_codes.dart';
 import 'package:kemlock/features/export/export_sheet.dart';
 import 'package:kemlock/features/security_keys/key_codes.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/security_key/oath/oath_name.dart';
@@ -21,7 +26,9 @@ import '../../fakes/fake_oath_key.dart';
 import '../../fakes/fake_scanner.dart';
 import '../../fakes/fake_security_keys.dart';
 import '../../helpers/test_app.dart';
+import '../backup/backup_test_kit.dart' show realDirectory, service;
 import '../security_keys/key_codes_harness.dart';
+import '../sync/sync_screen_kit.dart' show fakeSync;
 import 'codes_fakes.dart';
 
 OtpAccount _account(String id, String issuer, {List<String>? tags, int? order, bool? pinned, String label = ''}) => OtpAccount(
@@ -51,19 +58,29 @@ Future<_Page> _pump(
   WidgetTester tester, {
   List<OtpAccount>? accounts,
   List<KeyAccount> keyAccounts = const [],
+  List<BackupService> services = const [],
   List<Override> overrides = const [],
-}) async {
+  // The shell's Scaffold, which the page sits in
+  Widget page = const Scaffold(body: AccountsPage()),
   // Tall enough that every row is built
-  tester.view.physicalSize = const Size(800, 2400);
+  Size size = const Size(800, 2400),
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final vault = FakeVaultController(openVault(accounts: accounts ?? [_github, _dropbox, _steam], keyAccounts: keyAccounts));
+  final vault = FakeVaultController(
+    openVault(accounts: accounts ?? [_github, _dropbox, _steam], keyAccounts: keyAccounts, backupServices: services),
+  );
   final container = await pumpAt(
     tester,
     atMs: testNow.millisecondsSinceEpoch + 55000,
-    // The shell's Scaffold, which the page sits in
-    const Scaffold(body: AccountsPage()),
-    overrides: [fakeVault(vault), ...overrides],
+    page,
+    overrides: [
+      fakeVault(vault),
+      realDirectory,
+      fakeSync(SyncSnapshot(settings: noSync)),
+      ...overrides,
+    ],
   );
   await tester.pumpAndSettle();
   return (vault: vault, container: container);
@@ -73,6 +90,9 @@ Future<_Page> _pump(
 List<String> _names(WidgetTester tester) => [
   for (final card in tester.widgetList<AccountCard>(find.byType(AccountCard))) card.account.issuer,
 ];
+
+/// The name on an account's row: the coverage check under the codes names the services too.
+Finder _row(String issuer) => find.descendant(of: find.byType(AccountCard), matching: find.text(issuer));
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
@@ -102,7 +122,7 @@ void main() {
       expect(find.text('Dropbox'), findsNothing);
 
       await _tap(tester, find.descendant(of: _tagFilter, matching: find.text(t('accounts.tag.all'))));
-      expect(find.text('Dropbox'), findsOneWidget);
+      expect(_names(tester), contains('Dropbox'));
     });
 
     testCodes('has no tag filter when no account is tagged', (tester) async {
@@ -142,7 +162,7 @@ void main() {
       expect(_iconButton(tester, t('accounts.reorder.up', {'name': 'GitHub'})).onPressed, isNull);
 
       await _tap(tester, find.text(t('accounts.reorder.done')));
-      expect(find.bySemanticsLabel(RegExp('^${t('accounts.searchLabel')}')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^${t('accounts.searchAll')}')), findsOneWidget);
     });
 
     testCodes('starts a first custom order from the A–Z order the user was looking at', (tester) async {
@@ -222,7 +242,7 @@ void main() {
       await _pump(tester);
 
       expect(tester.widget<PageTitle>(find.byType(PageTitle)).count, 3);
-      expect(find.text(t('accounts.search', {'count': 3})), findsOneWidget);
+      expect(find.text(t('accounts.searchAll')), findsOneWidget);
     });
 
     testCodes('shows the shared clock beside the title', (tester) async {
@@ -290,7 +310,7 @@ void main() {
     testCodes('says which code was copied', (tester) async {
       final page = await _pump(tester);
 
-      await tester.tap(find.text('GitHub'));
+      await tester.tap(_row('GitHub'));
       await tester.pump();
 
       final toast = page.container.read(toastsProvider);
@@ -380,7 +400,7 @@ void main() {
       await pumpWithKey(tester);
 
       expect(tester.widget<PageTitle>(find.byType(PageTitle)).count, 6);
-      expect(find.text(t('accounts.search', {'count': 6})), findsOneWidget);
+      expect(find.text(t('accounts.searchAll')), findsOneWidget);
       expect(_section('accounts.section.inVault'), findsOneWidget);
       expect(_section('accounts.section.all'), findsNothing);
       expect(_section(keySection, keyArgs), findsOneWidget);
@@ -388,7 +408,7 @@ void main() {
       // A to Z by what the row shows, the two Example accounts in the order they were read.
       expect(keyRows(tester), ['k1', 'k4', 'k3', 'k2']);
       // The key's rows come under the vault's.
-      expect(tester.getTopLeft(_section(keySection, keyArgs)).dy, greaterThan(tester.getTopLeft(find.text('GitHub')).dy));
+      expect(tester.getTopLeft(_section(keySection, keyArgs)).dy, greaterThan(tester.getTopLeft(_row('GitHub')).dy));
       // Before any read: the second sentence of the note alone, and "Read the key".
       expect(find.text(t('keyCodes.neverLeave')), findsOneWidget);
       expect(find.text(t('keyCodes.read')), findsOneWidget);
@@ -491,6 +511,160 @@ void main() {
       expect(find.byType(KeyAccountCard), findsNothing);
       expect(_section(keySection, keyArgs), findsNothing);
       expect(find.byTooltip(t('accounts.reorder.down', {'name': 'Dropbox'})), findsOneWidget);
+    });
+  });
+
+  group('recovery codes', () {
+    final google = service('go', 'Google', ['1234 5678', '2345 6789', '3456 7890'], used: 1);
+    Finder recovery() => _section('app.tab.backupCodes');
+
+    // Enough accounts that the recovery codes start far below a phone's screen.
+    final many = [for (var i = 0; i < 30; i++) _account('a$i', 'Service ${'$i'.padLeft(2, '0')}')];
+    const phone = Size(400, 800);
+
+    ScrollPosition position(WidgetTester tester) => Scrollable.of(tester.element(find.byType(PageTitle))).position;
+
+    void expectOnScreen(WidgetTester tester, Finder finder) =>
+        expect(tester.getRect(finder).top, inInclusiveRange(0, phone.height - 100), reason: 'scrolled into view');
+
+    testCodes('come after the codes, shut, and the title counts the accounts alone', (tester) async {
+      await _pump(tester, services: [google]);
+
+      expect(recovery(), findsOneWidget);
+      expect(find.text('Google'), findsWidgets);
+      expect(find.text('2345 6789'), findsNothing);
+      expect(tester.widget<PageTitle>(find.byType(PageTitle)).count, 3);
+      expect(tester.getTopLeft(recovery()).dy, greaterThan(tester.getTopLeft(find.byType(AccountCard).last).dy));
+    });
+
+    testCodes('accounts with none get a row that adds them, and the coverage check', (tester) async {
+      await _pump(tester);
+
+      expect(recovery(), findsOneWidget);
+      expect(find.byType(CoverageCard), findsOneWidget);
+      await _tap(tester, find.text(t('backup.addRow')));
+      expect(find.byType(AddBackupServiceSheet), findsOneWidget);
+    });
+
+    testCodes('search finds them by service name, without the coverage check', (tester) async {
+      await _pump(tester, services: [google]);
+
+      await tester.enterText(find.byType(TextField), 'goo');
+      await tester.pumpAndSettle();
+      expect(_names(tester), isEmpty);
+      expect(recovery(), findsOneWidget);
+      expect(find.text('Google'), findsOneWidget);
+      expect(find.byType(CoverageCard), findsNothing);
+      expect(find.text(t('accounts.noMatches.title', {'query': 'goo'})), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'github');
+      await tester.pumpAndSettle();
+      expect(_names(tester), ['GitHub']);
+      expect(find.byType(RecoveryCodes), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.byType(RecoveryCodes), findsNothing);
+      expect(find.text(t('accounts.noMatches.title', {'query': 'zzz'})), findsOneWidget);
+    });
+
+    testCodes('a search on a vault with none offers no row', (tester) async {
+      await _pump(tester);
+
+      await tester.enterText(find.byType(TextField), 'git');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RecoveryCodes), findsNothing);
+    });
+
+    testCodes('hide under a tag filter and in reorder mode', (tester) async {
+      await _pump(tester, services: [google]);
+
+      await _tap(tester, find.descendant(of: _tagFilter, matching: find.text('Work')));
+      expect(find.byType(RecoveryCodes), findsNothing);
+      await _tap(tester, find.descendant(of: _tagFilter, matching: find.text(t('accounts.tag.all'))));
+      expect(find.byType(RecoveryCodes), findsOneWidget);
+
+      await _openSortMenu(tester);
+      await _tap(tester, find.text(t('accounts.reorder')));
+      expect(find.byType(RecoveryCodes), findsNothing);
+      await _tap(tester, find.text(t('accounts.reorder.done')));
+      expect(find.byType(RecoveryCodes), findsOneWidget);
+    });
+
+    testCodes('a page asked for a card opens it and scrolls to it, under a long list', (tester) async {
+      await _pump(
+        tester,
+        accounts: many,
+        services: [google],
+        size: phone,
+        page: const Scaffold(
+          body: AccountsPage(openBackup: 'go', request: '1'),
+        ),
+      );
+
+      expect(find.text('2345 6789'), findsOneWidget);
+      expectOnScreen(tester, find.text('2345 6789'));
+    });
+
+    testCodes('a page asked for the recovery codes scrolls to them, and opens none', (tester) async {
+      await _pump(
+        tester,
+        accounts: many,
+        services: [google],
+        size: phone,
+        page: const Scaffold(body: AccountsPage(recovery: true)),
+      );
+
+      expectOnScreen(tester, recovery());
+      expect(find.text('2345 6789'), findsNothing);
+    });
+
+    testCodes('a page asked for a service that is gone does nothing', (tester) async {
+      await _pump(
+        tester,
+        accounts: many,
+        services: [google],
+        size: phone,
+        page: const Scaffold(
+          body: AccountsPage(openBackup: 'gone', request: '1'),
+        ),
+      );
+
+      expect(position(tester).pixels, 0);
+      expect(find.text('2345 6789'), findsNothing);
+    });
+
+    testCodes('each request is answered once, also by a page already on screen', (tester) async {
+      final asked = ValueNotifier<String?>(null);
+      addTearDown(asked.dispose);
+      final page = await _pump(
+        tester,
+        accounts: many,
+        services: [google],
+        size: phone,
+        page: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: asked,
+            builder: (_, request, _) => AccountsPage(openBackup: request == null ? null : 'go', request: request),
+          ),
+        ),
+      );
+      expect(position(tester).pixels, 0);
+
+      asked.value = '1';
+      await tester.pumpAndSettle();
+      expectOnScreen(tester, find.text('2345 6789'));
+
+      // The person goes back up: a rebuild of the page doesn't take them down again.
+      position(tester).jumpTo(0);
+      page.container.read(prefsProvider.notifier).recordBackup();
+      await tester.pumpAndSettle();
+      expect(position(tester).pixels, 0);
+
+      asked.value = '2';
+      await tester.pumpAndSettle();
+      expectOnScreen(tester, find.text('2345 6789'));
     });
   });
 }

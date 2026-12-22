@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:kemlock_core/models/item_history.dart' show keepingChange, versionsOf, withVersions;
+import 'package:kemlock_core/models/item_link.dart';
 import 'package:kemlock_core/models/trash.dart';
 
 import '../../core/ids.dart';
@@ -15,6 +16,7 @@ import '../../models/otp_account.dart';
 import '../../models/passkey.dart';
 import '../../models/payment_card.dart';
 import '../../models/secure_note.dart';
+import '../../models/vault_entry.dart';
 import '../../models/vault_file.dart';
 import '../../models/vault_key.dart';
 import '../../vault/vault_export.dart' show VaultExportPayload;
@@ -172,12 +174,63 @@ class ImportPreview {
   final Map<String, String> unitOf;
   final CxfCuts? cuts;
 
+  /// The preview with whatever names an account of [accountIds] (the id it came with, to the id it is kept under, as
+  /// [mergeImport] gives them) naming that one: each login's `accountId` and every item's links. The accounts and backup
+  /// services come back from [mergeImport] with theirs done, so they are left as they are.
+  ImportPreview relinked(Map<String, String> accountIds) => accountIds.isEmpty
+      ? this
+      : ImportPreview(
+          accounts: accounts,
+          backupServices: backupServices,
+          skipped: skipped,
+          passkeys: movedLinks(passkeys, accountIds),
+          keys: movedLinks(keys, accountIds),
+          notes: movedLinks(notes, accountIds),
+          keyAccounts: movedLinks(keyAccounts, accountIds),
+          contacts: movedLinks(contacts, accountIds),
+          logins: movedLogins(logins, accountIds),
+          cards: movedLinks(cards, accountIds),
+          identities: movedLinks(identities, accountIds),
+          files: movedLinks(files, accountIds),
+          skips: skips,
+          notices: notices,
+          units: units,
+          unitOf: unitOf,
+          cuts: cuts,
+        );
+
   /// How many keys, notes and passkeys it holds.
   int get items => keys.length + notes.length + passkeys.length;
 
   /// Entries in another app's backup that Kemlock can't represent.
   final int skipped;
 }
+
+final _linkId = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
+
+/// [items] with each link that names an account of [accountIds] naming the one it is kept under. A link holds a UUID, so one
+/// to an account kept under another kind of id stays as it was.
+List<T> movedLinks<T extends VaultEntry<T>>(List<T> items, Map<String, String> accountIds) {
+  final moved = {
+    for (final MapEntry(:key, :value) in accountIds.entries)
+      if (_linkId.hasMatch(value.toLowerCase())) key.toLowerCase(): value.toLowerCase(),
+  };
+  return [
+    for (final item in items)
+      item.links.any((link) => link.isReadable && moved.containsKey(link.key))
+          ? item.withLinks([
+              for (final link in item.links)
+                if (moved[link.key] case final id? when link.isReadable) ItemLink(id, extra: link.extra) else link,
+            ])
+          : item,
+  ];
+}
+
+/// [movedLinks] for logins, whose `accountId` follows too.
+List<Login> movedLogins(List<Login> logins, Map<String, String> accountIds) => [
+  for (final login in movedLinks(logins, accountIds))
+    if (accountIds[login.accountId] case final id?) login.copyWith(accountId: id) else login,
+];
 
 /// Whether the vault's [services] hold [service] already: a list with its id or its set of codes.
 bool _isHeldList(BackupService service, List<BackupService> services) => services.any((held) => sameBackupCodes(held, service));
@@ -192,7 +245,15 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
   required ImportMode mode,
 }) {
   final replace = mode == ImportMode.replace;
-  final newAccounts = replace ? preview.accounts.length : preview.accounts.where((a) => !isDuplicateAccount(a, accounts)).length;
+  // Two accounts of the import with one secret come in as one, as the merge adds them
+  final secrets = <String>{};
+  bool isNew(OtpAccount account) {
+    if (isDuplicateAccount(account, accounts)) return false;
+    final secret = codeSecret(account);
+    return secret == null || secrets.add(secret);
+  }
+
+  final newAccounts = replace ? preview.accounts.length : preview.accounts.where(isNew).length;
   final liveServices = liveItems(services);
   final newServices = replace ? preview.backupServices.length : preview.backupServices.where((s) => !_isHeldList(s, liveServices)).length;
   return (newAccounts: newAccounts, duplicates: preview.accounts.length - newAccounts, newServices: newServices);
@@ -204,16 +265,23 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
 /// [ImportMode.merge], the vault's entries followed by the imported ones it
 /// doesn't have. Accounts match by their secret, so a held HOTP code takes
 /// the import's counter when that is higher, and services by id or by the
-/// same set of codes, whatever the service's name.
-({List<OtpAccount> accounts, List<BackupService> backupServices}) mergeImport(
+/// same set of codes, whatever the service's name. An imported account that
+/// matches none by its secret, but whose id a live account (or an earlier
+/// imported one) has, is added under a new id from [newId] (a UUID by
+/// default), so two accounts never share an id. `accountIds` says where each
+/// imported account that isn't under its own id went (the new id, or the
+/// account it was folded into), for [ImportPreview.relinked] to move what names
+/// it; the links of the accounts and services returned are moved already.
+({List<OtpAccount> accounts, List<BackupService> backupServices, Map<String, String> accountIds}) mergeImport(
   ImportPreview preview, {
   required List<OtpAccount> accounts,
   required List<BackupService> services,
   required ImportMode mode,
   bool keepServices = false,
+  String Function()? newId,
 }) {
   if (mode == ImportMode.replace) {
-    return (accounts: preview.accounts, backupServices: keepServices ? services : preview.backupServices);
+    return (accounts: preview.accounts, backupServices: keepServices ? services : preview.backupServices, accountIds: const {});
   }
   final held = [...accounts];
   final index = <String, int>{};
@@ -225,22 +293,39 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
     }
   }
   final added = <OtpAccount>[];
+  final liveIds = {for (final account in liveItems(accounts)) account.id};
+  // Where each imported account ends up; the first with an id answers for that id
+  final kept = <String, String>{};
   for (final account in preview.accounts) {
     final secret = codeSecret(account);
     final at = secret == null ? null : index[secret];
     if (at == null) {
-      added.add(account);
-    } else if (raisedCounter(held[at], account) case final counter?) {
-      held[at] = held[at].copyWith(counter: counter);
+      final entry = liveIds.contains(account.id) ? account.copyWith(id: (newId ?? newUuid)()) : account;
+      liveIds.add(entry.id);
+      if (secret != null) index[secret] = held.length + added.length;
+      added.add(entry);
+      kept.putIfAbsent(account.id, () => entry.id);
+    } else {
+      final list = at < held.length ? held : added;
+      final i = at < held.length ? at : at - held.length;
+      if (raisedCounter(list[i], account) case final counter?) {
+        list[i] = list[i].copyWith(counter: counter);
+      }
+      kept.putIfAbsent(account.id, () => list[i].id);
     }
   }
+  kept.removeWhere((from, to) => from == to);
   final liveServices = liveItems(services);
   return (
-    accounts: addingImported(held, added),
-    backupServices: addingImported(services, [
-      for (final service in preview.backupServices)
-        if (!_isHeldList(service, liveServices)) service,
-    ]),
+    accounts: addingImported(held, movedLinks(added, kept)),
+    backupServices: addingImported(
+      services,
+      movedLinks([
+        for (final service in preview.backupServices)
+          if (!_isHeldList(service, liveServices)) service,
+      ], kept),
+    ),
+    accountIds: kept,
   );
 }
 
@@ -257,13 +342,20 @@ List<Passkey> newPasskeys(ImportPreview preview, List<Passkey> current) {
 }
 
 /// The keys of [preview] that [current] doesn't hold, by [keyIdentity]: a
-/// PGP key by its fingerprint, any other by its key pair.
-List<VaultKey> newKeys(ImportPreview preview, List<VaultKey> current) {
+/// PGP key by its fingerprint, any other by its key pair. A key whose id is
+/// already held by a live key (or an earlier imported key) gets a fresh id
+/// from [newId] (a UUID by default), so two keys never share an id.
+List<VaultKey> newKeys(ImportPreview preview, List<VaultKey> current, {String Function()? newId}) {
   final held = {for (final key in liveItems(current)) keyIdentity(key)};
-  return [
-    for (final key in preview.keys)
-      if (held.add(keyIdentity(key))) key,
-  ];
+  final heldIds = _heldIds(current, preview.keys);
+  final out = <VaultKey>[];
+  for (final key in preview.keys) {
+    if (!held.add(keyIdentity(key))) continue;
+    final added = heldIds.contains(key.id) ? key.copyWith(id: (newId ?? newUuid)()) : key;
+    heldIds.add(added.id);
+    out.add(added);
+  }
+  return out;
 }
 
 /// The PGP keys of [preview] that are keys [current] holds, by [keyIdentity],
@@ -279,13 +371,21 @@ List<VaultKey> keysToCombine(ImportPreview preview, List<VaultKey> current) {
 }
 
 /// The on-key accounts of [preview] that [current] doesn't hold, by key and
-/// name, each once (openspec: add-security-key-codes, decision 10).
-List<KeyAccount> newKeyAccounts(ImportPreview preview, List<KeyAccount> current) {
+/// name, each once (openspec: add-security-key-codes, decision 10). An
+/// account whose id is already held by a live account (or an earlier imported
+/// one) gets a fresh id from [newId] (a UUID by default), so two accounts
+/// never share an id.
+List<KeyAccount> newKeyAccounts(ImportPreview preview, List<KeyAccount> current, {String Function()? newId}) {
   final held = {for (final account in liveItems(current)) (account.device, account.name)};
-  return [
-    for (final account in preview.keyAccounts)
-      if (held.add((account.device, account.name))) account,
-  ];
+  final heldIds = _heldIds(current, preview.keyAccounts);
+  final out = <KeyAccount>[];
+  for (final account in preview.keyAccounts) {
+    if (!held.add((account.device, account.name))) continue;
+    final added = heldIds.contains(account.id) ? account.copyWith(id: (newId ?? newUuid)()) : account;
+    heldIds.add(added.id);
+    out.add(added);
+  }
+  return out;
 }
 
 /// The notes of [preview] that [current] doesn't hold, by id.

@@ -18,6 +18,7 @@ import androidx.credentials.provider.PendingIntentHandler
 import com.kemlock.app.R
 import com.kemlock.app.autofill.AppLinks
 import com.kemlock.app.autofill.AutofillStore
+import com.kemlock.app.autofill.AutofillUnlockActivity
 import com.kemlock.app.autofill.KemlockAutofillService
 import com.kemlock.app.autofill.KeyInvalidatedException
 import com.kemlock.app.autofill.LinkedCode
@@ -31,9 +32,11 @@ import javax.crypto.Cipher
 /**
  * Signs in with the login the person picked from Credential Manager: the caller is read again, the
  * person passes biometrics, the vault's copy is opened with the autofill key, and the login's
- * username and password go back, if it still belongs to the site or app that asked. A login with a
- * linked code copies the code as autofill does. When biometrics changed since the vault was last
- * opened, nothing opens, and the screen says to open Kemlock once.
+ * username and password go back, if it still belongs to the site or app that asked. Before
+ * delivering the password, breached-site and phishing warnings are shown using the same helper as
+ * [AutofillUnlockActivity]. A login with a linked code copies the code as autofill does. When
+ * biometrics changed since the vault was last opened, nothing opens, and the screen says to open
+ * Kemlock once.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PasswordGetActivity : PasskeyActivity() {
@@ -77,10 +80,11 @@ class PasswordGetActivity : PasskeyActivity() {
             }
             val belongs = Matching.matching(target, listOf(login), opened.picks, { it.vault }, { it.id }, { it.domains }, linked).isNotEmpty()
             if (!belongs || login.password.isNullOrEmpty()) throw NoSuchElementException()
-            login
+            val warnings = PasswordCredentials.warnings(target, opened.logins, opened.accounts, autofill.breachedSites())
+            login to warnings
         }) { result ->
             result.fold(
-                onSuccess = { login ->
+                onSuccess = { (login, warnings) ->
                     val deliver = {
                         if (LinkedCode.copy(this, login, autofill.takes(login.vault))) {
                             Toast.makeText(applicationContext, R.string.autofill_code_copied, Toast.LENGTH_SHORT).show()
@@ -90,8 +94,15 @@ class PasswordGetActivity : PasskeyActivity() {
                         setResult(Activity.RESULT_OK, data)
                         finish()
                     }
-                    // Android lets a copy through only from a window with focus, which the prompt has only just given back
-                    if (login.totp == null || hasWindowFocus()) deliver() else window.decorView.postDelayed(deliver, FOCUS_WAIT_MS)
+                    val finishDeliver: () -> Unit = {
+                        // Android lets a copy through only from a window with focus, which the prompt has only just given back
+                        if (login.totp == null || hasWindowFocus()) deliver() else window.decorView.postDelayed(deliver, FOCUS_WAIT_MS)
+                    }
+                    if (warnings.isEmpty()) {
+                        finishDeliver()
+                    } else {
+                        AutofillUnlockActivity.showWarnings(this, (target as? Target.Web)?.host.orEmpty(), warnings, finishDeliver)
+                    }
                 },
                 onFailure = { e ->
                     when (e) {

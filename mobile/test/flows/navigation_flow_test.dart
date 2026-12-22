@@ -15,20 +15,24 @@ void main() {
     return app;
   }
 
-  testWidgets('sends the root and the old codes path to their tabs', (tester) async {
+  testWidgets('sends the root to the Vault tab and the old recovery-code paths to Codes', (tester) async {
     final app = await openVault(tester);
-    expect(location(app), '/accounts');
-    expect(tester.getSemantics(tab('nav.codes')), selected);
+    expect(location(app), '/vault');
+    expect(tester.getSemantics(tab('nav.vault')), selected);
 
     await goTo(tester, app, '/settings');
     await goTo(tester, app, '/');
-    expect(location(app), '/accounts');
-    expect(find.text(t('app.empty.otp.title')), findsOneWidget);
+    expect(location(app), '/vault');
 
     await goTo(tester, app, '/codes');
-    expect(location(app), '/backup');
-    expect(find.text(t('app.empty.backup.title')), findsOneWidget);
-    expect(tester.getSemantics(tab('nav.backup')), selected);
+    expect(location(app), '/accounts');
+    expect(find.text(t('app.empty.otp.title')), findsOneWidget);
+    expect(tester.getSemantics(tab('nav.codes')), selected);
+
+    await goTo(tester, app, '/settings');
+    await goTo(tester, app, '/backup');
+    expect(location(app), '/accounts');
+    expect(tester.getSemantics(tab('nav.codes')), selected);
   });
 
   testWidgets('opens a tab from its location and moves between tabs', (tester) async {
@@ -36,17 +40,21 @@ void main() {
 
     await goTo(tester, app, '/settings');
     expect(tester.getSemantics(tab('nav.settings')), selected);
-    expect(tester.getSemantics(tab('nav.codes')), isNot(selected));
+    expect(tester.getSemantics(tab('nav.vault')), isNot(selected));
 
-    await tapOn(tester, tab('nav.backup'));
-    expect(location(app), '/backup');
-    expect(tester.getSemantics(tab('nav.backup')), selected);
+    await tapOn(tester, tab('nav.generator'));
+    expect(location(app), '/generator');
+    expect(tester.getSemantics(tab('nav.generator')), selected);
     expect(tester.getSemantics(tab('nav.settings')), isNot(selected));
+
+    await tapOn(tester, tab('nav.codes'));
+    expect(location(app), '/accounts');
+    expect(tester.getSemantics(tab('nav.codes')), selected);
 
     // There is no going back: a tab replaces the location, so Settings is chosen again.
     await tapOn(tester, tab('nav.settings'));
     expect(location(app), '/settings');
     expect(tester.getSemantics(tab('nav.settings')), selected);
-    expect(tester.getSemantics(tab('nav.backup')), isNot(selected));
+    expect(tester.getSemantics(tab('nav.codes')), isNot(selected));
   });
 }

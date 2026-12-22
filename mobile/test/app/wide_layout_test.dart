@@ -73,14 +73,14 @@ void main() {
         reason: tab.name,
       );
     }
-    expect(find.byTooltip(t('nav.addAccount')), findsOneWidget);
+    expect(find.byTooltip(t('nav.add')), findsOneWidget);
   });
 
   testWidgets('the rail changes tab, and only the Codes and Vault tabs have two panes', (tester) async {
     await startOn(tester, wide);
     expect(find.byType(TwoPane), findsOneWidget);
 
-    for (final (tab, twoPane) in [(AppTab.settings, false), (AppTab.vault, true), (AppTab.backup, false), (AppTab.codes, true)]) {
+    for (final (tab, twoPane) in [(AppTab.settings, false), (AppTab.codes, true), (AppTab.generator, false), (AppTab.vault, true)]) {
       await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t(tab.labelId))));
       expect(find.byType(TwoPane), twoPane ? findsOneWidget : findsNothing, reason: tab.name);
     }
@@ -90,6 +90,7 @@ void main() {
     final app = await startOn(tester, wide);
     await app.controller.addAccounts([_github, _gitlab]);
     await tester.pumpAndSettle();
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.codes'))));
     expect(find.text(t('app.detail.empty.title')), findsOneWidget);
 
     await tapOn(tester, accountRow('GitHub'));
@@ -113,6 +114,7 @@ void main() {
     final app = await startOn(tester, wide);
     await app.controller.addAccounts([_github, _gitlab]);
     await tester.pumpAndSettle();
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.codes'))));
 
     await tapOn(tester, accountRow('GitHub'));
     await tapOn(tester, accountRow('GitLab'));
@@ -120,6 +122,23 @@ void main() {
     expect(accountSheet, findsOneWidget);
     expect(find.descendant(of: accountSheet, matching: find.textContaining('GitLab')), findsWidgets);
     expect(find.descendant(of: accountSheet, matching: find.textContaining('octocat')), findsNothing);
+  });
+
+  testWidgets('hides the placeholder from the first frame when a detail opens', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addAccounts([_github]);
+    await tester.pumpAndSettle();
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await tester.pump();
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.codes'))));
+
+    await tester.tap(accountRow('GitHub'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(accountSheet, findsOneWidget);
+    expect(find.text(t('app.detail.empty.title')), findsNothing);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a login on the Vault tab opens in the pane too', (tester) async {
@@ -132,12 +151,37 @@ void main() {
     expect(find.byType(LoginSheet), findsOneWidget);
     expect(find.byType(AppBottomSheet), findsNothing);
     expect(tester.getTopLeft(find.byType(LoginSheet)).dx, greaterThan(listPaneWidth(wide.width - 89)));
+
+    // Its row in the list is marked, for the eye and for a screen reader, until the pane lets the login go
+    final row = find.byWidgetPredicate((widget) => widget is GroupRow && widget.primary == 'Larkspur Mail');
+    final name = find.descendant(of: row, matching: find.text('Larkspur Mail'));
+    expect(tester.getSemantics(name), isSemantics(isSelected: true));
+    await tapOn(tester, find.byTooltip('Close'));
+    expect(tester.widget<GroupRow>(row).selected, isFalse);
+    expect(tester.getSemantics(name), isNot(isSemantics(isSelected: true)));
+  });
+
+  testWidgets('a login whose pane went away with another page is no longer marked', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addLogin(_login);
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.vault'))));
+    await tapOn(tester, find.text('Larkspur Mail'));
+    final row = find.byWidgetPredicate((widget) => widget is GroupRow && widget.primary == 'Larkspur Mail');
+    expect(tester.widget<GroupRow>(row).selected, isTrue);
+
+    tester.view.physicalSize = const Size(393, 852);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = wide;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginSheet), findsNothing);
+    expect(tester.widget<GroupRow>(row).selected, isFalse);
   });
 
   testWidgets('the Add button of the rail still opens its sheet over everything', (tester) async {
     await startOn(tester, wide);
 
-    await tapOn(tester, find.byTooltip(t('nav.addAccount')));
+    await tapOn(tester, find.byTooltip(t('nav.add')));
 
     expect(find.byType(AppBottomSheet), findsOneWidget);
   });
