@@ -455,7 +455,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               // Codes alone leave the vault at its start, and are still to back up
               const BackupNudge(),
             ] else ...[
-              if (offerReminders) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
+              // While searching, what was found has the room above the keyboard
+              if (offerReminders && !searching) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
               const SizedBox(height: 20),
               Row(
                 children: [
