@@ -131,8 +131,8 @@ fun interface AssetLinksSource {
  */
 class AssetLinks(
     private val source: AssetLinksSource,
-    private val clock: () -> Long = System::currentTimeMillis,
     private val pool: ExecutorService = POOL,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val cache = ConcurrentHashMap<String, Pair<Long, List<AppStatement>>>()
     private val asking: MutableSet<String> = ConcurrentHashMap.newKeySet()
