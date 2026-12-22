@@ -5,13 +5,15 @@
   // recipe build with, and the base images of the containers under mobile/tool/ (the owner's
   // decision of 2026-12-21).
   //
-  // The containers pin Flutter's download by its SHA-256, which Renovate cannot work out, and the
-  // Flutter version decides the Dart that Kemlock-core and the browser extension check with. So a
-  // new Flutter, or a new release of a base image, does not merge by itself: Renovate lists it on
-  // its dashboard issue and opens a pull request only when it is ticked there. That pull request changes every place the version
-  // is named; the checksums, and the Dart of the other repositories, are then updated by hand.
-  // A new digest of the same base image is whole, so it opens and merges by itself
-  // (.github/workflows/dependabot-automerge.yml, by the automerge label).
+  // All of it opens and merges by itself once the checks pass, by the automerge label
+  // (.github/workflows/dependabot-automerge.yml; the owner's decision of 2026-12-22): a new Flutter
+  // with the SHA-256 Flutter publishes for it, and a new digest of the release container's base
+  // image. tool/ci/check_flutter_pin.mjs, in CI, checks that every place names one Flutter and that
+  // the checksum is its own.
+  //
+  // By hand still: a new release of a base image, which Renovate lists on its dashboard issue and
+  // opens only when it is ticked there, and the Dart that Kemlock-core and the browser extension
+  // check with, which follows the app's Flutter.
   extends: ['config:best-practices'],
   enabledManagers: ['custom.regex', 'dockerfile'],
   // Commits through GitHub's API, so they carry its verified signature
@@ -29,21 +31,41 @@
       managerFilePatterns: [
         '/^\\.github/actions/setup-flutter/action\\.yml$/',
         '/^mobile/tool/docker/(Containerfile|flutter\\.sh)$/',
+        '/^(CONTRIBUTING|docs/reproducible-builds|mobile/README)\\.md$/',
         '/^mobile/tool/release/Containerfile$/',
         '/^mobile/tool/fdroid/[^/]+\\.yml$/',
       ],
       matchStrings: [
         'flutter-(?<currentValue>\\d+\\.\\d+\\.\\d+)',
         'Flutter (?<currentValue>\\d+\\.\\d+\\.\\d+)',
+        'Flutter SDK, version (?<currentValue>\\d+\\.\\d+\\.\\d+)',
         '--branch (?<currentValue>\\d+\\.\\d+\\.\\d+) https://github\\.com/flutter/flutter',
         'kemlock-flutter:(?<currentValue>\\d+\\.\\d+\\.\\d+)',
-        'flutter_linux_(?<currentValue>\\d+\\.\\d+\\.\\d+)-stable',
         'flutter@(?<currentValue>\\d+\\.\\d+\\.\\d+)',
       ],
       depNameTemplate: 'flutter',
-      datasourceTemplate: 'flutter-version',
+      datasourceTemplate: 'custom.flutter',
+    },
+    {
+      // The containers' download, with its checksum
+      customType: 'regex',
+      managerFilePatterns: ['/^mobile/tool/(docker|release)/Containerfile$/'],
+      matchStrings: [
+        'flutter_linux_(?<currentValue>\\d+\\.\\d+\\.\\d+)-stable\\.tar\\.xz[^"]*"(?<currentDigest>[a-f0-9]{64})',
+      ],
+      depNameTemplate: 'flutter',
+      datasourceTemplate: 'custom.flutter',
     },
   ],
+  customDatasources: {
+    // Flutter's stable releases, with the SHA-256 of each one's Linux archive as its digest
+    flutter: {
+      defaultRegistryUrlTemplate: 'https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json',
+      transformTemplates: [
+        '{"releases": [releases[channel="stable" and $not($contains(version, "-"))].{"version": version, "digest": sha256, "releaseTimestamp": release_date}], "sourceUrl": "https://github.com/flutter/flutter"}',
+      ],
+    },
+  },
   packageRules: [
     {
       matchManagers: ['dockerfile'],
@@ -54,6 +76,10 @@
     {
       matchDepNames: ['flutter'],
       groupName: 'Flutter',
+      dependencyDashboardApproval: false,
+      addLabels: ['automerge'],
+      // As long as Dependabot waits (.github/dependabot.yml)
+      minimumReleaseAge: '7 days',
     },
     {
       // These images record what the key fixtures of mobile/test/fixtures/keys were made in, and
