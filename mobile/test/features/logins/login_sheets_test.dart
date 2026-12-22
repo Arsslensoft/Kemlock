@@ -338,6 +338,8 @@ void main() {
     await tester.scrollUntilVisible(inSheet(find.text(t('logins.delete'))), 200, scrollable: inSheet(find.byType(Scrollable)).first);
     await tapOn(tester, inSheet(find.text(t('logins.delete'))));
     expect(find.text(t('logins.delete.title')), findsOneWidget);
+    // It has no code, so nothing is said of one
+    expect(find.text(t('logins.delete.body.noCode', {'name': 'Larkspur Mail'})), findsOneWidget);
     await tapOn(tester, find.descendant(of: find.byType(Dialog), matching: find.text(t('logins.delete.confirm'))));
 
     expect(logins(app), isEmpty);

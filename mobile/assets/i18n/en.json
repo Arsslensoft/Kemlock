@@ -1749,6 +1749,7 @@
   "logins.delete": "Delete login",
   "logins.delete.title": "Delete this login?",
   "logins.delete.body": "“{name}” moves to the Trash, where you can restore it for 30 days. Its code stays in Codes.",
+  "logins.delete.body.noCode": "“{name}” moves to the Trash, where you can restore it for 30 days.",
   "logins.delete.confirm": "Delete",
   "logins.cancel": "Cancel",
   "logins.new.title": "New login",

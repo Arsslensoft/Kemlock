@@ -1749,6 +1749,7 @@
   "logins.delete": "Supprimer l’identifiant",
   "logins.delete.title": "Supprimer cet identifiant ?",
   "logins.delete.body": "«\u00a0{name}\u00a0» est déplacé dans la corbeille, où vous pouvez le restaurer pendant 30 jours. Son code reste dans Codes.",
+  "logins.delete.body.noCode": "« {name} » est déplacé dans la corbeille, où vous pouvez le restaurer pendant 30 jours.",
   "logins.delete.confirm": "Supprimer",
   "logins.cancel": "Annuler",
   "logins.new.title": "Nouvel identifiant",
