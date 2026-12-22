@@ -46,7 +46,7 @@ object PasswordCredentials {
         accounts: Collection<CopyAccount>,
         breached: BreachedSites,
     ): List<HostWarning> = SiteCheck.warnings(
-        target,
+        SiteCheck.forTarget(target),
         logins.flatMap { it.domains } + accounts.flatMap { it.domains },
         breached,
     )
