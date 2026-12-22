@@ -14,24 +14,28 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../lock/gate_widgets.dart';
 import 'forwarders/forwarder.dart';
+import 'generator_widgets.dart';
 import 'username_generator.dart';
 import 'username_settings.dart';
 import 'username_state.dart';
 import 'word_list.dart';
 
-/// The username half of the generator sheet: a random word, a plus address, a catch-all address or an alias a forwarding service
+/// The username half of the generator: a random word, a plus address, a catch-all address or an alias a forwarding service
 /// makes, with the choices of each. Words and addresses are made at once and again with "Again"; an alias is made on "Create an
 /// alias" only, since each one is a new alias at the service. What the person set, tokens included, is kept encrypted in the vault
 /// ([usernameSettingsProvider]); what they copy or use, and each alias as soon as it exists, goes into the history under "Recently
 /// generated".
 class UsernamePanel extends ConsumerStatefulWidget {
-  const UsernamePanel({super.key, this.website, required this.onUse});
+  const UsernamePanel({super.key, this.website, this.page = false, required this.onUse});
+
+  /// Whether it is on the Generator tab: the main button is "Save as login" and sits under the username.
+  final bool page;
 
   /// The website the username is for, as an address or a host, which an alias service shows beside the alias; null when it is not for
   /// one.
   final String? website;
 
-  /// Called with the username when "Use this username" is pressed, after it is in the history.
+  /// Called with the username when the main button is pressed, after it is in the history.
   final ValueChanged<String> onUse;
 
   @override
@@ -40,6 +44,9 @@ class UsernamePanel extends ConsumerStatefulWidget {
 
 class _UsernamePanelState extends ConsumerState<UsernamePanel> {
   var _value = '';
+
+  /// Raised when the next username rolls in: Again, a new alias and another kind do, typing and a switch don't.
+  var _rolls = 0;
   String? _via;
   String? _error;
   var _busy = false;
@@ -66,10 +73,11 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
   void _save() => unawaited(_settingsNotifier.save());
 
   void _apply(UsernameSettings next, {bool now = true}) {
+    final otherKind = next.type != _settings.type;
     unawaited(_settingsNotifier.change(next, now: now));
     // A kind that is made at once is made again with the new choices; an alias waits for its button
     if (next.type != UsernameType.forwarded) {
-      unawaited(_make(next));
+      unawaited(_make(next, roll: otherKind));
     } else {
       setState(() {
         _value = '';
@@ -80,7 +88,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
   }
 
   /// A word or an address by [settings].
-  Future<void> _make(UsernameSettings settings) async {
+  Future<void> _make(UsernameSettings settings, {bool roll = false}) async {
     final words = ref.read(wordListProvider).value ?? const <String>[];
     if (settings.type == UsernameType.word && words.isEmpty) {
       // The words load once; the first word is made when they are there
@@ -94,6 +102,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
         _value = made.value;
         _via = null;
         _error = null;
+        if (roll) _rolls++;
       });
     } on UsernameError catch (error) {
       if (!mounted) return;
@@ -126,6 +135,7 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
       setState(() {
         _value = made.value;
         _via = made.via;
+        _rolls++;
       });
     } on ForwarderException catch (error) {
       if (!mounted) return;
@@ -188,52 +198,55 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
     final forwarded = settings.type == UsernameType.forwarded;
     final id = settings.forwarder ?? ForwarderId.values.first;
 
+    final create = context.t(_busy ? 'generator.username.creating' : 'generator.username.create');
+    final onAgain = forwarded ? (_busy ? null : () => unawaited(_create())) : () => unawaited(_make(settings, roll: true));
+    final againIcon = forwarded ? Icons.alternate_email_rounded : Icons.refresh_rounded;
+    final againLabel = forwarded ? create : context.t('generator.again');
+    final onCopy = _value.isEmpty ? null : () => unawaited(_copy());
+    final mono = AppType.mono().copyWith(fontSize: widget.page ? 24 : 20, height: widget.page ? 1.45 : 1.35, color: p.text);
+    final shown = Semantics(
+      liveRegion: true,
+      label: _value,
+      child: ExcludeSemantics(
+        child: _value.isEmpty
+            ? Text(forwarded && !_busy ? context.t('generator.username.placeholder') : '', style: AppType.body1.copyWith(color: b.faint))
+            : RollingText(text: _value, roll: _rolls, style: mono),
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
         GroupCard(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 10, 12),
+            padding: widget.page ? const EdgeInsets.fromLTRB(18, 20, 18, 16) : const EdgeInsets.fromLTRB(18, 18, 10, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 10,
+              spacing: widget.page ? 14 : 10,
               children: [
-                Semantics(
-                  liveRegion: true,
-                  label: _value,
-                  child: ExcludeSemantics(
-                    child: Text(
-                      _value.isEmpty && forwarded && !_busy ? context.t('generator.username.placeholder') : _value,
-                      style: _value.isEmpty
-                          ? AppType.body1.copyWith(color: b.faint)
-                          : AppType.mono().copyWith(fontSize: 20, height: 1.35, color: p.text),
-                    ),
+                if (widget.page) ...[
+                  ConstrainedBox(constraints: const BoxConstraints(minHeight: 70), child: shown),
+                  // A username has no strength to speak of: the bar is full, as it is made at random
+                  if (_value.isNotEmpty)
+                    ResultMeter(value: _value, bars: 5, label: context.t('generator.madeAtRandom'), color: p.textSecondary),
+                ] else ...[
+                  shown,
+                  Row(
+                    children: [
+                      const Spacer(),
+                      TextButton.icon(onPressed: onAgain, icon: Icon(againIcon, size: 18), label: Text(againLabel)),
+                      TextButton(onPressed: onCopy, child: Text(context.t('logins.copy'))),
+                    ],
                   ),
-                ),
-                Row(
-                  children: [
-                    const Spacer(),
-                    if (forwarded)
-                      TextButton.icon(
-                        onPressed: _busy ? null : () => unawaited(_create()),
-                        icon: const Icon(Icons.alternate_email_rounded, size: 18),
-                        label: Text(context.t(_busy ? 'generator.username.creating' : 'generator.username.create')),
-                      )
-                    else
-                      TextButton.icon(
-                        onPressed: () => unawaited(_make(settings)),
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: Text(context.t('generator.again')),
-                      ),
-                    TextButton(onPressed: _value.isEmpty ? null : () => unawaited(_copy()), child: Text(context.t('logins.copy'))),
-                  ],
-                ),
+                ],
               ],
             ),
           ),
         ),
         if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
+        if (widget.page)
+          PageActions(onSave: _value.isEmpty ? null : _use, againIcon: againIcon, againLabel: againLabel, onAgain: onAgain, onCopy: onCopy),
         SegmentedControl<UsernameType>(
           options: [
             SegmentOption(value: UsernameType.word, label: context.t('generator.username.type.word')),
@@ -341,7 +354,8 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
           ),
         },
         Text(context.t('generator.username.note'), style: AppType.caption.copyWith(color: b.faint)),
-        FilledButton(style: largeButtonStyle, onPressed: _value.isEmpty ? null : _use, child: Text(context.t('generator.username.use'))),
+        if (!widget.page)
+          FilledButton(style: largeButtonStyle, onPressed: _value.isEmpty ? null : _use, child: Text(context.t('generator.username.use'))),
       ],
     );
   }

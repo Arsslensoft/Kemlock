@@ -32,11 +32,19 @@ import 'code_picker.dart';
 import 'login_sites.dart';
 
 /// Opens the sheet that adds a login, or edits [login]. A new login can be
-/// started with [accountId] as its code and [name], as the account sheet does.
-Future<void> showLoginEditSheet(BuildContext context, {Login? login, String? accountId, String? name}) => showAppBottomSheet<void>(
+/// started with [accountId] as its code and [name], as the account sheet does,
+/// and with a [password] or [username] in place, as the Generator tab does.
+Future<void> showLoginEditSheet(
+  BuildContext context, {
+  Login? login,
+  String? accountId,
+  String? name,
+  String? password,
+  String? username,
+}) => showAppBottomSheet<void>(
   context,
   label: context.t(login == null ? 'logins.new.title' : 'logins.edit.title'),
-  builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name),
+  builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username),
 );
 
 /// A login's fields (openspec: logins; the approved mockup `NewLogin`): its
@@ -46,7 +54,7 @@ Future<void> showLoginEditSheet(BuildContext context, {Login? login, String? acc
 /// until the person picks another. Save needs a name and a username or a
 /// password, and every website field empty or holding a website its rule can take.
 class LoginEditSheet extends ConsumerStatefulWidget {
-  const LoginEditSheet({super.key, this.login, this.accountId, this.name});
+  const LoginEditSheet({super.key, this.login, this.accountId, this.name, this.password, this.username});
 
   final Login? login;
   final String? accountId;
@@ -54,15 +62,19 @@ class LoginEditSheet extends ConsumerStatefulWidget {
   /// The name a new login starts with.
   final String? name;
 
+  /// The generated password and username the fields start with. Such a password shows, as one the generator puts in the field does.
+  final String? password;
+  final String? username;
+
   @override
   ConsumerState<LoginEditSheet> createState() => _LoginEditSheetState();
 }
 
 class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   late final _name = TextEditingController(text: widget.login?.name ?? widget.name ?? '');
-  late final _username = TextEditingController(text: widget.login?.username ?? '');
+  late final _username = TextEditingController(text: widget.username ?? widget.login?.username ?? '');
   // A password hidden from this member by a space's grant never reaches the field
-  late final _password = TextEditingController(text: _hidden ? '' : widget.login?.password ?? '');
+  late final _password = TextEditingController(text: _hidden ? '' : widget.password ?? widget.login?.password ?? '');
   late final _note = TextEditingController(text: widget.login?.note ?? '');
 
   /// The websites, one row each, always at least one.
@@ -80,12 +92,12 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
 
   /// The account the person picked, '' for none; null while it hasn't been picked.
   late String? _picked = widget.login != null ? (widget.login!.accountId ?? '') : widget.accountId;
-  var _show = false;
+  late var _show = !_hidden && widget.password != null;
   var _saving = false;
 
   /// Whether the password field may still hold the saved password, or some
   /// of it: until the field is emptied or the generator fills it.
-  late var _holdsSaved = !_hidden && widget.login?.password != null;
+  late var _holdsSaved = !_hidden && widget.password == null && widget.login?.password != null;
 
   /// Whether a grant of "passwords hidden" in a server space hides the password of the login being edited from this
   /// account: the sheet then shows no password field, no Show, no Generate, and saves the password as it is.
