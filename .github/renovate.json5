@@ -6,10 +6,12 @@
   // decision of 2026-12-21).
   //
   // The containers pin Flutter's download by its SHA-256, which Renovate cannot work out, and the
-  // Flutter version decides the Dart that Kemlock-core and the browser extension check with. So
-  // nothing here merges by itself: Renovate lists a new version on its dashboard issue and opens a
-  // pull request only when it is ticked there. That pull request changes every place the version
+  // Flutter version decides the Dart that Kemlock-core and the browser extension check with. So a
+  // new Flutter, or a new release of a base image, does not merge by itself: Renovate lists it on
+  // its dashboard issue and opens a pull request only when it is ticked there. That pull request changes every place the version
   // is named; the checksums, and the Dart of the other repositories, are then updated by hand.
+  // A new digest of the same base image is whole, so it opens and merges by itself
+  // (.github/workflows/dependabot-automerge.yml, by the automerge label).
   extends: ['config:best-practices'],
   enabledManagers: ['custom.regex', 'dockerfile'],
   // Commits through GitHub's API, so they carry its verified signature
@@ -43,6 +45,12 @@
     },
   ],
   packageRules: [
+    {
+      matchManagers: ['dockerfile'],
+      matchUpdateTypes: ['digest'],
+      dependencyDashboardApproval: false,
+      addLabels: ['automerge'],
+    },
     {
       matchDepNames: ['flutter'],
       groupName: 'Flutter',
