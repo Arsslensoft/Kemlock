@@ -32,13 +32,29 @@ void main() {
     return results;
   }
 
-  // The value is the sheet's live region; the tabs above it carry labels too
+  // The value has a key of its own; the tabs above it carry labels too
   String shown(WidgetTester tester) => tester
       .widgetList<Semantics>(find.descendant(of: find.byType(GeneratorSheet), matching: find.byType(Semantics)))
-      .where((s) => s.properties.liveRegion == true)
+      .where((s) => s.key == const ValueKey('generator-value'))
       .map((s) => s.properties.label)
       .whereType<String>()
       .firstWhere((label) => label.length >= 8 && !label.contains(' '));
+
+  testWidgets('never reads a password out on its own, and says when another was made', (tester) async {
+    await open(tester, KeyValueStore.memory());
+    List<String?> announced() => [
+      for (final region in tester.widgetList<Semantics>(find.descendant(of: find.byType(GeneratorSheet), matching: find.byType(Semantics))))
+        if (region.properties.liveRegion == true) region.properties.label,
+    ];
+    expect(announced(), isEmpty);
+
+    await tester.ensureVisible(find.text(t('generator.again')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t('generator.again')));
+    await tester.pumpAndSettle();
+
+    expect(announced(), [t('generator.made')]);
+  });
 
   testWidgets('gives back the password shown when it is used', (tester) async {
     final store = KeyValueStore.memory();

@@ -1773,6 +1773,7 @@
   "generator.kind.label": "Créer",
   "generator.kind.random": "Aléatoire",
   "generator.kind.passphrase": "Phrase de passe",
+  "generator.made": "Nouveau mot de passe créé",
   "generator.length": "Longueur",
   "generator.length.value": "Longueur : {count}",
   "generator.capitals": "Majuscules",

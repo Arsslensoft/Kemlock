@@ -1773,6 +1773,7 @@
   "generator.kind.label": "Make",
   "generator.kind.random": "Random",
   "generator.kind.passphrase": "Passphrase",
+  "generator.made": "New password made",
   "generator.length": "Length",
   "generator.length.value": "Length: {count}",
   "generator.capitals": "Capitals",

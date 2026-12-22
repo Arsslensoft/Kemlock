@@ -275,18 +275,40 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
         ? p.text
         : p.warning;
 
-    // The value in large characters, read out as it changes
-    final shown = Semantics(
-      liveRegion: true,
-      label: _value,
-      child: ExcludeSemantics(
-        child: RollingText(
-          text: _value,
-          roll: _rolls,
-          colorOf: colorOf,
-          style: AppType.mono().copyWith(fontSize: widget.page ? 24 : 22, height: widget.page ? 1.45 : 1.35),
+    // The value in large characters. A screen reader reads it when it is focused and not on its own, which would say a password
+    // aloud as the tab opens; a new one that rolls in is said to have been made, by a region of its own that is new each time.
+    final shown = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Semantics(
+          key: const ValueKey('generator-value'),
+          container: true,
+          label: _value,
+          child: ExcludeSemantics(
+            child: RollingText(
+              text: _value,
+              roll: _rolls,
+              colorOf: colorOf,
+              style: AppType.mono().copyWith(fontSize: widget.page ? 24 : 22, height: widget.page ? 1.45 : 1.35),
+            ),
+          ),
         ),
-      ),
+        if (_rolls > 0)
+          Positioned(
+            // A point of the card: a region with no size is left out of what a screen reader is told
+            top: 0,
+            left: 0,
+            width: 1,
+            height: 1,
+            child: Semantics(
+              key: ValueKey('generator-made:$_rolls'),
+              container: true,
+              liveRegion: true,
+              label: context.t('generator.made'),
+              child: const SizedBox.expand(),
+            ),
+          ),
+      ],
     );
     final strength = _value.isEmpty ? '' : context.t(strengthIds[strengthLevel(_value)]);
     final card = GroupCard(

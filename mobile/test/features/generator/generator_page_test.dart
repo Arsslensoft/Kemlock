@@ -40,10 +40,10 @@ void main() {
   Finder inEdit(Finder finder) => find.descendant(of: find.byType(LoginEditSheet), matching: finder);
   Finder save() => find.byKey(const ValueKey('generator-save'));
 
-  // The value is the page's live region
+  // The password has a key of its own; the username is the page's live region
   String shown(WidgetTester tester) => tester
       .widgetList<Semantics>(inPage(find.byType(Semantics)))
-      .where((s) => s.properties.liveRegion == true)
+      .where((s) => s.key == const ValueKey('generator-value') || s.properties.liveRegion == true)
       .map((s) => s.properties.label)
       .whereType<String>()
       .first;
