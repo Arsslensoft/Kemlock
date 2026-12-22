@@ -6,6 +6,7 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/kem1.dart';
 import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/manifest.dart';
+import 'package:kemlock/crypto/account/manifest_compare.dart';
 import 'package:kemlock/crypto/bytes.dart' show constantTimeEquals;
 import 'package:kemlock/features/spaces/server_spaces.dart';
 import 'package:kemlock/features/spaces/server_spaces_list.dart';
@@ -525,18 +526,37 @@ void main() {
         collection: everyone,
         plaintext: Uint8List.fromList(utf8.encode(jsonEncode(login('l2', name: 'Bob’s edit', updatedAt: 99).toJson()))),
       );
-      server.beforeBatch = () => server.put(
-        FakeSpaceItem(
-          id: l2,
-          kind: 'login',
-          collection: everyone,
-          revision: server.items[l2]!.revision + 1,
-          keyVersion: edit.keyVersion,
-          seq: 0,
-          ciphertext: edit.ciphertext,
-          itemKey: edit.itemKey,
-        ),
-      );
+      server.beforeBatch = () {
+        server.put(
+          FakeSpaceItem(
+            id: l2,
+            kind: 'login',
+            collection: everyone,
+            revision: server.items[l2]!.revision + 1,
+            keyVersion: edit.keyVersion,
+            seq: 0,
+            ciphertext: edit.ciphertext,
+            itemKey: edit.itemKey,
+          ),
+        );
+        final nextCounter = (server.manifest?.counter ?? 0) + 1;
+        final bobManifest = buildSpaceManifest(
+          owner: Owner.space(space),
+          counter: nextCounter,
+          items: [
+            for (final item in server.items.values)
+              item.ciphertext == null
+                  ? ServerItemState.tombstone(itemId: uuidBytes(item.id), revision: item.revision)
+                  : ServerItemState.live(itemId: uuidBytes(item.id), revision: item.revision, ciphertext: item.ciphertext!),
+          ],
+        );
+        server.manifest = (
+          manifest: bobManifest.bytes,
+          signature: fakeSignature(bob.bundle.sig1PublicKey, 'manifest', bobManifest.bytes),
+          signer: bob.id,
+          counter: nextCounter,
+        );
+      };
 
       final result = await a.replace(makeKey: keyBytes);
 

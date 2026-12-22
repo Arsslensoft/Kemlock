@@ -14,6 +14,7 @@ import 'package:kemlock/platform/secret_selection.dart';
 import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../fakes/fake_clipboard.dart';
 import '../../../fakes/fake_files.dart';
 import '../../../fakes/fake_owner_check.dart';
 import '../../../fakes/fake_printer.dart';
@@ -138,18 +139,20 @@ void main() {
   testWidgets('copying asks the owner first, then writes the key to the sensitive clipboard', (tester) async {
     final key = KmSecretKey.generate();
     final ownerCheck = FakeOwnerCheck();
-    final kit = await openAccountWidget(
+    final clipboard = FakeSensitiveClipboard();
+    await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
       overrides: [ownerCheck.asOverride],
+      clipboard: clipboard,
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
     await _tap(tester, 'secret-key-copy');
 
     expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.copy.confirm')]);
-    expect(kit.clipboard.copies.single.text, key.format());
+    expect(clipboard.copies.single.text, key.format());
   });
 
   testWidgets('saving writes the sheet as text through the file service', (tester) async {
@@ -210,13 +213,15 @@ void main() {
   testWidgets('refusing the owner check prevents showing, copying, saving and printing the key', (tester) async {
     final key = KmSecretKey.generate();
     final ownerCheck = FakeOwnerCheck(passes: false);
+    final clipboard = FakeSensitiveClipboard();
     final files = FakeFiles();
     final printer = FakePrinter(holds: AutoLockHolds());
-    final kit = await openAccountWidget(
+    await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
       overrides: [ownerCheck.asOverride, files.asOverride, autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride],
+      clipboard: clipboard,
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
@@ -225,7 +230,7 @@ void main() {
     expect(find.byType(QrImageView), findsNothing);
 
     await _tap(tester, 'secret-key-copy');
-    expect(kit.clipboard.copies, isEmpty);
+    expect(clipboard.copies, isEmpty);
 
     await _tap(tester, 'secret-key-save');
     expect(files.saved, isEmpty);

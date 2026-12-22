@@ -62,7 +62,7 @@ const openSheetKey = Key('open-sheet');
 /// await kit.open(tester);
 /// ```
 class SyncSheetKit {
-  SyncSheetKit({FakeSecurityKeys? phone}) : phone = phone ?? FakeSecurityKeys(phone: SecurityKeyCapabilities.none);
+  SyncSheetKit({FakeSecurityKeys? phone, this.clipboard}) : phone = phone ?? FakeSecurityKeys(phone: SecurityKeyCapabilities.none);
 
   final server = FakeWebDav();
   final kv = KeyValueStore.memory();
@@ -85,8 +85,8 @@ class SyncSheetKit {
   /// The live socket's server, which takes every connection.
   final live = FakeLiveServer();
 
-  /// The sensitive clipboard channel, kept in memory.
-  final clipboard = FakeSensitiveClipboard();
+  /// Optional sensitive clipboard fake; null keeps the default platform channel.
+  final FakeSensitiveClipboard? clipboard;
 
   List<Override> get overrides => [
     notice.asOverride,
@@ -99,7 +99,9 @@ class SyncSheetKit {
     webDavProvider.overrideWithValue(WebDav(server.client)),
     syncDeriveKeyProvider.overrideWithValue(fastKdf),
     // Nothing clears the clipboard later, so no timer outlives a test
-    secretClipboardProvider.overrideWithValue(SecretClipboard(() => null, channel: clipboard)),
+    secretClipboardProvider.overrideWithValue(
+      clipboard == null ? SecretClipboard(() => null) : SecretClipboard(() => null, channel: clipboard!),
+    ),
   ];
 
   /// Sets a vault up and opens it, on a page with a button that calls

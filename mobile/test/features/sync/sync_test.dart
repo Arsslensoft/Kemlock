@@ -349,15 +349,23 @@ void main() {
       expect(phone.ids, ['a']);
     });
 
-    test('merges a file without a count as before, as the TypeScript app and older versions write, and counts on', () async {
+    test('refuses a file without a count once a count was seen, and migrates one on first sync', () async {
       final t = target();
       final phone = Device([acct('a')])..seen = 5;
       server.put(path, await encryptSyncFile(SyncDoc(accounts: [acct('t')]), unb64(t.key)));
 
-      await sync(phone, t, 1000);
+      await expectLater(
+        () => sync(phone, t, 1000),
+        throwsA(isA<SyncFileError>().having((e) => e.problem, 'problem', SyncFileProblem.older)),
+      );
+      expect(phone.ids, ['a']);
+      expect(phone.seen, 5);
 
-      expect(phone.ids, ['a', 't']);
-      expect((await count(t), phone.seen), (6, 6));
+      // Before any count has been seen, a legacy uncounted file still merges and starts counting from 1
+      final fresh = Device([acct('a')]);
+      await sync(fresh, t, 2000);
+      expect(fresh.ids, ['a', 't']);
+      expect((await count(t), fresh.seen), (1, 1));
     });
 
     test('reads a count, writes it after the deletions, and drops one that is no count', () {

@@ -23,6 +23,7 @@ import 'package:kemlock/platform/security_keys.dart' show SecurityKeyCancelled;
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../fakes/fake_clipboard.dart';
 import '../kemlock/fake_kemlock_accounts.dart';
 import '../kemlock/fake_kemlock_server.dart';
 import '../kemlock/km_phone_kit.dart';
@@ -101,6 +102,7 @@ Future<SyncSheetKit> openAccountWidget(
   AccountRoutes routes,
   Widget Function() sheet, {
   List<Override> overrides = const [],
+  FakeSensitiveClipboard? clipboard,
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
 }) {
@@ -109,6 +111,7 @@ Future<SyncSheetKit> openAccountWidget(
     routes,
     (context) => showAppBottomSheet<void>(context, label: 'account', builder: (_) => sheet()),
     overrides: overrides,
+    clipboard: clipboard,
     signedIn: signedIn,
     before: before,
   );
@@ -120,12 +123,13 @@ Future<SyncSheetKit> openAccountPage(
   AccountRoutes routes,
   Future<void> Function(BuildContext context) show, {
   List<Override> overrides = const [],
+  FakeSensitiveClipboard? clipboard,
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
 }) async {
   final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
   final host = await signedInHost(server, accountOwner);
-  final kit = SyncSheetKit();
+  final kit = SyncSheetKit(clipboard: clipboard);
   await kit.pump(
     tester,
     show,

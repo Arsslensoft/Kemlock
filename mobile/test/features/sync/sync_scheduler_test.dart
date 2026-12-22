@@ -122,8 +122,10 @@ class Setup {
   }
 
   /// Another device writes the file.
-  Future<void> otherDeviceWrites(List<OtpAccount> accounts) async =>
-      server.put(path, await encryptSyncFile(SyncDoc(accounts: accounts), unb64(key)));
+  Future<void> otherDeviceWrites(List<OtpAccount> accounts) async {
+    final nextSeq = ((await remote())?.seq ?? 0) + 1;
+    server.put(path, await encryptSyncFile(SyncDoc(accounts: accounts, seq: nextSeq), unb64(key)));
+  }
 
   /// The user changes the vault's lists.
   void userChanges(List<OtpAccount> accounts) {
