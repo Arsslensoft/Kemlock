@@ -67,10 +67,14 @@ class _TwoPaneState extends State<TwoPane> {
             // Android's Back closes the detail first, and leaves the page only once the placeholder shows
             child: NavigatorPopHandler(
               onPopWithResult: (_) => _navigator.currentState?.maybePop(),
-              child: Navigator(
-                key: _navigator,
-                onGenerateRoute: (_) => PageRouteBuilder<void>(
-                  pageBuilder: (context, _, _) => const Material(type: MaterialType.transparency, child: _Placeholder()),
+              // A route hides from screen readers what is painted before it in its container: here that is the pane, not the list
+              child: Semantics(
+                container: true,
+                child: Navigator(
+                  key: _navigator,
+                  onGenerateRoute: (_) => PageRouteBuilder<void>(
+                    pageBuilder: (context, _, _) => const Material(type: MaterialType.transparency, child: _Placeholder()),
+                  ),
                 ),
               ),
             ),
