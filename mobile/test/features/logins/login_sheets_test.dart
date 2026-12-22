@@ -434,6 +434,17 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('Next on the username goes to the password, past the dice between them', (tester) async {
+    await openLogins(tester, logins: const []);
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+    await tapOn(tester, find.text(t('vault.add.login')));
+    await tapOn(tester, inEdit(field(t('logins.field.username'))));
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(inEdit(field(t('logins.field.password')))).focusNode!.hasFocus, isTrue);
+  });
+
   testWidgets('the username field generates a username, puts it in the field and keeps it in the history', (tester) async {
     final app = await openLogins(
       tester,
