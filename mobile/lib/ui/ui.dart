@@ -22,6 +22,7 @@ export 'widgets/grouped.dart';
 export 'widgets/option_card.dart';
 export 'widgets/page_title.dart';
 export 'widgets/progress_bar.dart';
+export 'widgets/rolling_text.dart';
 export 'widgets/scrim.dart';
 export 'widgets/search_field.dart';
 export 'widgets/segmented_control.dart';

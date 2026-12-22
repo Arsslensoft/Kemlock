@@ -184,7 +184,7 @@ List<LocalizationsDelegate<Object?>> localizationsDelegates(MessageCatalog catal
 ];
 
 /// The copy from a widget's context: `context.t('nav.settings')`,
-/// `context.t('accounts.search', {'count': accounts.length})`.
+/// `context.t('generator.characters', {'count': value.length})`.
 extension MessagesContext on BuildContext {
   /// The copy in the app's language. Needs [MessagesDelegate] above, which [localizationsDelegates] includes.
   Messages get messages {
