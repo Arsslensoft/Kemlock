@@ -91,6 +91,9 @@ List<String> _names(WidgetTester tester) => [
   for (final card in tester.widgetList<AccountCard>(find.byType(AccountCard))) card.account.issuer,
 ];
 
+/// The name on an account's row: the coverage check under the codes names the services too.
+Finder _row(String issuer) => find.descendant(of: find.byType(AccountCard), matching: find.text(issuer));
+
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
@@ -119,7 +122,7 @@ void main() {
       expect(find.text('Dropbox'), findsNothing);
 
       await _tap(tester, find.descendant(of: _tagFilter, matching: find.text(t('accounts.tag.all'))));
-      expect(find.text('Dropbox'), findsOneWidget);
+      expect(_names(tester), contains('Dropbox'));
     });
 
     testCodes('has no tag filter when no account is tagged', (tester) async {
@@ -307,7 +310,7 @@ void main() {
     testCodes('says which code was copied', (tester) async {
       final page = await _pump(tester);
 
-      await tester.tap(find.text('GitHub'));
+      await tester.tap(_row('GitHub'));
       await tester.pump();
 
       final toast = page.container.read(toastsProvider);
@@ -405,7 +408,7 @@ void main() {
       // A to Z by what the row shows, the two Example accounts in the order they were read.
       expect(keyRows(tester), ['k1', 'k4', 'k3', 'k2']);
       // The key's rows come under the vault's.
-      expect(tester.getTopLeft(_section(keySection, keyArgs)).dy, greaterThan(tester.getTopLeft(find.text('GitHub')).dy));
+      expect(tester.getTopLeft(_section(keySection, keyArgs)).dy, greaterThan(tester.getTopLeft(_row('GitHub')).dy));
       // Before any read: the second sentence of the note alone, and "Read the key".
       expect(find.text(t('keyCodes.neverLeave')), findsOneWidget);
       expect(find.text(t('keyCodes.read')), findsOneWidget);
@@ -534,11 +537,11 @@ void main() {
       expect(tester.getTopLeft(recovery()).dy, greaterThan(tester.getTopLeft(find.byType(AccountCard).last).dy));
     });
 
-    testCodes('accounts with none get one row that adds them', (tester) async {
+    testCodes('accounts with none get a row that adds them, and the coverage check', (tester) async {
       await _pump(tester);
 
       expect(recovery(), findsOneWidget);
-      expect(find.byType(CoverageCard), findsNothing);
+      expect(find.byType(CoverageCard), findsOneWidget);
       await _tap(tester, find.text(t('backup.addRow')));
       expect(find.byType(AddBackupServiceSheet), findsOneWidget);
     });

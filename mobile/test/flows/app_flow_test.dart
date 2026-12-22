@@ -30,7 +30,7 @@ void main() {
 
     // Empty vault: add an account by hand
     await addFirstAccount(tester, 'GitHub', _secret);
-    expect(find.text('GitHub'), findsOneWidget);
+    expect(accountRow('GitHub'), findsOneWidget);
     expect(code(RegExp(r'^\d{3} \d{3}$')), findsOneWidget);
 
     // The secret is only ever stored encrypted

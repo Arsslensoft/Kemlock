@@ -27,11 +27,12 @@ void main() {
     expect(find.byType(RecoveryCodes), findsNothing);
   });
 
-  testWidgets('accounts without recovery codes get one row that adds them', (tester) async {
+  testWidgets('accounts without recovery codes get a row that adds them, over which accounts have none', (tester) async {
     await openRecoveryCodes(tester, accounts: [account('1', 'Steam')]);
 
     expect(find.text(t('app.tab.backupCodes').toUpperCase()), findsOneWidget);
-    expect(find.text(t('coverage.title')), findsNothing);
+    expect(find.text(t('coverage.summary', {'covered': 0, 'total': 1})), findsOneWidget);
+    expect(tester.getTopLeft(find.text(t('coverage.title'))).dy, greaterThan(tester.getTopLeft(find.text(t('backup.addRow'))).dy));
     await tester.tap(find.text(t('backup.addRow')));
     await tester.pumpAndSettle();
 

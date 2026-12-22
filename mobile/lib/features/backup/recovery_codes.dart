@@ -15,7 +15,7 @@ import 'backup_service_card.dart';
 import 'coverage_card.dart';
 
 /// The recovery codes, under the codes they rescue on the Codes tab (they had a tab of their own, `routes/backup.tsx`): the
-/// coverage check and a card per service, one open at a time, or one row that adds the first. "Use next code" copies the first
+/// coverage check and a card per service, one open at a time; with none yet, one row that adds the first, over the check. "Use next code" copies the first
 /// unused code and crosses it off, with Undo in the toast. The page says which card is open, so a link can open one.
 ///
 /// Nothing here watches the clock: the page above it changes every second.
@@ -80,27 +80,26 @@ class RecoveryCodes extends ConsumerWidget {
               secondary: context.t('backup.addRow.hint'),
               onTap: () => unawaited(showAddBackupServiceSheet(context)),
             ),
-          )
-        else ...[
-          if (!searching)
-            CoverageCard(
-              accounts: accounts,
-              backupServices: services,
-              onAddCodes: (name) => unawaited(showAddBackupServiceSheet(context, initialName: name)),
-              onNoCodes: (account) => unawaited(vault().updateAccount(account.copyWith(noBackupCodes: true))),
-            ),
-          for (final (i, service) in services.indexed)
-            BackupServiceCard(
-              key: cardKey(service.id),
-              index: i,
-              service: service,
-              open: openId == service.id,
-              onToggle: () => onToggle(service.id),
-              onUpdate: (updated) => unawaited(vault().updateBackupService(updated)),
-              onDelete: (id) => unawaited(vault().deleteBackupService(id)),
-              onUseNext: (service) => unawaited(_takeNextCode(context, ref, service)),
-            ),
-        ],
+          ),
+        // With no recovery codes at all it says which accounts have none saved, which is every one
+        if (!searching)
+          CoverageCard(
+            accounts: accounts,
+            backupServices: services,
+            onAddCodes: (name) => unawaited(showAddBackupServiceSheet(context, initialName: name)),
+            onNoCodes: (account) => unawaited(vault().updateAccount(account.copyWith(noBackupCodes: true))),
+          ),
+        for (final (i, service) in services.indexed)
+          BackupServiceCard(
+            key: cardKey(service.id),
+            index: i,
+            service: service,
+            open: openId == service.id,
+            onToggle: () => onToggle(service.id),
+            onUpdate: (updated) => unawaited(vault().updateBackupService(updated)),
+            onDelete: (id) => unawaited(vault().deleteBackupService(id)),
+            onUseNext: (service) => unawaited(_takeNextCode(context, ref, service)),
+          ),
       ],
     );
   }
