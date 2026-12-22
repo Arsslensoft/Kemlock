@@ -144,9 +144,18 @@ class ScoreRing extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            '$score/$total',
-            style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w600, color: context.palette.text),
+          // Large text is scaled down to the ring's inside rather than cut off
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$score/$total',
+                maxLines: 1,
+                softWrap: false,
+                style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w600, color: context.palette.text),
+              ),
+            ),
           ),
         ],
       ),

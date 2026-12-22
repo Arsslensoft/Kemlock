@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/screenshots.dart';
 import '../helpers/test_app.dart';
 
 /// The track of the segmented control on the page, which the options sit on.
@@ -512,5 +513,60 @@ void main() {
       expect(tester.getSize(fill()).width, closeTo(21, 1e-9));
       expect(tester.getTopRight(fill()), tester.getTopRight(find.byType(ProgressBar)));
     });
+  });
+
+  testWidgets('a page title of one word stays on one line in the largest text', (tester) async {
+    // Its real font: the test font's letters are far wider
+    await tester.runAsync(loadAppFonts);
+    tester.view.physicalSize = const Size(375, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpOnPage(
+      tester,
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(3.1)),
+          child: PageTitle(title: t('nav.generator')),
+        ),
+      ),
+    );
+    final text = tester.renderObject<RenderParagraph>(find.descendant(of: find.byType(PageTitle), matching: find.byType(RichText)).first);
+    expect(
+      text.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: t('nav.generator').length)).map((box) => box.top).toSet(),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('the search field and a segmented control hold their text at the largest size', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    final controller = TextEditingController(text: 'larkspur');
+    addTearDown(controller.dispose);
+    await pumpOnPage(
+      tester,
+      Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(3.1)),
+          child: Column(
+            children: [
+              SearchField(controller: controller, label: 'Search', hint: 'Search 12 items', clearLabel: 'Clear'),
+              SegmentedControl<int>(
+                options: const [
+                  SegmentOption(value: 0, label: 'Password'),
+                  SegmentOption(value: 1, label: 'Username'),
+                ],
+                value: 0,
+                onChanged: (_) {},
+                semanticLabel: 'What to make',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.renderObject<RenderEditable>(find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Editable')).preferredLineHeight,
+      lessThan(48),
+    );
+    expect(tester.getSize(find.text('Password')).height, lessThan(44));
   });
 }
