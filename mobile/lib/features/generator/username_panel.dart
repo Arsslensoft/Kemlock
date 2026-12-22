@@ -9,6 +9,7 @@ import '../../i18n/messages.dart';
 import '../../models/generated_password.dart';
 import '../../platform/network.dart';
 import '../../platform/secret_clipboard.dart';
+import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../lock/gate_widgets.dart';
@@ -388,30 +389,49 @@ class _SettingFieldState extends State<_SettingField> {
   @override
   Widget build(BuildContext context) {
     final b = context.bmc;
+    final decoration = InputDecoration(
+      labelText: context.t(widget.labelId),
+      hintText: widget.placeholder,
+      suffixIcon: widget.obscure ? RevealPasswordButton(shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden)) : null,
+    );
+    void onEditingComplete() {
+      FocusScope.of(context).nextFocus();
+      widget.onDone();
+    }
+    final field = widget.obscure
+        ? SecretSelection(
+            child: TextField(
+              enableIMEPersonalizedLearning: false,
+              controller: _controller,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: null,
+              obscureText: _hidden,
+              contextMenuBuilder: secretTextMenu,
+              keyboardType: widget.keyboardType,
+              onChanged: widget.onChanged,
+              onEditingComplete: onEditingComplete,
+              onTapOutside: (_) => widget.onDone(),
+              decoration: decoration,
+            ),
+          )
+        : TextField(
+            enableIMEPersonalizedLearning: false,
+            controller: _controller,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: null,
+            keyboardType: widget.keyboardType,
+            onChanged: widget.onChanged,
+            onEditingComplete: onEditingComplete,
+            onTapOutside: (_) => widget.onDone(),
+            decoration: decoration,
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: [
-        TextField(
-          enableIMEPersonalizedLearning: false,
-          controller: _controller,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: null,
-          obscureText: widget.obscure && _hidden,
-          keyboardType: widget.keyboardType,
-          onChanged: widget.onChanged,
-          onEditingComplete: () {
-            FocusScope.of(context).nextFocus();
-            widget.onDone();
-          },
-          onTapOutside: (_) => widget.onDone(),
-          decoration: InputDecoration(
-            labelText: context.t(widget.labelId),
-            hintText: widget.placeholder,
-            suffixIcon: widget.obscure ? RevealPasswordButton(shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden)) : null,
-          ),
-        ),
+        field,
         Text(context.t(widget.hintId), style: AppType.caption.copyWith(color: b.faint)),
       ],
     );
