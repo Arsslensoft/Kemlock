@@ -10,12 +10,10 @@ import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_secret_key_entry.dart' show KmEmergencySheetText;
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
-import 'package:kemlock/platform/secret_clipboard.dart';
 import 'package:kemlock/platform/secret_selection.dart';
 import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../fakes/fake_clipboard.dart';
 import '../../../fakes/fake_files.dart';
 import '../../../fakes/fake_owner_check.dart';
 import '../../../fakes/fake_printer.dart';
@@ -140,19 +138,18 @@ void main() {
   testWidgets('copying asks the owner first, then writes the key to the sensitive clipboard', (tester) async {
     final key = KmSecretKey.generate();
     final ownerCheck = FakeOwnerCheck();
-    final clipboard = FakeSensitiveClipboard();
-    await openAccountWidget(
+    final kit = await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
-      overrides: [ownerCheck.asOverride, secretClipboardProvider.overrideWithValue(SecretClipboard(() => null, channel: clipboard))],
+      overrides: [ownerCheck.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
     await _tap(tester, 'secret-key-copy');
 
     expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.copy.confirm')]);
-    expect(clipboard.copies.single.text, key.format());
+    expect(kit.clipboard.copies.single.text, key.format());
   });
 
   testWidgets('saving writes the sheet as text through the file service', (tester) async {
@@ -213,20 +210,13 @@ void main() {
   testWidgets('refusing the owner check prevents showing, copying, saving and printing the key', (tester) async {
     final key = KmSecretKey.generate();
     final ownerCheck = FakeOwnerCheck(passes: false);
-    final clipboard = FakeSensitiveClipboard();
     final files = FakeFiles();
     final printer = FakePrinter(holds: AutoLockHolds());
-    await openAccountWidget(
+    final kit = await openAccountWidget(
       tester,
       AccountRoutes(),
       () => const KemlockSecretKeySheet(profile: _profile),
-      overrides: [
-        ownerCheck.asOverride,
-        secretClipboardProvider.overrideWithValue(SecretClipboard(() => null, channel: clipboard)),
-        files.asOverride,
-        autoLockHoldsProvider.overrideWithValue(printer.holds!),
-        printer.asOverride,
-      ],
+      overrides: [ownerCheck.asOverride, files.asOverride, autoLockHoldsProvider.overrideWithValue(printer.holds!), printer.asOverride],
       before: (kit) => _store(kit).saveSecretKey(_server, accountUserId, key),
     );
 
@@ -235,7 +225,7 @@ void main() {
     expect(find.byType(QrImageView), findsNothing);
 
     await _tap(tester, 'secret-key-copy');
-    expect(clipboard.copies, isEmpty);
+    expect(kit.clipboard.copies, isEmpty);
 
     await _tap(tester, 'secret-key-save');
     expect(files.saved, isEmpty);

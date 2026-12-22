@@ -107,11 +107,7 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   ProofMode get _activeProofMode => resolveProofMode(_proofMode, passwordAllowed: _passwordProves, passkeyAllowed: _hasWebauthnProof);
 
   void _resetProofMode() {
-    _proofMode = defaultProofMode(
-      passwordAllowed: _passwordProves,
-      twoStepOn: _twoStep?.anyOn ?? false,
-      passkeyAllowed: _hasWebauthnProof,
-    );
+    _proofMode = defaultProofMode(passwordAllowed: _passwordProves, twoStepOn: _twoStep?.anyOn ?? false, passkeyAllowed: _hasWebauthnProof);
   }
 
   TypedProof get _typed => switch (_activeProofMode) {

@@ -7,8 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/public_suffixes.dart';
+import '../../../crypto/account/encoding.dart' show wipe;
 import '../../../crypto/account/prf_wrap.dart' show prfEvalInput;
-import '../../../crypto/bytes.dart' show wipe;
 import '../../../i18n/messages.dart';
 import '../../../platform/platform_passkeys.dart';
 import '../../../platform/secret_selection.dart';
@@ -357,7 +357,12 @@ Future<Map<String, Object?>> provePassword(WidgetRef ref, KmConnection connectio
 
 /// Signs [options] for [server] to answer a fresh account proof (`POST /account/two-factor/proof/webauthn/options`),
 /// throwing [SecurityKeyCancelled] when the person dismisses the prompt.
-typedef KemlockProofAsserter = Future<KmPasskeyAssertion> Function(BuildContext context, WidgetRef ref, KmPasskeyOptions options, Uri server);
+typedef KemlockProofAsserter = Future<KmPasskeyAssertion> Function(
+  BuildContext context,
+  WidgetRef ref,
+  KmPasskeyOptions options,
+  Uri server,
+);
 
 /// The asserter that answers WebAuthn fresh proofs on account sheets. Tests may override this provider, or
 /// [platformPasskeysProvider] / [securityKeysProvider].

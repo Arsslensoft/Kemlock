@@ -19,6 +19,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_approval_notice.dart';
+import '../../fakes/fake_clipboard.dart';
 import '../../fakes/fake_live_server.dart';
 import '../../fakes/fake_security_keys.dart';
 import '../../fakes/fake_unlock_keys.dart';
@@ -84,6 +85,9 @@ class SyncSheetKit {
   /// The live socket's server, which takes every connection.
   final live = FakeLiveServer();
 
+  /// The sensitive clipboard channel, kept in memory.
+  final clipboard = FakeSensitiveClipboard();
+
   List<Override> get overrides => [
     notice.asOverride,
     live.asOverride,
@@ -95,7 +99,7 @@ class SyncSheetKit {
     webDavProvider.overrideWithValue(WebDav(server.client)),
     syncDeriveKeyProvider.overrideWithValue(fastKdf),
     // Nothing clears the clipboard later, so no timer outlives a test
-    secretClipboardProvider.overrideWithValue(SecretClipboard(() => null)),
+    secretClipboardProvider.overrideWithValue(SecretClipboard(() => null, channel: clipboard)),
   ];
 
   /// Sets a vault up and opens it, on a page with a button that calls

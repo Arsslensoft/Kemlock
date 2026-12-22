@@ -126,11 +126,7 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   ProofMode get _activeProofMode => resolveProofMode(_proofMode, passwordAllowed: _passwordProves, passkeyAllowed: _hasWebauthnProof);
 
   void _resetProofMode() {
-    _proofMode = defaultProofMode(
-      passwordAllowed: _passwordProves,
-      twoStepOn: _list?.anyOn ?? false,
-      passkeyAllowed: _hasWebauthnProof,
-    );
+    _proofMode = defaultProofMode(passwordAllowed: _passwordProves, twoStepOn: _list?.anyOn ?? false, passkeyAllowed: _hasWebauthnProof);
   }
 
   /// What the person chose as the fresh proof of an addition, and whether the button may go: a proof is always asked while the account
@@ -204,9 +200,10 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   Future<void> _emailConfirm() async {
     final typed = _typed;
     final done = await run(
-      (connection, account) => KmTwoStepApi(
-        connection,
-      ).emailConfirm(_address.text, _input.text, proof: freshProofOf(context, ref, connection, typed)).then((_) => true),
+      (connection, account) =>
+          KmTwoStepApi(connection)
+              .emailConfirm(_address.text, _input.text, proof: freshProofOf(context, ref, connection, typed))
+              .then((_) => true),
     );
     _forgetPassword();
     if (done == true && mounted) {

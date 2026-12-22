@@ -175,17 +175,17 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       setState(() => _shown = false);
       return;
     }
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.show.confirm')) || !context.mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.show.confirm')) || !mounted) return;
     setState(() => _shown = true);
   }
 
   Future<void> _copy() async {
     if (_text == null) return;
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.copy.confirm')) || !context.mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.copy.confirm')) || !mounted) return;
     final text = _text;
     if (text == null) return;
     final copied = await ref.read(secretClipboardProvider).copy(text);
-    if (!context.mounted) return;
+    if (!mounted) return;
     ref
         .read(toastsProvider.notifier)
         .show(
@@ -208,13 +208,13 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
 
   Future<void> _save() async {
     if (_sheet() == null) return;
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.save.confirm')) || !context.mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.save.confirm')) || !mounted) return;
     await _guard(() async {
       final sheet = _sheet();
       if (sheet == null) return;
       final bytes = Uint8List.fromList(utf8.encode(sheet.toPrintableText()));
       final result = await ref.read(fileServiceProvider).saveFile('kemlock-emergency-sheet.txt', bytes, mimeType: 'text/plain');
-      if (context.mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.acct.secretKey.saved'));
+      if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.acct.secretKey.saved'));
     });
   }
 
@@ -235,7 +235,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
 
   Future<void> _print() async {
     if (_sheet() == null) return;
-    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.print.confirm')) || !context.mounted) return;
+    if (!await ref.read(ownerCheckProvider)(context, ref, context.t('kemlock.acct.secretKey.print.confirm')) || !mounted) return;
     await _guard(() async {
       final sheet = _sheet();
       if (sheet == null) return;

@@ -210,8 +210,7 @@ Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
 /// A platform passkey provider for tests: answers assertions with a valid WebAuthn assertion JSON, or throws
 /// [SecurityKeyCancelled] when [cancelled] is true.
 class FakePlatformPasskeys implements KmPlatformPasskeys {
-  FakePlatformPasskeys({this.supported = true, this.cancelled = false, String? rawId})
-    : _rawId = rawId ?? b64urlEncode([1, 2, 3]);
+  FakePlatformPasskeys({this.supported = true, this.cancelled = false, String? rawId}) : _rawId = rawId ?? b64urlEncode([1, 2, 3]);
 
   final bool supported;
   final bool cancelled;
@@ -228,12 +227,7 @@ class FakePlatformPasskeys implements KmPlatformPasskeys {
     'id': _rawId,
     'rawId': _rawId,
     'type': 'public-key',
-    'response': {
-      'authenticatorData': _authData,
-      'clientDataJSON': _clientData,
-      'signature': _signature,
-      'userHandle': _userHandle,
-    },
+    'response': {'authenticatorData': _authData, 'clientDataJSON': _clientData, 'signature': _signature, 'userHandle': _userHandle},
     'clientExtensionResults': <String, Object?>{},
   };
 
@@ -248,12 +242,7 @@ class FakePlatformPasskeys implements KmPlatformPasskeys {
       'id': _rawId,
       'rawId': _rawId,
       'type': 'public-key',
-      'response': {
-        'authenticatorData': _authData,
-        'clientDataJSON': _clientData,
-        'signature': _signature,
-        'userHandle': _userHandle,
-      },
+      'response': {'authenticatorData': _authData, 'clientDataJSON': _clientData, 'signature': _signature, 'userHandle': _userHandle},
       'clientExtensionResults': <String, Object?>{},
     });
   }
@@ -268,7 +257,10 @@ void answerPasskeyProofOptions(AccountRoutes routes) {
       'challenge': b64urlEncode(List.generate(32, (i) => i)),
       'rpId': 'kem.example.com',
       'allowCredentials': [
-        {'type': 'public-key', 'id': b64urlEncode([1, 2, 3])},
+        {
+          'type': 'public-key',
+          'id': b64urlEncode([1, 2, 3]),
+        },
       ],
       'userVerification': 'required',
     },

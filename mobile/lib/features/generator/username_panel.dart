@@ -398,6 +398,7 @@ class _SettingFieldState extends State<_SettingField> {
       FocusScope.of(context).nextFocus();
       widget.onDone();
     }
+
     final field = widget.obscure
         ? SecretSelection(
             child: TextField(

@@ -498,14 +498,15 @@ void main() {
   });
 
   testWidgets('the authenticator secret and recovery code route selection through the secret clipboard', (tester) async {
-    final routes = _routes(
-      methods: [
-        {'method': 'email', 'enabled': true},
-      ],
-      recovery: true,
-    )
-      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
-      ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
+    final routes =
+        _routes(
+            methods: [
+              {'method': 'email', 'enabled': true},
+            ],
+            recovery: true,
+          )
+          ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+          ..on('POST /account/two-factor/recovery-code', {'code': 'ABCD-EFGH'});
     await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
 
     await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));

@@ -385,12 +385,7 @@ void main() {
       answerPasskeyProofOptions(routes);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
       final passkeys = FakePlatformPasskeys();
-      await openAccountWidget(
-        tester,
-        routes,
-        () => const KemlockPasskeysSheet(),
-        overrides: [browser.asOverride, passkeys.asOverride],
-      );
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride, passkeys.asOverride]);
 
       await tester.ensureVisible(find.byKey(const ValueKey('passkey-add')));
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
