@@ -6,6 +6,7 @@ import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
 import 'package:kemlock/features/logins/login_edit_sheet.dart';
+import 'package:kemlock/features/notes/note_page.dart';
 import 'package:kemlock/features/vault/add_to_vault_sheet.dart';
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -117,6 +118,19 @@ void main() {
       Navigator.of(tester.element(find.byType(sheet))).pop();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('a new note from another tab goes over it, and Back returns there', (tester) async {
+    final app = await openVault(tester);
+    await goTo(tester, app, '/settings');
+
+    await add(tester);
+    await tapOn(tester, find.text(t('vault.add.note')));
+    expect(find.byType(NotePage), findsOneWidget);
+    await tapOn(tester, find.bySemanticsLabel(t('nav.back')));
+
+    expect(find.byType(NotePage), findsNothing);
+    expect(location(app), '/settings');
   });
 
   testWidgets('keeps keys and people behind one row, on a second sheet', (tester) async {

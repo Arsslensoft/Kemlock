@@ -68,7 +68,13 @@ class AddToVaultSheet extends StatelessWidget {
           'vault.add.note.body',
           () {
             Navigator.of(context).pop();
-            router.go('/vault/notes/new');
+            // Over another tab the note's page is pushed, so Back returns there with what that tab holds; going to it would
+            // put the Vault tab under it
+            if (router.routerDelegate.currentConfiguration.last.matchedLocation == '/vault') {
+              router.go('/vault/notes/new');
+            } else {
+              unawaited(router.push<void>('/vault/notes/new'));
+            }
           },
         ),
         _VaultRow.file => (VaultItemKind.file.icon, 'files.add', 'files.add.body', () => open(addFileItem)),
