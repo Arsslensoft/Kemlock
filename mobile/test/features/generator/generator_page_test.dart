@@ -2,16 +2,20 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:kemlock/features/generator/generator_body.dart';
 import 'package:kemlock/features/generator/generator_page.dart';
 import 'package:kemlock/features/generator/username_state.dart';
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/logins/login_edit_sheet.dart';
+import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../accounts/codes_fakes.dart';
 
 void main() {
   /// The unlocked app on its Generator tab; the requests an alias service would get are added to [requests].
@@ -101,5 +105,34 @@ void main() {
     expect(inPage(find.text(t('generator.username.placeholder'))), findsOneWidget);
     expect(tester.widget<FilledButton>(save()).onPressed, isNull);
     expect(requests, isEmpty);
+  });
+
+  testWidgets('a recent password’s row fits a narrow phone with large text, in French', (tester) async {
+    tester.view.physicalSize = const Size(320, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final state = openVault().copyWith(generated: const [GeneratedPassword(password: 'Xk9-news-generated', site: 'news.example', at: 0)]);
+
+    await pumpScreen(
+      tester,
+      Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: GeneratorBody(page: true, onUse: (_, _) {}),
+        ),
+      ),
+      locale: AppLocale.fr,
+      overrides: [
+        fakeVault(FakeVaultController(state)),
+        wordListProvider.overrideWith((ref) => const ['alpha', 'bravo']),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final save = find.byTooltip(testCatalog.of(AppLocale.fr).t('generator.recent.save'));
+    expect(tester.getRect(save).right, lessThanOrEqualTo(320));
   });
 }

@@ -382,7 +382,7 @@ void main() {
     await tapOn(tester, find.descendant(of: row('news.example'), matching: find.byTooltip(t('logins.copy.password'))));
     expect(copies, contains('Xk9-news-generated'));
 
-    await tapOn(tester, find.descendant(of: row('news.example'), matching: find.text(t('generator.recent.save'))));
+    await tapOn(tester, find.descendant(of: row('news.example'), matching: find.byTooltip(t('generator.recent.save'))));
     final saved = logins(app).firstWhere((login) => login.name == 'news.example');
     expect(saved.password, 'Xk9-news-generated');
     expect(saved.websites, ['news.example']);

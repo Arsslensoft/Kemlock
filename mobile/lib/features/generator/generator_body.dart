@@ -180,8 +180,13 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
                     icon: const Icon(Icons.copy_rounded, size: 20),
                     onPressed: () => unawaited(_copy(item)),
                   ),
+                  // Its words beside Copy would not fit a narrow phone with large text, in French above all
                   if (!item.isUsername)
-                    TextButton(onPressed: () => unawaited(_saveAsLogin(item)), child: Text(context.t('generator.recent.save'))),
+                    IconButton(
+                      tooltip: context.t('generator.recent.save'),
+                      icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+                      onPressed: () => unawaited(_saveAsLogin(item)),
+                    ),
                 ],
               ),
             ),
