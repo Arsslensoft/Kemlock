@@ -211,13 +211,18 @@ Map<String, Object?> newCredentialJson([String id = 'cred-1']) => {
   'clientExtensionResults': <String, Object?>{},
 };
 
-/// A platform passkey provider for tests: answers assertions with a valid WebAuthn assertion JSON, or throws
-/// [SecurityKeyCancelled] when [cancelled] is true.
+/// A platform passkey provider for tests: answers assertions with a valid WebAuthn assertion JSON, throws
+/// [SecurityKeyCancelled] when [cancelled] is true, or [error] when there is one.
 class FakePlatformPasskeys implements KmPlatformPasskeys {
-  FakePlatformPasskeys({this.supported = true, this.cancelled = false, String? rawId}) : _rawId = rawId ?? b64urlEncode([1, 2, 3]);
+  FakePlatformPasskeys({this.supported = true, this.cancelled = false, this.error, String? rawId})
+    : _rawId = rawId ?? b64urlEncode([1, 2, 3]);
 
   final bool supported;
   final bool cancelled;
+  final KmPlatformPasskeyError? error;
+
+  /// Runs while the prompt would be up.
+  void Function()? onGet;
   final String _rawId;
   final requests = <String>[];
 
@@ -241,7 +246,9 @@ class FakePlatformPasskeys implements KmPlatformPasskeys {
   @override
   Future<String> get(String requestJson) async {
     requests.add(requestJson);
+    onGet?.call();
     if (cancelled) throw const SecurityKeyCancelled();
+    if (error case final error?) throw error;
     return jsonEncode({
       'id': _rawId,
       'rawId': _rawId,
@@ -254,8 +261,15 @@ class FakePlatformPasskeys implements KmPlatformPasskeys {
   Override get asOverride => platformPasskeysProvider.overrideWithValue(this);
 }
 
-/// Makes [routes] answer `POST /account/two-factor/proof/webauthn/options` for `kem.example.com`.
+/// Makes [routes] answer `POST /account/two-factor/proof/webauthn/options` for `kem.example.com`, whose asset links name
+/// the app.
 void answerPasskeyProofOptions(AccountRoutes routes) {
+  routes.on('GET /.well-known/assetlinks.json', [
+    {
+      'relation': ['delegate_permission/common.get_login_creds'],
+      'target': {'namespace': 'android_app', 'package_name': 'com.kemlock.app'},
+    },
+  ]);
   routes.on('POST /account/two-factor/proof/webauthn/options', {
     'options': {
       'challenge': b64urlEncode(List.generate(32, (i) => i)),

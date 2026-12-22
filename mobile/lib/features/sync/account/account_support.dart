@@ -361,47 +361,70 @@ typedef KemlockProofAsserter = Future<KmPasskeyAssertion> Function(
   BuildContext context,
   WidgetRef ref,
   KmPasskeyOptions options,
-  Uri server,
+  KmConnection connection,
 );
 
 /// The asserter that answers WebAuthn fresh proofs on account sheets. Tests may override this provider, or
 /// [platformPasskeysProvider] / [securityKeysProvider].
 final kemlockProofAsserterProvider = Provider<KemlockProofAsserter>((ref) => _assertAccountProof);
 
-Future<KmPasskeyAssertion> _assertAccountProof(BuildContext context, WidgetRef ref, KmPasskeyOptions options, Uri server) async {
+/// The phone's own passkey where it can work, as sign-in offers it: only when the site's `assetlinks.json` names this app.
+/// Otherwise, or when the phone has none for the account or fails, a security key over NFC or USB. A closed prompt is a
+/// cancel either way.
+Future<KmPasskeyAssertion> _assertAccountProof(
+  BuildContext context,
+  WidgetRef ref,
+  KmPasskeyOptions options,
+  KmConnection connection,
+) async {
+  final server = connection.server;
   final nfcMessage = context.t('kemlock.key.hold.ios');
   final nfcFailure = context.t('securityKeys.nfc.failed');
   final pinBody = context.t('kemlock.key.pin');
+  final platform = ref.read(platformPasskeysProvider);
+  final keys = ref.read(securityKeysProvider);
+  final holds = ref.read(autoLockHoldsProvider);
+  final clock = ref.read(clockProvider);
   final suffixes = await ref.read(publicSuffixListProvider.future);
   if (!kmPasskeyRpIdAllowed(options.rpId, server, suffixes: suffixes)) {
     throw KmKeyStepError(KmKeyProblem.otherAddress, rpId: options.rpId);
   }
-  final platform = ref.read(platformPasskeysProvider);
   final info = await platform.info().timeout(const Duration(seconds: 3), onTimeout: () => KmPlatformPasskeyInfo.unsupported);
-  if (info.supported) {
+  final package = info.package;
+  if (info.supported && package != null && await _siteNamesApp(connection, options.rpId, package)) {
     try {
-      return await KmPlatformAsserter(platform, suffixes: suffixes).assertion(options, prfEvalInput, server);
-    } on SecurityKeyCancelled {
-      rethrow;
+      // The provider's screen covers the app, which must not lock under it
+      return await holds.withHeld(() => KmPlatformAsserter(platform, suffixes: suffixes).assertion(options, prfEvalInput, server));
     } on KmPlatformPasskeyError catch (e) {
-      if (e.code != 'noCredential' && e.code != 'unsupported') rethrow;
-      if (!kmCanReachKey(await ref.read(securityKeysProvider).capabilities())) rethrow;
+      // The credential may be on a hardware key, which the provider doesn't hold
+      if (!const {'noCredential', 'unsupported', 'failed'}.contains(e.code)) rethrow;
+      if (!kmCanReachKey(await keys.capabilities())) rethrow;
     }
   }
-  if (!kmCanReachKey(await ref.read(securityKeysProvider).capabilities())) {
+  if (!kmCanReachKey(await keys.capabilities())) {
     throw const KmWebauthnError(KmWebauthnIssue.unavailable);
   }
   final step = KmKeyStep(
-    keys: ref.read(securityKeysProvider),
-    hold: ref.read(autoLockHoldsProvider).hold,
+    keys: keys,
+    hold: holds.hold,
     nfcMessage: nfcMessage,
     nfcFailure: nfcFailure,
-    now: ref.read(clockProvider),
+    now: clock,
     suffixes: suffixes,
     withPrf: false,
     askPin: (wrong) async => context.mounted ? showKeyPinPromptFor(context, body: pinBody, wrong: wrong) : null,
   );
   return step.assertion(options, prfEvalInput, server);
+}
+
+/// Whether [rpId]'s `assetlinks.json`, which Credential Manager checks itself, names [package]. A file that can't be
+/// read names nothing.
+Future<bool> _siteNamesApp(KmConnection connection, String rpId, String package) async {
+  try {
+    return assetLinksNameApp(await connection.api.assetLinks(connection.server, host: rpId), package);
+  } on KmError {
+    return false;
+  }
 }
 
 /// Proves the owner with a passkey or security key registered on the account: fetches single-use options from
@@ -413,7 +436,7 @@ Future<Map<String, Object?>> proveWebauthn(BuildContext context, WidgetRef ref, 
   if (options == null) throw const KmAccountError(KmAccountIssue.proofNeeded);
   if (!context.mounted) throw const SecurityKeyCancelled();
   final asserter = ref.read(kemlockProofAsserterProvider);
-  final assertion = await asserter(context, ref, options, connection.server);
+  final assertion = await asserter(context, ref, options, connection);
   final prf = assertion.prfOutput;
   try {
     return kmPasskeyCredential(assertion);

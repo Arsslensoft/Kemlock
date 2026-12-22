@@ -5,10 +5,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
+import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
+import '../../../fakes/fake_security_keys.dart';
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
@@ -224,6 +227,55 @@ void main() {
     expect(find.byType(AppAlert), findsNothing);
     expect(find.text('Pixel'), findsOneWidget);
   });
+
+  testWidgets('auto-lock is held while the phone\'s passkey prompt is up', (tester) async {
+    final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+    answerPasskeyProofOptions(routes);
+    final passkeys = FakePlatformPasskeys();
+    final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [passkeys.asOverride]);
+    final holds = kit.container.read(autoLockHoldsProvider);
+    bool? held;
+    passkeys.onGet = () => held = holds.isHeld;
+
+    await askToRemove(tester);
+    final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+
+    expect(held, isTrue);
+    expect(holds.isHeld, isFalse);
+  });
+
+  // The credential provider is not the only holder of the account's passkeys: a hardware key is asked too
+  for (final (name, code, named) in [
+    ('the provider fails', 'failed', true),
+    ('the provider holds none', 'noCredential', true),
+    ('the site does not name the app', null, false),
+  ]) {
+    testWidgets('a passkey proof goes on to the security key when $name', (tester) async {
+      final routes = removeRoutes()..on('GET /account/profile', profileJson({'hasPassword': false}));
+      answerPasskeyProofOptions(routes);
+      if (!named) routes.on('GET /.well-known/assetlinks.json', <Object?>[]);
+      final passkeys = FakePlatformPasskeys(error: code == null ? null : KmPlatformPasskeyError(code));
+      final kit = await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [passkeys.asOverride]);
+      // An NFC sheet the person closes: enough to see that the key was asked for, and that closing it is a cancel
+      kit.phone
+        ..phone = FakeSecurityKeys.iphone
+        ..cancelNextNfcSheet = true;
+
+      await askToRemove(tester);
+      final confirm = find.byKey(const ValueKey('passkey-remove-confirm-pk-1'));
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      expect(passkeys.requests, hasLength(named ? 1 : 0));
+      expect(kit.phone.calls.where((call) => call.startsWith('beginNfc')), hasLength(1));
+      expect(routes.count('DELETE /account/passkeys/pk-1'), 0);
+      expect(find.byType(AppAlert), findsNothing);
+    });
+  }
 
   group('adding a passkey on the server\'s page', () {
     AccountRoutes addRoutes({bool twoStep = false}) => _routes([])
