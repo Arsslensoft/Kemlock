@@ -161,6 +161,23 @@ void main() {
     expect(tester.getSemantics(name), isNot(isSemantics(isSelected: true)));
   });
 
+  testWidgets('a login whose pane went away with another page is no longer marked', (tester) async {
+    final app = await startOn(tester, wide);
+    await app.controller.addLogin(_login);
+    await tapOn(tester, find.descendant(of: find.byType(NavigationRail), matching: find.text(t('nav.vault'))));
+    await tapOn(tester, find.text('Larkspur Mail'));
+    final row = find.byWidgetPredicate((widget) => widget is GroupRow && widget.primary == 'Larkspur Mail');
+    expect(tester.widget<GroupRow>(row).selected, isTrue);
+
+    tester.view.physicalSize = const Size(393, 852);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = wide;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginSheet), findsNothing);
+    expect(tester.widget<GroupRow>(row).selected, isFalse);
+  });
+
   testWidgets('the Add button of the rail still opens its sheet over everything', (tester) async {
     await startOn(tester, wide);
 

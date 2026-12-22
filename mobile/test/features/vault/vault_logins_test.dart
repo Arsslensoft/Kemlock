@@ -159,6 +159,9 @@ void main() {
   testWidgets('pops in the tags of the rows that rise, and shows the others’ at once', (tester) async {
     final logins = [for (var i = 0; i < 14; i++) Login(id: 'l$i', name: 'Login ${'$i'.padLeft(2, '0')}', password: 'same', addedAt: 0)];
     await open(tester, logins: logins);
+    // The rows rise as the page arrives
+    await tapOn(tester, tab('nav.codes'));
+    await tapOn(tester, tab('nav.vault'));
     Finder popped(String title) => find.descendant(of: row(title), matching: find.byType(PopIn));
 
     expect(popped('Login 00'), findsOneWidget);
@@ -186,6 +189,25 @@ void main() {
     await tester.scrollUntilVisible(find.text('Login 1999'), 4000, scrollable: find.byType(Scrollable).first, maxScrolls: 80);
     expect(find.text('Login 1999'), findsOneWidget);
     expect(find.byType(GroupRow, skipOffstage: false).evaluate().length, lessThan(40));
+  });
+
+  testWidgets('a row scrolled away and back shows its tag at once', (tester) async {
+    final logins = [for (var i = 0; i < 60; i++) Login(id: 'l$i', name: 'Login ${'$i'.padLeft(2, '0')}', password: 'same', addedAt: 0)];
+    await open(tester, logins: logins);
+    await tapOn(tester, tab('nav.codes'));
+    await tapOn(tester, tab('nav.vault'));
+    tester.view.physicalSize = const Size(393, 852) * 3;
+    await tester.pumpAndSettle();
+    final page = Scrollable.of(tester.element(find.text('Login 00'))).position;
+    page.jumpTo(page.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(row('Login 00'), findsNothing);
+
+    page.jumpTo(0);
+    await tester.pump();
+
+    expect(find.descendant(of: row('Login 00'), matching: find.byType(StatusTag)), findsOneWidget);
+    expect(find.descendant(of: row('Login 00'), matching: find.byType(PopIn)), findsNothing);
   });
 
   testWidgets('a row copies the password, says so, lights up with a check and counts as a use', (tester) async {

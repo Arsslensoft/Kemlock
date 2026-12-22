@@ -133,13 +133,20 @@ class _VaultPageState extends ConsumerState<VaultPage> {
   /// In the wide layout, the login whose sheet the detail pane holds, and how many were opened there, so that one closing
   /// because another took its place doesn't unmark that one.
   String? _opened;
+
+  /// The pane [_opened]'s sheet is in. A pane that went away took the sheet with it, without a word, and the next one is empty.
+  Object? _openedIn;
   var _openings = 0;
 
   /// Opens [login]'s sheet, marking its row for as long as the sheet is in the pane beside the list.
   Future<void> _openLogin(Login login) async {
-    if (DetailPaneScope.maybeOf(context) == null) return showLoginSheet(context, login);
+    final pane = DetailPaneScope.maybeOf(context);
+    if (pane == null) return showLoginSheet(context, login);
     final opening = ++_openings;
-    setState(() => _opened = login.id);
+    setState(() {
+      _opened = login.id;
+      _openedIn = pane.open;
+    });
     await showLoginSheet(context, login);
     if (mounted && opening == _openings) setState(() => _opened = null);
   }
@@ -415,8 +422,9 @@ class _VaultPageState extends ConsumerState<VaultPage> {
         : filter.labelId;
     // Under Logins, a vault that holds other things but no login yet offers the steps to one, in place of the list
     final startSteps = filter == VaultFilter.logins && !searching && logins.isEmpty;
-    // On a phone, or once the window is narrow again, no sheet is beside the list
-    final selected = DetailPaneScope.maybeOf(context) == null ? null : _opened;
+    // On a phone, once the window is narrow again, or in a pane made anew, no sheet is beside the list
+    final pane = DetailPaneScope.maybeOf(context);
+    final selected = pane != null && pane.open == _openedIn ? _opened : null;
     // A section: its label and its card, whose rows are built as they come into view
     List<Widget> section(String key, String labelId, List<VaultListItem> list, {bool pgpGroup = false, bool appears = false}) => [
       if (list.isNotEmpty) ...[
@@ -580,12 +588,30 @@ class _VaultPageState extends ConsumerState<VaultPage> {
 
 /// A row's tag popping in after its row. Below the rows that rise it is there at once: no one would see it arrive, and it would
 /// stay unseen and keep its animation ticking for as long as its place in a long list says.
-Widget _tagAt(int index, Widget tag) => index < _risingRows
-    ? PopIn(
-        delay: Duration(milliseconds: 200 + 60 * index),
-        child: tag,
-      )
-    : tag;
+class _Tag extends StatefulWidget {
+  const _Tag({required this.index, required this.pops, required this.child});
+
+  final int index;
+
+  /// Whether the tag pops in when it is made; read once, so a row scrolled away and back shows its tag at once.
+  final bool pops;
+  final Widget child;
+
+  @override
+  State<_Tag> createState() => _TagState();
+}
+
+class _TagState extends State<_Tag> {
+  late final bool _pops = widget.pops && widget.index < _risingRows;
+
+  @override
+  Widget build(BuildContext context) => _pops
+      ? PopIn(
+          delay: Duration(milliseconds: 200 + 60 * widget.index),
+          child: widget.child,
+        )
+      : widget.child;
+}
 
 IconData _filterIcon(VaultFilter filter) => switch (filter) {
   VaultFilter.all => Icons.inventory_2_outlined,
@@ -783,13 +809,18 @@ class _ItemSliverState extends State<_ItemSliver> {
             : AppType.mono(),
         secondarySemanticsLabel: item.fingerprint,
         tag: item.tagTone != null && item.tag != null
-            ? _tagAt(i, StatusTag(label: item.tag!, tone: item.tagTone!))
+            ? _Tag(
+                index: i,
+                pops: widget.arriving(),
+                child: StatusTag(label: item.tag!, tone: item.tagTone!),
+              )
             : item.cardTag == null && (item.standing == null || item.tag == null) && !item.version6
             ? null
-            : _tagAt(
-                i,
+            : _Tag(
+                index: i,
+                pops: widget.arriving(),
                 // The row caps its tag slot, so the badges wrap onto a second line rather than overflow
-                Wrap(
+                child: Wrap(
                   alignment: WrapAlignment.end,
                   spacing: 6,
                   runSpacing: 4,
@@ -889,7 +920,13 @@ class _LoginRowState extends State<_LoginRow> {
           leading: ServiceTile(name: item.title),
           primary: item.title,
           secondary: item.subtitle,
-          tag: item.tagTone != null && item.tag != null ? _tagAt(widget.index, StatusTag(label: item.tag!, tone: item.tagTone!)) : null,
+          tag: item.tagTone != null && item.tag != null
+              ? _Tag(
+                  index: widget.index,
+                  pops: _rises,
+                  child: StatusTag(label: item.tag!, tone: item.tagTone!),
+                )
+              : null,
           tagBelow: narrow,
           selected: widget.selected,
           onTap: widget.onOpen,
