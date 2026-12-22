@@ -34,18 +34,21 @@ import 'login_sites.dart';
 /// Opens the sheet that adds a login, or edits [login]. A new login can be
 /// started with [accountId] as its code and [name], as the account sheet does,
 /// and with a [password] or [username] in place, as the Generator tab does.
-Future<void> showLoginEditSheet(
+/// True once the login was saved.
+Future<bool> showLoginEditSheet(
   BuildContext context, {
   Login? login,
   String? accountId,
   String? name,
   String? password,
   String? username,
-}) => showAppBottomSheet<void>(
-  context,
-  label: context.t(login == null ? 'logins.new.title' : 'logins.edit.title'),
-  builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username),
-);
+}) async =>
+    await showAppBottomSheet<bool>(
+      context,
+      label: context.t(login == null ? 'logins.new.title' : 'logins.edit.title'),
+      builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username),
+    ) ??
+    false;
 
 /// A login's fields (openspec: logins; the approved mockup `NewLogin`): its
 /// name, websites each with its rule, username and password with its strength,
@@ -225,7 +228,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     final saved = widget.login == null ? await controller.addLogin(draft) : await controller.updateLogin(draft);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (saved) Navigator.of(context).pop();
+    if (saved) Navigator.of(context).pop(true);
   }
 
   @override

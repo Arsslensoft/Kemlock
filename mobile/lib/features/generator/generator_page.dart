@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
@@ -20,12 +18,10 @@ class GeneratorPage extends StatelessWidget {
       const SizedBox(height: 16),
       GeneratorBody(
         page: true,
-        onUse: (mode, value) => unawaited(
-          showLoginEditSheet(
-            context,
-            password: mode == GeneratorMode.password ? value : null,
-            username: mode == GeneratorMode.username ? value : null,
-          ),
+        onUse: (mode, value) => showLoginEditSheet(
+          context,
+          password: mode == GeneratorMode.password ? value : null,
+          username: mode == GeneratorMode.username ? value : null,
         ),
       ),
     ],

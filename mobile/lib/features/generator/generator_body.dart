@@ -48,8 +48,9 @@ class GeneratorBody extends ConsumerStatefulWidget {
   /// the main button is "Use this password", at the end.
   final bool page;
 
-  /// Called with the password or username the main button took, after it is in the history.
-  final void Function(GeneratorMode mode, String value) onUse;
+  /// Called with the password or username the main button took, after it is in the history. True when a login now holds it
+  /// and the generator stays on screen: a password is then made anew.
+  final Future<bool> Function(GeneratorMode mode, String value) onUse;
 
   /// Told the tab picked.
   final ValueChanged<GeneratorMode>? onMode;
@@ -129,9 +130,16 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
     }
   }
 
-  void _use() {
+  /// Another password, rolling in.
+  void _again() => setState(() {
+    _make();
+    _rolls++;
+  });
+
+  Future<void> _use() async {
     _remember(_value);
-    widget.onUse(GeneratorMode.password, _value);
+    // Saved, it is that login's: a second tap must not give the next login the same one
+    if (await widget.onUse(GeneratorMode.password, _value) && mounted) _again();
   }
 
   /// Adds a generated password as a login named after its site, which
@@ -251,7 +259,11 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
         spacing: 12,
         children: [
           modeToggle,
-          UsernamePanel(website: widget.website, page: widget.page, onUse: (value) => widget.onUse(GeneratorMode.username, value)),
+          UsernamePanel(
+            website: widget.website,
+            page: widget.page,
+            onUse: (value) => unawaited(widget.onUse(GeneratorMode.username, value)),
+          ),
           ..._recentSection(recent, date),
         ],
       );
@@ -277,11 +289,6 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
       ),
     );
     final strength = _value.isEmpty ? '' : context.t(strengthIds[strengthLevel(_value)]);
-    void again() => setState(() {
-      _make();
-      _rolls++;
-    });
-
     final card = GroupCard(
       child: Padding(
         padding: widget.page ? const EdgeInsets.fromLTRB(18, 20, 18, 16) : const EdgeInsets.fromLTRB(18, 18, 10, 12),
@@ -301,7 +308,7 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
                     child: Text(strength, style: AppType.caption.copyWith(color: strengthColor(context, _value))),
                   ),
                   TextButton.icon(
-                    onPressed: again,
+                    onPressed: _again,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(context.t('generator.again')),
                   ),
@@ -322,10 +329,10 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
         card,
         if (widget.page)
           PageActions(
-            onSave: _value.isEmpty ? null : _use,
+            onSave: _value.isEmpty ? null : () => unawaited(_use()),
             againIcon: Icons.refresh_rounded,
             againLabel: context.t('generator.again'),
-            onAgain: again,
+            onAgain: _again,
             onCopy: _value.isEmpty ? null : () => unawaited(_copy()),
           ),
         SegmentedControl<GeneratorKind>(
@@ -418,7 +425,11 @@ class _GeneratorBodyState extends ConsumerState<GeneratorBody> {
         ],
         Text(context.t('generator.note'), style: AppType.caption.copyWith(color: b.faint)),
         if (!widget.page)
-          FilledButton(style: largeButtonStyle, onPressed: _value.isEmpty ? null : _use, child: Text(context.t('generator.use'))),
+          FilledButton(
+            style: largeButtonStyle,
+            onPressed: _value.isEmpty ? null : () => unawaited(_use()),
+            child: Text(context.t('generator.use')),
+          ),
         ..._recentSection(recent, date),
       ],
     );

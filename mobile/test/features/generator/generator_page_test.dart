@@ -65,6 +65,19 @@ void main() {
     await tester.pump();
     await tapOn(tester, inEdit(find.widgetWithText(FilledButton, t('logins.save'))));
     expect(app.container.read(vaultControllerProvider).logins.single.password, password);
+    // The password is that login's now: the page has made another
+    expect(shown(tester), isNot(password));
+  });
+
+  testWidgets('"Save as login" left without saving keeps the password on show', (tester) async {
+    await openPage(tester);
+    final password = shown(tester);
+
+    await tapOn(tester, save());
+    Navigator.of(tester.element(find.byType(LoginEditSheet))).pop();
+    await tester.pumpAndSettle();
+
+    expect(shown(tester), password);
   });
 
   testWidgets('"Again" makes another password', (tester) async {
@@ -120,7 +133,7 @@ void main() {
       Scaffold(
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: GeneratorBody(page: true, onUse: (_, _) {}),
+          child: GeneratorBody(page: true, onUse: (_, _) async => false),
         ),
       ),
       locale: AppLocale.fr,

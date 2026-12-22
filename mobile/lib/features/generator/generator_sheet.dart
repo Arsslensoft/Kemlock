@@ -50,7 +50,10 @@ class _GeneratorSheetState extends State<GeneratorSheet> {
             mode: widget.mode,
             website: widget.website,
             onMode: (mode) => setState(() => _mode = mode),
-            onUse: (_, value) => Navigator.of(context).pop(value),
+            onUse: (_, value) {
+              Navigator.of(context).pop(value);
+              return Future.value(false);
+            },
           ),
         ),
       ),
