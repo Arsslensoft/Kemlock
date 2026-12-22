@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/encrypted_bar.dart';
 import '../../app/shell_page.dart';
 import '../../core/now.dart';
-import '../../core/providers.dart';
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../models/key_account.dart';
@@ -17,9 +16,8 @@ import '../../models/otp_account.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../backup/backup_details_sheet.dart' show backupTitle;
-import '../backup/backup_status.dart';
+import '../backup/backup_nudge.dart';
 import '../backup/recovery_codes.dart';
-import '../export/export_sheet.dart';
 import '../security_keys/key_codes.dart';
 import '../security_keys/key_codes_flow.dart';
 import '../settings/prefs.dart';
@@ -317,9 +315,6 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
           ];
     final showRecovery = !reordering && activeTag == null && (found.isNotEmpty || (search.isEmpty && total > 0));
 
-    final backedUpUntil = math.max(prefs.lastBackupAt ?? 0, prefs.backupNudgeDismissedAt ?? 0);
-    final unbacked = entriesSince(accounts, services, backedUpUntil == 0 ? null : backedUpUntil);
-
     void move(_Section section, int index, int delta) {
       final list = [...(section == _Section.pinned ? pinned : rest)];
       final target = index + delta;
@@ -368,15 +363,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
 
       PageTitle(title: context.t('nav.codes'), count: total > 0 ? total : null, trailing: total > 0 ? const _GlobalClock() : null),
 
-      if (unbacked >= nudgeAt && !reordering)
-        _BackupNudge(
-          count: unbacked,
-          onBackUp: () => unawaited(showExportSheet(context)),
-          onDismiss: () {
-            final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-            ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(backupNudgeDismissedAt: now));
-          },
-        ),
+      if (!reordering) const BackupNudge(),
 
       if (total == 0)
         EmptyState(
@@ -721,52 +708,6 @@ class _ReorderRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Reminds the user that recently added entries aren't in any backup yet.
-class _BackupNudge extends StatelessWidget {
-  const _BackupNudge({required this.count, required this.onBackUp, required this.onDismiss});
-
-  final int count;
-  final VoidCallback onBackUp;
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final b = context.bmc;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
-        margin: const EdgeInsets.only(top: 16),
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        decoration: BoxDecoration(
-          color: b.warnSoft,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.divider),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.cloud_upload_outlined, color: p.warning),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(context.t('accounts.backupNudge', {'count': count}), style: AppType.body2.copyWith(color: p.text)),
-            ),
-            const SizedBox(width: 12),
-            FilledButton(onPressed: onBackUp, style: smallButtonStyle, child: Text(context.t('settings.health.backUp'))),
-            const SizedBox(width: 4),
-            IconButton(
-              onPressed: onDismiss,
-              tooltip: context.t('accounts.backupNudge.dismiss'),
-              color: p.textSecondary,
-              icon: const Icon(Icons.close_rounded, size: 20),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

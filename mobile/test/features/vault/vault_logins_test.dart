@@ -57,6 +57,29 @@ void main() {
   Finder search() => find.descendant(of: find.byType(SearchField), matching: find.byType(TextField));
   final start = find.byKey(const ValueKey('vault-start'));
 
+  testWidgets('says what no backup holds, under the Security row and not in a search, and dismisses it for both tabs', (tester) async {
+    final (app, _) = await open(tester);
+    for (final issuer in ['Steam', 'Dropbox', 'Proton']) {
+      await app.controller.addAccount(OtpAccount(id: issuer, issuer: issuer, label: '', secret: rfcSecret, addedAt: 0));
+    }
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    final nudge = find.text(t('accounts.backupNudge', {'count': 3}));
+
+    expect(nudge, findsOneWidget);
+    expect(tester.getTopLeft(nudge).dy, greaterThan(tester.getTopLeft(find.byKey(const ValueKey('security-entry'))).dy));
+    await tester.enterText(search(), 'git');
+    await tester.pumpAndSettle();
+    expect(nudge, findsNothing);
+    await tester.enterText(search(), '');
+    await tester.pumpAndSettle();
+
+    await tapOn(tester, find.byTooltip(t('accounts.backupNudge.dismiss')));
+    expect(nudge, findsNothing);
+    await tapOn(tester, tab('nav.codes'));
+    expect(nudge, findsNothing);
+  });
+
   test('the filter offers Logins first, in the extension’s order, with Keys and All last', () {
     expect(
       [for (final kind in VaultFilter.values) kind.name],

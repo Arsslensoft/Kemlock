@@ -17,6 +17,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../accounts/service_tile.dart';
+import '../backup/backup_nudge.dart';
 import '../cards/card_sheet.dart';
 import '../contacts/contact_keys.dart';
 import '../contacts/contact_person.dart' show personLine;
@@ -315,9 +316,11 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       children: [
         const EncryptedBar(),
         PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
-        if (items.total == 0)
-          const VaultStart(key: ValueKey('vault-start'), whole: true)
-        else ...[
+        if (items.total == 0) ...[
+          const VaultStart(key: ValueKey('vault-start'), whole: true),
+          // Codes alone leave the vault at its start, and are still to back up
+          const BackupNudge(),
+        ] else ...[
           if (offerReminders) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
           const SizedBox(height: 20),
           Row(
@@ -384,6 +387,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               padding: EdgeInsets.only(top: 12),
               child: Group(key: ValueKey('security-entry'), children: [SecurityEntryRow()]),
             ),
+          // This is the tab the app opens on, so what no backup holds is said here as on the Codes tab
+          if (!searching) const BackupNudge(),
           // Under Logins, a vault that holds other things but no login yet offers the steps to one
           if (filter == VaultFilter.logins && !searching && state.logins.isEmpty)
             const VaultStart(key: ValueKey('vault-start'))
