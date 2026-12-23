@@ -56,6 +56,12 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// Says every piece is saved and taps Done, which is what writes the new kit.
+Future<void> _keep(WidgetTester tester) async {
+  await _tap(tester, find.text(t('recovery.kit.replacement.saved')));
+  await _tap(tester, _button('enableBiometric.done'));
+}
+
 /// The way to keep the kit called [id], as screen readers find it.
 Finder _way(String id) => find.bySemanticsLabel(RegExp(RegExp.escape(t(id))));
 
@@ -69,6 +75,9 @@ void main() {
     expect(find.textContaining(RegExp('^BMCKIT1-')), findsOneWidget);
     expect(find.text(t('recovery.collect.piece', {'index': 1, 'shares': 1})), findsOneWidget);
     expect(find.text(t('recovery.kit.pieces.me')), findsOneWidget);
+    expect(sheet.store.recoveryKitInfo(), isNull, reason: 'nothing is written before the piece is saved');
+    expect(tester.widget<ButtonStyleButton>(_button('enableBiometric.done')).onPressed, isNull);
+    await _keep(tester);
     expect(sheet.store.recoveryKitInfo(), isA<RecoveryKitInfo>().having((i) => (i.threshold, i.shares), 'split', (1, 1)));
   });
 
@@ -92,6 +101,7 @@ void main() {
     expect(find.text(t('recovery.collect.piece', {'index': 2, 'shares': 3})), findsOneWidget);
     await _tap(tester, _button('qrExport.next'));
     expect(tester.widget<ButtonStyleButton>(_button('qrExport.next')).onPressed, isNull);
+    await _keep(tester);
     expect(sheet.store.recoveryKitInfo(), isA<RecoveryKitInfo>().having((i) => (i.threshold, i.shares), 'split', (2, 3)));
   });
 
@@ -113,6 +123,7 @@ void main() {
     expect(find.text(t('recovery.kit.warning', {'needed': 3})), findsOneWidget);
 
     await _tap(tester, _button('recovery.kit.make'));
+    await _keep(tester);
     expect(sheet.store.recoveryKitInfo(), isA<RecoveryKitInfo>().having((i) => (i.threshold, i.shares), 'split', (3, 3)));
   });
 
@@ -186,6 +197,8 @@ void main() {
 
     final piece = parsePiece(tester.widget<SelectableText>(find.byType(SelectableText)).data!);
     expect(piece.kitId, isNot(old.kitId));
+    expect(sheet.store.recoveryKitInfo()!.kitId, old.kitId, reason: 'the old kit stands until the new one is saved');
+    await _keep(tester);
     expect(sheet.store.recoveryKitInfo()!.kitId, piece.kitId);
     await expectLater(sheet.store.unlockWithRecoveryKey(old.kitId, old.key), throwsA(isA<KitNotFoundError>()));
   });
@@ -210,8 +223,28 @@ void main() {
 
     await _tap(tester, find.text('Open'));
     await _tap(tester, _button('recovery.kit.make'));
-    await _tap(tester, _button('enableBiometric.done'));
+    await _keep(tester);
     expect(find.text(t('recovery.kit.title')), findsNothing);
+    expect(sheet.store.recoveryKitInfo(), isNotNull);
+  });
+
+  testWidgets('a new kit whose pieces were not saved leaves the old one', (tester) async {
+    final sheet = _KitSheet();
+    final old = makeKit(1, 1);
+    await sheet.open(
+      tester,
+      setUp: (_) => sheet.store.setRecoveryKey(
+        sheet.session,
+        RecoveryKey(kitId: old.kitId, key: old.key, threshold: 1, shares: 1, createdAt: isoString(testNow)),
+      ),
+    );
+    await _tap(tester, _button('recovery.kit.replace'));
+    await _tap(tester, _button('recovery.kit.make'));
+
+    await _tap(tester, _button('changePw.cancel'));
+
+    expect(find.text(t('recovery.kit.title')), findsNothing);
+    expect(sheet.store.recoveryKitInfo()!.kitId, old.kitId);
   });
 
   testWidgets('prints a page per piece, holding auto-lock while the print dialog is open', (tester) async {
@@ -339,9 +372,9 @@ void main() {
 
     await _tap(tester, _button('recovery.kit.make'));
     expect(sheet.ownerCheck.reasons, [t('recovery.kit.make.confirm')]);
+    await _keep(tester);
     expect(sheet.store.recoveryKitInfo(), isNotNull);
 
-    await _tap(tester, _button('enableBiometric.done'));
     await _tap(tester, find.text('Open'));
     await _tap(tester, _button('recovery.kit.remove'));
     expect(sheet.ownerCheck.reasons, [t('recovery.kit.make.confirm'), t('recovery.kit.remove.confirm')]);

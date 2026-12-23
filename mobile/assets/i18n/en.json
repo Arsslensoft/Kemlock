@@ -2729,6 +2729,7 @@
   "recovery.kit.pieces.people": "Print the pieces and give one to each person. Any {needed} of the {total} open your vault.",
   "recovery.kit.withCodes": "Add my unused recovery codes to the printout",
   "recovery.kit.onceHint": "The pieces are only shown now. If you lose them, make a new kit.",
+  "recovery.kit.takesEffect": "This kit starts working when you tap Done. Until then, the vault keeps the kit it had, if any.",
   "recovery.kit.replacement.saved": "I’ve printed or written down every piece",
   "recovery.kit.replacement.use": "Use this kit",
   "recovery.kit.remove": "Remove kit",

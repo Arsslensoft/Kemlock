@@ -2729,6 +2729,7 @@
   "recovery.kit.pieces.people": "Imprimez les pièces et donnez-en une à chaque personne. N’importe quelles {needed} des {total} ouvrent votre coffre.",
   "recovery.kit.withCodes": "Ajouter mes codes de récupération inutilisés à l’impression",
   "recovery.kit.onceHint": "Les pièces ne sont affichées que maintenant. Si vous les perdez, créez un nouveau kit.",
+  "recovery.kit.takesEffect": "Ce kit ne fonctionne qu’après avoir touché Terminé. D’ici là, le coffre garde son kit actuel, s’il en a un.",
   "recovery.kit.replacement.saved": "J’ai imprimé ou recopié chaque pièce",
   "recovery.kit.replacement.use": "Utiliser ce kit",
   "recovery.kit.remove": "Supprimer le kit",
