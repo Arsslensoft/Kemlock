@@ -359,6 +359,19 @@ void main() {
       expect(state().keys, hasLength(2));
     });
 
+    test('in the Trash are offered back instead of refused as held', () async {
+      await openNew();
+      await controller().addKey(_key('k1', 'laptop'));
+      await controller().deleteKey(state().keys.single);
+
+      expect(await controller().addKey(_key('k2', 'desktop')), isFalse);
+      expect(toast()?.message, t('vault.snack.keyInTrash', {'name': 'laptop'}));
+
+      toast()!.onAction!();
+      await pumpEventQueue();
+      expect(state().keys.single.name, 'laptop');
+    });
+
     test('of an unknown algorithm are told apart by their private half', () async {
       await openNew();
       await controller().addKey(_key('k1', 'odd', public: null, private: 'AAAA'));

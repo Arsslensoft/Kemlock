@@ -1446,7 +1446,11 @@ class VaultController extends Notifier<VaultState> {
   /// Adds a key pair, unless the vault holds it already; true once it is saved.
   Future<bool> addKey(VaultKey key) async {
     if (heldKey(key) case final held?) {
-      _toast('vault.snack.keyExists', {'name': held.name}, ToastSeverity.error);
+      if (held.trashedAt != null) {
+        _offerRestore(held, 'vault.snack.keyInTrash', held.name);
+      } else {
+        _toast('vault.snack.keyExists', {'name': held.name}, ToastSeverity.error);
+      }
       return false;
     }
     return _addItem(_keys, key.copyWith(addedAt: _now, updatedAt: unset));
@@ -1463,7 +1467,12 @@ class VaultController extends Notifier<VaultState> {
   /// saved; false, the vault as it was, when a check fails, the key is gone
   /// or the save failed.
   Future<bool> replaceKeyHalves(VaultKey key, Uint8List private, Uint8List public) async {
-    final held = state.allKeys.where((other) => other.id == key.id).firstOrNull;
+    var held = state.allKeys.where((other) => other.id == key.id).firstOrNull;
+    // A copy in the Trash is taken out first, or the update would go where no list shows it
+    if (held?.trashedAt != null) {
+      await restoreFromTrash([key.id], quiet: true);
+      held = state.keys.where((other) => other.id == key.id).firstOrNull;
+    }
     final grown = held == null ? null : grownPgpKey(held, private, public);
     if (grown == null) {
       _toast(_keys.messages.updateFailed, const {}, ToastSeverity.error);
@@ -1518,8 +1527,12 @@ class VaultController extends Notifier<VaultState> {
   /// Adds a passkey, unless one with its credential id is in the vault
   /// already; true once it is saved.
   Future<bool> addPasskey(Passkey passkey) async {
-    if (state.allPasskeys.any((other) => other.credentialId == passkey.credentialId)) {
-      _toast('vault.snack.passkeyExists', {'name': passkey.displayName}, ToastSeverity.error);
+    if (state.allPasskeys.firstWhereOrNull((other) => other.credentialId == passkey.credentialId) case final held?) {
+      if (held.trashedAt != null) {
+        _offerRestore(held, 'vault.snack.passkeyInTrash', held.displayName);
+      } else {
+        _toast('vault.snack.passkeyExists', {'name': passkey.displayName}, ToastSeverity.error);
+      }
       return false;
     }
     return _addItem(_passkeys, passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset));
@@ -1831,6 +1844,19 @@ class VaultController extends Notifier<VaultState> {
       _toast(kind.messages.updateFailed, const {}, ToastSeverity.error);
       return false;
     }
+  }
+
+  /// Says that [held], which was to be added again, is in the Trash, and offers to take it out.
+  void _offerRestore(VaultEntry<Object?> held, String messageId, String name) {
+    final session = state.session;
+    ref
+        .read(toastsProvider.notifier)
+        .show(
+          _t(messageId, {'name': name}),
+          severity: ToastSeverity.error,
+          actionLabel: _t('trash.sheet.restore'),
+          onAction: () => unawaited(restoreFromTrash([held.id], from: session)),
+        );
   }
 
   /// Says that the vault no longer holds [item], whose change can't be saved: deleted on another device, or its space closed to
