@@ -873,20 +873,20 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           ),
         ),
       for (final id in _waitingMembers.difference(widget.unchecked))
-          AppAlert(
-            severity: AlertSeverity.warning,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.t('space.returned', {'name': widget.data.memberNames[id] ?? shortId(id)})),
-                TextButton(
-                  key: ValueKey('space-returned-keep-$id'),
-                  onPressed: widget.keepReturned == null || _keeping != null ? null : () => unawaited(_keep(id)),
-                  child: Text(context.t('space.returned.keep')),
-                ),
-              ],
-            ),
+        AppAlert(
+          severity: AlertSeverity.warning,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.t('space.returned', {'name': widget.data.memberNames[id] ?? shortId(id)})),
+              TextButton(
+                key: ValueKey('space-returned-keep-$id'),
+                onPressed: widget.keepReturned == null || _keeping != null ? null : () => unawaited(_keep(id)),
+                child: Text(context.t('space.returned.keep')),
+              ),
+            ],
           ),
+        ),
       if (!waiting) ...[
         if (widget.openReport != null && _confirmed)
           Align(
