@@ -57,28 +57,32 @@ final serverSpaceNamesProvider = FutureProvider.autoDispose<SpaceNamesRead>((ref
   return (spaces: spaces, collections: collections);
 });
 
-/// The space and collection picked last, with the items the space had then.
-typedef SpacePick = ({String space, String collection, Set<String> before});
+/// The space and collection picked last.
+final pickedCollectionProvider = NotifierProvider<PickedCollection, SpacePlace?>(PickedCollection.new);
 
-final pickedCollectionProvider = NotifierProvider<PickedCollection, SpacePick?>(PickedCollection.new);
-
-class PickedCollection extends Notifier<SpacePick?> {
+class PickedCollection extends Notifier<SpacePlace?> {
   @override
-  SpacePick? build() {
+  SpacePlace? build() {
     ref.watch(vaultControllerProvider.select((state) => state.session));
     return null;
   }
 
-  void pick(String space, String collection) => state = (
+  void pick(String space, String collection) => _set((
     space: space,
     collection: collection,
     before: {
       for (final VaultEntry<Object?> entry in entriesOf(ref.read(vaultControllerProvider).lists))
         if (entry.spaceId == space) entry.id,
     },
-  );
+  ));
 
-  void clear() => state = null;
+  void clear() => _set(null);
+
+  /// Told to the rights the vault checks too: an item being put there may be written by the collection picked for it.
+  void _set(SpacePlace? place) {
+    state = place;
+    ref.read(hiddenPasswordsProvider.notifier).pick(place);
+  }
 
   /// The items put in the picked space since it was picked, each with the collection; null when there is none yet. The
   /// pick is used once.
@@ -90,7 +94,9 @@ class PickedCollection extends Notifier<SpacePick?> {
         if (entry.spaceId == pick.space && !pick.before.contains(entry.id)) entry.id: pick.collection,
     };
     if (ids.isEmpty) return null;
-    state = null;
+    // Kept with the space's items before the pick is let go, so the rights stay checked against it
+    ref.read(hiddenPasswordsProvider.notifier).place(pick.space, ids);
+    _set(null);
     return (space: pick.space, ids: ids);
   }
 }

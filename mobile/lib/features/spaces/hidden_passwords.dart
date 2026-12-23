@@ -39,6 +39,9 @@ import 'space_passkey_access.dart';
 import 'space_scope.dart' show serverSpaceUuidOrNull;
 import 'space_state.dart';
 
+/// A space and collection picked for what is being put there, with the items the space had when it was picked.
+typedef SpacePlace = ({String space, String collection, Set<String> before});
+
 /// What one server space tells about passwords: its verified chain, the account whose app this is, and the collection
 /// of each entry by the entry's own id.
 class SpaceHold {
@@ -51,7 +54,18 @@ class SpaceHold {
 
 /// Which logins hide their password, from the spaces the app holds a verified chain of.
 class HiddenPasswords {
-  const HiddenPasswords([this.spaces = const {}, this.webDavSpaces, this.listedSpaces, this.recordedSpaces]);
+  const HiddenPasswords([this.spaces = const {}, this.webDavSpaces, this.listedSpaces, this.recordedSpaces, this.picked]);
+
+  /// The collection the person picked for what they are putting in a space, until it is there (`pickedCollectionProvider`).
+  final SpacePlace? picked;
+
+  /// The collection of [entry] in [hold]: the one a run found it in, else the one picked for it as it is put there.
+  String? _collectionOf(SpaceHold hold, VaultEntry<Object?> entry) {
+    final known = hold.collections[entry.id];
+    final picked = this.picked;
+    if (known != null || picked == null || entry.spaceId != picked.space || picked.before.contains(entry.id)) return known;
+    return picked.collection;
+  }
 
   /// By the id the logins of the space carry as their `spaceId`.
   final Map<String, SpaceHold> spaces;
@@ -102,7 +116,7 @@ class HiddenPasswords {
     if (hold == null) {
       return !(webDavSpaces?.contains(space) ?? false);
     }
-    final collection = hold.collections[entry.id];
+    final collection = _collectionOf(hold, entry);
     if (collection != null) {
       final access = hold.chain.accessOf(hold.account, collection);
       return access == null || access.hidePasswords;
@@ -127,7 +141,7 @@ class HiddenPasswords {
     if (hold == null) {
       return (webDavSpaces?.contains(space) ?? false) || spaceGone(space);
     }
-    final collection = hold.collections[entry.id];
+    final collection = _collectionOf(hold, entry);
     if (collection != null) {
       return hold.chain.accessOf(hold.account, collection)?.edit ?? false;
     }
@@ -209,9 +223,12 @@ class HiddenPasswords {
   };
 
   HiddenPasswords remembering(String space, SpaceHold hold) =>
-      HiddenPasswords({...spaces, space: hold}, webDavSpaces, listedSpaces, recordedSpaces);
+      HiddenPasswords({...spaces, space: hold}, webDavSpaces, listedSpaces, recordedSpaces, picked);
 
-  HiddenPasswords forgetting(String space) => HiddenPasswords({...spaces}..remove(space), webDavSpaces, listedSpaces, recordedSpaces);
+  HiddenPasswords forgetting(String space) =>
+      HiddenPasswords({...spaces}..remove(space), webDavSpaces, listedSpaces, recordedSpaces, picked);
+
+  HiddenPasswords picking(SpacePlace? place) => HiddenPasswords(spaces, webDavSpaces, listedSpaces, recordedSpaces, place);
 
   /// These reports with the WebDAV spaces [settings] lists, or with none known while they aren't loaded.
   HiddenPasswords withSettings(SyncSettings? settings) => HiddenPasswords(
@@ -219,10 +236,11 @@ class HiddenPasswords {
     settings == null ? null : plainWebDavSpaceIds(settings.spaces),
     listedSpaces,
     settings == null ? null : {for (final space in settings.spaces) space.id},
+    picked,
   );
 
   /// These reports with [listed] as the spaces the server last listed the account in.
-  HiddenPasswords withListed(Set<String>? listed) => HiddenPasswords(spaces, webDavSpaces, listed, recordedSpaces);
+  HiddenPasswords withListed(Set<String>? listed) => HiddenPasswords(spaces, webDavSpaces, listed, recordedSpaces, picked);
 }
 
 /// Keeps what the account's server spaces say about passwords, for the login sheet.
@@ -243,6 +261,16 @@ class HiddenPasswordsNotifier extends Notifier<HiddenPasswords> {
     });
     final sync = ref.read(syncProvider);
     return const HiddenPasswords().withSettings(sync.settings).withListed(sync.listedSpaces);
+  }
+
+  /// The collection picked for what is being put in a space, or none.
+  void pick(SpacePlace? place) => state = state.picking(place);
+
+  /// Records the collections of items just put in [space], until a run reports them.
+  void place(String space, Map<String, String> ids) {
+    final hold = state.spaces[space];
+    if (hold == null) return;
+    remember(space, SpaceHold(chain: hold.chain, account: hold.account, collections: {...hold.collections, ...ids}));
   }
 
   /// Takes what a run of [space] found: its verified chain and the collection of each entry.
