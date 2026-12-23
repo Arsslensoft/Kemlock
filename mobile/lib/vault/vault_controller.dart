@@ -2370,13 +2370,17 @@ class VaultController extends Notifier<VaultState> {
   /// this one (a move gives only those [needsNewIdToMove]). The old id is deleted where it was, as any deletion; links,
   /// codes, files, the collection a space has it in and what this device keeps by id follow. The one place an item's id
   /// changes. False when the change could not be saved.
-  Future<bool> giveNewIds(Iterable<String> ids) async {
+  Future<bool> giveNewIds(Iterable<String> ids) => renameIds({for (final id in ids) id: newUuid()});
+
+  /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault to the server picks and records them
+  /// first. An id the vault doesn't hold is left out.
+  Future<bool> renameIds(Map<String, String> newIds) async {
     final session = state.session;
     if (session == null) return false;
     final held = {for (final entry in entriesOf(state.lists)) entry.id};
     final renamed = {
-      for (final id in ids)
-        if (held.contains(id)) id: newUuid(),
+      for (final MapEntry(:key, :value) in newIds.entries)
+        if (held.contains(key)) key: value,
     };
     if (renamed.isEmpty) return true;
     final here = await _serverFilesHere(renamed.keys.toSet());

@@ -67,6 +67,7 @@ void main() {
       oldStore: _Old(),
       lists: () => current,
       oldState: () async => const ScopeState(known: []),
+      applyNewIds: (_) async {},
       applySynced: (synced) async => current = synced.doc,
       clock: () => DateTime.fromMillisecondsSinceEpoch(moveNow),
     ).run();
