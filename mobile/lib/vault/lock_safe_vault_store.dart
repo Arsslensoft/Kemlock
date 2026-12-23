@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../core/storage/key_value_store.dart';
 import '../crypto/bytes.dart';
 import 'key_unlock.dart';
+import 'vault_deletion.dart';
+import 'vault_registry.dart';
 import 'vault_store.dart';
 
 /// Thrown when a change asks to seal or wrap with the key of a vault that
@@ -26,7 +29,21 @@ bool sessionWiped(VaultSession session) => session.secretKey.every((byte) => byt
 /// - Nothing is sealed with a key that was already overwritten: the save
 ///   fails instead.
 class LockSafeVaultStore extends VaultStore {
-  LockSafeVaultStore(super.store, super.vaults, {super.deriveKey, super.unlockKeys, super.clock});
+  LockSafeVaultStore(KeyValueStore store, VaultRegistry vaults, {super.deriveKey, super.unlockKeys, super.clock})
+    : _marks = store,
+      _made = vaults,
+      super(store, vaults);
+
+  final KeyValueStore _marks;
+  final VaultRegistry _made;
+
+  /// A vault made under the id of a deleted one takes the deletion's mark with it: the next launch must not finish that
+  /// deletion on the new vault.
+  @override
+  Future<VaultSession> setupVault(String password, {String? id, String? name, Uint8List? salt}) {
+    endVaultDeletion(_marks, id ?? _made.active);
+    return super.setupVault(password, id: id, name: name, salt: salt);
+  }
 
   /// The public keys of the key pairs replaced while the app ran. A save
   /// given such a session, wiped since, is sealed to the new pair with a key
