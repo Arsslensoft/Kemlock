@@ -79,7 +79,7 @@ class _PivGenerateSheetState extends ConsumerState<PivGenerateSheet> {
       field.addListener(() => setState(() {}));
     }
     final slot = widget.piv.state?.slots[_slot];
-    if (slot != null && !slot.inUse && slot.metadata?.generated == true) _held = slot.publicKey;
+    if (slot != null && !slot.hasCertificate && slot.metadata?.generated == true) _held = slot.publicKey;
     // The PIN typed goes when the app is hidden (design decision 11).
     _lifecycle = AppLifecycleListener(onHide: _pin.clear);
   }
@@ -121,13 +121,15 @@ class _PivGenerateSheetState extends ConsumerState<PivGenerateSheet> {
       }
     }
     final finishing = _held != null;
-    if (!finishing && (state.slots[_slot]?.inUse ?? false)) {
+    final inUse = state.slots[_slot]?.inUse ?? false;
+    // A key has no copy: one the slot holds, or may hold, is not replaced without asking
+    if (!finishing && (inUse || state.mayHoldKey(_slot))) {
       if (!mounted) return;
       final replace = await showConfirmDialog(
         context,
         icon: const Icon(Icons.swap_horiz_rounded),
         title: context.t('piv.generate.replace.title', {'slot': _slot.id}),
-        body: Text(context.t('piv.generate.replace.body')),
+        body: Text(context.t(inUse ? 'piv.generate.replace.body' : 'piv.generate.replace.maybe')),
         confirmLabel: context.t('piv.generate.replace.confirm'),
         cancelLabel: context.t('export.cancel'),
         danger: true,
@@ -230,7 +232,15 @@ class _PivGenerateSheetState extends ConsumerState<PivGenerateSheet> {
     final finishing = _held != null;
     final busy = _sending || widget.piv.busy;
     final state = widget.piv.state;
-    final inUse = state?.slots[_slot]?.inUse ?? false;
+    final slot = state?.slots[_slot];
+    final hasCertificate = slot?.hasCertificate ?? false;
+    final warning = hasCertificate
+        ? 'piv.generate.inUse'
+        : (slot?.hasKey ?? false)
+        ? 'piv.generate.hasKey'
+        : (state?.mayHoldKey(_slot) ?? false)
+        ? 'piv.generate.mayHold'
+        : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -257,8 +267,8 @@ class _PivGenerateSheetState extends ConsumerState<PivGenerateSheet> {
                     child: Text(context.t(_dropped ? 'piv.generate.dropped' : 'piv.generate.keyOnly')),
                   ),
                   const SizedBox(height: 14),
-                ] else if (inUse) ...[
-                  AppAlert(severity: AlertSeverity.warning, child: Text(context.t('piv.generate.inUse'))),
+                ] else if (warning != null) ...[
+                  AppAlert(severity: AlertSeverity.warning, child: Text(context.t(warning))),
                   const SizedBox(height: 14),
                 ],
                 if (_error != null) ...[AppAlert(severity: AlertSeverity.error, child: Text(_error!)), const SizedBox(height: 14)],
@@ -339,7 +349,7 @@ class _PivGenerateSheetState extends ConsumerState<PivGenerateSheet> {
                   const SizedBox(height: 6),
                   TextButton(onPressed: busy ? null : () => setState(() => _held = null), child: Text(context.t('piv.generate.instead'))),
                 ],
-                if (!inUse && !finishing) ...[
+                if (!hasCertificate && !finishing) ...[
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: busy ? null : () => Navigator.of(context).pop(true),
