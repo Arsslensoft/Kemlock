@@ -244,6 +244,20 @@ void main() {
     expect(toast()?.message, t('vault.snack.loginUpdateFailed'));
   });
 
+  test('a save that fails after the lock puts nothing back into the locked vault', () async {
+    await openNew();
+    await controller().addLogin(_larkspur);
+    final gate = vaultStore.gate = Completer<void>();
+    final saving = controller().updateLogin(state().logins.single.copyWith(password: 'other'));
+
+    controller().lock();
+    vaultStore.failSaves = true;
+    gate.complete();
+
+    expect(await saving, isFalse);
+    expect(state().logins, isEmpty);
+  });
+
   test('go with their vault, and are sealed again with a new key pair', () async {
     final session = await openNew();
     await controller().addLogin(_larkspur);

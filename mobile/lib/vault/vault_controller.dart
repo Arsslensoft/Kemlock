@@ -778,7 +778,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveAccounts(next, session);
       _toast('app.snack.accountAdded', {'name': _displayName(data)});
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountAddFailed', const {}, ToastSeverity.error);
     }
   }
@@ -804,7 +804,7 @@ class VaultController extends Notifier<VaultState> {
         'dupCount': list.length - fresh.length,
       }, fresh.isNotEmpty ? ToastSeverity.success : ToastSeverity.info);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountAddFailed', const {}, ToastSeverity.error);
     }
   }
@@ -822,7 +822,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveAccounts(next, session);
       await _relinkAfterMove(before, updated);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountUpdateFailed', const {}, ToastSeverity.error);
     }
   }
@@ -839,7 +839,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.saveAccounts(next, session);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountUpdateFailed', const {}, ToastSeverity.error);
     }
   }
@@ -885,7 +885,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveAccounts(restored, session);
       await _relinkRestored(account, relinked);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountAddFailed', const {}, ToastSeverity.error);
     }
   }
@@ -926,7 +926,9 @@ class VaultController extends Notifier<VaultState> {
         accountsSaved = true;
         await _store.saveBackupServices(nextServices, session);
       } catch (_) {
-        state = state.copyWith(accounts: accountsSaved ? nextAccounts : previousAccounts, backupServices: previousServices);
+        if (identical(state.session, session)) {
+          state = state.copyWith(accounts: accountsSaved ? nextAccounts : previousAccounts, backupServices: previousServices);
+        }
         rethrow;
       }
       if (passkeys.isNotEmpty && await addPasskeys(passkeys) == null) throw StateError('The passkeys were not saved');
@@ -1001,7 +1003,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveBackupServices(next, session);
       _toast('app.snack.backupSaved', {'name': serviceName});
     } catch (_) {
-      state = state.copyWith(backupServices: previous);
+      if (identical(state.session, session)) state = state.copyWith(backupServices: previous);
       _toast('app.snack.backupSaveFailed', const {}, ToastSeverity.error);
     }
   }
@@ -1019,7 +1021,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveBackupServices(next, session);
       await _relinkAfterMove(before, updated);
     } catch (_) {
-      state = state.copyWith(backupServices: previous);
+      if (identical(state.session, session)) state = state.copyWith(backupServices: previous);
       _toast('app.snack.backupUpdateFailed', const {}, ToastSeverity.error);
     }
   }
@@ -1123,7 +1125,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveBackupServices(nextServices, session);
       return true;
     } catch (_) {
-      state = state.copyWith(accounts: previousAccounts, backupServices: previousServices);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previousAccounts, backupServices: previousServices);
       // The accounts went in before the backup codes failed: put them back as they were
       if (accountsSaved) await _store.saveAccounts(previousAccounts, session).catchError((Object _) {});
       _toast('breaches.snack.failed', const {}, ToastSeverity.error);
@@ -1207,7 +1209,7 @@ class VaultController extends Notifier<VaultState> {
       await _logins.save(next, session);
       return true;
     } catch (_) {
-      state = _logins.write(state, previous);
+      if (identical(state.session, session)) state = _logins.write(state, previous);
       _toast('security.saveFailed', const {}, ToastSeverity.error);
       return false;
     }
@@ -1311,7 +1313,7 @@ class VaultController extends Notifier<VaultState> {
       await _settings.save(written, session);
       return true;
     } catch (_) {
-      state = _settings.write(state, previous);
+      if (identical(state.session, session)) state = _settings.write(state, previous);
       _toast('security.saveFailed', const {}, ToastSeverity.error);
       return false;
     }
@@ -1397,7 +1399,7 @@ class VaultController extends Notifier<VaultState> {
       if (added > 0 || updated > 0) await _store.saveLogins(next, session);
       if (generatedChanged) await _store.saveGenerated(generated, session);
     } catch (_) {
-      state = state.copyWith(logins: previous, generated: previousGenerated);
+      if (identical(state.session, session)) state = state.copyWith(logins: previous, generated: previousGenerated);
       return null;
     }
     return (added: added, updated: updated);
@@ -1592,7 +1594,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.savePasskeys(next, session);
     } catch (_) {
-      state = state.copyWith(passkeys: previous);
+      if (identical(state.session, session)) state = state.copyWith(passkeys: previous);
       return null;
     }
     return fresh.length;
@@ -1643,7 +1645,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _keys.save(stamped, session);
     } catch (_) {
-      state = _keys.write(state, list);
+      if (identical(state.session, session)) state = _keys.write(state, list);
       rethrow;
     }
   }
@@ -1683,7 +1685,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.saveKeyAccounts(stamped, session);
     } catch (_) {
-      state = state.copyWith(keyAccounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(keyAccounts: previous);
       return false;
     }
     return true;
@@ -1825,7 +1827,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await kind.save(next, session);
     } catch (_) {
-      state = kind.write(state, list);
+      if (identical(state.session, session)) state = kind.write(state, list);
       rethrow;
     }
   }
@@ -1842,10 +1844,12 @@ class VaultController extends Notifier<VaultState> {
       return true;
     } catch (_) {
       // Only the new one goes: what else changed meanwhile stays
-      state = kind.write(state, [
-        for (final other in kind.read(state))
-          if (other.id != item.id) other,
-      ]);
+      if (identical(state.session, session)) {
+        state = kind.write(state, [
+          for (final other in kind.read(state))
+            if (other.id != item.id) other,
+        ]);
+      }
       _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
       return false;
     }
@@ -1877,7 +1881,7 @@ class VaultController extends Notifier<VaultState> {
       await _relinkAfterMove(before, updated);
       return true;
     } catch (_) {
-      state = kind.write(state, previous);
+      if (identical(state.session, session)) state = kind.write(state, previous);
       _toast(kind.messages.updateFailed, const {}, ToastSeverity.error);
       return false;
     }
@@ -1990,7 +1994,7 @@ class VaultController extends Notifier<VaultState> {
       await kind.save(restored, session);
       await _relinkRestored(item, relinked);
     } catch (_) {
-      state = kind.write(state, list);
+      if (identical(state.session, session)) state = kind.write(state, list);
       _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
     }
   }
@@ -2018,7 +2022,7 @@ class VaultController extends Notifier<VaultState> {
             onAction: () => unawaited(restoreFromTrash([held.id], from: session, quiet: true)),
           );
     } catch (_) {
-      state = kind.write(state, previous);
+      if (identical(state.session, session)) state = kind.write(state, previous);
       _toast(kind.messages.removeFailed, const {}, ToastSeverity.error);
     }
   }
@@ -2441,12 +2445,13 @@ class VaultController extends Notifier<VaultState> {
     try {
       await kind.save(next, session);
     } catch (_) {
-      state = kind.write(state, reverted());
+      if (identical(state.session, session)) state = kind.write(state, reverted());
       rethrow;
     }
     return () async {
       final back = reverted();
-      state = kind.write(state, back);
+      if (identical(state.session, session)) state = kind.write(state, back);
+      // Refused after a lock, whose key is wiped, so nothing is written then
       await kind.save(back, session);
     };
   }
