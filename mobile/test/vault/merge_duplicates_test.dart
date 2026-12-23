@@ -162,6 +162,19 @@ void main() {
       expect(record.undoable(now.millisecondsSinceEpoch), isTrue);
     });
 
+    // A change is dated after the copy it is made on: two of one instant leave the kept item dated past the clock
+    test('records the date the kept item is saved with, so its undo plan doesn\'t take it for one edited since', () async {
+      await openNew();
+      await twoLogins();
+
+      await controller().mergeDuplicates(loginChoices());
+
+      final record = (await records()).single;
+      final held = {for (final login in state().allLogins) login.id: login};
+      expect(record.at, state().logins.single.changedAt);
+      expect(planUndo(record, find: (id) => held[id])!.keptEdited, isFalse);
+    });
+
     test('keeps the space\'s copy when the group is across places', () async {
       await openNew();
       await twoLogins(spaceOfSecond: 'team');

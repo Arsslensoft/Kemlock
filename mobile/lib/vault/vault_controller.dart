@@ -410,13 +410,13 @@ class VaultController extends Notifier<VaultState> {
 
   /// kemlock-core's `stampChanged`, looking only at the entries of [next] that aren't the very ones [previous] holds: comparing
   /// every entry of a large vault on each change held up the screen.
-  List<T> _stamp<T extends VaultEntry<T>>(List<T> next, List<T> previous) {
+  List<T> _stamp<T extends VaultEntry<T>>(List<T> next, List<T> previous, {int? at}) {
     final held = {for (final entry in previous) entry.id: entry};
     final others = [
       for (final entry in next)
         if (!identical(entry, held[entry.id])) entry,
     ];
-    final stamped = stampChanged(others, [for (final entry in others) ?held[entry.id]], now: _now).iterator;
+    final stamped = stampChanged(others, [for (final entry in others) ?held[entry.id]], now: at ?? _now).iterator;
     return [for (final entry in next) identical(entry, held[entry.id]) ? entry : (stamped..moveNext()).current];
   }
 
@@ -2411,6 +2411,7 @@ class VaultController extends Notifier<VaultState> {
     List<T> put = const [],
     List<T> remove = const [],
     List<_Edit> edits = const [],
+    int? at,
   }) async {
     final before = kind.read(state);
     final putting = {for (final item in put) item.id: item};
@@ -2423,7 +2424,7 @@ class VaultController extends Notifier<VaultState> {
           if (editing[item.id] case final change?) change(putting[item.id] ?? item) as T else putting[item.id] ?? item,
       for (final item in put)
         if (!held.contains(item.id)) item,
-    ], before);
+    ], before, at: at);
     // The list as it is now, with only the items this changed put back as they were
     final touched = {...putting.keys, ...removing, ...editing.keys};
     List<T> reverted() {
@@ -2471,6 +2472,7 @@ class VaultController extends Notifier<VaultState> {
     required List<Object> put,
     List<Object> remove = const [],
     List<_Edit> edits = const [],
+    int? at,
   }) {
     final first = put.isNotEmpty
         ? put.first
@@ -2478,29 +2480,38 @@ class VaultController extends Notifier<VaultState> {
         ? remove.first
         : edits.first.entry;
     return switch (first) {
-      KeyAccount() => _applyMerge(_keyAccounts, session, put: put.cast<KeyAccount>(), remove: remove.cast<KeyAccount>(), edits: edits),
-      OtpAccount() => _applyMerge(_accounts, session, put: put.cast<OtpAccount>(), remove: remove.cast<OtpAccount>(), edits: edits),
+      KeyAccount() => _applyMerge(
+        _keyAccounts,
+        session,
+        put: put.cast<KeyAccount>(),
+        remove: remove.cast<KeyAccount>(),
+        edits: edits,
+        at: at,
+      ),
+      OtpAccount() => _applyMerge(_accounts, session, put: put.cast<OtpAccount>(), remove: remove.cast<OtpAccount>(), edits: edits, at: at),
       BackupService() => _applyMerge(
         _services,
         session,
         put: put.cast<BackupService>(),
         remove: remove.cast<BackupService>(),
         edits: edits,
+        at: at,
       ),
-      SecureNote() => _applyMerge(_notes, session, put: put.cast<SecureNote>(), remove: remove.cast<SecureNote>(), edits: edits),
-      Passkey() => _applyMerge(_passkeys, session, put: put.cast<Passkey>(), remove: remove.cast<Passkey>(), edits: edits),
-      VaultKey() => _applyMerge(_keys, session, put: put.cast<VaultKey>(), remove: remove.cast<VaultKey>(), edits: edits),
-      Contact() => _applyMerge(_contacts, session, put: put.cast<Contact>(), remove: remove.cast<Contact>(), edits: edits),
-      Login() => _applyMerge(_logins, session, put: put.cast<Login>(), remove: remove.cast<Login>(), edits: edits),
-      PaymentCard() => _applyMerge(_cards, session, put: put.cast<PaymentCard>(), remove: remove.cast<PaymentCard>(), edits: edits),
-      Identity() => _applyMerge(_identities, session, put: put.cast<Identity>(), remove: remove.cast<Identity>(), edits: edits),
-      VaultFile() => _applyMerge(_files, session, put: put.cast<VaultFile>(), remove: remove.cast<VaultFile>(), edits: edits),
+      SecureNote() => _applyMerge(_notes, session, put: put.cast<SecureNote>(), remove: remove.cast<SecureNote>(), edits: edits, at: at),
+      Passkey() => _applyMerge(_passkeys, session, put: put.cast<Passkey>(), remove: remove.cast<Passkey>(), edits: edits, at: at),
+      VaultKey() => _applyMerge(_keys, session, put: put.cast<VaultKey>(), remove: remove.cast<VaultKey>(), edits: edits, at: at),
+      Contact() => _applyMerge(_contacts, session, put: put.cast<Contact>(), remove: remove.cast<Contact>(), edits: edits, at: at),
+      Login() => _applyMerge(_logins, session, put: put.cast<Login>(), remove: remove.cast<Login>(), edits: edits, at: at),
+      PaymentCard() => _applyMerge(_cards, session, put: put.cast<PaymentCard>(), remove: remove.cast<PaymentCard>(), edits: edits, at: at),
+      Identity() => _applyMerge(_identities, session, put: put.cast<Identity>(), remove: remove.cast<Identity>(), edits: edits, at: at),
+      VaultFile() => _applyMerge(_files, session, put: put.cast<VaultFile>(), remove: remove.cast<VaultFile>(), edits: edits, at: at),
       ReportSettings() => _applyMerge(
         _settings,
         session,
         put: put.cast<ReportSettings>(),
         remove: remove.cast<ReportSettings>(),
         edits: edits,
+        at: at,
       ),
       _ => throw ArgumentError.value(first, 'put', 'is not an item a merge keeps'),
     };
@@ -2566,9 +2577,12 @@ class VaultController extends Notifier<VaultState> {
               if (goneIds.contains(login.accountId)) login,
           ]
         : const <Login>[];
+    // The date the item that stays is saved with. A change is dated after the copy it is made on, which can be past this clock,
+    // and core's `planUndo` takes an item dated later than its merge's record for one edited since
+    final now = _now;
     final record = MergeRecord(
       id: newUuid(),
-      at: _now,
+      at: changeStamp(now, current.changedAt),
       kind: mergeKindOf(result),
       kept: mergeJsonOf(choices.kept.item),
       removed: [for (final item in gone) mergeJsonOf(item)],
@@ -2612,7 +2626,7 @@ class VaultController extends Notifier<VaultState> {
         );
       }
       // The copies that go are moved to the Trash, not deleted
-      undo.add(await _applyKind(session, put: [relinked.kept, for (final item in gone) _trashed(item)]));
+      undo.add(await _applyKind(session, put: [relinked.kept, for (final item in gone) _trashed(item)], at: now));
       ref
           .read(toastsProvider.notifier)
           .show(
