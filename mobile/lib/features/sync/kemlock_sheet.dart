@@ -11,6 +11,8 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../settings/offline_alert.dart';
+import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'account/account_emergency_access.dart';
 import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
@@ -100,7 +102,12 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     setState(() => _busy = true);
     try {
       for (final scope in scopes) {
-        await host.acceptRestored(scope);
+        if (scope == kemlockScope) {
+          await host.acceptRestored();
+        } else if (serverSpaceUuidOrNull(scope) case final uuid?) {
+          // A space's cache is the app's to drop
+          host.values.remove(kmSpaceCacheKey(uuid));
+        }
       }
     } on Object {
       // The next run stops again and offers this again

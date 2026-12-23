@@ -48,7 +48,7 @@ class _RestoredHost extends Fake implements KmHost {
   final accepted = <String>[];
 
   @override
-  Future<void> acceptRestored(String scope) async => accepted.add(scope);
+  Future<void> acceptRestored([String scope = kemlockScope]) async => accepted.add(scope);
 }
 
 /// A vault that syncs with Kemlock Server, its sheet open. [signedOut] records each sign-out the host is asked for.
