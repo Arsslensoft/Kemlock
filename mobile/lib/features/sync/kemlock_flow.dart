@@ -277,6 +277,19 @@ class KmSetupFlow {
     if (v2 != null) await keys.saveSecretKeyV2(server, session.userId, v2);
   }
 
+  /// Ends a sign-in that opened the account and can't be kept: wipes its keys and ends the session on the server.
+  /// A server that can't be reached is not an error.
+  Future<void> abandon(KmSession session, KmAccount? account) async {
+    account?.wipeSecrets();
+    final signIn = _signIn;
+    if (signIn == null) return;
+    try {
+      await signIn.auth.signOutDevice(signIn.server, session.tokens.access, session.deviceId);
+    } catch (_) {
+      // The session is forgotten here either way
+    }
+  }
+
   /// Lets go of the attempt: wipes what it holds and closes its client.
   void close() {
     _entry?.wipeKey();

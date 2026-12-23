@@ -139,6 +139,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// Whether this phone waits for another device to approve it.
   var _asking = false;
   KmApprovalFlow? _approval;
+
+  /// The wait for [_approval]'s answer, while it is under way.
+  Future<void>? _waiting;
   String? _phrase;
 
   /// The account the last sign-in was for, which an approval of this phone has to be of.
@@ -172,11 +175,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   void dispose() {
     final compare = _compare;
     final flow = _flow;
-    if (compare == null) {
+    _approval?.cancel();
+    // Ending a session needs the flow's client, so it closes after: after the answer's rejection, or after a wait
+    // that may still be given one
+    final ending = compare?.reject() ?? _waiting;
+    if (ending == null) {
       flow?.close();
     } else {
-      // Ending the session needs the flow's client, so it closes after
-      unawaited(compare.reject().whenComplete(() => flow?.close()));
+      unawaited(ending.whenComplete(() => flow?.close()));
     }
     for (final controller in [_server, _email, _passwordText, _code, _secretKey, ..._groups]) {
       controller.dispose();
@@ -471,7 +477,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _asking = true;
       _step = _Step.approval;
     });
-    unawaited(_waitForApproval(approval));
+    unawaited(_waiting = _waitForApproval(approval).whenComplete(() => _waiting = null));
   });
 
   Future<void> _waitForApproval(KmApprovalFlow approval) async {
@@ -524,10 +530,13 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (compare == null) return;
     // Taken: the sheet closing from here on ends nothing
     _compare = null;
+    final flow = _flow;
+    KmSignedIn? signed;
     try {
-      final signed = await compare.confirm([for (final group in _groups) group.text]);
+      signed = await compare.confirm([for (final group in _groups) group.text]);
       await _finish(signed.session, signed.account!);
     } catch (_) {
+      if (signed != null) await flow?.abandon(signed.session, signed.account);
       // The session is ended or the sign-in can't be kept: it starts over
       if (mounted) setState(() => _step = _Step.address);
       rethrow;
@@ -979,7 +988,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   );
 
   /// The approval answered. Nothing in the answer says who sealed the keys it carries, so their fingerprint is
-  /// compared with the approving device's, by typing its last group, before anything of the account is kept.
+  /// compared with the approving device’s, by typing two of its groups, before anything of the account is kept.
   Widget _compareStep(BuildContext context) {
     final asked = _compare?.asked ?? const <int>[];
     return _frame(
