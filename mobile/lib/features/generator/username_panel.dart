@@ -213,7 +213,10 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
           label: _value,
           child: ExcludeSemantics(
             child: _value.isEmpty
-                ? Text(forwarded && !_busy ? context.t('generator.username.placeholder') : '', style: AppType.body1.copyWith(color: b.faint))
+                ? Text(
+                    forwarded && !_busy ? context.t('generator.username.placeholder') : '',
+                    style: AppType.body1.copyWith(color: b.faint),
+                  )
                 : RollingText(text: _value, roll: _rolls, style: mono),
           ),
         ),
