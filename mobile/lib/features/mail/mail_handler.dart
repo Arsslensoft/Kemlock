@@ -588,6 +588,8 @@ class MailHandler {
       return _answer(_failure(PgpFailedOutcome(e)));
     }
     final jobKeys = <PgpJobKey>[];
+    // A key left out because it needs its passphrase
+    MailOwnKey? skipped;
     if (info.kind == pgp.PgpMessageKind.encrypted) {
       final named = {...info.recipientKeyIds};
       final mine = [
@@ -607,6 +609,7 @@ class MailHandler {
       }
       final locked = allowed.where(_needsPassphrase).firstOrNull;
       if (locked != null && allowed.every(_needsPassphrase)) return _ask(PassphraseStep(locked.key.id));
+      skipped = locked;
       jobKeys.addAll([
         for (final k in allowed)
           if (!_needsPassphrase(k)) _jobKey(k),
@@ -625,7 +628,11 @@ class MailHandler {
       ),
     );
     if (outcome is! PgpDecryptedOutcome) {
-      if (outcome case PgpFailedOutcome(:final error) when error.problem == pgp.PgpProblem.noKeyOpensIt) return _answer(_noKey());
+      if (outcome case PgpFailedOutcome(:final error) when error.problem == pgp.PgpProblem.noKeyOpensIt) {
+        // With recipients hidden, the key it was sent to may be one that was left out
+        if (skipped case final key?) return _ask(PassphraseStep(key.key.id));
+        return _answer(_noKey());
+      }
       return _answer(_failure(outcome));
     }
     final message = outcome.message;

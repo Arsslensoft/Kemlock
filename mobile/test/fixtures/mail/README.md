@@ -23,6 +23,9 @@ or of the day. Add new files beside them instead.
   changed ("all night" became "all might"); its signature no longer
   matches.
 - `versions.txt`: `gpg --version`.
+- `hidden-recipient.asc`: `body.eml` encrypted to the passphrase-protected
+  RSA test key (`rsa3072-protected`) with its key ID hidden
+  (`gpg --rfc4880 --armor --throw-keyids`, GnuPG 2.4.9, added 2026-12-22).
 
 ## How they were made
 

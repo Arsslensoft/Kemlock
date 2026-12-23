@@ -602,6 +602,15 @@ void main() {
       expect(answer.result['signature'], {'result': OpenPgp.keyMissing, 'key_id': keyIdOf(rsaFingerprint), 'timestamp': isA<int>()});
     });
 
+    test('asks the passphrase of a key left out when a message hides its recipients', () async {
+      await phone.addKey('rsa-protected');
+      await approve(keys: const ['pgp-ed', 'pgp-rsa-protected']);
+      final call = _call(OpenPgp.decryptVerify, input: mailFixture('hidden-recipient.asc'));
+
+      expect((await send(call)).result, {'result_code': 2});
+      expect(stepOf(call), isA<PassphraseStep>().having((s) => s.vaultKeyId, 'vaultKeyId', 'pgp-rsa-protected'));
+    });
+
     test('a checked signer is confirmed, an unchecked one is not', () async {
       await phone.addContact('c-rsa', 'keys/gnupg/rsa3072.public.asc', name: 'Fixture RSA', fingerprint: rsaFingerprint, checked: true);
       final checked = await decrypt('signed-encrypted.asc', extras: {'sender_address': 'rsa@example.org'});
