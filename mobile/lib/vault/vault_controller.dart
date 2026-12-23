@@ -2677,6 +2677,7 @@ class VaultController extends Notifier<VaultState> {
   /// [item], of any kind that goes to the Trash, moved there now.
   VaultEntry<Object?> _trashed(Object item) => switch (item) {
     final OtpAccount item => item.movedToTrash(_now),
+    final BackupService item => item.movedToTrash(_now),
     final SecureNote item => item.movedToTrash(_now),
     final Passkey item => item.movedToTrash(_now),
     final VaultKey item => item.movedToTrash(_now),
