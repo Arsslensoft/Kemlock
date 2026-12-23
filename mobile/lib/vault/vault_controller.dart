@@ -2421,13 +2421,17 @@ class VaultController extends Notifier<VaultState> {
     final removing = {for (final item in remove) item.id};
     final editing = {for (final edit in edits) edit.entry.id: edit.change};
     final held = {for (final item in before) item.id};
-    final next = _stamp([
-      for (final item in before)
-        if (!removing.contains(item.id))
-          if (editing[item.id] case final change?) change(putting[item.id] ?? item) as T else putting[item.id] ?? item,
-      for (final item in put)
-        if (!held.contains(item.id)) item,
-    ], before, at: at);
+    final next = _stamp(
+      [
+        for (final item in before)
+          if (!removing.contains(item.id))
+            if (editing[item.id] case final change?) change(putting[item.id] ?? item) as T else putting[item.id] ?? item,
+        for (final item in put)
+          if (!held.contains(item.id)) item,
+      ],
+      before,
+      at: at,
+    );
     // The list as it is now, with only the items this changed put back as they were
     final touched = {...putting.keys, ...removing, ...editing.keys};
     List<T> reverted() {
