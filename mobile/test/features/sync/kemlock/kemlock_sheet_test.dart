@@ -2,6 +2,7 @@
 // task 8.7): what it shows, what it asks after a run the removal guard stopped,
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
@@ -44,8 +45,18 @@ class _HeldHost extends Fake implements KmHost {
   }
 }
 
+class _Values extends Fake implements KmVaultValues {
+  final removed = <String>[];
+
+  @override
+  void remove(String key) => removed.add(key);
+}
+
 class _RestoredHost extends Fake implements KmHost {
   final accepted = <String>[];
+
+  @override
+  final values = _Values();
 
   @override
   Future<void> acceptRestored([String scope = kemlockScope]) async => accepted.add(scope);
@@ -178,6 +189,21 @@ void main() {
       await tapButton(tester, t('kemlock.restored.choose'));
       await tapButton(tester, t('kemlock.restored.confirm'));
       expect(host.accepted, [kemlockScope]);
+    });
+
+    testWidgets('of a space, drops what the phone keeps of that space', (tester) async {
+      const space = '5a5a5a5a-0000-4000-8000-000000000001';
+      final kit = await _open(tester);
+      final host = _RestoredHost();
+      kit.container.read(kemlockHostProvider.notifier).set(host);
+      kit.sync.setScopeStatus(space, const ScopeStatus(problem: SyncProblem.kemlockOlder));
+      await tester.pumpAndSettle();
+
+      await tapButton(tester, t('kemlock.restored.choose'));
+      await tapButton(tester, t('kemlock.restored.confirm'));
+
+      expect(host.values.removed, [kmSpaceCacheKey(space)]);
+      expect(host.accepted, isEmpty);
     });
 
     testWidgets('is not offered for a server that only can’t be reached', (tester) async {
