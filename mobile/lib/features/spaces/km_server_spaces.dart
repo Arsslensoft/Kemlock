@@ -56,8 +56,10 @@ import '../sync/sync_stopped.dart' show removeSpaceFromPhone;
 import '../sync/sync_store.dart' show syncProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
+import 'restored_space_view.dart';
 import 'server_space_sheet.dart';
 import 'server_spaces.dart';
+import 'space_restore.dart';
 import 'server_spaces_list.dart';
 import 'space_actions.dart';
 import 'space_bridge.dart';
@@ -205,6 +207,18 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
         final held = SpaceAnchors.fromJson(await load());
         await save(held.remembering(id, anchor, afterFence: afterFence, compared: compared).toJson());
       },
+      loadRestores: (id) async {
+        final load = loadAnchors;
+        return load == null ? const [] : SpaceAnchors.fromJson(await load()).restoresOf(id);
+      },
+      saveRestore: (id, restore) async {
+        final load = loadAnchors;
+        final save = saveAnchors;
+        if (load == null || save == null) {
+          return;
+        }
+        await save(SpaceAnchors.fromJson(await load()).restoring(id, restore).toJson());
+      },
       chainCrypto: chainCrypto,
       manifestCrypto: manifestCrypto,
       signRecord: signRecord,
@@ -288,6 +302,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       SpaceState? state;
       String? name;
       var compared = false;
+      var rolledBack = false;
       try {
         state = await sync.chainState();
         compared = await sync.isCompared();
@@ -304,8 +319,9 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
             name = null;
           }
         }
-      } on SpaceSyncError {
+      } on SpaceSyncError catch (e) {
         state = null;
+        rolledBack = e.issue == SpaceSyncIssue.rolledBack;
       } on KmError catch (e) {
         // A failure of one space alone shows as that row; one that holds for every space ends the load
         if (_holdsForEverySpace(e)) {
@@ -319,7 +335,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       entries.add((
         id: listed.id,
         name: name ?? shortId(listed.id),
-        status: serverSpaceStatus(state, account.accountId, accepted: listed.accepted, compared: compared),
+        status: rolledBack ? 'rolledBack' : serverSpaceStatus(state, account.accountId, accepted: listed.accepted, compared: compared),
       ));
     }
     return entries;
@@ -537,8 +553,29 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   /// Stores the anchor of [space]'s chain and records that its fingerprint was compared, once the inviter's (or the
   /// confirmer's) fingerprint matched, or for a chain the account's own key vouches for ([_SpaceViewState._read]).
-  Future<void> rememberAnchor(String space, ChainAnchor anchor) =>
-      run((connection, account) => _sync(space, connection, account).rememberAnchor(anchor));
+  /// After a restore, [comparedAfterRestore] says that a comparison was made for this anchor.
+  Future<void> rememberAnchor(String space, ChainAnchor anchor, {bool comparedAfterRestore = false}) =>
+      run((connection, account) => _sync(space, connection, account).rememberAnchor(anchor, comparedAfterRestore: comparedAfterRestore));
+
+  /// What accepting [space]'s shorter chain would change, after its server was restored (`KmSpaceSync.restorePreview`).
+  Future<SpaceRestorePreview> restorePreview(String space) =>
+      run((connection, account) => _sync(space, connection, account).restorePreview());
+
+  /// Accepts the shorter chain the person was shown in [reviewed].
+  Future<void> acceptRestoredChain(String space, SpaceRestorePreview reviewed) =>
+      run((connection, account) => _sync(space, connection, account).acceptRestoredChain(reviewed));
+
+  /// Whether [space] was restored and its fingerprint not compared since.
+  Future<bool> awaitsRestoreComparison(String space) =>
+      run((connection, account) => _sync(space, connection, account).awaitsRestoreComparison());
+
+  /// The members a restore brought back to [space], for whom nothing is written yet.
+  Future<Set<String>> returnedMembers(String space, SpaceState chain) =>
+      run((connection, account) => _sync(space, connection, account).returnedMembers(chain));
+
+  /// Writes to [space] go on although a restore brought back [members].
+  Future<void> keepReturned(String space, Set<String> members) =>
+      run((connection, account) => _sync(space, connection, account).keepReturned(members));
 
   /// Whether a fingerprint was compared for [space], here or on another device of the account: first contact is done.
   Future<bool> isCompared(String space) => run((connection, account) => _sync(space, connection, account).isCompared());
@@ -691,6 +728,17 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   /// Whether a fingerprint was compared for the space (first contact), here or on another device of the account.
   var _compared = false;
 
+  /// What the server's shorter chain changes, while the person has not accepted it; null otherwise.
+  SpaceRestorePreview? _restore;
+  var _restoreNames = const <String, String>{};
+  var _restoreChanged = false;
+
+  /// Whether the space was restored and waits for a comparison.
+  var _restored = false;
+
+  /// The members a restore brought back.
+  var _returned = const <String>{};
+
   /// Whether the chain records another key for this account than the one this phone holds, so it is not the space it seems.
   var _ownKeyMismatch = false;
 
@@ -716,6 +764,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     try {
       // First contact is the record that a fingerprint was compared, never the presence of an anchor
       final compared = await source.isCompared(space);
+      final restored = await source.awaitsRestoreComparison(space);
       // An invitation, or a space this device hasn't compared, is read for the first-contact screen: the chain as verified,
       // with nothing stored until the digits matched
       final contact = _unanswered || !compared ? await source.readContact(space) : null;
@@ -737,9 +786,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           first == null ||
           (first.kind != ContactKind.creator && first.kind != ContactKind.vouched) ||
           (own != null && confirmRecordsOwnBundle(state, source.accountId, own));
+      final shown = restored && first != null ? restoredContact(first, state, contact!.records, source.accountId) : first;
       // Only an admin is told; for anyone else, or when the server can't say, nothing is offered
       var members = const SpaceMembers();
+      var returned = const <String>{};
       if (first == null) {
+        try {
+          returned = await source.returnedMembers(space, state);
+        } catch (_) {
+          returned = const {};
+        }
         try {
           members = await source.readMembers(space, state);
         } catch (_) {
@@ -765,8 +821,11 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _since = since;
           _matchingSeen = matchingSeen;
           _leaveFirst = leaveFirst;
-          _contact = first == null ? null : contact;
-          _first = first;
+          _contact = shown == null ? null : contact;
+          _first = shown;
+          _restore = null;
+          _restored = restored;
+          _returned = returned;
           _state = state;
           _own = own;
           _members = members;
@@ -775,10 +834,69 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _ownKeyMismatch = !ownKey;
         });
       }
+    } on SpaceSyncError catch (e) {
+      if (e.issue == SpaceSyncIssue.rolledBack) {
+        await _readRestore();
+      } else if (mounted) {
+        setState(() => _failed = true);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _failed = true);
       }
+    }
+  }
+
+  /// Reads what the server's shorter chain changes, for the person to accept or leave.
+  Future<void> _readRestore() async {
+    final source = widget.source;
+    final space = widget.entry.id;
+    try {
+      final preview = await source.restorePreview(space);
+      var names = const <String, String>{};
+      try {
+        names = (await source.readMembers(space, preview.state)).names;
+      } catch (_) {
+        names = const {};
+      }
+      if (mounted) {
+        setState(() {
+          _restore = preview;
+          _restoreNames = names;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _failed = true);
+      }
+    }
+  }
+
+  Future<void> _acceptRestore(SpaceRestorePreview reviewed) async {
+    var changed = false;
+    try {
+      await widget.source.acceptRestoredChain(widget.entry.id, reviewed);
+    } on SpaceRestoreError catch (e) {
+      // The server's chain is another one by now: it is read and shown again, or the space opens as it is
+      if (e.problem == SpaceRestoreProblem.compareAgain) rethrow;
+      changed = true;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _restore = null;
+      _restoreChanged = changed;
+      _state = null;
+    });
+    await _read();
+  }
+
+  /// Writes go on although a restore brought back [member].
+  Future<void> _keepReturned(String member) async {
+    await widget.source.keepReturned(widget.entry.id, {member});
+    if (mounted) {
+      ref.read(syncProvider.notifier).requestSync();
     }
   }
 
@@ -807,7 +925,11 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   /// or the account's own key vouches for the chain), and the sheet reads the space again.
   Future<void> _open(ChainAnchor? anchor) async {
     if (anchor != null) {
+      // After a restore the comparison has stored it already; without one, core refuses this
       await widget.source.rememberAnchor(widget.entry.id, anchor);
+      if (_restored && mounted) {
+        ref.read(syncProvider.notifier).requestSync();
+      }
     }
     await _read();
   }
@@ -824,9 +946,11 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       pick: (person) => compareWith(state: state, chain: records, person: person, admittedAt: contact.admittedAt ?? 0),
       scan: () => scanFingerprint(context),
       // The anchor is stored, as compared, only once the digits matched
+      restored: _restored,
+      account: source.accountId,
       onCompared: () async {
         if (anchor != null) {
-          await source.rememberAnchor(widget.entry.id, anchor);
+          await source.rememberAnchor(widget.entry.id, anchor, comparedAfterRestore: _restored);
           if (mounted) {
             setState(() => _compared = true);
           }
@@ -849,6 +973,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       return Padding(
         padding: const EdgeInsets.all(16),
         child: AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.server.failed'))),
+      );
+    }
+    final restore = _restore;
+    if (restore != null) {
+      return RestoredSpaceView(
+        preview: restore,
+        account: source.accountId,
+        names: _restoreNames,
+        changed: _restoreChanged,
+        onAccept: () => _acceptRestore(restore),
       );
     }
     if (state == null) {
@@ -918,6 +1052,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       copyOpen: copyOpen,
       ownBundle: _own,
       compared: _compared,
+      returned: _returned,
+      keepReturned: _keepReturned,
       matchingSeen: _matchingSeen,
       markMatchingSeen: since == null || source.markNoticeSeen == null
           ? null

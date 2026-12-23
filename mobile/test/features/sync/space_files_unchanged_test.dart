@@ -277,6 +277,8 @@ void main() {
         loadAnchor: (id) async => anchor,
         loadCompared: (id) async => true,
         saveAnchor: (id, moved, {afterFence = false, compared = false}) async {},
+        loadRestores: (id) async => const [],
+        saveRestore: (id, restore) async {},
         chainCrypto: const FakeChainCrypto(),
         manifestCrypto: _FakeManifestCrypto(alice.bundle.sig1PublicKey),
         signRecord: (entry, _) async => SignedChainEntry(entry, fakeSignature(alice.bundle.sig1PublicKey, 'space-chain', entry.bytes)),

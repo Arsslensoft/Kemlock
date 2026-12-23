@@ -1141,6 +1141,8 @@ class KmSpacePhone {
       chainCrypto: const FakeChainCrypto(),
       manifestCrypto: _FakeManifestCrypto(who.bundle.sig1PublicKey),
       signRecord: (entry, _) async => SignedChainEntry(entry, fakeSignature(who.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
+      loadRestores: (space) async => const [],
+      saveRestore: (space, restore) async {},
     );
   }
 

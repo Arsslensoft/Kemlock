@@ -79,6 +79,8 @@ void main() {
     bool copyOpen = false,
     Future<({int left, int held, bool reportStale})> Function(void Function(int, int) onBatch, Set<String> holdUnreadable)? replaceKeys,
     Future<int> Function(SpaceState state)? loadUnderOldKey,
+    Set<String> returned = const {},
+    Future<void> Function(String member)? keepReturned,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -98,6 +100,8 @@ void main() {
       confirmMember: confirmMember,
       replaceKeys: replaceKeys,
       loadUnderOldKey: loadUnderOldKey,
+      returned: returned,
+      keepReturned: keepReturned,
       lookupAccount: lookup ?? ((email) async => email == 'new@example.com' ? (account: newcomer.id, bundle: newcomer.bundle) : null),
       itemCount: (collection) => 12,
       data: SpaceSheetData(
@@ -132,6 +136,19 @@ void main() {
     await chooseHiding();
     await _tapOn(tester, find.text(messages.t('space.bridge.warn.confirm')));
     expect(calls, contains('grant'));
+  });
+
+  testWidgets('a member a restore brought back is named until kept', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    final kept = <String>[];
+    await pumpScreen(tester, sheet(alice, returned: {bob.id}, keepReturned: (member) async => kept.add(member)));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsOneWidget);
+    await _tapOn(tester, find.byKey(ValueKey('space-returned-keep-${bob.id}')));
+
+    expect(kept, [bob.id]);
+    expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsNothing);
   });
 
   testWidgets('offers to carry on a key replacement that stopped, and says when it is done', (tester) async {
