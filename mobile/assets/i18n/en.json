@@ -1109,6 +1109,7 @@
   "keys.verify.tooLarge": "This file is too large to check here. The limit is {size}.",
   "keys.card.tag": "On your key",
   "keys.card.info": "The private key is on your security key (serial {serial}). Kemlock keeps only the public key.",
+  "keys.card.partly": "Parts of this private key are on your security key (serial {serial}). Kemlock keeps the other parts.",
   "keys.card.search": "security key card",
   "keys.card.gone": "This security key (serial {serial}) was read without this key: it no longer holds it.",
   "keys.card.change": "The secret of this key is on your security key, where Kemlock can’t sign changes yet. Change the key in another PGP app, with the security key connected.",

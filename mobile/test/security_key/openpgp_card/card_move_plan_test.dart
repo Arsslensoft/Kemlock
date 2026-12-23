@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart';
 import 'package:kemlock/crypto/keys/openpgp/armor.dart';
 import 'package:kemlock/crypto/keys/openpgp/key_info.dart';
+import 'package:kemlock/crypto/keys/openpgp/packets.dart';
 import 'package:kemlock/crypto/keys/openpgp/secret_key.dart';
 import 'package:kemlock/crypto/keys/pem.dart';
 import 'package:kemlock/platform/security_keys.dart';
@@ -35,6 +36,24 @@ String _fp(KeyPacket packet) => cardHex(packet.fingerprint);
 
 void main() {
   final now = DateTime.utc(2026, 11, 18);
+
+  test('the stub of a moved key keeps the secret of a part no place took', () {
+    final secret = _key('gnupg/ed25519-protected.secret.gpg');
+    final public = _key('gnupg/ed25519-protected.public.gpg');
+    final subkey = [
+      for (final packet in readPackets(secret))
+        if (packet.tag == PgpTag.secretSubkey) parseKeyPacket(packet),
+    ].single;
+    final plan = CardMovePlan({CardPlace.decryption: (subkey, cardAttributesFor(subkey, CardPlace.decryption)!)});
+
+    final stub = cardMovedStub(public, Uint8List(16)..[0] = 0xd2, plan, keepSecretsOf: secret);
+
+    expect(readPackets(stub).first.encoded, readPackets(secret).first.encoded);
+    final info = readPgpKeyInfo(stub);
+    expect(info.primary.stub, isFalse);
+    expect(info.subkeys.single.stub, isTrue);
+    expect(cardMoveLeftBehind(stub, plan).map(_fp), [info.primary.fingerprintHex]);
+  });
 
   test('a key Kemlock generated: its primary key signs, its subkey decrypts, and nothing authenticates', () async {
     final key = _key('kemlock/pgp-ed25519.unprotected.asc');

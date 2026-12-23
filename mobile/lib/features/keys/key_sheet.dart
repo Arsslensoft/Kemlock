@@ -337,6 +337,8 @@ class _KeySheetState extends ConsumerState<KeySheet> {
       );
     }
     final parsed = parsedKeyOf(key);
+    // A key on a security key may keep parts no place of the card took
+    final cardPartly = key.isOnCard && parsed.pgp != null && cardKeyHoldsSecret(parsed.pgp!);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final sshLine = key.kind == KeyKind.ssh ? crypto.sshPublicKeyLine(parsed, comment: key.name) : null;
     final pem = crypto.publicKeyPem(parsed);
@@ -422,6 +424,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                       : null,
                   now: ref.watch(clockProvider)(),
                   cardSerial: key.isOnCard ? cardKeySerial(key) ?? '' : null,
+                  cardPartly: cardPartly,
                   cardGone: key.isOnCard && cardNoLongerHolds(key, ref.watch(cardsSeenProvider)),
                   extra: [
                     if (key.kind != KeyKind.pgp && key.expiresOn != null)
@@ -470,8 +473,8 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                     ],
                   ),
                 ],
-                // A key on a security key has no private half here to show, copy or export
-                if (!key.isOnCard) ...[
+                // A key wholly on a security key has no private half here to show, copy or export
+                if (!key.isOnCard || cardPartly) ...[
                   SectionLabel(context.t('keys.private.title')),
                   Group(
                     children: [

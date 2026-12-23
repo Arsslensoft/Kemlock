@@ -168,7 +168,7 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     if (!keep) {
       // The entry becomes the card key under the same id, last of all, once the card was proved
       final moved = key.movedToCard(
-        stub: b64(cardMovedStub(unb64(key.publicKey!), snapshot.aid.bytes, plan)),
+        stub: b64(cardMovedStub(unb64(key.publicKey!), snapshot.aid.bytes, plan, keepSecretsOf: secretKey)),
         card: cardObject(snapshot.aid.hex, cardMovePlaces(plan)),
         at: ref.read(clockProvider)().millisecondsSinceEpoch,
       );

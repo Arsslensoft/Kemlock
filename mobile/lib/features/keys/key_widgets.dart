@@ -33,6 +33,7 @@ class KeyFacts extends StatelessWidget {
     this.now,
     this.onSubkey,
     this.cardSerial,
+    this.cardPartly = false,
     this.cardGone = false,
   });
 
@@ -56,6 +57,9 @@ class KeyFacts extends StatelessWidget {
   /// The serial of the card a key's private half is on; null for a key
   /// that holds it.
   final String? cardSerial;
+
+  /// Whether only some of its secret parts are on that card, the others kept in the vault.
+  final bool cardPartly;
 
   /// Whether that card was read since without the key: it no longer holds it.
   final bool cardGone;
@@ -206,7 +210,7 @@ class KeyFacts extends StatelessWidget {
             AppAlert(
               key: const ValueKey('key-on-card'),
               severity: AlertSeverity.info,
-              child: Text(context.t('keys.card.info', {'serial': cardSerial})),
+              child: Text(context.t(cardPartly ? 'keys.card.partly' : 'keys.card.info', {'serial': cardSerial})),
             ),
           ] else if (pgp.protected) ...[
             const SizedBox(height: 8),

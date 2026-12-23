@@ -481,8 +481,10 @@ void main() {
     final privateLabel = find.byWidgetPredicate((widget) => widget is SectionLabel && widget.text == t('keys.private.title'));
 
     /// The sheet of the GnuPG Ed25519 fixture key, kept as a card key: its
-    /// private half the hand-made stub, and the card that holds it.
-    Future<KeysApp> openCardKey(WidgetTester tester) async {
+    /// private half the hand-made stub, and the card that holds it. With
+    /// [keptPrimary], the passphrase-protected fixture key whose primary key
+    /// stayed off the card.
+    Future<KeysApp> openCardKey(WidgetTester tester, {bool keptPrimary = false}) async {
       clipboard = [];
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') clipboard.add('${(call.arguments as Map)['text']}');
@@ -491,6 +493,15 @@ void main() {
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
       final keys = KeysApp(tester);
       await keys.start();
+      final public = keyFixture(keptPrimary ? 'gnupg/ed25519-protected.public.gpg' : 'gnupg/ed25519.public.gpg').readAsBytesSync();
+      final private = keptPrimary
+          ? crypto.cardStubKey(
+              public,
+              cardAid: [0xd2, 0x76, 0, 1, 0x24, 1, 3, 4, 0xff, 0xff, 0x12, 0x34, 0x56, 0x78, 0, 0],
+              onCard: [crypto.readPgpKeyInfo(public).subkeys.single.fingerprint],
+              keepSecretsOf: keyFixture('gnupg/ed25519-protected.secret.gpg').readAsBytesSync(),
+            )
+          : keyFixture('gnupg/card/stub-ed25519.gpg').readAsBytesSync();
       await keys.app.container
           .read(vaultControllerProvider.notifier)
           .addKey(
@@ -499,8 +510,8 @@ void main() {
               name: 'On the card',
               kind: KeyKind.pgp,
               algorithm: 'pgp',
-              privateKey: b64(keyFixture('gnupg/card/stub-ed25519.gpg').readAsBytesSync()),
-              publicKey: b64(keyFixture('gnupg/ed25519.public.gpg').readAsBytesSync()),
+              privateKey: b64(private),
+              publicKey: b64(public),
               origin: KeyOrigin.imported,
               protected: true,
               addedAt: 0,
@@ -524,6 +535,16 @@ void main() {
       expect(privateLabel, findsNothing);
       for (final id in ['keys.private.show', 'keys.private.copy', 'keys.private.export', 'keys.pgp.protected']) {
         expect(find.text(t(id)), findsNothing, reason: id);
+      }
+    });
+
+    testWidgets('a key that kept a part off the card says so, and still gives that part out', (tester) async {
+      await openCardKey(tester, keptPrimary: true);
+
+      expect(find.descendant(of: cardAlert, matching: find.text(t('keys.card.partly', {'serial': '1234 5678'}))), findsOneWidget);
+      expect(privateLabel, findsOneWidget);
+      for (final id in ['keys.private.show', 'keys.private.copy', 'keys.private.export', 'keys.private.export.own']) {
+        expect(find.text(t(id)), findsOneWidget, reason: id);
       }
     });
 

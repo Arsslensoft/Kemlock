@@ -215,22 +215,21 @@ List<KeyPacket> cardMoveLeftBehind(Uint8List transferableSecretKey, CardMovePlan
   return [
     for (final packet in readPackets(transferableSecretKey))
       if (packet.tag == PgpTag.secretKey || packet.tag == PgpTag.secretSubkey)
-        if (parseKeyPacket(packet) case final key when !moved.contains(cardHex(key.fingerprint)) && !_hasNoSecret(key)) key,
+        if (parseKeyPacket(packet) case final key when !moved.contains(cardHex(key.fingerprint)) && !key.isStub) key,
   ];
-}
-
-/// Whether the secret packet of [key] is GnuPG's stub, which holds no secret
-/// here: usage 254 or 255, S2K type 101 and "GNU".
-bool _hasNoSecret(KeyPacket key) {
-  final rest = Uint8List.sublistView(key.packet.body, key.publicBody.length);
-  return rest.length >= 8 && (rest[0] == 0xfe || rest[0] == 0xff) && rest[2] == 0x65 && rest[4] == 0x47 && rest[5] == 0x4e && rest[6] == 0x55;
 }
 
 /// GnuPG's stub of [transferablePublicKey] once [plan] is on the card
 /// whose application identifier is [aid]: what the vault keeps in place
-/// of the private half of a key moved without a copy.
-Uint8List cardMovedStub(Uint8List transferablePublicKey, Uint8List aid, CardMovePlan plan) =>
-    cardStubKey(transferablePublicKey, cardAid: aid, onCard: [for (final (packet, _) in plan.parts.values) packet.fingerprint]);
+/// of the private half of a key moved without a copy. Each secret packet of
+/// [keepSecretsOf], the key that was moved, whose key is not in [plan] stays
+/// as it was.
+Uint8List cardMovedStub(Uint8List transferablePublicKey, Uint8List aid, CardMovePlan plan, {required Uint8List keepSecretsOf}) => cardStubKey(
+  transferablePublicKey,
+  cardAid: aid,
+  onCard: [for (final (packet, _) in plan.parts.values) packet.fingerprint],
+  keepSecretsOf: keepSecretsOf,
+);
 
 /// The card did not show or use the key after it was put there: the move
 /// did not complete, and the vault keeps its copy.
