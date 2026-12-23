@@ -327,7 +327,9 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
         // A vault locked meanwhile holds nothing: the move would take that for what the space holds
         if (session == null || !controller.stillOpen(session)) throw StateError('the vault the move started in is not open');
         // An item the server holds as another owner's would be refused from the space
-        if (!await controller.renewForMove(space.id)) throw StateError('the new ids of the space\'s items were not saved');
+        if (!await controller.renewForMove(space.id, () async => container.read(kemlockHostProvider)?.copyKey())) {
+          throw StateError('the new ids of the space\'s items were not saved');
+        }
         Lists currentLists() => container.read(vaultControllerProvider).lists;
         // The space's entries as the move was last given them
         var given = scopeLists(currentLists(), space.id);

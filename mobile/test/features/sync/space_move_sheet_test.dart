@@ -1,6 +1,8 @@
 // What the Spaces sheet does for a WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, tasks 8.1 and 8.4):
 // the move, which leaves the space on WebDAV when it fails, and the Owner's close, with its warning and its offer to delete the
 // file. The mover is a fake, so no server is involved; the folder is the fake one.
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/crypto/account/legacy_ids.dart';
@@ -42,7 +44,7 @@ class _FakeMover implements SpaceMover {
     required String appSpaceId,
     required String name,
     required Lists local,
-    required Future<Lists> Function(Map<String, String> newIds) applyNewIds,
+    required Future<Lists> Function(Map<String, String> newIds, Uint8List copyKey) applyNewIds,
     void Function(SpaceMoveStep step, int done, int total)? onProgress,
   }) async {
     moved.add(appSpaceId);
@@ -50,7 +52,7 @@ class _FakeMover implements SpaceMover {
       throw failure;
     }
     if (refused.isNotEmpty) {
-      local = answered = await applyNewIds(refused);
+      local = answered = await applyNewIds(refused, Uint8List(32));
     }
     await meanwhile?.call();
     return (uuid: spaceUuid(appSpaceId), moved: local.ids.length, doc: local);

@@ -425,6 +425,8 @@ Future<KmMoveOutcome> runKmMove(
     return await host.withAccount(target, (connection, account) async {
       final accountSession = account.openSession();
       KmMatching? matching;
+      // Makes the id of a copy of a refused item that is kept apart
+      final copyKey = kmCopyKey(account.rootKey);
       try {
         final crypto = account.itemCrypto(accountSession);
         if (target.matching) {
@@ -438,6 +440,7 @@ Future<KmMoveOutcome> runKmMove(
           server: KmMoveServer(connection: connection, server: connection.server, crypto: crypto, tags: matching?.tags),
           files: VaultKmFiles(attachments, vaultId),
           oldStore: oldStore,
+          copyKey: copyKey,
           lists: moving.lists,
           // For the new id of one the server refuses: a space's entry may hold the one it would get
           wholeVault: () => ref.read(vaultControllerProvider).lists,
@@ -485,6 +488,7 @@ Future<KmMoveOutcome> runKmMove(
         }
         return outcome;
       } finally {
+        copyKey.fillRange(0, copyKey.length, 0);
         matching?.dispose();
         accountSession.dispose();
       }

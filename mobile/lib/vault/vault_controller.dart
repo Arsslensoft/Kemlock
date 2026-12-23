@@ -2631,8 +2631,27 @@ class VaultController extends Notifier<VaultState> {
 
   /// Gives new ids to the entries whose ids a server refused, [refused] by the owner of the scope that sent them: the id
   /// every device that sees the refusal makes (`kmRefusedIds`), so that two of them make one item and not a copy each.
-  Future<bool> renewRefused(Map<Owner, Set<String>> refused) =>
-      renameIds({for (final MapEntry(key: owner, value: ids) in refused.entries) ...kmRefusedIds(state.lists, ids, owner)});
+  /// [copyKey] (`KmHost.copyKey`) makes the id of a copy that is kept apart. Where there is none, nothing is renamed and the
+  /// answer is false, so a later run tries again.
+  Future<bool> renewRefused(Map<Owner, Set<String>> refused, Future<Uint8List?> Function() copyKey) async {
+    final session = state.session;
+    final Uint8List? secret;
+    try {
+      secret = await copyKey();
+    } catch (_) {
+      return false;
+    }
+    if (secret == null) return false;
+    try {
+      // Locked, or another vault, while the key was read
+      if (session == null || !identical(state.session, session)) return false;
+      return renameIds({
+        for (final MapEntry(key: owner, value: ids) in refused.entries) ...kmRefusedIds(state.lists, ids, owner, copyKey: secret),
+      });
+    } finally {
+      secret.fillRange(0, secret.length, 0);
+    }
+  }
 
   /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault or of a space to the server picks them.
   /// The one place an item's id changes. An id the vault doesn't hold is left out.
@@ -2750,8 +2769,8 @@ class VaultController extends Notifier<VaultState> {
 
   /// Before the WebDAV space [space] moves to the server: an item of it that the server holds, or held, as another owner's (the
   /// vault's own or another space's) would be refused from this space, so it gets a new id. False when the change could not be
-  /// saved.
-  Future<bool> renewForMove(String space) async {
+  /// saved, or there is no [copyKey] ([renewRefused]) to make the new ids with.
+  Future<bool> renewForMove(String space, Future<Uint8List?> Function() copyKey) async {
     final session = state.session;
     if (session == null) return false;
     final ids = {
@@ -2779,7 +2798,7 @@ class VaultController extends Notifier<VaultState> {
       }
     }
     // The server would refuse these from the space, so they get the ids a refusal would give them
-    return target == null ? giveNewIds(held) : renewRefused({Owner.space(target): held});
+    return target == null || held.isEmpty ? giveNewIds(held) : renewRefused({Owner.space(target): held}, copyKey);
   }
 
   /// Fetches the server files of [entry] this phone lacks, as the owner it has now keeps them: a new item can't name the old
