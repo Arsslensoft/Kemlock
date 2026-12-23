@@ -1616,7 +1616,30 @@ class VaultController extends Notifier<VaultState> {
   /// the list as it was.
   Future<void> _importKeys(List<VaultKey> keys, VaultSession session) async {
     if (keys.isEmpty) return;
-    final list = state.allKeys;
+    // Combining two copies of a key takes a while: worked out again while the list changed under it, so that nothing which
+    // came meanwhile is written over
+    var list = state.allKeys;
+    var next = await _withImported(list, keys);
+    while (identical(state.session, session) && !identical(state.allKeys, list)) {
+      list = state.allKeys;
+      next = await _withImported(list, keys);
+    }
+    if (!identical(state.session, session)) throw StateError('The vault locked before the keys were saved');
+    if (next == null) return;
+    final stamped = _stamp(next, list);
+    state = _keys.write(state, stamped);
+    _bump();
+    try {
+      await _keys.save(stamped, session);
+    } catch (_) {
+      state = _keys.write(state, list);
+      _bump();
+      rethrow;
+    }
+  }
+
+  /// [list] with what importing [keys] makes of it (see [imported]), or null when they bring nothing new.
+  Future<List<VaultKey>?> _withImported(List<VaultKey> list, List<VaultKey> keys) async {
     final next = [...list];
     final at = {for (final (i, key) in list.indexed) keyIdentity(key): i};
     var changed = false;
@@ -1642,15 +1665,7 @@ class VaultController extends Notifier<VaultState> {
         changed = true;
       }
     }
-    if (!changed) return;
-    final stamped = _stamp(next, list);
-    state = _keys.write(state, stamped);
-    try {
-      await _keys.save(stamped, session);
-    } catch (_) {
-      state = _keys.write(state, list);
-      rethrow;
-    }
+    return changed ? next : null;
   }
 
   // ─── Accounts on a security key ────────────────────────────────────────────
@@ -2441,16 +2456,21 @@ class VaultController extends Notifier<VaultState> {
       ];
     }
 
+    // Counted with each write, not once before the first: a sync that read the lists between two saves of one operation
+    // would otherwise see nothing move, and write them back over the later one
     state = kind.write(state, next);
+    _bump();
     try {
       await kind.save(next, session);
     } catch (_) {
       state = kind.write(state, reverted());
+      _bump();
       rethrow;
     }
     return () async {
       final back = reverted();
       state = kind.write(state, back);
+      _bump();
       await kind.save(back, session);
     };
   }
