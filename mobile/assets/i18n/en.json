@@ -596,6 +596,7 @@
   "duplicates.merge.empty": "Empty",
   "duplicates.merge.spaceCopy": "The copy in the space is kept, so everyone who shares the space keeps it too.",
   "duplicates.merge.readOnly": "You can’t change the copy in the space, so only the other copy is removed.",
+  "duplicates.merge.cantRemove": "You can only view one of the copies that would be removed. Keep that copy instead, or mark these as not duplicates.",
   "duplicates.merge.websites": "Websites kept",
   "duplicates.merge.linked": "{count, select, 1 {1 login linked to a code that goes will be linked to the code that stays.} other {{count} logins linked to codes that go will be linked to the code that stays.}}",
   "duplicates.merge.history": "The password that isn’t kept goes into the kept login’s previous passwords.",

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/duplicates/duplicate_merge_sheet.dart';
 import 'package:kemlock/features/duplicates/duplicates_provider.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,12 @@ import '../../helpers/test_app.dart';
 
 Login _login(String id, {String name = 'Proton', String password = 'one', String? spaceId}) =>
     Login(id: id, name: name, username: 'sam', password: password, websites: const ['proton.me'], spaceId: spaceId, addedAt: 0);
+
+/// 'team' is a space this account may change (a WebDAV space has no roles); any other is one whose access it can't tell.
+class _Access extends HiddenPasswordsNotifier {
+  @override
+  HiddenPasswords build() => const HiddenPasswords({}, {'team'});
+}
 
 /// The app with two logins of one site and username in the vault, the first called [firstName], the
 /// second a minute newer and called [secondName], and the merge sheet of their group open.
@@ -30,7 +37,13 @@ Future<TestApp> _openSheet(
   var now = clock;
   final app = TestApp(now: () => now);
   await tester.runAsync(() => app.createVault('pw'));
-  await app.pump(tester, overrides: [suffixListHashProvider.overrideWith((ref) async => 'none')]);
+  await app.pump(
+    tester,
+    overrides: [
+      suffixListHashProvider.overrideWith((ref) async => 'none'),
+      hiddenPasswordsProvider.overrideWith(_Access.new),
+    ],
+  );
   await app.unlock(tester, 'pw');
   app.controller.biometricOffered();
   await app.controller.addLogin(_login('a', name: firstName, password: firstPassword, spaceId: spaceOfFirst));
@@ -95,6 +108,20 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('keep-a')), matching: _kept()), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('keep-b')), matching: _kept()), findsNothing);
     expect(find.text(t('duplicates.merge.spaceCopy')), findsOneWidget);
+  });
+
+  testWidgets('a copy in a space this account only views can\'t be removed', (tester) async {
+    await _openSheet(tester, spaceOfFirst: 'viewed');
+
+    // Kept by default, and only the vault's copy would go
+    expect(find.text(t('duplicates.merge.readOnly')), findsOneWidget);
+    expect(find.text(t('duplicates.merge.cantRemove')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('keep-b')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('duplicates.merge.cantRemove')), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, t('duplicates.merge.confirm'))).onPressed, isNull);
   });
 
   testWidgets('another item can be kept instead', (tester) async {

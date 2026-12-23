@@ -2451,6 +2451,12 @@ class VaultController extends Notifier<VaultState> {
     final current = _held(merged as VaultEntry<Object?>);
     final result = current.links.isEmpty && merged.links.isEmpty ? merged : merged.withLinks(current.links) as VaultEntry<Object?>;
     final removedEntries = [for (final item in gone) item as VaultEntry<Object?>];
+    // Sync sends no change of an item this account only views, so removing or changing one here would hold on this phone alone
+    if (removedEntries.any((item) => !_mayWrite(_held(item))) ||
+        (!_mayWrite(current) && canonical(result.toJson()) != canonical(current.toJson()))) {
+      _toast('vault.snack.duplicatesMergeFailed', const {}, ToastSeverity.error);
+      return false;
+    }
     // The items linked to the ones that go are linked to the one that stays, and a code's login too (the core's relinkForMerge)
     MergeRelink relinkOf() => relinkForMerge(
       state.lists,

@@ -596,6 +596,7 @@
   "duplicates.merge.empty": "Vide",
   "duplicates.merge.spaceCopy": "La copie de l’espace est conservée : tous ceux qui partagent l’espace la gardent aussi.",
   "duplicates.merge.readOnly": "Vous ne pouvez pas modifier la copie de l’espace : seule l’autre copie est supprimée.",
+  "duplicates.merge.cantRemove": "Vous ne pouvez que consulter l\u2019une des copies \u00e0 supprimer. Gardez plut\u00f4t celle-l\u00e0, ou indiquez qu\u2019il ne s\u2019agit pas de doublons.",
   "duplicates.merge.websites": "Sites conservés",
   "duplicates.merge.linked": "{count, select, 0 {0 identifiant lié à un code qui disparaît sera lié au code conservé.} 1 {1 identifiant lié à un code qui disparaît sera lié au code conservé.} other {{count} identifiants liés à des codes qui disparaissent seront liés au code conservé.}}",
   "duplicates.merge.history": "Le mot de passe non conservé est ajouté aux anciens mots de passe de l’identifiant conservé.",

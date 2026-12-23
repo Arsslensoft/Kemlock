@@ -6,6 +6,7 @@ import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/features/duplicates/dedup_store.dart';
 import 'package:kemlock/features/duplicates/dedup_tagger.dart';
 import 'package:kemlock/features/duplicates/duplicate_merge.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
@@ -38,6 +39,11 @@ class _FlakyStore extends VaultStore {
   @override
   Future<void> saveLogins(List<Login> logins, VaultSession session) =>
       failSaves ? Future.error(Exception('disk full')) : super.saveLogins(logins, session);
+}
+
+class _Access extends HiddenPasswordsNotifier {
+  @override
+  HiddenPasswords build() => const HiddenPasswords({}, {'team'});
 }
 
 Login _login(String id, {String name = 'Proton', String password = 'one', String? accountId, String? spaceId}) => Login(
@@ -79,6 +85,8 @@ void main() {
         biometricsProvider.overrideWithValue(_NoBiometrics()),
         FakeUnlockKeys(available: false).asOverride,
         clockProvider.overrideWithValue(() => now),
+        // 'team' is a space this account may change (a WebDAV space has no roles); 'viewed' is one whose access it can't tell
+        hiddenPasswordsProvider.overrideWith(_Access.new),
       ],
     );
     addTearDown(container.dispose);
@@ -157,6 +165,18 @@ void main() {
 
       final login = state().logins.single;
       expect((login.id, login.spaceId, login.name), ('b', 'team', 'Proton newest'));
+    });
+
+    test('removes no copy from a space this account only views', () async {
+      await openNew();
+      await twoLogins(spaceOfSecond: 'viewed');
+      final before = state().logins;
+      final choices = loginChoices().withKept('a');
+
+      expect(await controller().mergeDuplicates(choices), isFalse);
+
+      expect(state().logins, before);
+      expect(await records(), isEmpty);
     });
 
     test('merges each kind of item into one', () async {
