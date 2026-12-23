@@ -2863,6 +2863,7 @@
   "sync.leftSpace": "Vous n’êtes plus dans un espace partagé, et certains de ses éléments sont encore sur ce téléphone.",
   "sync.leftSpace.title": "Retirer les éléments de l’espace ?",
   "sync.leftSpace.body": "Ils sont retirés de ce téléphone. Les personnes encore dans l’espace gardent ce qui lui est parvenu. Les éléments que ce téléphone n’a jamais envoyés deviennent les vôtres (Moi seul) ; les modifications qu’il n’a pas pu envoyer sont perdues.",
+  "sync.leftSpace.unsentFiles": "Les fichiers joints qui n’ont pas pu être envoyés ({count}) ne sont que sur ce téléphone, et sont retirés avec leurs éléments.",
   "sync.leftSpace.remove": "Les retirer de ce téléphone",
   "sync.stopped": "La synchronisation s’est arrêtée. Les nouveaux changements restent sur ce téléphone seulement.",
   "sync.stopped.tag": "Arrêtée",

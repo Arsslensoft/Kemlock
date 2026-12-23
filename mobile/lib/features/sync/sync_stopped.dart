@@ -61,10 +61,20 @@ class LeftSpacesNotice extends ConsumerWidget {
   const LeftSpacesNotice({super.key});
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final sync = ref.read(syncProvider);
+    // Files that never went up go with their items: the only copy
+    final unsent = sync.leftSpaces.fold(0, (sum, space) => sum + (sync.status[space]?.unsent ?? 0));
     final confirmed = await showConfirmDialog(
       context,
       title: context.t('sync.leftSpace.title'),
-      body: Text(context.t('sync.leftSpace.body')),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.t('sync.leftSpace.body')),
+          if (unsent > 0) Text(context.t('sync.leftSpace.unsentFiles', {'count': unsent})),
+        ],
+      ),
       confirmLabel: context.t('sync.leftSpace.remove'),
       cancelLabel: context.t('changePw.cancel'),
     );

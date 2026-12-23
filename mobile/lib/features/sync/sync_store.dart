@@ -31,7 +31,7 @@ import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart' show KmAway;
-import 'kemlock/km_files.dart' show kmUnsentFilesOf;
+import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
@@ -303,6 +303,8 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
         extra: {
           if (!readable || held.extra[_sentUnknown] == true) _sentUnknown: true,
           if (readable) _sent: [...{..._recorded(held), ..._cached(cache)}],
+          // The files that never went up are still only here
+          if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
         },
       );
       if (held == next) continue;

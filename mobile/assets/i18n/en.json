@@ -2863,6 +2863,7 @@
   "sync.leftSpace": "You’re no longer in a shared space, and some of its items are still on this phone.",
   "sync.leftSpace.title": "Remove the space’s items?",
   "sync.leftSpace.body": "They are removed from this phone. Everyone still in the space keeps what reached it. Items this phone never sent become your own (Just me); changes it couldn’t send are lost.",
+  "sync.leftSpace.unsentFiles": "Attached files that couldn’t be uploaded ({count}) are only on this phone, and are removed with their items.",
   "sync.leftSpace.remove": "Remove them from this phone",
   "sync.stopped": "Sync has stopped. New changes stay on this phone only.",
   "sync.stopped.tag": "Stopped",

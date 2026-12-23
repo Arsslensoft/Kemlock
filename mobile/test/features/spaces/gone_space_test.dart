@@ -120,13 +120,17 @@ void main() {
       session,
     );
     // A run puts in `known` what it could not write too
-    await sync.saveScopeStates({space: const ScopeState(known: ['c1', 'c2'], lastSyncAt: 5)}, session);
+    await sync.saveScopeStates({
+      space: const ScopeState(known: ['c1', 'c2'], lastSyncAt: 5, extra: {'unsentFiles': ['f1']}),
+    }, session);
 
     await sync.restartScope(space, session);
     await sync.restartScope(space, session);
 
     expect(await sync.sentToSpace(space, session), {'c1'});
-    expect((await sync.loadScopeStates(session))[space]?.known, isEmpty);
+    final kept = (await sync.loadScopeStates(session))[space];
+    expect(kept?.known, isEmpty);
+    expect(kept?.extra['unsentFiles'], ['f1']);
     expect(await controller.keepAtHome(space, {'c2'}), isTrue);
     final cards = {for (final held in container.read(vaultControllerProvider).cards) held.id: held.spaceId};
     expect(cards, {'c1': space, 'c2': null});
