@@ -227,7 +227,7 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
                       Text(
                         context.t('spaces.server.row', {'status': entry.status}),
                         key: ValueKey('server-space-status-${entry.id}'),
-                        style: AppType.caption.copyWith(color: entry.status == 'cantBeChecked' ? p.error : p.textSecondary),
+                        style: AppType.caption.copyWith(color: const {'cantBeChecked', 'rolledBack'}.contains(entry.status) ? p.error : p.textSecondary),
                       ),
                     ],
                   ),

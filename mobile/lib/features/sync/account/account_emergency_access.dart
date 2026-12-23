@@ -18,6 +18,7 @@ import '../../../core/providers.dart';
 import '../../../i18n/messages.dart';
 import '../../../platform/network.dart';
 import '../../../ui/ui.dart';
+import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_emergency_access.dart';
@@ -43,6 +44,145 @@ final emergencyWaitingProvider = FutureProvider.autoDispose<int>((ref) async {
   }
 });
 
+/// The requests for emergency access that wait on the person's answer. They are read after each sync, which the server's
+/// nudge runs: the nudge says nothing of why, and an unanswered request is approved once its wait ends.
+final emergencyRequestsProvider = NotifierProvider<EmergencyRequests, List<KmEmergencyView>>(EmergencyRequests.new);
+
+class EmergencyRequests extends Notifier<List<KmEmergencyView>> {
+  /// Which read is the newest: an older one that answers late is dropped.
+  var _reads = 0;
+
+  @override
+  List<KmEmergencyView> build() {
+    // Another vault, or another account, has other requests
+    ref.watch(vaultControllerProvider.select((state) => state.session));
+    ref.watch(syncProvider.select((sync) => sync.settings?.kemlock?.accountId));
+    _reads++;
+    return const [];
+  }
+
+  /// Reads the requests. What was read before stays when the server can't be reached or offline mode is on.
+  Future<void> refresh() async {
+    final host = ref.read(kemlockHostProvider);
+    final target = ref.read(syncProvider).settings?.kemlock;
+    if (host == null || target == null || ref.read(offlineProvider)) return;
+    final read = ++_reads;
+    try {
+      final overview = await host.withAccount(
+        target,
+        (connection, account) => KmEmergencyAccess(connection: connection, account: account).overview(),
+      );
+      if (ref.mounted && read == _reads) take(overview);
+    } catch (_) {
+      // The next sync reads them again
+    }
+  }
+
+  /// Takes the requests from [overview], as read by whoever read it last.
+  void take(KmEmergencyOverview overview) {
+    _reads++;
+    state = [
+      for (final view in overview.trusted)
+        if (view.grant.state == 'recovery-initiated') view,
+    ];
+  }
+
+  /// Refuses the request of the grant [id]; false when the server still holds it or can't say.
+  Future<bool> refuse(String id) async {
+    final host = ref.read(kemlockHostProvider);
+    final target = ref.read(syncProvider).settings?.kemlock;
+    if (host == null || target == null) return false;
+    try {
+      await host.withAccount(target, (connection, account) => KmEmergencyAccess(connection: connection, account: account).reject(id));
+    } catch (_) {
+      // The answer may have been lost after the server took it: the list says which
+      await refresh();
+      return ref.mounted && !state.any((view) => view.grant.id == id);
+    }
+    if (ref.mounted) {
+      _reads++;
+      state = [
+        for (final view in state)
+          if (view.grant.id != id) view,
+      ];
+    }
+    return true;
+  }
+}
+
+/// Says that a contact asked for access to the account, and refuses it when asked; nothing without a request.
+class EmergencyRequestsNotice extends ConsumerStatefulWidget {
+  const EmergencyRequestsNotice({super.key});
+
+  @override
+  ConsumerState<EmergencyRequestsNotice> createState() => _EmergencyRequestsNoticeState();
+}
+
+class _EmergencyRequestsNoticeState extends ConsumerState<EmergencyRequestsNotice> {
+  String? _refusing;
+  String? _failed;
+
+  Future<void> _refuse(String id) async {
+    setState(() {
+      _refusing = id;
+      _failed = null;
+    });
+    final refused = await ref.read(emergencyRequestsProvider.notifier).refuse(id);
+    if (!mounted) return;
+    setState(() {
+      _refusing = null;
+      if (!refused) _failed = id;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final requests = ref.watch(emergencyRequestsProvider);
+    final offline = ref.watch(offlineProvider);
+    final now = ref.watch(clockProvider)();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final KmEmergencyView(:grant) in requests)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: AppAlert(
+              severity: AlertSeverity.warning,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.t('kemlock.acct.emergency.requestNotice', {'email': grant.granteeEmail})),
+                  if (grant.daysLeft(now) case final left? when left > 0)
+                    Text(context.t('kemlock.acct.emergency.state.waiting', {'days': left})),
+                  if (_failed == grant.id) Text(context.t('kemlock.acct.emergency.refuseFailed')),
+                  TextButton(
+                    key: ValueKey('emergency-refuse-${grant.id}'),
+                    onPressed: offline || _refusing != null ? null : () => unawaited(_refuse(grant.id)),
+                    child: Text(context.t('kemlock.acct.emergency.reject')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Whether the server can send email, from the overview's `mailConfigured`; null from a server that doesn't say.
+Future<bool?> _mailConfigured(KmConnection connection) async {
+  try {
+    final json = await connection.call<Map<String, Object?>?>(
+      (token) => connection.api.call('GET', connection.server, '/emergency', token: token),
+    );
+    final mail = json?['mailConfigured'];
+    return mail is bool ? mail : null;
+  } on KmError {
+    return null;
+  }
+}
+
 /// The waits the person picks from, in days; the server takes any from 1 to 90.
 const kmEmergencyWaits = [1, 3, 7, 14, 30, 60, 90];
 
@@ -61,6 +201,9 @@ class KemlockEmergencySheet extends ConsumerStatefulWidget {
 
 class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> with AccountRun<KemlockEmergencySheet> {
   KmEmergencyOverview? _overview;
+
+  /// False when the server said it can't send email.
+  bool? _mail;
   final _email = TextEditingController();
   var _wait = 7;
 
@@ -100,11 +243,20 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   }
 
   Future<void> _load({String? done}) async {
-    final overview = await run(
-      (connection, account) => KmEmergencyAccess(connection: connection, account: account).overview(),
+    final read = await run(
+      (connection, account) async => (
+        overview: await KmEmergencyAccess(connection: connection, account: account).overview(),
+        mail: await _mailConfigured(connection),
+      ),
       done: done,
     );
-    if (overview != null && mounted) setState(() => _overview = overview);
+    if (read == null || !mounted) return;
+    setState(() {
+      _overview = read.overview;
+      _mail = read.mail;
+    });
+    // The vault page's notice says the same, without waiting for the next sync
+    ref.read(emergencyRequestsProvider.notifier).take(read.overview);
   }
 
   /// Runs a step on one grant, then reads the overview again.
@@ -411,6 +563,12 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
             ),
             if (overview.trusted.isEmpty) SheetText(context.t('kemlock.acct.emergency.noneTrusted')),
             for (final view in overview.trusted) _row(view, mine: true),
+            if (_mail == false)
+              AppAlert(
+                key: const ValueKey('emergency-no-mail'),
+                severity: AlertSeverity.info,
+                child: Text(context.t('kemlock.acct.emergency.noMail')),
+              ),
             accountField(
               context,
               controller: _email,

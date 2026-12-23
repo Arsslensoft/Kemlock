@@ -17,6 +17,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/trash.dart';
 
 import '../../fakes/fake_unlock_keys.dart';
 import '../../vault/fast_kdf.dart';

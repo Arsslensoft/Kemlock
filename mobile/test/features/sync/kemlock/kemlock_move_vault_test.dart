@@ -51,6 +51,8 @@ void main() {
     );
     await kit.save(noSync.copyWith(kemlock: target('account-a')));
     final move = kit.container.read(kemlockMoveProvider.notifier);
+    // The first read of the notifier loads the record on a timer of its own
+    await tester.pump(Duration.zero);
     final stillWanted = move.stillWanted('account-a');
     stillWanted();
 

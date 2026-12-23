@@ -96,6 +96,8 @@ class ServerSpaceSheet extends StatefulWidget {
     this.onLeft,
     this.openReport,
     this.copyOpen = false,
+    this.returned = const {},
+    this.keepReturned,
   });
 
   /// The verified chain's state, and the account whose app this is.
@@ -192,6 +194,11 @@ class ServerSpaceSheet extends StatefulWidget {
   /// or a grant that hides passwords closes it on every phone, so the sheet says so before it makes one.
   final bool copyOpen;
 
+  /// The members a restore of the server brought back after they had been removed: nothing is written until each is
+  /// removed again or kept with [keepReturned].
+  final Set<String> returned;
+  final Future<void> Function(String member)? keepReturned;
+
   @override
   State<ServerSpaceSheet> createState() => _ServerSpaceSheetState();
 }
@@ -209,6 +216,24 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _heldSendFailed = false;
   HeldItemProblem? _heldProblem;
   String? _heldBusy;
+
+  /// The members brought back by a restore whom the person kept here.
+  final _kept = <String>{};
+  String? _keeping;
+
+  Future<void> _keep(String member) async {
+    setState(() {
+      _keeping = member;
+      _problem = null;
+    });
+    try {
+      await widget.keepReturned!(member);
+      _kept.add(member);
+    } catch (_) {
+      _problem = 'other';
+    }
+    if (mounted) setState(() => _keeping = null);
+  }
 
   @override
   void initState() {
@@ -800,6 +825,22 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         ),
       if (_resent) AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.member.resent'))),
       if (_working) const LinearProgressIndicator(),
+      for (final id in widget.returned)
+        if (!_kept.contains(id) && (_state.member(id)?.inSpace ?? false))
+          AppAlert(
+            severity: AlertSeverity.warning,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.t('space.returned', {'name': widget.data.memberNames[id] ?? shortId(id)})),
+                TextButton(
+                  key: ValueKey('space-returned-keep-$id'),
+                  onPressed: widget.keepReturned == null || _keeping != null ? null : () => unawaited(_keep(id)),
+                  child: Text(context.t('space.returned.keep')),
+                ),
+              ],
+            ),
+          ),
       if (!waiting) ...[
         if (widget.openReport != null && _confirmed)
           Align(

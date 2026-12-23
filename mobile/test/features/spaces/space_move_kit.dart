@@ -165,6 +165,8 @@ KmSpaceSync syncFor(
     loadAnchor: (space) async => compared ? ChainAnchor.of(server.state, server.chain.entries) : null,
     loadCompared: (space) async => compared,
     saveAnchor: (space, anchor, {afterFence = false, compared = false}) async {},
+    loadRestores: (space) async => const [],
+    saveRestore: (space, restore) async {},
     homeDown: homeDown,
     homeUrl: homeUrl,
   );

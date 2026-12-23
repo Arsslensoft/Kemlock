@@ -72,6 +72,8 @@ class AcceptSpaceSheet extends StatefulWidget {
     this.onReject,
     this.scan,
     this.leaveFirst,
+    this.restored = false,
+    this.account,
   });
 
   /// What the device does at first contact, from `firstContact` on the verified chain.
@@ -112,6 +114,13 @@ class AcceptSpaceSheet extends StatefulWidget {
   /// The space the account has to leave before it may join this one (one space per member), or null. The Accept button is
   /// not offered while it is set, and the screen says which space to leave.
   final LeaveFirst? leaveFirst;
+
+  /// The space's server was restored from a backup and the shorter chain accepted: the comparison is asked again, in
+  /// words that speak of no invitation.
+  final bool restored;
+
+  /// The account whose app this is: after a restore, a space it is alone in asks for its own fingerprint.
+  final String? account;
 
   @override
   State<AcceptSpaceSheet> createState() => _AcceptSpaceSheetState();
@@ -186,7 +195,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
     final who = widget.invited ? 'inviter' : 'confirmer';
     return SyncSheetFrame(
       icon: const Icon(Icons.verified_user_rounded),
-      title: context.t('accept.title'),
+      title: context.t(widget.restored ? 'accept.titleRestored' : 'accept.title'),
       actions: switch (_step) {
         _Step.compare when contact.canCompare => [
           TextButton(key: acceptNotNowKey, onPressed: _busy ? null : _decline, child: Text(context.t('accept.notNow'))),
@@ -206,13 +215,21 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
       },
       children: [
         switch (_step) {
-          _Step.pick => SheetText(context.t('accept.pick')),
+          _Step.pick => SheetText(context.t(widget.restored ? 'accept.pickRestored' : 'accept.pick')),
           _Step.compare when !contact.canCompare => AppAlert(severity: AlertSeverity.warning, child: Text(context.t('accept.cantCompare'))),
+          _Step.compare when widget.restored && contact.person == widget.account => SheetText(context.t('accept.compareSelf')),
+          _Step.compare when widget.restored => SheetText(context.t('accept.compareRestored', {'person': person})),
           _Step.compare => SheetText(context.t('accept.compare', {'who': who, 'person': person})),
           _Step.matched when contact.kind == ContactKind.vouched => SheetText(context.t('accept.vouched')),
           _Step.matched when contact.kind == ContactKind.creator => SheetText(context.t('accept.creator')),
-          _Step.matched => AppAlert(severity: AlertSeverity.success, child: Text(context.t('accept.matched'))),
-          _Step.refused => AppAlert(severity: AlertSeverity.error, child: Text(context.t('accept.mismatch'))),
+          _Step.matched => AppAlert(
+            severity: AlertSeverity.success,
+            child: Text(context.t(widget.restored ? 'accept.matchedRestored' : 'accept.matched')),
+          ),
+          _Step.refused => AppAlert(
+            severity: AlertSeverity.error,
+            child: Text(context.t(widget.restored ? 'accept.mismatchRestored' : 'accept.mismatch')),
+          ),
         },
         if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.error', {'problem': 'other'}))),
         if (_step == _Step.pick)
