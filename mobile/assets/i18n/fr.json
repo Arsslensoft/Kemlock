@@ -3371,7 +3371,7 @@
   "space.pending.approve": "Approuver",
   "space.pending.drop": "Abandonner",
   "space.held.title": "Éléments retenus",
-  "space.held.body": "Après le remplacement des clés, le serveur a gardé ces éléments à part. Garder écrit de nouveau, sous la nouvelle clé, la copie que ce téléphone avait acceptée. Supprimer retire l’élément pour tout le monde.",
+  "space.held.body": "Ce téléphone tient ces éléments à part : le serveur les a gardés à part lors du remplacement des clés, ou aucune liste signée de l’espace ne les contient depuis un jour. Garder écrit de nouveau, sous la clé actuelle, la copie que ce téléphone avait acceptée. Supprimer retire l’élément pour tout le monde.",
   "space.held.none": "Aucun élément n’est retenu.",
   "space.held.failed": "Les éléments retenus n’ont pas pu être lus. Réessayez plus tard.",
   "space.held.sendFailed": "Le changement n’a pas pu être envoyé. L’espace a peut-être changé : la liste a été relue.",

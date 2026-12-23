@@ -3371,7 +3371,7 @@
   "space.pending.approve": "Approve",
   "space.pending.drop": "Drop",
   "space.held.title": "Held items",
-  "space.held.body": "After the keys were replaced, the server kept these items back. Keep writes again, under the new key, the copy this phone accepted before. Delete removes the item for everyone.",
+  "space.held.body": "This phone holds these items back: the server kept them apart when the keys were replaced, or no signed list of the space has had them for a day. Keep writes again, under the current key, the copy this phone accepted before. Delete removes the item for everyone.",
   "space.held.none": "No items are held.",
   "space.held.failed": "The held items couldn’t be read. Try again later.",
   "space.held.sendFailed": "The change couldn’t be sent. The space may have changed, so the list was read again.",
