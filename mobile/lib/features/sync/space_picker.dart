@@ -55,6 +55,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
 
   /// What the menu showed last, by value.
   var _labels = const <String, String>{};
+  var _selected = _mine;
 
   /// Starts the field again, as after a move that was cancelled.
   var _generation = 0;
@@ -122,6 +123,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
       }
     }
     _labels = options;
+    _selected = selected;
     final left = current != null && selected == current && !options.containsKey(current);
 
     final p = context.palette;
@@ -190,6 +192,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
   }
 
   void _picked(String? picked) {
+    if (picked == _selected) return;
     final collections = ref.read(pickedCollectionProvider.notifier);
     if (picked == null || picked == _mine) {
       collections.clear();
