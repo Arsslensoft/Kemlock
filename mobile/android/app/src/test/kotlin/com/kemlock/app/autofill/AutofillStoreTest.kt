@@ -4,9 +4,37 @@ import com.kemlock.app.passkeys.P256
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class AutofillStoreTest {
+    @Test
+    fun aDamagedCopyLeavesTheOtherVaultsToFillFrom() {
+        val pair = P256.newKeyPair()
+        val point = P256.point(pair.public)
+        val scalar = P256.scalar(pair.private)
+        val dek = AutofillDek(scalar, P256.pkcs8(scalar, point), point)
+        val dir = Files.createTempDirectory("autofill").toFile()
+        try {
+            val damaged = File(dir, "broken.copy")
+            damaged.writeText("not an envelope")
+            // One that decrypts but doesn't read
+            File(dir, "unread.copy").writeText(dek.seal("{".toByteArray()))
+            File(dir, "main.copy").writeText(dek.seal("""{"v":1,"vault":"main","accounts":[]}""".toByteArray()))
+            File(dir, "main.picks").writeText(dek.seal(Pick("main", Target.web("acme.test"), "l1").toJson().toByteArray()) + "\n")
+            val store = AutofillStore(dir)
+
+            assertEquals(listOf("l1"), store.openWith(dek).picks.map { it.account })
+
+            // With none that decrypts, the key doesn't open them, which is said
+            File(dir, "unread.copy").delete()
+            File(dir, "main.copy").delete()
+            assertThrows(Exception::class.java) { store.openWith(dek) }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun picksSayANewIdOnceAndAPickForTheOldOneMadeLaterIsItsOwn() {
         val pair = P256.newKeyPair()
