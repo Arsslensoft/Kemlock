@@ -2684,13 +2684,18 @@ class VaultController extends Notifier<VaultState> {
     _store.removeEncryptedValue(keyPendingRenames);
     // Told before the screen is drawn again: what is open by an old id finds its item
     ref.read(newIdsProvider.notifier).add(renamed);
-    unawaited(ref.read(lastUsedProvider.notifier).follow());
+    final vaultId = state.vault.id;
+    // Both watch this controller, so they are read from the container: read through [ref], it would depend on itself
+    _followUp(() => ref.container.read(lastUsedProvider.notifier).follow());
     // What the device keeps by id elsewhere: the remembered autofill picks, "not duplicates" and the merges to undo
-    unawaited(ref.read(autofillPlatformProvider).renameIds(state.vault.id, renamed).catchError((Object _) {}));
-    unawaited(followIdsInDuplicates(_store, session, renamed).catchError((Object _) {}));
-    unawaited(ref.read(localHealthIgnoreProvider.notifier).follow());
+    _followUp(() => ref.read(autofillPlatformProvider).renameIds(vaultId, renamed));
+    _followUp(() => followIdsInDuplicates(_store, session, renamed));
+    _followUp(() => ref.container.read(localHealthIgnoreProvider.notifier).follow());
     return true;
   }
+
+  /// Runs [step], which follows a change already saved: one that fails stops none of the others.
+  void _followUp(Future<void> Function() step) => unawaited(Future.sync(step).catchError((Object _) {}));
 
   /// Before the WebDAV space [space] moves to the server: an item of it that the server holds, or held, as another owner's (the
   /// vault's own or another space's) would be refused from this space, so it gets a new id. False when the change could not be
@@ -2744,7 +2749,8 @@ class VaultController extends Notifier<VaultState> {
     }
 
     if (await here()) return true;
-    final host = ref.read(kemlockHostProvider);
+    // The host watches this controller, so it is read from the container
+    final host = ref.container.read(kemlockHostProvider);
     final target = ref.read(syncProvider).settings?.kemlock;
     final space = serverSpaceUuidOrNull(entry.spaceId ?? '');
     final owner = (entry.spaceId ?? '').isEmpty ? _linkAccount : (space == null ? null : Owner.space(space));

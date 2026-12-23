@@ -198,7 +198,9 @@ class _FileSheetState extends ConsumerState<FileSheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final item = ref.watch(vaultControllerProvider.select((state) => state.files.firstWhereOrNull((f) => f.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final item = ref.watch(vaultControllerProvider.select((state) => state.files.firstWhereOrNull((f) => f.id == id)));
     if (item == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

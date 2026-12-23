@@ -172,7 +172,9 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final working = _running != null;
     final now = ref.watch(clockProvider)();
     final expires = expiryOf(_expiry, now, picked: _picked);

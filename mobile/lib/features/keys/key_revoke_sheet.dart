@@ -201,7 +201,9 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final certificate = _certificate;
     return Column(
       mainAxisSize: MainAxisSize.min,
