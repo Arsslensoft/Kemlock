@@ -63,6 +63,7 @@ import 'pending_deletions.dart';
 import 'report_settings_store.dart';
 import 'vault_providers.dart';
 import 'vault_registry.dart';
+import 'vault_deletion.dart';
 import 'vault_store.dart';
 
 /// The id of the report settings item: the account's, when the vault syncs to a Kemlock Server account ([accountId]), else the
@@ -617,7 +618,7 @@ class VaultController extends Notifier<VaultState> {
     unawaited(ref.read(keyRemindersProvider).cancelVault(id));
     unawaited(ref.read(unlockKeysProvider).delete(id).catchError((Object _) {}));
     unawaited(ref.read(attachmentStoreProvider).deleteVault(id).catchError((Object _) {}));
-    _vaults.removeVaultData(id);
+    removeVaultMarked(ref.read(keyValueStoreProvider), _vaults, id);
     final anyLeft = _store.isVaultSetup();
     if (anyLeft) {
       unawaited(ref.read(autofillPlatformProvider).removeVault(id).catchError((Object _) {}));
