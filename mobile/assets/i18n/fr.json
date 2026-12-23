@@ -3823,7 +3823,7 @@
   "space.leave.cancel": "Annuler",
   "space.remove.title": "Retirer {name} ?",
   "space.remove.revokeTitle": "Révoquer l’invitation de {name} ?",
-  "space.remove.body": "Le retrait est inscrit dans la chaîne de l’espace, puis la clé de l’espace et les clés que la personne détenait sont remplacées. Elle garde ce qu’elle a déjà vu : changez les mots de passe qu’elle pouvait lire.",
+  "space.remove.body": "Le retrait est inscrit dans la chaîne de l’espace. Choisissez ensuite « Remplacer les clés » ici, sous Clés : d’ici là, aucune modification de cet espace n’est enregistrée. Elle garde ce qu’elle a déjà vu : changez donc les mots de passe qu’elle pouvait lire.",
   "space.remove.opens": "{list, select, none {Elle ne pouvait ouvrir aucune collection.} other {Elle pouvait ouvrir : {list}.}}",
   "space.remove.item": "{name} ({items})",
   "space.remove.items": "{form, select, one {1 élément} other {{items} éléments}}",

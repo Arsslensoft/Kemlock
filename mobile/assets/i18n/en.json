@@ -3823,7 +3823,7 @@
   "space.leave.cancel": "Cancel",
   "space.remove.title": "Remove {name}?",
   "space.remove.revokeTitle": "Revoke the invitation of {name}?",
-  "space.remove.body": "Removing records it in the space’s chain, then replaces the space key and the keys they held. They keep what they already saw, so change the passwords they could read.",
+  "space.remove.body": "Removing records it in the space’s chain. Then choose “Replace keys” here, under Keys: until you do, nobody’s changes to this space are saved. They keep what they already saw, so change the passwords they could read.",
   "space.remove.opens": "{list, select, none {They could open no collection.} other {They could open: {list}.}}",
   "space.remove.item": "{name} ({items})",
   "space.remove.items": "{form, select, one {1 item} other {{items} items}}",
