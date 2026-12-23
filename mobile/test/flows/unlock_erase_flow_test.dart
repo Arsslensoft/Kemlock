@@ -3,7 +3,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock/features/lock/setup_screen.dart';
+import 'package:kemlock/platform/device_keys.dart';
+import 'package:kemlock/platform/push.dart';
 
+import '../fakes/fake_credential_exchange.dart';
+import '../fakes/fake_device_keys.dart';
+import '../fakes/fake_push_tokens.dart';
+import '../fakes/fake_shared_items.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 import 'flow_kit.dart';
@@ -25,7 +31,18 @@ void main() {
     app.store.setItem('backmycodes_unlock_erase', jsonEncode({'after': 10}));
     // The automatic Face ID prompt is cancelled, as someone without the owner's face would
     app.unlockKeys.cancelNext();
-    await startApp(tester, app);
+    // The other parts an erase removes from, which TestApp leaves to their channels: one nothing answers never ends in
+    // fake time, nor would the erase
+    await startApp(
+      tester,
+      app,
+      overrides: [
+        pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+        FakeCredentialExport().asOverride,
+        deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
+        ...nothingShared(),
+      ],
+    );
     await tapOn(tester, find.text(t('unlock.usePassword')));
 
     for (var i = 1; i < 10; i++) {
