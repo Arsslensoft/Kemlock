@@ -189,7 +189,7 @@ class KemlockAutofillService : AutofillService() {
         val shown = matches.take(minOf(MAX_SUGGESTIONS, limit - 1).coerceAtLeast(0))
         shown.forEachIndexed { i, account -> response.addDataset(dataset(request, found, target, site, claimed, linked, account, i)) }
         // Always one more, to pick any account once biometrics pass.
-        response.addDataset(dataset(request, found, target, site, claimed, linked, null, shown.size))
+        response.addDataset(dataset(request, found, target, site, claimed, linked, null, shown.size, another = shown.isNotEmpty()))
         return response.build()
     }
 
@@ -225,7 +225,7 @@ class KemlockAutofillService : AutofillService() {
             val shown = matches.take(minOf(MAX_SUGGESTIONS, room).coerceAtLeast(0))
             shown.forEach { entry -> response.addDataset(loginDataset(request, login, target, site, claimed, linked, entry, position++)) }
             // Always one more, to pick any login once biometrics pass.
-            response.addDataset(loginDataset(request, login, target, site, claimed, linked, null, position++))
+            response.addDataset(loginDataset(request, login, target, site, claimed, linked, null, position++, another = shown.isNotEmpty()))
         }
         if (suggests && !suggestFirst) response.addDataset(suggestDataset(request, login, target, position))
         if (saving != null && target != null) {
@@ -334,12 +334,13 @@ class KemlockAutofillService : AutofillService() {
         linked: Set<String>,
         entry: LoginEntry?,
         position: Int,
+        another: Boolean = false,
     ): Dataset {
         // Named by its username with the login's name: "ada@example.org", "Larkspur Mail"
         val title = entry?.let { it.username ?: it.name } ?: getString(R.string.autofill_another_login)
         val subtitle = entry?.takeIf { it.username != null }?.name ?: getString(R.string.autofill_app_name)
         val presentation = presentation(this, title, subtitle)
-        val unlock = AutofillUnlockActivity.loginIntent(this, login.username, login.password, target, entry?.vault, entry?.id, site, linked, claimed)
+        val unlock = AutofillUnlockActivity.loginIntent(this, login.username, login.password, target, entry?.vault, entry?.id, site, linked, claimed, another)
         val sender = PendingIntent.getActivity(this, nextRequestCode(), unlock, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender
         @Suppress("DEPRECATION")
         val builder = Dataset.Builder(presentation)
@@ -531,10 +532,11 @@ class KemlockAutofillService : AutofillService() {
         linked: Set<String>,
         account: IndexAccount?,
         position: Int,
+        another: Boolean = false,
     ): Dataset {
         val title = account?.issuer?.ifEmpty { null } ?: getString(R.string.autofill_fill_code)
         val presentation = presentation(this, title, getString(R.string.autofill_app_name))
-        val unlock = AutofillUnlockActivity.intent(this, found.fields, target, account?.vault, account?.id, site, linked, claimed)
+        val unlock = AutofillUnlockActivity.intent(this, found.fields, target, account?.vault, account?.id, site, linked, claimed, another)
         val sender = PendingIntent.getActivity(this, nextRequestCode(), unlock, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE).intentSender
         @Suppress("DEPRECATION")
         val builder = Dataset.Builder(presentation)
