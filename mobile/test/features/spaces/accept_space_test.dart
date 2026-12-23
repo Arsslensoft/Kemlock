@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/spaces/accept_space_sheet.dart';
 import 'package:kemlock/features/spaces/fingerprint.dart';
@@ -50,7 +52,7 @@ void main() {
         FirstContact Function(String)? pick,
         SpaceState? state,
         String? spaceName,
-        VoidCallback? onReject,
+        FutureOr<void> Function()? onReject,
         LeaveFirst? leaveFirst,
       }) => Scaffold(
         body: AcceptSpaceSheet(
@@ -282,6 +284,16 @@ void main() {
         expect(rejected, 1);
         expect(declined, 0);
         expect(accepted, 0);
+      });
+
+      testWidgets('an answer the server doesn’t take is said, not left to look done', (tester) async {
+        await show(tester, sheet(contactOf(invited(), theo), onReject: () async => throw StateError('no network')));
+        await _tapOn(tester, find.byKey(acceptMatchesKey));
+
+        await _tapOn(tester, find.byKey(acceptDeclineKey));
+
+        expect(find.text(messages.t('space.error', {'problem': 'other'})), findsOneWidget);
+        expect(declined, 0);
       });
 
       testWidgets('a new device of a confirmed member compares the confirmer, in the confirmer’s words', (tester) async {

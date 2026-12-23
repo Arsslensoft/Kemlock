@@ -773,7 +773,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       onAccept: () => _unanswered ? _answer(accept: true) : _open(anchor),
       onDecline: () => unawaited(Navigator.of(context).maybePop()),
       // A confirmed member has no invitation to decline: Decline only leaves the sheet
-      onReject: _unanswered ? () => unawaited(_answer(accept: false)) : null,
+      onReject: _unanswered ? () => _answer(accept: false) : null,
       leaveFirst: _leaveFirst,
     );
   }
