@@ -128,6 +128,29 @@ void main() {
     expect(find.text(t('cards.edit')), findsOneWidget, reason: 'the sheet shows the item, now the person’s own');
   });
 
+  testWidgets('a code taken home while its form is open is not saved back into the gone space', (tester) async {
+    final app = await open(tester);
+    await app.container.read(syncProvider.notifier).keepListedSpaces(const [], app.state.session!);
+    final vault = app.container.read(vaultControllerProvider.notifier);
+    unawaited(
+      showAccountSheet(
+        tester.element(find.byType(Scaffold).first),
+        account: app.state.accounts.single,
+        onDelete: (_) {},
+        onUpdate: (changed) => unawaited(vault.updateAccount(changed)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t('accountSheet.edit')));
+    await tester.enterText(find.widgetWithText(TextField, t('addAccount.field.label')), 'grace');
+
+    await tapOn(tester, find.byKey(const ValueKey('space-gone-home')));
+    await tapOn(tester, find.text(t('accountSheet.save')));
+
+    expect(app.state.accounts.single.spaceId, isNull);
+    expect(app.state.accounts.single.label, 'grace');
+  });
+
   testWidgets('a sheet stays on an item that is given a new id', (tester) async {
     final app = await open(tester);
     final vault = app.container.read(vaultControllerProvider.notifier);

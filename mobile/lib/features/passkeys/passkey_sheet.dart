@@ -258,7 +258,14 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 14),
                 if (editable) TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
-                SpaceGoneNotice(entry: passkey),
+                // Taken home, the form must no longer name the space, or saving would put the item back there
+                SpaceGoneNotice(
+                  entry: passkey,
+                  moved: () => setState(() {
+                    _spaceId = null;
+                    _opened = _opened?.inSpace(null);
+                  }),
+                ),
                 // Anyone who may change the passkey may move it into a space, or take it back out, unless its key is one they may not be
                 // given: moving it would hand it to them
                 if (editable && access.canExportPasskeyKey(passkey)) ...[

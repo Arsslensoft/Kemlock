@@ -1057,7 +1057,7 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
   /// The account the form opened on, and what the form gave of it then. [widget.account] follows the vault's: only what the
   /// person changes is saved over it.
   late final OtpAccount _original;
-  late final OtpAccount _opened;
+  late OtpAccount _opened;
   late final _name = TextEditingController(text: widget.account.name ?? '');
   late final _issuer = TextEditingController(text: widget.account.issuer);
   late final _label = TextEditingController(text: widget.account.label);
@@ -1073,6 +1073,16 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     super.initState();
     _original = widget.account;
     _opened = _draft(_original, _tags);
+  }
+
+  @override
+  void didUpdateWidget(_EditPanel old) {
+    super.didUpdateWidget(old);
+    // Taken home from a space while the form is open: saving must not put the item back there
+    if (_spaceId == old.account.spaceId && widget.account.spaceId != old.account.spaceId) {
+      _spaceId = widget.account.spaceId;
+      _opened = _opened.copyWith(spaceId: _spaceId ?? unset);
+    }
   }
 
   @override
