@@ -154,6 +154,10 @@ class _VerifySheetState extends ConsumerState<VerifySheet> {
   /// What is checked changed: the answer shown is no longer its.
   void _changed() => setState(() => _verdict = null);
 
+  /// Everything a check reads, to tell whether it still is what was checked.
+  Object get _inputs =>
+      (_mode, _source, _signature.text, _text.text, _git.text, _signer.text, _namespace.text, _purpose, _file, _gitFile);
+
   String get _chosenNamespace => NamespaceChoice.namespaceOf(_purpose, _namespace.text);
 
   bool get _ready {
@@ -210,6 +214,8 @@ class _VerifySheetState extends ConsumerState<VerifySheet> {
         ? _file!.bytes
         : Uint8List.fromList(utf8.encode(_text.text));
     final namespace = git ? gitSshsigNamespace : _chosenNamespace;
+    // The fields can be edited while the check runs
+    final checked = _inputs;
     setState(() => _checking = true);
     try {
       final check = await ref.read(sshCheckerProvider)(
@@ -218,7 +224,7 @@ class _VerifySheetState extends ConsumerState<VerifySheet> {
         namespace: namespace,
         git: git,
       );
-      if (mounted) setState(() => _verdict = _verdictOf(check, namespace, expected));
+      if (mounted && _inputs == checked) setState(() => _verdict = _verdictOf(check, namespace, expected));
     } finally {
       if (mounted) setState(() => _checking = false);
     }

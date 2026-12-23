@@ -1095,6 +1095,7 @@
   "keys.sign.done": "Signé",
   "keys.sign.copied": "Signature copiée.",
   "keys.sign.tooLarge": "Ce fichier est trop volumineux pour être signé ici. La limite est de {size}.",
+  "keys.sign.failed": "Impossible de signer avec cette cl\u00e9.",
   "keys.verify.action": "Vérifier une signature",
   "keys.verify.entry": "Vérifier une signature SSH",
   "keys.verify.mode.data": "Fichier ou texte",
