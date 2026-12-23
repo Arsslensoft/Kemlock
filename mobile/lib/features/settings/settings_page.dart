@@ -44,6 +44,7 @@ import '../security_keys/spike_page.dart';
 import '../spaces/account_security_sheet.dart';
 import '../sync/spaces_sheet.dart';
 import '../sync/sync_sheet.dart';
+import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'app_version.dart';
@@ -94,6 +95,7 @@ class SettingsPage extends ConsumerWidget {
     final offerBiometric = !hidden && (biometric || (ref.watch(biometricUnlockAvailableProvider).value ?? false));
     final vaultLabel = state.vault.name ?? context.t('vaults.defaultName');
     final syncOn = sync?.syncsOwnEntries ?? false;
+    final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
     final spaceCount = sync?.spaces.length ?? 0;
 
     final lastBackupAt = prefs.lastBackupAt;
@@ -350,9 +352,13 @@ class SettingsPage extends ConsumerWidget {
             GroupRow(
               icon: const Icon(Icons.cloud_sync_outlined),
               primary: context.t('sync.title'),
-              secondary: context.t('settings.sync.hint'),
-              value: offline ? null : onOff(syncOn),
-              tag: offline ? const _PausedTag() : null,
+              secondary: context.t(stopped ? 'sync.stopped' : 'settings.sync.hint'),
+              value: offline || stopped ? null : onOff(syncOn),
+              tag: offline
+                  ? const _PausedTag()
+                  : stopped
+                  ? StatusTag(label: context.t('sync.stopped.tag'), tone: StatusTone.warning)
+                  : null,
               onTap: () => unawaited(showSyncSheet(context)),
             ),
             GroupRow(
