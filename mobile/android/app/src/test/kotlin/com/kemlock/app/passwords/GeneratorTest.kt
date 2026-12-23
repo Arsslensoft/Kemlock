@@ -80,6 +80,15 @@ class GeneratorTest {
         assertEquals(passwordPlan(PasswordChoices()), plan)
     }
 
+    @Test(timeout = 5000)
+    fun ignoresALengthNoPasswordHas() {
+        val rules = PasswordRules.parse("minlength: 70000; maxlength: 70000")
+        assertNull(rules.minLength)
+        assertNull(rules.maxLength)
+        assertEquals(DEFAULT_PASSWORD_LENGTH, generatePassword(SecureByteSource(), PasswordChoices(), rules).length)
+        assertTrue(PasswordRules.parse("minlength: 0; maxlength: -3").isEmpty)
+    }
+
     @Test
     fun readsTheRulesLanguage() {
         val rules = PasswordRules.parse("minlength: 10; required: []-]; required: lower, digit; allowed: [_]; max-consecutive: 2; bogus: 3")

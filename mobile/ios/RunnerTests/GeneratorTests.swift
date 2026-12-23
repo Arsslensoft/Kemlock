@@ -83,6 +83,14 @@ final class GeneratorTests: XCTestCase {
     XCTAssertEqual(passwordPlan(PasswordChoices(), PasswordRules.parse("minlength: 30; maxlength: 12")), passwordPlan(PasswordChoices()))
   }
 
+  func testIgnoresALengthNoPasswordHas() throws {
+    let rules = PasswordRules.parse("minlength: 70000; maxlength: 70000")
+    XCTAssertNil(rules.minLength)
+    XCTAssertNil(rules.maxLength)
+    XCTAssertEqual(try generatePassword(SecureByteSource(), rules: rules).count, defaultPasswordLength)
+    XCTAssertTrue(PasswordRules.parse("minlength: 0; maxlength: -3").isEmpty)
+  }
+
   func testReadsTheRulesLanguage() {
     let rules = PasswordRules.parse("minlength: 10; required: []-]; required: lower, digit; allowed: [_]; max-consecutive: 2; bogus: 3")
 
