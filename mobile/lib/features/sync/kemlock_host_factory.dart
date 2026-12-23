@@ -24,7 +24,7 @@ import 'kemlock_nonces.dart';
 import 'one_renewal_client.dart';
 
 /// The open vault's sealed values, as [KmHost] reads and writes them: the session, the account and the cache.
-class VaultKmValues implements KmVaultValues {
+class VaultKmValues implements KmFlushedValues {
   VaultKmValues(this.vault, this.session, {this.sameVault, this.earlier});
 
   /// Completes once no earlier host of this vault is renewing the session ([makeKmHost]).
@@ -68,6 +68,9 @@ class VaultKmValues implements KmVaultValues {
     if (key == keyKemlockSession) await earlier?.call();
     return vault.loadEncryptedValue(key, _for(key));
   }
+
+  @override
+  Future<void> flush() => vault.flush();
 
   @override
   Future<void> save(String key, Object? value) => vault.saveEncryptedValue(key, value, _for(key));

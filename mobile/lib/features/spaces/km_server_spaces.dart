@@ -95,6 +95,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     required this.run,
     required this.loadValue,
     required this.saveValue,
+    this.flushValues,
     this.loadAnchors,
     this.saveAnchors,
     this.homeDown,
@@ -126,6 +127,9 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   /// The vault's sealed values, for each space's cache.
   final Future<Object?> Function(String key) loadValue;
   final Future<void> Function(String key, Object? value) saveValue;
+
+  /// Waits for what was saved to reach the phone's storage ([KmCacheStore.flush]).
+  final Future<void> Function()? flushValues;
 
   /// The anchors of the account's spaces' chains in their stored form (`kmAnchorsOf`), or none to keep none.
   final Future<Map<String, Object?>?> Function()? loadAnchors;
@@ -179,7 +183,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   KmSpaceSync _sync(String space, KmConnection connection, KmAccount account, {bool joining = false, bool bridged = false}) {
     final store = files;
-    final cache = KmCacheStore(kmSpaceCacheKey(space), load: loadValue, save: saveValue);
+    final cache = KmCacheStore(kmSpaceCacheKey(space), load: loadValue, save: saveValue, flush: flushValues);
     return KmSpaceSync(
       connection: connection,
       server: connection.server,

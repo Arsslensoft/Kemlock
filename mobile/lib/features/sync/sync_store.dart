@@ -34,7 +34,7 @@ import '../spaces/kept_space_names.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../spaces/space_scope.dart'
     show serverSpaceUuidOrNull, spaceCollectionsOf, spaceExtraWithNewIds, spaceSeenCollectionsOf, withSpaceCollections;
-import 'kemlock/km_cache.dart' show KmCache;
+import 'kemlock/km_cache.dart' show KmCache, KmCacheStore;
 import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
@@ -493,11 +493,11 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       for (final MapEntry(key: id, value: item) in cache.items.entries)
         if (!item.deleted && item.heldSince == null) uuidBytes(id),
     ];
-    await _vault.saveEncryptedValue(
+    await KmCacheStore(
       kmSpaceCacheKey(uuid),
-      KmCache(deleted: cache.deleted.without(live), lost: cache.lost, extra: cache.extra).toJson(),
-      session,
-    );
+      load: (key) => _vault.loadEncryptedValue(key, session),
+      save: (key, value) => _vault.saveEncryptedValue(key, value, session),
+    ).write(KmCache(deleted: cache.deleted.without(live), lost: cache.lost, extra: cache.extra));
     return state;
   }
 
