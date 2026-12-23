@@ -29,6 +29,8 @@ import 'kemlock_matching_section.dart';
 import 'kemlock_move.dart';
 import 'kemlock_move_section.dart';
 import 'kemlock_push_switch.dart';
+import 'kemlock_resume.dart';
+import 'kemlock_setup.dart';
 import 'removal_guard.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
@@ -59,6 +61,9 @@ class KemlockOn extends ConsumerStatefulWidget {
 
 class _KemlockOnState extends ConsumerState<KemlockOn> {
   var _busy = false;
+
+  /// The sign-in sheet takes this one's place, after the session ended.
+  var _signingIn = false;
 
   KemlockTarget get _target => widget.target;
 
@@ -144,6 +149,17 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     ];
     // A space that stopped, which the status above, the vault's own, doesn't say
     final space = sync.status.entries.where((e) => e.key != kemlockScope && needsPerson(e.value.problem)).map((e) => e.value).firstOrNull;
+    if (_signingIn) {
+      return KemlockSetup(
+        resume: _target,
+        onClose: widget.onClose,
+        onResumed: () {
+          if (!mounted) return;
+          setState(() => _signingIn = false);
+          ref.read(syncProvider.notifier).requestSync();
+        },
+      );
+    }
     return PopScope(
       canPop: !_busy,
       child: SyncSheetFrame(
@@ -174,6 +190,13 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               child: Text(statusText(context, status)),
             ),
           ),
+          if (needsSignIn(problem))
+            FilledButton.icon(
+              key: const ValueKey('kemlock-sign-in-again'),
+              onPressed: _busy || offline ? null : () => setState(() => _signingIn = true),
+              icon: const Icon(Icons.login_rounded, size: 20),
+              label: Text(context.t('kemlock.on.signInAgain')),
+            ),
           if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),

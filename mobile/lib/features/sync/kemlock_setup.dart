@@ -60,6 +60,7 @@ import 'kemlock_flow.dart';
 import 'kemlock_host_factory.dart';
 import 'kemlock_key_step.dart';
 import 'kemlock_move_sheet.dart';
+import 'kemlock_resume.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
@@ -94,9 +95,15 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
 
 /// Turns Kemlock Server sync on. [top] sits above the first step's fields (the sync sheet's choice of backend).
 class KemlockSetup extends ConsumerStatefulWidget {
-  const KemlockSetup({super.key, required this.onClose, this.top});
+  const KemlockSetup({super.key, required this.onClose, this.top, this.resume, this.onResumed});
 
   final VoidCallback onClose;
+
+  /// The account to sign in again to, after its session ended: the address and email are filled in, and its settings stay.
+  final KemlockTarget? resume;
+
+  /// Called once [resume]'s account is signed in again.
+  final VoidCallback? onResumed;
   final Widget? top;
 
   @override
@@ -170,6 +177,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   @override
   void initState() {
     super.initState();
+    if (widget.resume case final target?) {
+      _server.text = target.home.url;
+      _email.text = target.email;
+    }
     for (final controller in [_server, _email, _passwordText, _code, _secretKey, ..._groups]) {
       controller.addListener(() => setState(() {}));
     }
@@ -248,7 +259,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   bool get _canConnect => !_busy && _server.text.trim().isNotEmpty && _email.text.trim().isNotEmpty;
 
+  /// The certificate already trusted for the server being signed in to again, while the address is still its own. One
+  /// that changed since is refused, never taken in its place.
+  String? get _resumePin {
+    final home = widget.resume?.home;
+    return home != null && _server.text.trim() == home.url ? home.pin : null;
+  }
+
   Future<void> _connect({String? pin}) => _run(() async {
+    pin ??= _resumePin;
     _flow?.close();
     _ssoOnly = false;
     final flow = _flow = await _newFlow();
@@ -449,11 +468,24 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone}) async {
+    final before = widget.resume;
+    // The device this phone was is dead: the new session takes it off the list
+    if (before != null && before.accountId == session.userId) await _flow!.forgetDevice(session, before.deviceId);
     final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust);
     final vaultSession = ref.read(vaultControllerProvider).session;
     // Locked meanwhile: the vault that is open now may be another one, which this sign-in was not for
     if (vaultSession == null || !identical(vaultSession, _flowSession) || !mounted) return;
     final store = ref.read(syncProvider.notifier);
+    if (before != null) {
+      final current = store.snapshot.settings;
+      final resumed = resumedTarget(current?.kemlock ?? before, done.target);
+      if (current != null && resumed != null) {
+        await store.saveSettings(current.copyWith(kemlock: resumed), vaultSession);
+        if (mounted) _passwordText.clear();
+        widget.onResumed?.call();
+        return;
+      }
+    }
     await store.forgetScope(kemlockScope, vaultSession);
     final settings = store.snapshot.settings ?? noSync;
     // A vault whose own entries were kept in a Vaultwarden home, or sync with WebDAV, moves them first: the move's
