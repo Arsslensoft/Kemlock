@@ -39,4 +39,24 @@ final class PushChannelTests: XCTestCase {
     XCTAssertEqual(got as? String, "abcd")
     XCTAssertEqual(registerCalls, 0)
   }
+
+  func testStopEndsTheRegistrationAndTheNextRequestRegistersAgain() {
+    var registerCalls = 0
+    var unregisterCalls = 0
+    let channel = PushChannel(
+      authorize: { done in done(true) },
+      registerRemote: { registerCalls += 1 },
+      unregisterRemote: { unregisterCalls += 1 }
+    )
+    channel.registered(Data([0xab, 0xcd]))
+    channel.stop()
+    XCTAssertEqual(unregisterCalls, 1)
+
+    var got: Any?
+    channel.requestToken { got = $0 }
+    XCTAssertEqual(registerCalls, 1)
+    XCTAssertNil(got)
+    channel.registered(Data([0x01]))
+    XCTAssertEqual(got as? String, "01")
+  }
 }

@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../platform/network.dart';
 import '../../platform/push.dart';
 import '../../platform/reminders.dart';
-import '../../vault/vault_providers.dart' show vaultRegistryProvider;
+import '../../vault/vault_registry.dart' show VaultRegistry;
 import 'kemlock/km_auth_api.dart' show KmPushToken;
 import 'kemlock/km_models.dart';
 import 'sync_store.dart';
@@ -64,10 +64,12 @@ final kemlockPushOffProvider = Provider<Future<void> Function(KemlockTarget targ
 /// Gives this phone's push address back when its only vault signs out. A server that couldn't be told would otherwise go on
 /// waking the phone, and raise a notice for an account it has left. With several vaults the address stays: another one may be
 /// using it, which can't be read while that one is locked.
-Future<void> stopPushOfLastAccount(WidgetRef ref) async {
-  if (ref.read(vaultRegistryProvider).allVaultIds().length > 1) return;
+///
+/// Takes what it uses as it was read before the sign-out: the sheet that signs out may be gone by the time this runs.
+Future<void> stopPushOfLastAccount(VaultRegistry vaults, PushTokens push) async {
   try {
-    await ref.read(pushTokensProvider).stop();
+    if (vaults.allVaultIds().length > 1) return;
+    await push.stop();
   } on Object {
     // Best effort: the server drops an address that no longer answers
   }

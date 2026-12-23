@@ -8,6 +8,7 @@ import '../../core/clock_text.dart';
 import '../../core/providers.dart' show clockProvider;
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
+import '../../platform/push.dart' show pushTokensProvider;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
@@ -86,6 +87,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final store = ref.read(syncProvider.notifier);
     final move = ref.read(kemlockMoveProvider.notifier);
     setState(() => _busy = true);
+    final vaults = ref.read(vaultRegistryProvider);
+    final push = ref.read(pushTokensProvider);
     try {
       // The server can't be reached: the phone signs out anyway, and the device stays listed there until it is removed
       await ref.read(kemlockSignOutProvider)(_target).catchError((Object _) {});
@@ -96,7 +99,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
         vault.removeEncryptedValue(key);
       }
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
-      unawaited(stopPushOfLastAccount(ref));
+      unawaited(stopPushOfLastAccount(vaults, push));
       // An unfinished move goes with the sign-in, or the vault's own entries would wait for it for ever
       move.forget();
       await store.forgetScope(kemlockScope, session);

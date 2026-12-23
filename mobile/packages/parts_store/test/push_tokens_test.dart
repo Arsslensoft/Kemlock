@@ -106,5 +106,20 @@ void main() {
 
       expect(got, [PushNudge.sync, PushNudge.approval]);
     });
+
+    test('ends the registration when stopped, and breaks on nothing where there is no native side', () async {
+      final asked = <String>[];
+      final push = ChannelPushTokens(platform: TargetPlatform.iOS);
+      await push.stop();
+      _answer((call) async {
+        asked.add(call.method);
+        return null;
+      });
+      await push.stop();
+      await ChannelPushTokens(platform: TargetPlatform.android).stop();
+      expect(asked, ['stop']);
+      _answer((call) async => throw PlatformException(code: 'x'));
+      await push.stop();
+    });
   });
 }

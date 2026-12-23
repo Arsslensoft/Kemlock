@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
+import '../../../platform/push.dart' show pushTokensProvider;
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
@@ -91,6 +92,8 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     final vault = ref.read(vaultStoreProvider);
     final store = ref.read(syncProvider.notifier);
     final move = ref.read(kemlockMoveProvider.notifier);
+    final vaults = ref.read(vaultRegistryProvider);
+    final push = ref.read(pushTokensProvider);
     final bool? erased;
     if (_profile.hasPassword) {
       final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
@@ -120,7 +123,7 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     }
     keys.clearKeys();
     await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
-    unawaited(stopPushOfLastAccount(ref));
+    unawaited(stopPushOfLastAccount(vaults, push));
     // An unfinished move goes with the account, or the vault's own entries would wait for it for ever
     move.forget();
     await store.forgetScope(kemlockScope, session);

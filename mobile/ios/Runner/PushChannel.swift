@@ -22,7 +22,8 @@ enum PushPayload {
 
 /// The phone's side of `lib/platform/push.dart`, `com.kemlock.app/push`: this phone's APNs token, and the nudges
 /// that arrive with it (add-kemlock-server-sync, design 13). `token` asks for permission to show alerts, then
-/// registers with APNs and answers with the token; a refusal, or a failed registration, answers nil. The app
+/// registers with APNs and answers with the token; a refusal, or a failed registration, answers nil. `stop` ends the
+/// registration, so that APNs refuses what a server still sends to the token. The app
 /// delegate hands over the token and each remote notification; `nudge` goes to Dart with the type and nothing
 /// else.
 final class PushChannel {
@@ -34,6 +35,7 @@ final class PushChannel {
 
   private let authorize: (@escaping (Bool) -> Void) -> Void
   private let registerRemote: () -> Void
+  private let unregisterRemote: () -> Void
   private var channel: FlutterMethodChannel?
   private var token: String?
   private var waiting: [FlutterResult] = []
@@ -42,10 +44,12 @@ final class PushChannel {
     authorize: @escaping (@escaping (Bool) -> Void) -> Void = { done in
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
     },
-    registerRemote: @escaping () -> Void = { UIApplication.shared.registerForRemoteNotifications() }
+    registerRemote: @escaping () -> Void = { UIApplication.shared.registerForRemoteNotifications() },
+    unregisterRemote: @escaping () -> Void = { UIApplication.shared.unregisterForRemoteNotifications() }
   ) {
     self.authorize = authorize
     self.registerRemote = registerRemote
+    self.unregisterRemote = unregisterRemote
   }
 
   private func attach(_ channel: FlutterMethodChannel) {
@@ -54,6 +58,9 @@ final class PushChannel {
       guard let self = self else { return result(nil) }
       switch call.method {
       case "token": self.requestToken(result)
+      case "stop":
+        self.stop()
+        result(nil)
       default: result(FlutterMethodNotImplemented)
       }
     }
@@ -72,6 +79,14 @@ final class PushChannel {
       }
       if Thread.isMainThread { finish() } else { DispatchQueue.main.async(execute: finish) }
     }
+  }
+
+  /// Ends the registration with APNs and forgets the token; the next `requestToken` registers again. Whoever waits for a
+  /// token gets none.
+  func stop() {
+    token = nil
+    registrationFailed()
+    unregisterRemote()
   }
 
   /// APNs gave this phone [data] as its token.
