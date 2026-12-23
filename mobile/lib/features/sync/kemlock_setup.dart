@@ -637,10 +637,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
               onServer: (server) {
                 if (_server.text.trim().isEmpty) _server.text = server;
               },
-              onDone: (email) => setState(() {
-                _email.text = email;
-                _step = _Step.address;
-              }),
+              onDone: (email) {
+                setState(() {
+                  _email.text = email;
+                  _step = _Step.address;
+                });
+                // Server and address are known, so this goes on to the sign-in itself; what stops it shows here
+                if (_canConnect) unawaited(_connect(pin: _flow?.pinFor(_server.text)));
+              },
             ),
           },
   );

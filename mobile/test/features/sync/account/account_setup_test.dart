@@ -279,8 +279,9 @@ void main() {
       await tapButton(tester, t('kemlock.acct.register.resend'));
       expect(routes.bodies['POST /accounts/confirm-email/resend'], {'email': accountEmail});
 
+      final asked = routes.count('GET /config');
       await tapButton(tester, t('kemlock.acct.register.toSignIn'));
-      expect(find.text(t('kemlock.field.server')), findsOneWidget);
+      expect(routes.count('GET /config'), greaterThan(asked), reason: 'it goes on to the sign-in, not back to typing');
       expect(
         tester.widget<TextField>(field(t('kemlock.field.email'))).controller!.text,
         accountEmail,
