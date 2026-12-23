@@ -45,6 +45,16 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
     unawaited(_look());
   }
 
+  @override
+  void didUpdateWidget(CertificateTrust old) {
+    super.didUpdateWidget(old);
+    // Another address typed since: what was shown is another server's
+    if (old.url != widget.url) {
+      _offered = null;
+      unawaited(_look());
+    }
+  }
+
   Future<void> _look() async {
     final server = _server;
     if (server == null) return;
@@ -54,7 +64,8 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
     } catch (_) {
       return; // Offline, or no answer: nothing to ask
     }
-    if (shown == null || !mounted) return;
+    // The address changed while this one was asked
+    if (shown == null || !mounted || server != _server) return;
     final trusted = ref.read(certificatePinsProvider).pinFor(server) ?? widget.pin;
     if (trusted != null && normalizeFingerprint(trusted) == normalizeFingerprint(shown)) return;
     setState(() {
@@ -75,7 +86,11 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
   @override
   Widget build(BuildContext context) {
     final offered = _offered;
-    if (offered == null) return const SizedBox.shrink();
+    final server = _server;
+    // Trusted meanwhile, from another of these for the same server
+    if (offered == null || server == null || ref.read(certificatePinsProvider).pinFor(server) == offered) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,

@@ -191,9 +191,16 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               child: Text(statusText(context, status)),
             ),
           ),
-          // A certificate that changed stops every request; they go on only once the person has compared the new one
-          if (problem == SyncProblem.network && !offline)
-            CertificateTrust(url: _target.home.url, pin: _target.home.pin, onTrusted: ref.read(syncProvider.notifier).requestSync),
+          // A certificate that changed stops every request to that server, and sends the phone to a replica; they go on
+          // only once the person has compared the new one
+          if ((problem == SyncProblem.network || away != null) && !offline)
+            for (final server in _target.servers)
+              CertificateTrust(
+                key: ValueKey('certificate-${server.url}'),
+                url: server.url,
+                pin: server.pin,
+                onTrusted: ref.read(syncProvider.notifier).requestSync,
+              ),
           if (needsSignIn(problem))
             FilledButton.icon(
               key: const ValueKey('kemlock-sign-in-again'),

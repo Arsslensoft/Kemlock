@@ -151,6 +151,20 @@ void main() {
     expect(pins.pinFor(Uri.parse('https://other.example.com/')), isNull);
   });
 
+  testWidgets('a server whose certificate is the trusted one, and that doesn’t answer, is unreachable, not refused', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    kit.container.read(certificatePinsProvider).trust(Uri.parse(folder), 'ab12');
+    kit.server.respond = (request) async => throw http.ClientException('timed out');
+    await kit.open(tester);
+
+    await _turnOn(tester, kit);
+
+    expect(find.text(t('sync.problem.network')), findsOneWidget);
+    expect(find.text(t('sync.problem.certificate')), findsNothing);
+    expect(find.text(t('kemlock.cert.trust')), findsNothing);
+  });
+
   testWidgets('joins an existing sync only with its passphrase', (tester) async {
     final kit = SyncSheetKit();
     final kdf = newKdf();

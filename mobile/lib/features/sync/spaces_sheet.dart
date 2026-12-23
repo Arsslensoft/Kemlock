@@ -68,7 +68,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
   bool _busy = false;
   String? _error;
 
-  /// The server a join couldn't reach, whose certificate may be why; [_attempt] looks again each time.
+  /// The server a new or a joined space couldn't reach, whose certificate may be why; [_attempt] looks again each time.
   String? _untrustedUrl;
   var _attempt = 0;
 
@@ -169,10 +169,23 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       await _store.saveSettings(settings.copyWith(spaces: [...settings.spaces, space]), session);
       await _showInvite(space);
     } catch (e) {
-      if (mounted) setState(() => _error = problemText(context, problemOf(e)));
+      if (mounted) {
+        final problem = problemOf(e);
+        setState(() {
+          _error = problemText(context, problem);
+          _askCertificate(problem, _dav.url);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Asked about below the error; the panel shows only if the certificate is why.
+  void _askCertificate(SyncProblem problem, String url) {
+    if (problem != SyncProblem.network) return;
+    _untrustedUrl = url;
+    _attempt++;
   }
 
   bool get _canJoin =>
@@ -216,13 +229,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     } catch (e) {
       final problem = problemOf(e);
       if (mounted) error = problemText(context, problem);
-      // Asked about below the error; the panel shows only if the certificate is why
-      if (mounted && problem == SyncProblem.network) {
-        setState(() {
-          _untrustedUrl = dav.url;
-          _attempt++;
-        });
-      }
+      if (mounted) setState(() => _askCertificate(problem, dav.url));
     } finally {
       if (mounted) {
         setState(() {
@@ -537,7 +544,11 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
   Widget? _errorAlert() => _error == null ? null : AppAlert(severity: AlertSeverity.error, child: Text(_error!));
 
   Widget? _certificate() => switch (_untrustedUrl) {
-    final url? when _error != null => CertificateTrust(key: ValueKey(_attempt), url: url, onTrusted: _join),
+    final url? when _error != null => CertificateTrust(
+      key: ValueKey(_attempt),
+      url: url,
+      onTrusted: _mode == _Mode.create ? _create : _join,
+    ),
     _ => null,
   };
 
@@ -586,6 +597,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
             onClose: _busy || _offline ? null : () => _closeCopy(space),
             onDeleteFile: _busy || _offline ? null : () => _deleteFile(space),
             onJoin: _busy || _offline ? null : () => _mergeInto(space),
+            onTrusted: _store.requestSync,
           ),
       if (_busy) const LinearProgressIndicator(),
       if (hasServerSpaces) ServerSpacesList(canMake: !_offline),
@@ -617,6 +629,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     SheetText(context.t('spaces.create.body')),
     if (_offline) OfflineAlert(context.t('sync.offline.setup')),
     ?_errorAlert(),
+    ?_certificate(),
     TextField(
       enableIMEPersonalizedLearning: false,
       controller: _name,
@@ -780,6 +793,7 @@ class _SpaceCard extends StatelessWidget {
     required this.onClose,
     required this.onDeleteFile,
     required this.onJoin,
+    required this.onTrusted,
   });
 
   final Space space;
@@ -798,6 +812,9 @@ class _SpaceCard extends StatelessWidget {
   final VoidCallback? onClose;
   final VoidCallback? onDeleteFile;
   final VoidCallback? onJoin;
+
+  /// Syncs again once the person has trusted the folder's certificate.
+  final VoidCallback onTrusted;
 
   @override
   Widget build(BuildContext context) {
@@ -834,6 +851,8 @@ class _SpaceCard extends StatelessWidget {
             Text(statusText(context, status), style: AppType.caption.copyWith(color: problem ? p.error : p.textSecondary)),
             if ((status?.unsent ?? 0) > 0)
               Text(context.t('sync.unsent', {'count': status!.unsent}), style: AppType.caption.copyWith(color: p.error)),
+            // A certificate that changed stops the runs; they go on only once the person has compared the new one
+            if (status?.problem == SyncProblem.network && !offline) CertificateTrust(url: space.target.dav.url, onTrusted: onTrusted),
             if (status?.problem == SyncProblem.missing)
               Padding(
                 padding: const EdgeInsets.only(top: 8),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/bytes.dart';
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
+import '../../platform/pinned_http.dart' show normalizeFingerprint;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../settings/offline_alert.dart';
@@ -138,7 +139,10 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     final server = Uri.tryParse(url.trim());
     if (server == null || server.scheme != 'https' || server.host.isEmpty) return false;
     try {
-      return await ref.read(kemlockCertificateProbeProvider)(server) != null;
+      final shown = await ref.read(kemlockCertificateProbeProvider)(server);
+      final trusted = ref.read(certificatePinsProvider).pinFor(server);
+      // The one already trusted is accepted: the server wasn't reached for another reason
+      return shown != null && (trusted == null || normalizeFingerprint(trusted) != normalizeFingerprint(shown));
     } catch (_) {
       return false;
     }
