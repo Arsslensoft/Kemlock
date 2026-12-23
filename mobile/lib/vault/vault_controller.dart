@@ -29,7 +29,7 @@ import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/sync/kemlock/km_files.dart' show kmServerFileId;
-import '../features/sync/kemlock/km_trust.dart' show kmTrustTag;
+import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/sync_merge.dart';
 import '../features/sync/sync_store.dart';
@@ -669,25 +669,50 @@ class VaultController extends Notifier<VaultState> {
     _wipeSession(state.session);
     _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
-    unawaited(ref.read(keyRemindersProvider).cancelVault(id));
-    unawaited(ref.read(unlockKeysProvider).delete(id).catchError((Object _) {}));
-    unawaited(ref.read(attachmentStoreProvider).deleteVault(id).catchError((Object _) {}));
-    removeVaultMarked(ref.read(keyValueStoreProvider), _vaults, id);
+    removeVaultMarked(ref.read(keyValueStoreProvider), _vaults, id, accountId: accountId);
     final anyLeft = _store.isVaultSetup();
-    if (anyLeft) {
-      unawaited(ref.read(autofillPlatformProvider).removeVault(id).catchError((Object _) {}));
-      unawaited(ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id)).catchError((Object _) {}));
-      if (accountId != null) {
-        unawaited(ref.read(deviceKeysProvider).delete(kmTrustTag(id, accountId)).catchError((Object _) {}));
-      }
-    } else {
-      unawaited(ref.read(pendingShareProvider.notifier).wipe());
-      unawaited(ref.read(autofillPlatformProvider).removeAll().catchError((Object _) {}));
-      unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
-      unawaited(ref.read(pushTokensProvider).stop().catchError((Object _) {}));
-      unawaited(ref.read(credentialExportProvider).clearExports().catchError((Object _) {}));
-    }
+    unawaited(_removeBesideStorage(id, accountId));
     state = VaultState(phase: anyLeft ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
+  }
+
+  /// Finishes at launch a deletion the app was killed in the middle of: what is left stored, and beside the storage.
+  void finishCutShortDeletion() {
+    final cut = finishCutShortDelete(ref.read(keyValueStoreProvider), _vaults);
+    if (cut != null) unawaited(_removeBesideStorage(cut.id, cut.accountId));
+  }
+
+  /// Removes what the phone keeps of the deleted vault [id] outside the storage, with all device-wide registrations when
+  /// no vault is left. The deletion's mark goes once all of it ended, so a launch after a kill does it again.
+  Future<void> _removeBesideStorage(String id, String? accountId) async {
+    final storage = ref.read(keyValueStoreProvider);
+    final anyLeft = _store.isVaultSetup();
+    Future<void> attempt(Future<void> Function() removal) async {
+      try {
+        await removal();
+      } catch (_) {
+        // One that fails doesn't keep the others from running
+      }
+    }
+
+    await Future.wait([
+      attempt(() => ref.read(keyRemindersProvider).cancelVault(id)),
+      attempt(() => ref.read(unlockKeysProvider).delete(id)),
+      attempt(() => ref.read(attachmentStoreProvider).deleteVault(id)),
+      if (anyLeft) ...[
+        attempt(() => ref.read(autofillPlatformProvider).removeVault(id)),
+        attempt(() => ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id))),
+        if (accountId != null)
+          // Core keeps the trusted-device key under one of two tags, and both go
+          for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attempt(() => ref.read(deviceKeysProvider).delete(tag)),
+      ] else ...[
+        attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
+        attempt(() => ref.read(autofillPlatformProvider).removeAll()),
+        attempt(() => ref.read(deviceKeysProvider).deleteAll()),
+        attempt(() => ref.read(pushTokensProvider).stop()),
+        attempt(() => ref.read(credentialExportProvider).clearExports()),
+      ],
+    ]);
+    endVaultDeletion(storage, id);
   }
 
   /// Re-reads the open vault's name and visibility after Settings changed them.
