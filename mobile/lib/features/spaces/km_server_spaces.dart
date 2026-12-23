@@ -42,6 +42,7 @@ import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../settings/auto_lock.dart' show autoLockHoldsProvider;
+import '../settings/prefs.dart' show prefsProvider;
 import '../sync/kemlock/km_account.dart';
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_backend.dart' show KmSyncResult;
@@ -54,6 +55,7 @@ import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
 import '../sync/sync_stopped.dart' show removeSpaceFromPhone;
 import '../sync/sync_store.dart' show syncProvider;
+import '../vault/owner_check.dart' show ownerCheckProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
 import 'restored_space_view.dart';
@@ -1033,6 +1035,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       loadHeld: () => source.run((connection, account) => source._sync(space, connection, account).heldItems(now: source._millis)),
       keepHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis)),
       deleteHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).deleteHeld(id, now: source._millis)),
+      heldContent: (id) =>
+          source.run((connection, account) => source._sync(space, connection, account).heldContent(id, now: source._millis)),
+      keepSeen: (id, seen) => source.run(
+        (connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis, seen: seen),
+      ),
+      mayReveal: () async {
+        if (!ref.read(prefsProvider).askBeforeSecret) return true;
+        final reason = context.t('history.reveal.confirm');
+        return mounted && await ref.read(ownerCheckProvider)(context, ref, reason);
+      },
       actions: source._actions(space),
       lookupAccount: (email) => source.run((connection, account) => source._invites(space, connection).lookup(email)),
       resendInvite: (member) => source.run((connection, account) => source._invites(space, connection).resend(member)),

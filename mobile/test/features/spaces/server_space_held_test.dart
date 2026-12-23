@@ -32,7 +32,7 @@ void main() {
         refuse = null;
       });
 
-      Widget sheet() => Scaffold(
+      Widget sheet({Future<HeldSpaceContent?> Function(String id)? heldContent, Future<void> Function(String id, String seen)? keepSeen}) => Scaffold(
         body: ServerSpaceSheet(
           state: chain.state,
           account: alice.id,
@@ -55,6 +55,8 @@ void main() {
             deleted.add(id);
             held.removeWhere((entry) => entry.id == id);
           },
+          heldContent: heldContent,
+          keepSeen: keepSeen,
         ),
       );
 
@@ -81,6 +83,49 @@ void main() {
         expect(kept, [uuid(0x11)]);
         expect(find.byKey(keepKey(uuid(0x11))), findsNothing);
         expect(find.byKey(deleteKey(uuid(0x12))), findsOneWidget);
+      });
+
+      testWidgets('an item with no accepted copy is shown before it can be kept, and kept as it was shown', (tester) async {
+        final seen = <(String, String)>[];
+        await pumpScreen(
+          tester,
+          sheet(
+            heldContent: (id) async => (
+              id: id,
+              kind: 'login',
+              entry: <String, Object?>{'id': 'l2', 'name': 'Bank', 'username': 'sam', 'password': 'hunter2', 'addedAt': 1},
+              writer: alice.id,
+              seen: 'digest',
+            ),
+            keepSeen: (id, digest) async => seen.add((id, digest)),
+          ),
+          locale: locale,
+        );
+        await tester.pump(const Duration(seconds: 10));
+        expect(tester.widget<FilledButton>(find.byKey(keepKey(uuid(0x12)))).onPressed, isNull);
+
+        await _tapOn(tester, find.byKey(showHeldKey(uuid(0x12))));
+
+        expect(find.text('Bank'), findsOneWidget);
+        expect(find.text('hunter2'), findsNothing, reason: 'a secret is masked');
+        expect(find.text(messages.t('space.held.notChecked')), findsOneWidget);
+        expect(seen, isEmpty);
+
+        await _tapOn(tester, find.byKey(keepKey(uuid(0x12))));
+        await tester.pump(const Duration(seconds: 10));
+
+        expect(seen, [(uuid(0x12), 'digest')]);
+        expect(kept, isEmpty);
+      });
+
+      testWidgets('an item that can’t be opened can only be deleted', (tester) async {
+        await pumpScreen(tester, sheet(heldContent: (id) async => null, keepSeen: (id, digest) async {}), locale: locale);
+        await tester.pump(const Duration(seconds: 10));
+
+        await _tapOn(tester, find.byKey(showHeldKey(uuid(0x12))));
+
+        expect(find.text(messages.t('space.held.cantKeep')), findsOneWidget);
+        expect(tester.widget<FilledButton>(find.byKey(keepKey(uuid(0x12)))).onPressed, isNull);
       });
 
       testWidgets('Delete releases an item that can’t be kept', (tester) async {
