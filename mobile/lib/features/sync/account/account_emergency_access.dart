@@ -1,11 +1,12 @@
 /// Emergency access of a Kemlock Server account (`km_emergency_access.dart`): the people the account trusts, and the accounts
 /// that trust this one.
 ///
-/// As the grantor the person invites a contact (to view, or to take over, after a wait of 1 to 90 days), compares the
-/// contact's fingerprint with them over another channel, and confirms, which seals the account's root key to the contact's key
-/// on this phone. When the contact asks for access the wait runs, and the person may approve or reject at any time. As the
-/// contact the person accepts an invitation, asks for access once it is confirmed, and, when it is approved, opens the sealed
-/// key with their own account's key. The server's part ends there, as the web vault's does.
+/// As the grantor the person invites a contact (to view, after a wait of 1 to 90 days), compares the contact's fingerprint
+/// with them over another channel, and confirms, which seals the account's root key to the contact's key on this phone.
+/// When the contact asks for access the wait runs, and the person may approve or reject at any time. As the contact the
+/// person accepts an invitation, asks for access once it is confirmed, and, when it is approved, opens the sealed key with
+/// their own account's key; the reading itself is done in the web vault. A grant made as "take over" reads only, as every
+/// grant does.
 library;
 
 import 'dart:async';
@@ -40,7 +41,6 @@ class KemlockEmergencySheet extends ConsumerStatefulWidget {
 class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> with AccountRun<KemlockEmergencySheet> {
   KmEmergencyOverview? _overview;
   final _email = TextEditingController();
-  var _kind = 'view';
   var _wait = 7;
 
   /// The contact being checked before confirming, and whether the person compared the digits.
@@ -89,7 +89,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   }
 
   Future<void> _invite() => _step((access) async {
-    await access.invite(_email.text, _kind, _wait);
+    await access.invite(_email.text, 'view', _wait);
     _email.clear();
   }, context.t('kemlock.acct.emergency.invited'));
 
@@ -285,17 +285,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
               autofill: const [AutofillHints.email],
               fieldKey: const ValueKey('emergency-email'),
             ),
-            SegmentedButton<String>(
-              key: const ValueKey('emergency-kind'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 'view', label: Text(context.t('kemlock.acct.emergency.kind.view'))),
-                ButtonSegment(value: 'takeover', label: Text(context.t('kemlock.acct.emergency.kind.takeover'))),
-              ],
-              selected: {_kind},
-              onSelectionChanged: busy ? null : (selection) => setState(() => _kind = selection.first),
-            ),
-            SheetText(context.t(_kind == 'takeover' ? 'kemlock.acct.emergency.kind.takeoverHint' : 'kemlock.acct.emergency.kind.viewHint')),
+            SheetText(context.t('kemlock.acct.emergency.kind.viewHint')),
             DropdownButtonFormField<int>(
               key: const ValueKey('emergency-wait'),
               initialValue: _wait,

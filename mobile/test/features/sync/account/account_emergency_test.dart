@@ -37,21 +37,19 @@ void main() {
     expect(find.text(t('kemlock.acct.emergency.noneGrantors')), findsOneWidget);
   });
 
-  testWidgets('an invitation sends the address, the kind and the wait', (tester) async {
-    final routes = _routes()..on('POST /emergency/grants', _grant('g-1', 'invited', kind: 'takeover', wait: 14));
+  testWidgets('an invitation sends the address and the wait, to view only', (tester) async {
+    final routes = _routes()..on('POST /emergency/grants', _grant('g-1', 'invited', wait: 14));
     await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
 
     await tester.enterText(find.byKey(const ValueKey('emergency-email')), 'friend@example.com');
     await tester.pump();
+    expect(find.text(t('kemlock.acct.emergency.kind.takeover')), findsNothing, reason: 'nothing can take an account over');
     // The sheet scrolls: a control below the test window's fold is out of reach until it is scrolled into view
-    await tester.ensureVisible(find.text(t('kemlock.acct.emergency.kind.takeover')));
-    await tester.tap(find.text(t('kemlock.acct.emergency.kind.takeover')));
-    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('emergency-invite')));
     await tester.tap(find.byKey(const ValueKey('emergency-invite')));
     await tester.pumpAndSettle();
 
-    expect(routes.bodies['POST /emergency/grants'], {'email': 'friend@example.com', 'kind': 'takeover', 'waitDays': 7});
+    expect(routes.bodies['POST /emergency/grants'], {'email': 'friend@example.com', 'kind': 'view', 'waitDays': 7});
     expect(find.text(t('kemlock.acct.emergency.invited')), findsOneWidget);
   });
 
