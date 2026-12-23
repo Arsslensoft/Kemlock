@@ -83,6 +83,14 @@ void main() {
     await until(tester, find.byType(ServerSpaceSheet));
   }
 
+  testWidgets('offers to replace the keys once a member was removed', (tester) async {
+    final chain = shared()..remove(alice, bob, replace: [const KeyRef.space(), KeyRef.collection(everyone)]);
+
+    await open(tester, FakeSpaceServer(space, chain));
+
+    expect(find.byKey(const ValueKey('keys-replace')), findsOneWidget);
+  });
+
   testWidgets('reads the members again after a change, so that one just named shows by that name', (tester) async {
     final server = FakeSpaceServer(space, shared());
     await open(tester, server);
