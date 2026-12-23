@@ -16,7 +16,7 @@ import '../backup/backup_test_kit.dart' show FakeLinks;
 
 /// The whole app, unlocked, on a screen tall enough for all of [location].
 Future<TestApp> _open(WidgetTester tester, String location, {List<Override> overrides = const []}) async {
-  tester.view.physicalSize = const Size(800, 4000);
+  tester.view.physicalSize = const Size(800, 8000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = TestApp();
@@ -116,7 +116,7 @@ void main() {
       await _open(tester, '/terms');
 
       expect(find.text(t('app.terms.title')), findsOneWidget);
-      expect(find.text(t('app.terms.lastUpdated', {'date': 'November 23, 2026'})), findsOneWidget);
+      expect(find.text(t('app.terms.lastUpdated', {'date': 'December 22, 2026'})), findsOneWidget);
       expect(find.text(t('app.terms.intro')), findsOneWidget);
       expect(find.text(t('app.terms.section.terms').toUpperCase()), findsOneWidget);
       expect(find.text(t('app.terms.section.privacy').toUpperCase()), findsOneWidget);
@@ -146,13 +146,34 @@ void main() {
       expect(french, contains('Kemlock Server'));
     });
 
+    test('the policy names every way the app goes online, and owns up to the accounts and backups', () {
+      final english = t('app.privacy.s2.body');
+      for (final words in [
+        'WebDAV',
+        'email address',
+        'Send link',
+        'Push notifications',
+        'email alias',
+        'OpenPGP',
+        'On Android, when another app asks',
+        'backup',
+        'Vaultwarden',
+      ]) {
+        expect(english, contains(words));
+      }
+      for (final id in ['app.privacy.s1.body', 'app.about.privacy.body']) {
+        expect(t(id), isNot(contains('no accounts')), reason: id);
+        expect(testCatalog.of(AppLocale.fr).t(id), isNot(contains('aucun compte.')), reason: id);
+      }
+    });
+
     testWidgets('dates the terms in the app language', (tester) async {
       final app = await _open(tester, '/terms');
 
       app.container.read(localeProvider.notifier).setLocale(AppLocale.fr);
       await tester.pumpAndSettle();
 
-      expect(find.text(testCatalog.of(AppLocale.fr).t('app.terms.lastUpdated', {'date': '23 novembre 2026'})), findsOneWidget);
+      expect(find.text(testCatalog.of(AppLocale.fr).t('app.terms.lastUpdated', {'date': '22 décembre 2026'})), findsOneWidget);
     });
 
     // openspec: add-fdroid-release, "The app says which build it is"

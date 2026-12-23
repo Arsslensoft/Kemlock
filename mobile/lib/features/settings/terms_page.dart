@@ -8,7 +8,7 @@ import '../../ui/ui.dart';
 import 'about_page.dart';
 
 /// When the terms last changed.
-final termsUpdated = DateTime(2026, 11, 23);
+final termsUpdated = DateTime(2026, 12, 22);
 
 const _termsSections = [
   (titleId: 'app.terms.s1.title', bodyId: 'app.terms.s1.body'),
