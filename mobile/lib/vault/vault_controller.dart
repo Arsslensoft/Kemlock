@@ -2306,10 +2306,19 @@ class VaultController extends Notifier<VaultState> {
   /// is not gone or the save failed.
   Future<bool> moveToJustMe(VaultEntry<Object?> entry) async {
     final held = _held(entry);
-    if (!ref.read(hiddenPasswordsProvider).spaceGone(held.spaceId)) return false;
+    final space = held.spaceId;
+    final session = state.session;
+    if (space == null || session == null || !ref.read(hiddenPasswordsProvider).spaceGone(space)) return false;
     VaultEntry<Object?> home(VaultEntry<Object?> item) =>
         mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
-    if (!await _saveEdits([_Edit(held, home)])) {
+    // Before the item leaves: the space must not read it as deleted if it is listed again
+    var restarted = true;
+    try {
+      await ref.read(syncProvider.notifier).restartScope(space, session);
+    } catch (_) {
+      restarted = false;
+    }
+    if (!restarted || !await _saveEdits([_Edit(held, home)])) {
       _toast('space.item.moveHomeFailed', const {}, ToastSeverity.error);
       return false;
     }

@@ -26,6 +26,9 @@ import '../../platform/pinned_http.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
+import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart' show kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
@@ -278,6 +281,38 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     await saveScopeStates(states, session);
     if (!ref.mounted) return;
     _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
+  }
+
+  /// Makes the next run of the server space [space] a first sync, for a space the server stopped listing and for one an
+  /// item was taken home from: what the scope held goes, and the cache of its items, so what is missing on this phone is
+  /// never written as a deletion to the other members when the space is listed again. The scope itself stays, which keeps
+  /// the offer to remove its entries from the phone, and so does what the cache records of deleted items, which refuses an
+  /// old copy of one served again.
+  Future<void> restartScope(String space, VaultSession session) async {
+    final uuid = serverSpaceUuidOrNull(space);
+    final states = await loadScopeStates(session);
+    var changed = false;
+    for (final key in {space, ?uuid}) {
+      final held = states[key];
+      if (held == null || (held.known.isEmpty && held.extra.isEmpty && held.lastSyncAt == null)) continue;
+      states[key] = const ScopeState(known: []);
+      changed = true;
+    }
+    if (changed) await saveScopeStates(states, session);
+    if (uuid == null) return;
+    final key = kmSpaceCacheKey(uuid);
+    Object? stored;
+    try {
+      stored = await _vault.loadEncryptedValue(key, session);
+      if (stored == null) return;
+    } on SessionWipedError {
+      rethrow;
+    } catch (_) {
+      // A cache that won't open is replaced
+    }
+    final cache = KmCache.fromJson(stored);
+    if (stored != null && cache.items.isEmpty && cache.staged.isEmpty && cache.cursor == null && cache.manifest == null) return;
+    await _vault.saveEncryptedValue(key, KmCache(deleted: cache.deleted, lost: cache.lost, extra: cache.extra).toJson(), session);
   }
 
   /// A scheduler may report after the tree is gone (it is stopped a moment after the screens), so nothing here touches the state of a

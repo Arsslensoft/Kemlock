@@ -321,6 +321,19 @@ class SyncScheduler {
           statuses.add((kemlockSpacesScope, ScopeStatus(problem: problemOf(e))));
         }
       }
+      // A server space synced before and not listed starts over, before the list that says it is gone is kept: its items may
+      // then be taken home or deleted here, none of which may reach the other members if it is listed again
+      if (confirmed != null && !_disposed) {
+        final listed = {
+          ...confirmed,
+          for (final space in davSpaces) ...[space.id, ?serverSpaceUuidOrNull(space.id)],
+        };
+        for (final key in [...states.keys]) {
+          if (!isServerSpaceId(key) || listed.contains(key) || _disposed) continue;
+          await store.restartScope(key, session);
+          states[key] = const ScopeState(known: []);
+        }
+      }
       // What later tells a space that is gone from one not heard of yet
       if (confirmed != null && !_disposed) await store.keepListedSpaces(confirmed, session);
 
