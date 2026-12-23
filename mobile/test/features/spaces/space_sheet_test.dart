@@ -76,6 +76,8 @@ void main() {
     Future<InviteeLookup?> Function(String email)? lookup,
     Future<SpaceState> Function(String member, MemberOffer offer)? confirmMember,
     bool copyOpen = false,
+    Future<({int left, int held, bool reportStale})> Function(void Function(int, int) onBatch)? replaceKeys,
+    Future<int> Function(SpaceState state)? loadUnderOldKey,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -93,6 +95,8 @@ void main() {
       onLeft: onLeft,
       resendInvite: resendInvite,
       confirmMember: confirmMember,
+      replaceKeys: replaceKeys,
+      loadUnderOldKey: loadUnderOldKey,
       lookupAccount: lookup ?? ((email) async => email == 'new@example.com' ? (account: newcomer.id, bundle: newcomer.bundle) : null),
       itemCount: (collection) => 12,
       data: SpaceSheetData(
@@ -127,6 +131,44 @@ void main() {
     await chooseHiding();
     await _tapOn(tester, find.text(messages.t('space.bridge.warn.confirm')));
     expect(calls, contains('grant'));
+  });
+
+  testWidgets('offers to carry on a key replacement that stopped, and says when it is done', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    var left = 3;
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        replaceKeys: (onBatch) async {
+          left = 0;
+          return (left: 0, held: 0, reportStale: false);
+        },
+        loadUnderOldKey: (state) async => left,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(chain.keysNeedReplacing, isFalse);
+    expect(find.text(messages.t('space.keys.underOld')), findsOneWidget);
+    await _tapOn(tester, find.byKey(const ValueKey('keys-replace')));
+
+    expect(find.text(messages.t('space.keys.replaced')), findsOneWidget);
+    expect(find.byKey(const ValueKey('keys-replace')), findsNothing);
+  });
+
+  testWidgets('a key replacement that fails says it can be run again, and stays offered', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    await pumpScreen(
+      tester,
+      sheet(alice, replaceKeys: (onBatch) async => throw StateError('the network went'), loadUnderOldKey: (state) async => 2),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    await _tapOn(tester, find.byKey(const ValueKey('keys-replace')));
+
+    expect(find.text(messages.t('space.keys.failed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('keys-replace')), findsOneWidget);
   });
 
   testWidgets('makes a grant that hides passwords without a warning when no WebDAV copy is open', (tester) async {

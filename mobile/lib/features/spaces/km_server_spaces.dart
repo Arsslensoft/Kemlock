@@ -21,8 +21,7 @@
 // Behind the sheet's seams (`space_invites.dart`): the lookup of an invitee by email (`GET .../lookup?email=`), whose
 // bundle signature is checked, and the resend of an invitation. The offers of
 // members who accepted come from `GET .../members` (`space_members.dart`): their bundle, whose self-signature is checked,
-// is compared and confirmed from the sheet. What no route gives yet stays out: the replacement of keys (which needs every
-// name's text).
+// is compared and confirmed from the sheet.
 
 library;
 
@@ -41,6 +40,7 @@ import '../../crypto/account/bundle.dart';
 import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../settings/auto_lock.dart' show autoLockHoldsProvider;
 import '../sync/kemlock/km_account.dart';
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_backend.dart' show KmSyncResult;
@@ -497,6 +497,19 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   Future<void> answerInvitation(String space, {required bool accept}) =>
       run((connection, account) => _invites(space, connection).answer(accept: accept));
 
+  /// Replaces the keys of [space] that are marked and this account may replace, and seals its items again under them; a
+  /// run that stopped carries on (`KmSpaceSync.replaceKeys`).
+  Future<({int left, int held, bool reportStale})> replaceKeys(String space, void Function(int done, int total) onBatch) =>
+      run((connection, account) async {
+        final sync = _sync(space, connection, account);
+        final done = await sync.replaceKeys(now: _millis, readNames: sync.readNames, onBatch: onBatch);
+        return (left: done.left.length, held: done.held, reportStale: done.reportStale);
+      });
+
+  /// How many items of [space] this account may still seal again under the keys [state] gives.
+  Future<int> itemsUnderOldKey(String space, SpaceState state) =>
+      run((connection, account) => _sync(space, connection, account).itemsUnderOldKey(state));
+
   /// Runs [action] with the account's space key for [space], opened through the chain's commitment and wiped when it returns.
   Future<T> _withSpaceKey<T>(String space, Future<T> Function(KmConnection connection, KmSpaceSync sync, SpaceKeyring keyring) action) =>
       run((connection, account) async {
@@ -795,6 +808,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
         reconfirm: _members.reconfirm,
       ),
       confirmMember: (member, offer) => source.confirmMember(space, member, offer),
+      // A lock would cut the run short halfway, so the app stays unlocked while it goes
+      replaceKeys: (onBatch) async {
+        final sync = ref.read(syncProvider.notifier);
+        try {
+          return await ref.read(autoLockHoldsProvider).withHeld(() => source.replaceKeys(space, onBatch));
+        } finally {
+          sync.requestSync();
+        }
+      },
+      loadUnderOldKey: (state) => source.itemsUnderOldKey(space, state),
       homeDown: source.homeDown?.call(),
       copyOpen: copyOpen,
       ownBundle: _own,

@@ -27,6 +27,7 @@ import 'space_invites.dart';
 import 'space_notices.dart';
 import 'space_overview.dart';
 import 'space_pending.dart';
+import 'space_replace.dart' show KeyReplacementError, KeyReplacementProblem;
 import 'space_state.dart';
 
 /// The key of the Approve button of the change with [id], for tests.
@@ -80,6 +81,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.lookupAccount,
     this.resendInvite,
     this.replaceKeys,
+    this.loadUnderOldKey,
     this.itemCount,
     this.scan,
     this.homeDown,
@@ -135,8 +137,13 @@ class ServerSpaceSheet extends StatefulWidget {
   final Future<InviteeLookup?> Function(String email)? lookupAccount;
   final Future<void> Function(String member)? resendInvite;
 
-  /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), reporting progress.
-  final Future<void> Function(void Function(String progress) onProgress)? replaceKeys;
+  /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), telling each batch of items sealed again. It also
+  /// carries on with a replacement that stopped. [left] counts the keys someone else has to replace, [held] the items
+  /// the server keeps back, and [reportStale] says the report settings are still under the old key.
+  final Future<({int left, int held, bool reportStale})> Function(void Function(int done, int total) onBatch)? replaceKeys;
+
+  /// How many items of [state] are under an old key and this account may seal again (`KmSpaceSync.itemsUnderOldKey`).
+  final Future<int> Function(SpaceState state)? loadUnderOldKey;
 
   /// How many items [collection] holds on this phone, for what a removed member could open.
   final int Function(String collection)? itemCount;
@@ -209,6 +216,26 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       unawaited(_readHeld());
     } else {
       _heldLoaded = true;
+    }
+    if (_confirmed) {
+      unawaited(_readUnderOld());
+    }
+  }
+
+  /// Items a replacement that stopped left under an old key. A read that fails counts none: it is asked again next time.
+  Future<void> _readUnderOld() async {
+    final load = widget.loadUnderOldKey;
+    if (load == null) {
+      return;
+    }
+    var count = 0;
+    try {
+      count = await load(_state);
+    } catch (_) {
+      count = 0;
+    }
+    if (mounted) {
+      setState(() => _underOld = count);
     }
   }
 
@@ -343,6 +370,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _working = false;
   var _replacing = false;
   String? _progress;
+  var _underOld = 0;
   var _resent = false;
   var _agreeing = false;
   var _agreeFailed = false;
@@ -617,35 +645,49 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     if (replace == null) {
       return;
     }
-    final replacing = context.t('space.keys.replacing');
-    final replaced = context.t('space.keys.replaced');
     setState(() {
       _replacing = true;
       _problem = null;
-      _progress = replacing;
+      _progress = context.t('space.keys.replacing');
     });
+    ({int left, int held, bool reportStale})? done;
+    String? problem;
     try {
-      await replace((progress) {
+      done = await replace((batch, total) {
         if (mounted) {
-          setState(() => _progress = progress);
+          setState(() => _progress = context.t('space.keys.progress', {'done': batch, 'total': total}));
         }
       });
-      final next = await widget.reloadState();
-      if (mounted) {
-        setState(() {
-          _state = next;
-          _progress = replaced;
-        });
-      }
-      widget.onChanged?.call(next);
+    } on KeyReplacementError catch (e) {
+      problem = e.problem == KeyReplacementProblem.notAllowed ? 'keysNotAllowed' : 'keys';
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _progress = null;
-          _problem = 'keys';
-        });
-      }
+      problem = 'keys';
     }
+    // Read again whatever happened: a run that stopped may have replaced the keys already, and the button then carries on
+    SpaceState? next;
+    try {
+      next = await widget.reloadState();
+    } catch (_) {
+      next = null;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _state = next ?? _state;
+      _problem = problem;
+      _progress = done == null
+          ? null
+          : [
+              context.t(done.left > 0 ? 'space.keys.replacedSome' : 'space.keys.replaced'),
+              if (done.held > 0) context.t('space.keys.held'),
+              if (done.reportStale) context.t('space.keys.reportStale'),
+            ].join(' ');
+    });
+    if (next != null) {
+      widget.onChanged?.call(next);
+    }
+    await _readUnderOld();
     if (mounted) {
       setState(() => _replacing = false);
     }
@@ -694,7 +736,11 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (_problem != null)
         AppAlert(
           severity: AlertSeverity.error,
-          child: Text(_problem == 'keys' ? context.t('space.keys.failed') : context.t('space.error', {'problem': _problem!})),
+          child: Text(switch (_problem) {
+            'keys' => context.t('space.keys.failed'),
+            'keysNotAllowed' => context.t('space.keys.notAllowed'),
+            _ => context.t('space.error', {'problem': _problem!}),
+          }),
         ),
       if (_resent) AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.member.resent'))),
       if (_working) const LinearProgressIndicator(),
@@ -761,6 +807,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           onReplace: mayReplace ? _replaceKeys : null,
           replacing: _replacing,
           progress: _progress,
+          underOld: _underOld,
         ),
       ],
       if (_state.member(widget.account)?.inSpace ?? false) ...[
