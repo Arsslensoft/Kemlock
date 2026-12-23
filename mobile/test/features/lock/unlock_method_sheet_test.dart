@@ -230,6 +230,8 @@ void main() {
       rig.phone.controller.lock();
       derived.complete();
       await tester.pumpAndSettle();
+      // Not awaited below: a future of the test's own zone never runs its callbacks inside runAsync, which would hang
+      gate = null;
 
       expect(store(rig).unlockMode(), UnlockMode.both);
       rig.hold(blue);
