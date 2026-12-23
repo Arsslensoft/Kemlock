@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/providers.dart';
 import '../../i18n/messages.dart';
 import '../../platform/secret_selection.dart';
@@ -295,7 +296,7 @@ String _erasedText(BuildContext context, ErasedNote erased) {
   return context.t('setup.erased', {
     'count': erased.after,
     'date': DateFormat.yMMMd(locale).format(erased.at),
-    'time': DateFormat.Hm(locale).format(erased.at),
+    'time': clockTime(context, erased.at),
   });
 }
 

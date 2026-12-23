@@ -60,7 +60,7 @@ void main() {
     final note = t('setup.erased', {
       'count': 10,
       'date': DateFormat.yMMMd('en').format(testNow.toLocal()),
-      'time': DateFormat.Hm('en').format(testNow.toLocal()),
+      'time': DateFormat.jm('en').format(testNow.toLocal()),
     });
     expect(find.text(note), findsOneWidget);
     // Only the language, the look and the note are left, and no hardware key

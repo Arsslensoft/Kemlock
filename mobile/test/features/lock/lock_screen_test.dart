@@ -312,7 +312,7 @@ void main() {
       await submit(tester, 'wrong again');
 
       expect(find.text(counted(2)), findsOneWidget);
-      expect(counted(2), '2 wrong passwords since this vault last opened, the last at ${DateFormat.Hm('en').format(testNow.toLocal())}');
+      expect(counted(2), '2 wrong passwords since this vault last opened, the last at ${DateFormat.jm('en').format(testNow.toLocal())}');
       expect(find.text(t('lock.failures.limit')), findsOneWidget);
       expect(jsonDecode(phone.store.getItem('backmycodes_unlock_failures')!), {'count': 2, 'last': testNow.millisecondsSinceEpoch});
     });
@@ -432,7 +432,7 @@ void main() {
       expect(toast(phone), report(3));
       expect(
         report(3),
-        '3 wrong passwords were typed since this vault last opened, the last at ${DateFormat.Hm('en').format(testNow.toLocal())}',
+        '3 wrong passwords were typed since this vault last opened, the last at ${DateFormat.jm('en').format(testNow.toLocal())}',
       );
       expect(jsonDecode(phone.store.getItem('backmycodes_unlock_failures')!), {'count': 0});
 

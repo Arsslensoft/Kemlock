@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
@@ -70,6 +71,15 @@ void main() {
   String accountId(TestApp app) => app.container.read(vaultControllerProvider).accounts.single.id;
   Finder inSheet(Finder finder) => find.descendant(of: find.byType(LoginSheet), matching: finder);
   Finder inEdit(Finder finder) => find.descendant(of: find.byType(LoginEditSheet), matching: finder);
+
+  testWidgets('says the year a password was changed', (tester) async {
+    final changed = DateTime(2023, 3, 14).millisecondsSinceEpoch;
+    await openLogins(tester, logins: [_larkspur.copyWith(passwordChangedAt: changed)]);
+
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.textContaining(DateFormat.yMMMMd('en').format(DateTime(2023, 3, 14)))), findsOneWidget);
+  });
 
   testWidgets('lists logins under their filter, found by website, with their tags', (tester) async {
     final autofilled = _larkspur.copyWith(

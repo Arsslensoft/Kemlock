@@ -4,6 +4,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock_text.dart';
 import '../../i18n/messages.dart';
 import '../notes/note_files.dart' show fileSizeText;
 import '../sync/kemlock/km_api.dart';
@@ -54,8 +55,7 @@ String sendsErrorText(BuildContext context, Object error) {
 }
 
 /// [time] as a clock time, for "offline since".
-String sendsTime(BuildContext context, DateTime time) =>
-    DateFormat.jm(Localizations.localeOf(context).toLanguageTag()).format(time.toLocal());
+String sendsTime(BuildContext context, DateTime time) => clockTime(context, time);
 
 /// [time] as a date, in the phone's language and zone.
 String sendsDate(BuildContext context, DateTime time) =>
