@@ -2625,6 +2625,22 @@
       [{"count":1234567},"1,234,567 items can’t be carried over to the new key"],
       [{"count":1.5},"1.5 items can’t be carried over to the new key"],
       [{"count":-1},"-1 item can’t be carried over to the new key"]
+    ],
+    "coverage.summary": [
+      [{"covered":0,"total":0},"Recovery codes saved for 0 of 0 accounts"],
+      [{"covered":1,"total":1},"Recovery codes saved for 1 of 1 account"],
+      [{"covered":2,"total":2},"Recovery codes saved for 2 of 2 accounts"],
+      [{"covered":3,"total":3},"Recovery codes saved for 3 of 3 accounts"],
+      [{"covered":5,"total":5},"Recovery codes saved for 5 of 5 accounts"],
+      [{"covered":21,"total":21},"Recovery codes saved for 21 of 21 accounts"],
+      [{"covered":100,"total":100},"Recovery codes saved for 100 of 100 accounts"],
+      [{"covered":1000,"total":1000},"Recovery codes saved for 1000 of 1,000 accounts"],
+      [{"covered":1001,"total":1001},"Recovery codes saved for 1001 of 1,001 accounts"],
+      [{"covered":12345,"total":12345},"Recovery codes saved for 12345 of 12,345 accounts"],
+      [{"covered":1000000,"total":1000000},"Recovery codes saved for 1000000 of 1,000,000 accounts"],
+      [{"covered":1234567,"total":1234567},"Recovery codes saved for 1234567 of 1,234,567 accounts"],
+      [{"covered":1.5,"total":1.5},"Recovery codes saved for 1.5 of 1.5 accounts"],
+      [{"covered":-1,"total":-1},"Recovery codes saved for -1 of -1 account"]
     ]
   },
   "fr": {
@@ -5286,6 +5302,22 @@
       [{"count":1234567},"1 234 567 éléments ne peuvent pas passer à la nouvelle clé"],
       [{"count":1.5},"1,5 élément ne peut pas passer à la nouvelle clé"],
       [{"count":-1},"-1 élément ne peut pas passer à la nouvelle clé"]
+    ],
+    "coverage.summary": [
+      [{"covered":0,"total":0},"Codes de récupération enregistrés pour 0 compte sur 0"],
+      [{"covered":1,"total":1},"Codes de récupération enregistrés pour 1 compte sur 1"],
+      [{"covered":2,"total":2},"Codes de récupération enregistrés pour 2 comptes sur 2"],
+      [{"covered":3,"total":3},"Codes de récupération enregistrés pour 3 comptes sur 3"],
+      [{"covered":5,"total":5},"Codes de récupération enregistrés pour 5 comptes sur 5"],
+      [{"covered":21,"total":21},"Codes de récupération enregistrés pour 21 comptes sur 21"],
+      [{"covered":100,"total":100},"Codes de récupération enregistrés pour 100 comptes sur 100"],
+      [{"covered":1000,"total":1000},"Codes de récupération enregistrés pour 1 000 comptes sur 1000"],
+      [{"covered":1001,"total":1001},"Codes de récupération enregistrés pour 1 001 comptes sur 1001"],
+      [{"covered":12345,"total":12345},"Codes de récupération enregistrés pour 12 345 comptes sur 12345"],
+      [{"covered":1000000,"total":1000000},"Codes de récupération enregistrés pour 1 000 000 comptes sur 1000000"],
+      [{"covered":1234567,"total":1234567},"Codes de récupération enregistrés pour 1 234 567 comptes sur 1234567"],
+      [{"covered":1.5,"total":1.5},"Codes de récupération enregistrés pour 1,5 compte sur 1.5"],
+      [{"covered":-1,"total":-1},"Codes de récupération enregistrés pour -1 compte sur -1"]
     ]
   }
 }
