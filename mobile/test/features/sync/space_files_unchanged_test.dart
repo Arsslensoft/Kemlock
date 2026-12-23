@@ -267,7 +267,7 @@ void main() {
           keyVersion: alice.keyVersion,
           rootKey: Uint8List(64),
           kx1PrivateKey: priv,
-          sig1PrivateKey: Uint8List(64),
+          sig1PrivateKey: Uint8List.fromList(List.filled(64, 9)),
           kx1PublicKey: alice.bundle.kx1PublicKey,
           sig1PublicKey: alice.bundle.sig1PublicKey,
         ),
