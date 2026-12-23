@@ -16,7 +16,7 @@ import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
 
 class CertificateTrust extends ConsumerStatefulWidget {
-  const CertificateTrust({super.key, required this.url, required this.onTrusted, this.pin});
+  const CertificateTrust({super.key, required this.url, required this.onTrusted, this.pin, this.keep});
 
   /// The server's address.
   final String url;
@@ -26,6 +26,9 @@ class CertificateTrust extends ConsumerStatefulWidget {
 
   /// Runs once the person has trusted the certificate shown.
   final VoidCallback onTrusted;
+
+  /// Takes the fingerprint in place of the phone's trusted certificates, for a connection that isn't saved.
+  final ValueChanged<String>? keep;
 
   @override
   ConsumerState<CertificateTrust> createState() => _CertificateTrustState();
@@ -79,7 +82,11 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
     final server = _server;
     final offered = _offered;
     if (server == null || offered == null) return;
-    ref.read(certificatePinsProvider).trust(server, offered);
+    if (widget.keep case final keep?) {
+      keep(offered);
+    } else {
+      ref.read(certificatePinsProvider).trust(server, offered);
+    }
     setState(() => _offered = null);
     widget.onTrusted();
   }
