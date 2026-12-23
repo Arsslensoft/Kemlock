@@ -803,6 +803,9 @@ class VaultController extends Notifier<VaultState> {
     if (session == null) return;
     final previous = state.allAccounts;
     final before = previous.firstWhereOrNull((a) => a.id == updated.id);
+    // The next code of a counter is how the account is used, not a change to it: a member who may only view still takes it
+    final used = before != null && _sameBut(updated.toJson(), before.toJson(), 'counter');
+    if (!used && (_refusesWrite(updated) || (before != null && _refusesWrite(before)))) return;
     final next = _touchAccounts([for (final a in previous) a.id == updated.id ? _keepingLinks(updated, a) : a]);
     state = state.copyWith(accounts: next);
     _bump();
@@ -1000,6 +1003,12 @@ class VaultController extends Notifier<VaultState> {
     if (session == null) return;
     final previous = state.allBackupServices;
     final before = previous.firstWhereOrNull((s) => s.id == updated.id);
+    // Crossing a code off as used is how the list is used, not a change to it: a member who may only view still does
+    final used =
+        before != null &&
+        const ListEquality<String>().equals([for (final c in updated.codes) c.code], [for (final c in before.codes) c.code]) &&
+        _sameBut(updated.toJson(), before.toJson(), 'codes');
+    if (!used && (_refusesWrite(updated) || (before != null && _refusesWrite(before)))) return;
     final next = _touchServices([for (final s in previous) s.id == updated.id ? _keepingLinks(updated, s) : s]);
     state = state.copyWith(backupServices: next);
     _bump();
@@ -1011,6 +1020,10 @@ class VaultController extends Notifier<VaultState> {
       _toast('app.snack.backupUpdateFailed', const {}, ToastSeverity.error);
     }
   }
+
+  /// Whether [a] and [b] differ in nothing but [member].
+  bool _sameBut(Map<String, Object?> a, Map<String, Object?> b, String member) =>
+      canonical({...a}..remove(member)) == canonical({...b}..remove(member));
 
   /// Marks one backup code used or unused, against the latest saved list.
   Future<void> setBackupCodeUsed(String serviceId, int index, bool used) async {
@@ -1029,6 +1042,7 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return;
     final removed = state.allBackupServices.firstWhereOrNull((s) => s.id == id);
+    if (removed != null && _refusesWrite(removed)) return;
     _bump();
     try {
       if (removed != null) {
@@ -2144,11 +2158,9 @@ class VaultController extends Notifier<VaultState> {
   /// Whether the person may change [entry]: always for the vault's own, by the verified chain for an entry of a space.
   bool _mayWrite(VaultEntry<Object?> entry) => ref.read(hiddenPasswordsProvider).canEdit(entry);
 
-  /// Whether a change to [entry] would stay on this phone alone, its space not letting the account write it, and says so
-  /// if it would. Nothing is known while the sync settings aren't read, and nothing is refused then.
+  /// [HiddenPasswords.refusesWrite] for [entry], saying so when it does.
   bool _refusesWrite(VaultEntry<Object?> entry) {
-    final access = ref.read(hiddenPasswordsProvider);
-    if (access.webDavSpaces == null || access.canEdit(entry)) return false;
+    if (!ref.read(hiddenPasswordsProvider).refusesWrite(entry)) return false;
     _toast('space.item.readOnly', const {}, ToastSeverity.error);
     return true;
   }

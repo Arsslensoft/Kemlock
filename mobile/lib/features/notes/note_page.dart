@@ -25,10 +25,12 @@ import '../../vault/attachment_store.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../sends/new_send_sheet.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../sync/attachment_downloads.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
@@ -433,6 +435,8 @@ class _NotePageState extends ConsumerState<NotePage> {
     final stored = !_isNew || ref.watch(vaultControllerProvider.select((state) => state.notes.any((note) => note.id == _saved.id)));
     // The vault's copy of the note, which holds the links made since this page opened
     final held = ref.watch(vaultControllerProvider.select((state) => state.notes.firstWhereOrNull((n) => n.id == _saved.id))) ?? _saved;
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, held);
 
     return PopScope(
       canPop: !_dirty,
@@ -460,18 +464,22 @@ class _NotePageState extends ConsumerState<NotePage> {
                     child: _Header(
                       title: context.t(_isNew && !stored ? 'notes.new' : 'notes.title'),
                       onBack: () => unawaited(_leave()),
-                      action: FilledButton(
-                        onPressed: _saving || (!_dirty && stored) ? null : () => unawaited(_saveAndClose()),
-                        child: Text(context.t('notes.save')),
-                      ),
+                      action: readOnly
+                          ? null
+                          : FilledButton(
+                              onPressed: _saving || (!_dirty && stored) ? null : () => unawaited(_saveAndClose()),
+                              child: Text(context.t('notes.save')),
+                            ),
                     ),
                   ),
                   Expanded(
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(padding.left, 16, padding.right, MediaQuery.paddingOf(context).bottom + 32),
                       children: [
+                        if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 16)],
                         // A note holds what the vault keeps secret: the keyboard neither suggests nor corrects it
                         TextField(
+                          readOnly: readOnly,
                           enableIMEPersonalizedLearning: false,
                           autocorrect: false,
                           enableSuggestions: false,
@@ -488,6 +496,7 @@ class _NotePageState extends ConsumerState<NotePage> {
                         const SizedBox(height: 16),
                         SecretSelection(
                           child: TextField(
+                            readOnly: readOnly,
                             enableIMEPersonalizedLearning: false,
                             autocorrect: false,
                             enableSuggestions: false,
@@ -506,23 +515,27 @@ class _NotePageState extends ConsumerState<NotePage> {
                           ),
                         ),
                         const SizedBox(height: 20),
-                        CustomFieldsEditor(
-                          kind: itemKindOf(_saved),
-                          fields: _customFields,
-                          onChanged: (next) => setState(() => _customFields = next),
-                          hideSecrets: hidesSecretsOf(ref, _saved),
-                        ),
-                        const SizedBox(height: 20),
-                        TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                        if (readOnly)
+                          CustomFieldsView(fields: _customFields, hideSecrets: hidesSecretsOf(ref, _saved))
+                        else ...[
+                          CustomFieldsEditor(
+                            kind: itemKindOf(_saved),
+                            fields: _customFields,
+                            onChanged: (next) => setState(() => _customFields = next),
+                            hideSecrets: hidesSecretsOf(ref, _saved),
+                          ),
+                          const SizedBox(height: 20),
+                          TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                        ],
                         // Shared with a space's members, files and all, as an account is
-                        if (hasSpaces || _spaceId != null) ...[
+                        if (!readOnly && (hasSpaces || _spaceId != null)) ...[
                           const SizedBox(height: 14),
                           SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                         ],
                         NoteFiles(
                           files: _files,
                           busy: _attaching,
-                          onAttach: (source) => unawaited(_attach(source)),
+                          onAttach: readOnly ? null : (source) => unawaited(_attach(source)),
                           onOpen: _open,
                           status: _status,
                           offline: ref.watch(offlineProvider),
@@ -535,19 +548,21 @@ class _NotePageState extends ConsumerState<NotePage> {
                         const SizedBox(height: 8),
                         Group(
                           children: [
-                            GroupRow(
-                              first: true,
-                              icon: const Icon(Icons.push_pin_outlined),
-                              primary: context.t('notes.pin'),
-                              control: AppSwitch(value: _pinned, onChanged: (pinned) => setState(() => _pinned = pinned)),
-                            ),
+                            if (!readOnly)
+                              GroupRow(
+                                first: true,
+                                icon: const Icon(Icons.push_pin_outlined),
+                                primary: context.t('notes.pin'),
+                                control: AppSwitch(value: _pinned, onChanged: (pinned) => setState(() => _pinned = pinned)),
+                              ),
                             if (stored && _text.text.isNotEmpty)
                               GroupRow(
+                                first: readOnly,
                                 icon: const Icon(Icons.send_rounded),
                                 primary: context.t('sends.fromItem.note'),
                                 onTap: () => unawaited(_send()),
                               ),
-                            if (stored)
+                            if (stored && !readOnly)
                               GroupRow(
                                 icon: const Icon(Icons.delete_outline_rounded),
                                 primary: context.t('notes.delete'),

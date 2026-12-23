@@ -18,6 +18,7 @@ import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'countries.dart';
@@ -230,23 +231,28 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
                 LinkedItemsSection(entry: identity),
                 ItemHistorySection(entry: identity),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showIdentityEditSheet(context, identity: identity)),
-                  child: Text(context.t('identities.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('identities.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(identity)),
-                    ),
-                  ],
-                ),
+                // A change the space would not take is not offered: it would stay on this phone alone
+                if (refusesWriteOf(ref, identity))
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showIdentityEditSheet(context, identity: identity)),
+                    child: Text(context.t('identities.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('identities.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(identity)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

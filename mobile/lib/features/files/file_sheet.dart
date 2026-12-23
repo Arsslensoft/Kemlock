@@ -18,6 +18,8 @@ import '../../vault/vault_controller.dart';
 import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../notes/note_files.dart';
+import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../sync/attachment_downloads.dart';
 import 'file_added.dart';
 import 'file_edit_sheet.dart';
@@ -278,23 +280,28 @@ class _FileSheetState extends ConsumerState<FileSheet> {
                 LinkedItemsSection(entry: item),
                 ItemHistorySection(entry: item),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showFileEditSheet(context, item)),
-                  child: Text(context.t('files.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('files.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(item)),
-                    ),
-                  ],
-                ),
+                // A change the space would not take is not offered: it would stay on this phone alone
+                if (refusesWriteOf(ref, item))
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showFileEditSheet(context, item)),
+                    child: Text(context.t('files.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('files.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(item)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

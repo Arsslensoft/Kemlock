@@ -104,6 +104,10 @@ class HiddenPasswords {
     return mine.isNotEmpty && mine.every((id) => hold.chain.accessOf(hold.account, id)?.edit ?? false);
   }
 
+  /// Whether a change to [entry] would stay on this phone alone, so it is refused: its space doesn't let this account write it,
+  /// or hasn't said yet. Nothing is known while the sync settings aren't read, and nothing is refused then.
+  bool refusesWrite(VaultEntry<Object?> entry) => webDavSpaces != null && !canEdit(entry);
+
   /// Whether this account may sign in with [passkey], which a passkey provider asks before it offers it (`docs/space-passkeys.md` of
   /// Kemlock-core): the vault's own always, and one of a WebDAV space that has not moved (it has no roles and no policies). One of a
   /// server space only when its verified chain lets this account use it: a confirmed member with access to its collection, read-only
@@ -204,3 +208,7 @@ final hiddenPasswordsProvider = NotifierProvider<HiddenPasswordsNotifier, Hidden
 /// false for an item being added, which no space holds yet.
 bool hidesSecretsOf(WidgetRef ref, VaultEntry<Object?>? entry) =>
     entry != null && ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(entry)));
+
+/// Whether the vault would refuse a change to [entry] ([HiddenPasswords.refusesWrite]), for a sheet to watch: it offers none then.
+bool refusesWriteOf(WidgetRef ref, VaultEntry<Object?>? entry) =>
+    entry != null && ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.refusesWrite(entry)));

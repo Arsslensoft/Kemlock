@@ -25,9 +25,11 @@ import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../export/space_export.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/custom_fields_view.dart';
 import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
@@ -353,6 +355,8 @@ class _KeySheetState extends ConsumerState<KeySheet> {
       );
     }
     final parsed = parsedKeyOf(key);
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, key);
     // A key on a security key may keep parts no place of the card took
     final cardPartly = key.isOnCard && parsed.pgp != null && cardKeyHoldsSecret(parsed.pgp!);
     final locale = Localizations.localeOf(context).toLanguageTag();
@@ -435,7 +439,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 ],
                 KeyFacts(
                   parsed: parsed,
-                  onSubkey: key.kind == KeyKind.pgp && _refusalOf(key) == null
+                  onSubkey: key.kind == KeyKind.pgp && !readOnly && _refusalOf(key) == null
                       ? (i) => unawaited(_change(() => showKeyExpirySheet(context, key, subkey: parsed.pgp!.subkeys[i].fingerprint)))
                       : null,
                   now: ref.watch(clockProvider)(),
@@ -514,9 +518,14 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                     ],
                   ),
                 ],
-                if (key.kind == KeyKind.pgp) ...[SectionLabel(context.t('keys.change.title')), _changeSection(key, parsed, locale)],
+                if (key.kind == KeyKind.pgp && !readOnly) ...[
+                  SectionLabel(context.t('keys.change.title')),
+                  _changeSection(key, parsed, locale),
+                ],
                 const SizedBox(height: 18),
+                if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 14)],
                 TextField(
+                  readOnly: readOnly,
                   enableIMEPersonalizedLearning: false,
                   controller: _name,
                   decoration: InputDecoration(labelText: context.t('keys.field.name')),
@@ -526,6 +535,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   const SizedBox(height: 14),
                   TextField(
                     key: const ValueKey('key-expires-on-field'),
+                    readOnly: readOnly,
                     enableIMEPersonalizedLearning: false,
                     controller: _expiresOn,
                     keyboardType: TextInputType.datetime,
@@ -541,6 +551,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 ],
                 const SizedBox(height: 14),
                 TextField(
+                  readOnly: readOnly,
                   enableIMEPersonalizedLearning: false,
                   controller: _note,
                   minLines: 2,
@@ -549,38 +560,44 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   decoration: InputDecoration(labelText: context.t('passkeys.note'), alignLabelWithHint: true),
                 ),
                 const SizedBox(height: 14),
-                CustomFieldsEditor(
-                  kind: itemKindOf(key),
-                  fields: _customFields,
-                  onChanged: (next) => setState(() => _customFields = next),
-                  hideSecrets: hidesSecretsOf(ref, key),
-                ),
-                const SizedBox(height: 14),
-                TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                if (readOnly)
+                  CustomFieldsView(fields: _customFields, hideSecrets: hidesSecretsOf(ref, key))
+                else ...[
+                  CustomFieldsEditor(
+                    kind: itemKindOf(key),
+                    fields: _customFields,
+                    onChanged: (next) => setState(() => _customFields = next),
+                    hideSecrets: hidesSecretsOf(ref, key),
+                  ),
+                  const SizedBox(height: 14),
+                  TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                ],
                 // A space's members get the key, private half and all, as they get an account
-                if (hasSpaces || _spaceId != null) ...[
+                if (!readOnly && (hasSpaces || _spaceId != null)) ...[
                   const SizedBox(height: 14),
                   SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 ],
                 LinkedItemsSection(entry: key),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('keys.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(key)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  style: largeButtonStyle,
-                  onPressed: changed && _expiresOnOk ? () => unawaited(_save(key)) : null,
-                  child: Text(context.t('passkeys.save')),
-                ),
+                if (!readOnly) ...[
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('keys.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(key)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    style: largeButtonStyle,
+                    onPressed: changed && _expiresOnOk ? () => unawaited(_save(key)) : null,
+                    child: Text(context.t('passkeys.save')),
+                  ),
+                ],
               ],
             ),
           ),

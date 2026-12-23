@@ -25,6 +25,7 @@ import '../links/linked_items_section.dart';
 import '../logins/account_login.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
@@ -155,6 +156,10 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final urgent = timeBased && remaining <= 5;
     final code = codeAt(account, nowSec);
     final pinned = account.pinned ?? false;
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, account);
+    // The edit form closes with the right to save it
+    final panel = readOnly && _panel == _Panel.edit ? _Panel.details : _panel;
 
     Future<void> copy() async {
       if (!await ref.read(secretClipboardProvider).copy(code)) return;
@@ -369,32 +374,34 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     onTap: () => _toggle(_Panel.qr),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionTile(
-                    icon: Icons.edit_rounded,
-                    label: context.t('accountSheet.edit'),
-                    active: _panel == _Panel.edit,
-                    expanded: _panel == _Panel.edit,
-                    // Another item would take this one's place in the detail pane, so there the form opens over everything
-                    onTap: () => InDetailPane.of(context) ? _editApart(account) : _toggle(_Panel.edit),
+                if (!readOnly) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ActionTile(
+                      icon: Icons.edit_rounded,
+                      label: context.t('accountSheet.edit'),
+                      active: _panel == _Panel.edit,
+                      expanded: _panel == _Panel.edit,
+                      // Another item would take this one's place in the detail pane, so there the form opens over everything
+                      onTap: () => InDetailPane.of(context) ? _editApart(account) : _toggle(_Panel.edit),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionTile(
-                    icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                    label: context.t(pinned ? 'accountSheet.pinned' : 'accountSheet.pin'),
-                    active: pinned,
-                    pressed: pinned,
-                    onTap: () => widget.onUpdate(account.copyWith(pinned: !pinned)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ActionTile(
+                      icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                      label: context.t(pinned ? 'accountSheet.pinned' : 'accountSheet.pin'),
+                      active: pinned,
+                      pressed: pinned,
+                      onTap: () => widget.onUpdate(account.copyWith(pinned: !pinned)),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
 
-          switch (_panel) {
+          switch (panel) {
             _Panel.details => _Details(key: const ValueKey(_Panel.details), account: account),
             _Panel.qr => _SecretPanel(key: const ValueKey(_Panel.qr), account: account),
             _Panel.edit => _EditPanel(
@@ -417,28 +424,31 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
           KeyTransferActions(account: account),
 
-          if (_panel != _Panel.edit) CustomFieldsView(fields: account.fields, hideSecrets: hidesSecretsOf(ref, account)),
+          if (panel != _Panel.edit) CustomFieldsView(fields: account.fields, hideSecrets: hidesSecretsOf(ref, account)),
           LinkedItemsSection(entry: account),
 
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: PressScale(
-              child: TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  widget.onDelete(account.id);
-                },
-                style: TextButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  backgroundColor: b.dangerSoft,
-                  foregroundColor: p.error,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          if (readOnly)
+            const Padding(padding: EdgeInsets.only(top: 16), child: SpaceReadOnlyNotice())
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: PressScale(
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onDelete(account.id);
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: b.dangerSoft,
+                    foregroundColor: p.error,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  label: Text(context.t('accountCard.tooltip.remove')),
                 ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                label: Text(context.t('accountCard.tooltip.remove')),
               ),
             ),
-          ),
         ],
       ),
     );

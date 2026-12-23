@@ -4,6 +4,8 @@ import 'package:kemlock/features/history/item_history_section.dart';
 import 'package:kemlock/features/lock/gate_widgets.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
@@ -16,6 +18,7 @@ import '../../fakes/fake_owner_check.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../spaces/chain_kit.dart';
 
 const _larkspur = Login(
   id: 'l1',
@@ -25,6 +28,17 @@ const _larkspur = Login(
   websites: ['larkspur.example'],
   addedAt: 0,
 );
+
+/// What a run of a space reports for a member who may write it.
+SpaceHold _writes() {
+  final everyone = uuid(0xe0);
+  final alice = Person(1);
+  final bob = Person(2);
+  final chain = ChainBuilder(uuid(0x5a))
+    ..create(alice, collection: everyone)
+    ..invite(alice, bob, grants: {everyone: CollectionPermission.edit});
+  return SpaceHold(chain: chain.state, account: bob.id);
+}
 
 void main() {
   Future<TestApp> openLogin(WidgetTester tester, {Login login = _larkspur, List<Override> overrides = const []}) async {
@@ -166,6 +180,8 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(versionsOf(held(app)), hasLength(1));
 
+    // The space has said the account may write it: nothing is moved into one that hasn't
+    app.container.read(hiddenPasswordsProvider.notifier).remember('space-1', _writes());
     await controller.updateLogin(held(app).copyWith(spaceId: 'space-1'));
     await tester.pump(const Duration(seconds: 10));
 
