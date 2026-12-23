@@ -14,6 +14,7 @@ import '../accounts/tag_input.dart';
 import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../spaces/space_passkey_access.dart' show noPasskeyUsePolicy;
 import '../spaces/space_policies.dart' show shortSpaceId;
 import '../spaces/space_policies_provider.dart';
@@ -252,6 +253,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 14),
                 if (editable) TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                SpaceGoneNotice(entry: passkey),
                 // Anyone who may change the passkey may move it into a space, or take it back out, unless its key is one they may not be
                 // given: moving it would hand it to them
                 if (editable && access.canExportPasskeyKey(passkey)) ...[

@@ -231,6 +231,7 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
                 LinkedItemsSection(entry: identity),
                 ItemHistorySection(entry: identity),
                 const SizedBox(height: 16),
+                SpaceGoneNotice(entry: identity),
                 // A change the space would not take is not offered: it would stay on this phone alone
                 if (refusesWriteOf(ref, identity))
                   const SpaceReadOnlyNotice()

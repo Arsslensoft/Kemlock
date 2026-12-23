@@ -223,6 +223,7 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                 LinkedItemsSection(entry: card),
                 ItemHistorySection(entry: card),
                 const SizedBox(height: 16),
+                SpaceGoneNotice(entry: card),
                 // A change the space would not take is not offered: it would stay on this phone alone
                 if (refusesWriteOf(ref, card))
                   const SpaceReadOnlyNotice()

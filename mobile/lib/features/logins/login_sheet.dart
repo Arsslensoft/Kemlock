@@ -461,6 +461,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                 LinkedItemsSection(entry: login),
                 ItemHistorySection(entry: login),
                 const SizedBox(height: 16),
+                SpaceGoneNotice(entry: login),
                 if (readOnly)
                   const SpaceReadOnlyNotice()
                 else ...[

@@ -21,6 +21,9 @@
 //
 // An entry whose collection isn't known is hidden unless some collection the account has access to lets it read
 // passwords, so a gap in the scope state never shows what a grant hides.
+//
+// Writing fails closed the same way, with one way out: once the server has listed the account's spaces, an item of a space
+// that is neither listed nor on record in the vault is the person's own to change, delete and take home (`spaceGone`).
 
 library;
 
@@ -48,7 +51,7 @@ class SpaceHold {
 
 /// Which logins hide their password, from the spaces the app holds a verified chain of.
 class HiddenPasswords {
-  const HiddenPasswords([this.spaces = const {}, this.webDavSpaces]);
+  const HiddenPasswords([this.spaces = const {}, this.webDavSpaces, this.listedSpaces, this.recordedSpaces]);
 
   /// By the id the logins of the space carry as their `spaceId`.
   final Map<String, SpaceHold> spaces;
@@ -58,6 +61,33 @@ class HiddenPasswords {
   /// neither one of these nor a space that reported its chain is a server space whose chain isn't known yet, and its logins
   /// stay hidden.
   final Set<String>? webDavSpaces;
+
+  /// The server spaces the account was in when the server last listed them, as kept with the sync settings, or null while none
+  /// has been read.
+  final Set<String>? listedSpaces;
+
+  /// The ids of every space the vault's sync settings keep a record of, moved ones included, or null while they aren't loaded.
+  final Set<String>? recordedSpaces;
+
+  /// Whether the space [space] is known to be gone: the account's spaces have been listed at least once, this one is neither
+  /// among them nor on record in the vault, and no chain of it was verified since. Nothing of it can be synced any more, so
+  /// what is left on this phone is the person's own again rather than stuck for good.
+  bool spaceGone(String? space) {
+    final listed = listedSpaces;
+    final recorded = recordedSpaces;
+    if (space == null || space.isEmpty || listed == null || recorded == null) {
+      return false;
+    }
+    if ((spaces[space] ?? _heldUnderUuid(space)) != null) {
+      return false;
+    }
+    // A moved WebDAV space keeps its WebDAV id on the phone, and the server knows it by the UUID that id gives
+    final uuid = serverSpaceUuidOrNull(space);
+    if (listed.contains(space) || (uuid != null && listed.contains(uuid))) {
+      return false;
+    }
+    return !recorded.any((id) => id == space || serverSpaceUuidOrNull(id) == space);
+  }
 
   /// Whether the secrets of [entry] are hidden from this account: the password of a login, and the hidden custom fields of any
   /// item, which a grant of "passwords hidden" covers as it does a password. An entry of a space with no reported chain is hidden
@@ -86,7 +116,8 @@ class HiddenPasswords {
 
   /// Whether this account may change [entry]: an entry of the vault's own always, one of a WebDAV space that has not moved (it
   /// has no roles), and one of a server space only when the verified chain gives the account edit access to its collection.
-  /// It fails closed like [hides]: a space whose chain isn't reported yet is not one the account may write.
+  /// It fails closed like [hides]: a space whose chain isn't reported yet is not one the account may write, unless the space
+  /// is known to be gone ([spaceGone]).
   bool canEdit(VaultEntry<Object?> entry) {
     final space = entry.spaceId;
     if (space == null || space.isEmpty) {
@@ -94,7 +125,7 @@ class HiddenPasswords {
     }
     final hold = spaces[space] ?? _heldUnderUuid(space);
     if (hold == null) {
-      return webDavSpaces?.contains(space) ?? false;
+      return (webDavSpaces?.contains(space) ?? false) || spaceGone(space);
     }
     final collection = hold.collections[entry.id];
     if (collection != null) {
@@ -167,13 +198,21 @@ class HiddenPasswords {
       if (hides(login)) login.id,
   };
 
-  HiddenPasswords remembering(String space, SpaceHold hold) => HiddenPasswords({...spaces, space: hold}, webDavSpaces);
+  HiddenPasswords remembering(String space, SpaceHold hold) =>
+      HiddenPasswords({...spaces, space: hold}, webDavSpaces, listedSpaces, recordedSpaces);
 
-  HiddenPasswords forgetting(String space) => HiddenPasswords({...spaces}..remove(space), webDavSpaces);
+  HiddenPasswords forgetting(String space) => HiddenPasswords({...spaces}..remove(space), webDavSpaces, listedSpaces, recordedSpaces);
 
   /// These reports with the WebDAV spaces [settings] lists, or with none known while they aren't loaded.
-  HiddenPasswords withSettings(SyncSettings? settings) =>
-      HiddenPasswords(spaces, settings == null ? null : plainWebDavSpaceIds(settings.spaces));
+  HiddenPasswords withSettings(SyncSettings? settings) => HiddenPasswords(
+    spaces,
+    settings == null ? null : plainWebDavSpaceIds(settings.spaces),
+    listedSpaces,
+    settings == null ? null : {for (final space in settings.spaces) space.id},
+  );
+
+  /// These reports with [listed] as the spaces the server last listed the account in.
+  HiddenPasswords withListed(Set<String>? listed) => HiddenPasswords(spaces, webDavSpaces, listed, recordedSpaces);
 }
 
 /// Keeps what the account's server spaces say about passwords, for the login sheet.
@@ -182,7 +221,18 @@ class HiddenPasswordsNotifier extends Notifier<HiddenPasswords> {
   HiddenPasswords build() {
     // The WebDAV spaces follow the settings, which are there right after unlock, before any network
     ref.listen(syncProvider.select((sync) => sync.settings), (_, settings) => state = state.withSettings(settings));
-    return const HiddenPasswords().withSettings(ref.read(syncProvider).settings);
+    ref.listen(syncProvider.select((sync) => sync.listedSpaces), (previous, listed) {
+      var next = state.withListed(listed);
+      // Listed before and not now: what its chain said of this account is not what holds any more
+      if (listed != null) {
+        for (final space in previous?.difference(listed) ?? const <String>{}) {
+          next = next.forgetting(space);
+        }
+      }
+      state = next;
+    });
+    final sync = ref.read(syncProvider);
+    return const HiddenPasswords().withSettings(sync.settings).withListed(sync.listedSpaces);
   }
 
   /// Takes what a run of [space] found: its verified chain and the collection of each entry.

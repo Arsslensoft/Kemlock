@@ -41,6 +41,7 @@ const settleMs = 2000;
 
 const _keySettings = 'backmycodes_sync';
 const _keyState = 'backmycodes_sync_state';
+const _keyListed = 'backmycodes_sync_spaces';
 
 /// Sync turned off: no vault sync and no spaces.
 const noSync = SyncSettings();
@@ -78,7 +79,7 @@ class ScopeStatus {
 /// Sync as the screens see it.
 @immutable
 class SyncSnapshot {
-  const SyncSnapshot({this.settings, this.status = const {}, this.running = false, this.leftSpaces = const {}});
+  const SyncSnapshot({this.settings, this.status = const {}, this.running = false, this.leftSpaces = const {}, this.listedSpaces});
 
   /// null while the vault is locked or the settings are loading.
   final SyncSettings? settings;
@@ -92,11 +93,21 @@ class SyncSnapshot {
   /// The server spaces this phone still holds items of though the server no longer lists the account in them.
   final Set<String> leftSpaces;
 
-  SyncSnapshot _with({Object? settings = _same, Map<String, ScopeStatus>? status, bool? running, Set<String>? leftSpaces}) => SyncSnapshot(
+  /// The server spaces the account was in when the server last listed them, kept with the settings; null until it has once.
+  final Set<String>? listedSpaces;
+
+  SyncSnapshot _with({
+    Object? settings = _same,
+    Map<String, ScopeStatus>? status,
+    bool? running,
+    Set<String>? leftSpaces,
+    Set<String>? listedSpaces,
+  }) => SyncSnapshot(
     settings: identical(settings, _same) ? this.settings : settings as SyncSettings?,
     status: status ?? this.status,
     running: running ?? this.running,
     leftSpaces: leftSpaces ?? this.leftSpaces,
+    listedSpaces: listedSpaces ?? this.listedSpaces,
   );
 
   @override
@@ -210,10 +221,13 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     final generation = ++_generation;
     final settings = await _vault.loadEncryptedValue(_keySettings, session);
     final states = await loadScopeStates(session);
+    // A list that won't open leaves it unknown, which keeps every item of a space as it is
+    final listed = await _vault.loadEncryptedValue(_keyListed, session).catchError((Object _) => null);
     if (generation != _generation) return;
     _update(
       SyncSnapshot(
         settings: settings == null ? noSync : SyncSettings.fromJson(settings),
+        listedSpaces: listed is List<Object?> ? {...listed.whereType<String>()} : null,
         status: {
           for (final MapEntry(:key, :value) in states.entries)
             key: ScopeStatus(lastSyncAt: value.lastSyncAt, unsent: kmUnsentFilesOf(value.extra).length),
@@ -237,6 +251,15 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     if (!ref.mounted) return;
     _update(state._with(settings: next));
     requestSync();
+  }
+
+  /// Keeps the server spaces the server just listed the account in: what later tells a space that is gone from one that has
+  /// said nothing yet (`HiddenPasswords.spaceGone`), offline too.
+  Future<void> keepListedSpaces(Iterable<String> spaces, VaultSession session) async {
+    final next = {...spaces};
+    if (setEquals(snapshot.listedSpaces, next)) return;
+    await _vault.saveEncryptedValue(_keyListed, [...next], session);
+    if (ref.mounted) _update(state._with(listedSpaces: next));
   }
 
   /// Drops the remembered state of a scope that is gone, so rejoining starts fresh.

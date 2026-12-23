@@ -523,6 +523,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   _changeSection(key, parsed, locale),
                 ],
                 const SizedBox(height: 18),
+                SpaceGoneNotice(entry: key),
                 if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 14)],
                 TextField(
                   readOnly: readOnly,

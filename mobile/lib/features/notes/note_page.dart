@@ -477,6 +477,7 @@ class _NotePageState extends ConsumerState<NotePage> {
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(padding.left, 16, padding.right, MediaQuery.paddingOf(context).bottom + 32),
                       children: [
+                        SpaceGoneNotice(entry: held),
                         if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 16)],
                         // A note holds what the vault keeps secret: the keyboard neither suggests nor corrects it
                         TextField(

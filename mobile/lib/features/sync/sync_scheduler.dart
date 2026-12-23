@@ -311,6 +311,8 @@ class SyncScheduler {
           statuses.add((kemlockSpacesScope, ScopeStatus(problem: problemOf(e))));
         }
       }
+      // What later tells a space that is gone from one not heard of yet
+      if (confirmed != null && !_disposed) await store.keepListedSpaces(confirmed, session);
 
       // A WebDAV space under the same id keeps its own scope, and so does the server space it moved to, which the phone
       // knows by the space's WebDAV id and the server by its legacy-id UUID; an id that isn't a space's UUID is never one

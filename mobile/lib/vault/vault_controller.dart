@@ -2229,6 +2229,22 @@ class VaultController extends Notifier<VaultState> {
   /// does not sync to a server.
   Owner? get _linkAccount => ref.read(linkAccountProvider);
 
+  /// Takes [entry], whose space is gone (`HiddenPasswords.spaceGone`), back to the person's own items. False when its space
+  /// is not gone or the save failed.
+  Future<bool> moveToJustMe(VaultEntry<Object?> entry) async {
+    final held = _held(entry);
+    if (!ref.read(hiddenPasswordsProvider).spaceGone(held.spaceId)) return false;
+    VaultEntry<Object?> home(VaultEntry<Object?> item) =>
+        mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
+    if (!await _saveEdits([_Edit(held, home)])) {
+      _toast('space.item.moveHomeFailed', const {}, ToastSeverity.error);
+      return false;
+    }
+    // Its item id may change with its owner: what names it follows
+    await _relinkAfterMove(held, _held(held));
+    return true;
+  }
+
   /// Whether the person may change [entry]: always for the vault's own, by the verified chain for an entry of a space.
   bool _mayWrite(VaultEntry<Object?> entry) => ref.read(hiddenPasswordsProvider).canEdit(entry);
 

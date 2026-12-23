@@ -427,6 +427,7 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
           if (panel != _Panel.edit) CustomFieldsView(fields: account.fields, hideSecrets: hidesSecretsOf(ref, account)),
           LinkedItemsSection(entry: account),
 
+          SpaceGoneNotice(entry: account),
           if (readOnly)
             const Padding(padding: EdgeInsets.only(top: 16), child: SpaceReadOnlyNotice())
           else

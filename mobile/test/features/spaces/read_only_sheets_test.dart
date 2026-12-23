@@ -7,6 +7,7 @@ import 'package:kemlock/features/identities/identity_sheet.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -99,6 +100,21 @@ void main() {
       (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_) {}),
       ['accountSheet.edit', 'accountSheet.pin', 'accountCard.tooltip.remove', 'accountWebsites.add'],
     );
+  });
+
+  testWidgets('a card of a space that is gone says so, and can be taken home', (tester) async {
+    final app = await open(tester);
+    // The server listed the account's spaces, and this one is not among them
+    await app.container.read(syncProvider.notifier).keepListedSpaces(const [], app.state.session!);
+    showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single);
+    await tester.pumpAndSettle();
+
+    expect(notice, findsNothing);
+    expect(find.text(t('cards.edit')), findsOneWidget);
+    await tapOn(tester, find.byKey(const ValueKey('space-gone-home')));
+
+    expect(app.state.cards.single.spaceId, isNull);
+    expect(find.byKey(const ValueKey('space-gone')), findsNothing);
   });
 
   testWidgets('a note, which also can’t be typed in', (tester) async {

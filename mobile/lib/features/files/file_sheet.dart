@@ -280,6 +280,7 @@ class _FileSheetState extends ConsumerState<FileSheet> {
                 LinkedItemsSection(entry: item),
                 ItemHistorySection(entry: item),
                 const SizedBox(height: 16),
+                SpaceGoneNotice(entry: item),
                 // A change the space would not take is not offered: it would stay on this phone alone
                 if (refusesWriteOf(ref, item))
                   const SpaceReadOnlyNotice()

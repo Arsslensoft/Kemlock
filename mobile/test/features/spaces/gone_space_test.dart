@@ -1,0 +1,93 @@
+// An item of a space that is gone is not stuck: once the server has listed the account's spaces, one that is neither listed
+// nor on record in the vault is the person's own again. Until then it stays read-only.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/core/providers.dart';
+import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock/vault/vault_providers.dart';
+import 'package:kemlock/vault/vault_registry.dart';
+import 'package:kemlock/vault/vault_store.dart';
+
+import '../../fakes/fake_unlock_keys.dart';
+import '../../vault/fast_kdf.dart';
+import 'chain_kit.dart';
+
+void main() {
+  final space = uuid(0x5a);
+  final card = PaymentCard(id: 'c1', name: 'Shared', spaceId: space, addedAt: 0);
+  late MessageCatalog catalog;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    catalog = await MessageCatalog.load();
+  });
+
+  test('refuses until the list was read, and while it names the space or the vault keeps a record of it', () {
+    // No list read yet
+    expect(const HiddenPasswords({}, {}, null, {}).refusesWrite(card), isTrue);
+    // Listed
+    expect(HiddenPasswords(const {}, const {}, {space}, const {}).refusesWrite(card), isTrue);
+    // Not listed, but on record in the vault, as a WebDAV space that moved is
+    expect(HiddenPasswords(const {}, const {}, const {}, {space}).refusesWrite(card), isTrue);
+    // Listed once without it
+    expect(const HiddenPasswords({}, {}, {}, {}).refusesWrite(card), isFalse);
+    expect(const HiddenPasswords({}, {}, {}, {}).spaceGone(space), isTrue);
+    // The settings aren't read: nothing is known of the vault's own records
+    expect(const HiddenPasswords({}, null, {}, null).refusesWrite(card), isTrue);
+  });
+
+  test('keeps the list with the settings, so it still holds offline after the next unlock', () async {
+    final store = KeyValueStore.memory();
+    final vaults = VaultRegistry(store);
+    final vaultStore = VaultStore(store, vaults, deriveKey: fastKdf);
+    final container = ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(store),
+        messageCatalogProvider.overrideWithValue(catalog),
+        vaultRegistryProvider.overrideWithValue(vaults),
+        vaultStoreProvider.overrideWithValue(vaultStore),
+        FakeUnlockKeys(available: false).asOverride,
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(vaultControllerProvider.notifier);
+    final sync = container.read(syncProvider.notifier);
+    final session = await vaultStore.setupVault('pw');
+    await controller.open(session);
+    await sync.load(session);
+    await controller.addCard(card);
+    Future<bool> rename(String name) =>
+        controller.updateCard(container.read(vaultControllerProvider).cards.single.copyWith(name: name));
+    bool refused() => container.read(hiddenPasswordsProvider).refusesWrite(card);
+
+    expect(await rename('Never read'), isFalse);
+
+    await sync.keepListedSpaces([space], session);
+    final alice = Person(1);
+    final bob = Person(2);
+    final chain = ChainBuilder(space)
+      ..create(alice, collection: uuid(0xe0))
+      ..invite(alice, bob, grants: {uuid(0xe0): CollectionPermission.view})
+      ..confirm(alice, bob);
+    container.read(hiddenPasswordsProvider.notifier).report(space, bob.id, chain.state);
+    expect(await rename('Still in it'), isFalse);
+
+    // Removed while the app runs: what the chain said before no longer holds the item
+    await sync.keepListedSpaces(const [], session);
+    expect(refused(), isFalse);
+
+    // Nothing is asked of the server from here on
+    sync.unload();
+    expect(refused(), isTrue);
+    await sync.load(session);
+    expect(await rename('Mine again'), isTrue);
+    expect(await controller.moveToJustMe(container.read(vaultControllerProvider).cards.single), isTrue);
+    expect(container.read(vaultControllerProvider).cards.single.spaceId, isNull);
+  });
+}
