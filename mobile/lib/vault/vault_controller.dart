@@ -522,15 +522,25 @@ class VaultController extends Notifier<VaultState> {
 
   /// Deletes the open vault's stored files that no note names and that are
   /// older than [unreferencedFileLife]: removed attachments, deleted notes
-  /// and files attached to a note that was never saved. Runs at unlock.
+  /// and files attached to a note that was never saved. A file that an item a
+  /// merge took still names stays while that merge can be undone, and nothing
+  /// is deleted when the merge records can't be read. Runs at unlock.
   Future<void> sweepAttachments() async {
     final session = state.session;
     if (session == null) return;
     final vaultId = state.vault.id;
+    final Set<String> undoable;
+    try {
+      undoable = await _mergeUndoFiles(session);
+    } catch (_) {
+      return; // What Undo needs can't be told: nothing goes this time
+    }
+    if (state.session != session) return;
     final named = {
       for (final note in state.allNotes)
         for (final file in note.files) file.id,
       for (final item in state.allFiles) item.file.id,
+      ...undoable,
     };
     final cutoff = ref.read(clockProvider)().subtract(unreferencedFileLife);
     final store = ref.read(attachmentStoreProvider);
@@ -543,6 +553,25 @@ class VaultController extends Notifier<VaultState> {
     } catch (_) {
       // Left for the next unlock
     }
+  }
+
+  /// The ids of the stored files that the items of the merges still undoable name, the ones taken and the one kept, as they
+  /// were: Undo merge puts them back with their files.
+  Future<Set<String>> _mergeUndoFiles(VaultSession session) async {
+    final answers = await DedupStore(_store).loadAnswers(session);
+    final ids = <String>{};
+    for (final record in answers.mergeRecords) {
+      if (!record.undoable(_now)) continue;
+      for (final json in [record.kept, ...record.removed]) {
+        switch (mergeItemOf(record.kind, json)) {
+          case final SecureNote note:
+            ids.addAll([for (final file in note.files) file.id]);
+          case final VaultFile item:
+            ids.add(item.file.id);
+        }
+      }
+    }
+    return ids;
   }
 
   /// The biometric offer was answered.
