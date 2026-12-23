@@ -1673,8 +1673,10 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _keys.save(stamped, session);
     } catch (_) {
-      state = _keys.write(state, list);
-      _bump();
+      if (identical(state.session, session)) {
+        state = _keys.write(state, list);
+        _bump();
+      }
       rethrow;
     }
   }
@@ -2539,14 +2541,20 @@ class VaultController extends Notifier<VaultState> {
     try {
       await kind.save(next, session);
     } catch (_) {
-      state = kind.write(state, reverted());
-      _bump();
+      // Locked meanwhile: the items don't go back into a vault that holds none
+      if (identical(state.session, session)) {
+        state = kind.write(state, reverted());
+        _bump();
+      }
       rethrow;
     }
     return () async {
       final back = reverted();
-      state = kind.write(state, back);
-      _bump();
+      if (identical(state.session, session)) {
+        state = kind.write(state, back);
+        _bump();
+      }
+      // Refused after a lock, whose key is wiped, so nothing is written then
       await kind.save(back, session);
     };
   }
