@@ -50,6 +50,7 @@ updates:
     directories:
       - /mobile/android
       - /mobile/packages/credential_transfer/android
+      - /mobile/packages/picture_text/android
       - /mobile/packages/unified_push/android
     schedule:
       interval: weekly

@@ -285,8 +285,8 @@ jobs:
             -sdk iphonesimulator SYMROOT="$PWD/build/ios" -quiet build
           flutter build ios --simulator --debug --no-codesign
 
-      # The AutoFill extension's codes, matching and copy, in RunnerTests. ML Kit ships no arm64
-      # simulator slice, so the tests run on an x86_64 simulator.
+      # The AutoFill extension's codes, matching and copy, in RunnerTests, on an x86_64 simulator,
+      # as when ML Kit, no longer in the iOS build, had no arm64 simulator slice.
       - name: Swift tests
         working-directory: mobile/ios
         run: |

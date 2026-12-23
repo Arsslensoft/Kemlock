@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The closed packages the free build leaves out (openspec: add-fdroid-release, design
-/// decision 1): ML Kit's barcode scanner and text recognition, and pdfrx, whose
+/// decision 1): ML Kit's barcode scanner and text recognition (picture_text), and pdfrx, whose
 /// PDFium is a prebuilt binary fetched while the app is built. And credential_transfer, the
 /// Android plugin over the providerevents libraries, one of which brings Google Play services
 /// (openspec: plan add-credential-exchange, design decision 8).
-const _closed = ['mobile_scanner', 'google_mlkit_text_recognition', 'pdfrx', 'credential_transfer'];
+const _closed = ['mobile_scanner', 'google_mlkit_text_recognition', 'picture_text', 'pdfrx', 'credential_transfer'];
 
 final _closedImport = RegExp('''^\\s*(?:import|export)\\s+['"]package:(${_closed.join('|')})/''', multiLine: true);
 

@@ -1,10 +1,8 @@
-import 'dart:ui';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:kemlock_parts/src/code_readers.dart';
 import 'package:kemlock_ports/kemlock_ports.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:picture_text/picture_text.dart';
 
 /// PDFium's characters for [line], one box per character, on a line whose baseline is at
 /// [y] with glyphs 10pt tall: [columns] places each run of the line at its x.
@@ -41,33 +39,8 @@ import 'package:pdfrx/pdfrx.dart';
   return (text: text.toString(), rects: rects);
 }
 
-TextElement element(String text, Rect box) => TextElement(
-  text: text,
-  symbols: const [],
-  boundingBox: box,
-  recognizedLanguages: const [],
-  cornerPoints: const [],
-  confidence: null,
-  angle: null,
-);
-
-TextLine textLine(List<TextElement> elements, {String? text, Rect box = Rect.zero}) => TextLine(
-  text: text ?? elements.map((e) => e.text).join(' '),
-  elements: elements,
-  boundingBox: box,
-  recognizedLanguages: const [],
-  cornerPoints: const [],
-  confidence: null,
-  angle: null,
-);
-
-TextBlock block(List<TextLine> lines) => TextBlock(
-  text: lines.map((l) => l.text).join('\n'),
-  lines: lines,
-  boundingBox: Rect.zero,
-  recognizedLanguages: const [],
-  cornerPoints: const [],
-);
+PictureWord word(String text, double left, double top, double right, double bottom) =>
+    (text: text, left: left, top: top, right: right, bottom: bottom);
 
 void main() {
   group('pdfPageText', () {
@@ -114,25 +87,11 @@ void main() {
   });
 
   group('ocrLinesOf', () {
-    test('turns ML Kit’s elements and their boxes into words for linesToText', () {
-      final text = RecognizedText(
-        text: '',
-        blocks: [
-          block([
-            textLine([element('Codes:', const Rect.fromLTRB(0, 0, 60, 20))]),
-          ]),
-          block([
-            textLine([
-              element('1234', const Rect.fromLTRB(0, 40, 40, 60)),
-              element('5678', const Rect.fromLTRB(48, 40, 88, 60)),
-              element('8765', const Rect.fromLTRB(140, 40, 180, 60)),
-              element('4321', const Rect.fromLTRB(188, 40, 228, 60)),
-            ]),
-          ]),
-        ],
-      );
-
-      final lines = ocrLinesOf(text);
+    test('turns the phone’s words and their boxes into lines for linesToText', () {
+      final lines = ocrLinesOf([
+        [word('Codes:', 0, 0, 60, 20)],
+        [word('1234', 0, 40, 40, 60), word('5678', 48, 40, 88, 60), word('8765', 140, 40, 180, 60), word('4321', 188, 40, 228, 60)],
+      ]);
 
       expect(
         [for (final line in lines) line.words.map((w) => w.text).toList()],
@@ -141,19 +100,27 @@ void main() {
           ['1234', '5678', '8765', '4321'],
         ],
       );
-      final word = lines[1].words[2];
-      expect((word.left, word.top, word.right, word.bottom), (140, 40, 180, 60));
+      final third = lines[1].words[2];
+      expect((third.left, third.top, third.right, third.bottom), (140, 40, 180, 60));
       expect(linesToText(lines), 'Codes:\n1234 5678  8765 4321');
     });
+  });
 
-    test('reads a line without elements as one word', () {
-      final text = RecognizedText(
-        text: '',
-        blocks: [
-          block([textLine(const [], text: 'abcde-12345', box: const Rect.fromLTRB(0, 0, 110, 20))]),
+  test('reads a picture’s words from the phone', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    addTearDown(() => messenger.setMockMethodCallHandler(pictureTextChannel, null));
+    messenger.setMockMethodCallHandler(pictureTextChannel, (call) async {
+      expect((call.method, (call.arguments as Map)['path']), ('read', '/codes.png'));
+      return [
+        [
+          ['abcde-12345', 0, 0.5, 110.0, 20],
         ],
-      );
-      expect(linesToText(ocrLinesOf(text)), 'abcde-12345');
+      ];
     });
+
+    final lines = await readPictureText('/codes.png');
+
+    expect(lines.single.single, word('abcde-12345', 0, 0.5, 110, 20));
   });
 }
