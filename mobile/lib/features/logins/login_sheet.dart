@@ -167,6 +167,17 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     await dismissFinding(context, Finding(kind: FindingKind.noTwoStep, itemIds: [login.id]));
   }
 
+  /// Adds a code and links it to this login, or links the vault's own when it holds that secret already.
+  Future<void> _addCode() async {
+    final added = await showAddAccountSheet(context);
+    if (added == null || !mounted) return;
+    final state = ref.read(vaultControllerProvider);
+    final account = state.accounts.lastWhereOrNull((account) => account.secret == added.secret);
+    final login = state.logins.firstWhereOrNull((login) => login.id == widget.loginId);
+    if (account == null || login == null || login.accountId != null) return;
+    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: account.id), from: login);
+  }
+
   Future<void> _link(Login login) async {
     final picked = await showCodePicker(context);
     if (picked == null || picked.isEmpty) return;
@@ -362,7 +373,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                             spacing: 4,
                             children: [
                               TextButton(
-                                onPressed: () => unawaited(showAddAccountSheet(context)),
+                                onPressed: () => unawaited(_addCode()),
                                 child: Text(context.t('health.login.addCode')),
                               ),
                               if (!readOnly)

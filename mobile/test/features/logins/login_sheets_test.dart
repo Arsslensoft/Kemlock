@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
+import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/accounts/service_tile.dart';
 import 'package:kemlock/features/generator/generator_sheet.dart';
 import 'package:kemlock/features/generator/word_list.dart';
@@ -26,6 +27,7 @@ import '../../fakes/fake_owner_check.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../backup/backup_test_kit.dart' show realDirectory;
 
 const _larkspur = Login(
   id: 'l1',
@@ -110,6 +112,24 @@ void main() {
 
     expect(inSheet(find.byType(CodeDigits)), findsOneWidget);
     expect(inSheet(find.text(t('logins.linkCode'))), findsNothing);
+  });
+
+  testWidgets('links a code added from a login to that login', (tester) async {
+    final app = await openLogins(
+      tester,
+      logins: [_larkspur.copyWith(name: 'GitHub', websites: ['github.com'])],
+      overrides: [realDirectory],
+    );
+    await tapOn(tester, find.text('GitHub'));
+    await tapOn(tester, inSheet(find.text(t('health.login.addCode'))));
+    await tapOn(tester, find.text(t('addAccount.tab.manual')));
+    Finder field(String id) => find.widgetWithText(TextField, t(id)).last;
+    await tester.enterText(field('addAccount.field.issuer'), 'GitHub');
+    await tester.enterText(find.descendant(of: find.byType(AddAccountSheet), matching: find.byType(TextField)).at(3), 'JBSWY3DPEHPK3PXP');
+    await tester.pump();
+    await tapOn(tester, find.text(t('addAccount.add')));
+
+    expect(logins(app).single.accountId, accountId(app));
   });
 
   testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {

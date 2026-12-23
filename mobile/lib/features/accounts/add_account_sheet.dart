@@ -25,7 +25,9 @@ import 'otpauth.dart';
 /// transfer QR code adds every account it holds at once. With [link], an
 /// `otpauth://` link another app handed over, the sheet opens on what it
 /// holds, as if a picture of its QR code had been read, for the person to add.
-Future<void> showAddAccountSheet(BuildContext context, {String? link}) => showAppBottomSheet<void>(
+/// The one code added to the vault is returned, so a login it was added from can
+/// be linked to it; null when none or several were.
+Future<OtpAccount?> showAddAccountSheet(BuildContext context, {String? link}) => showAppBottomSheet<OtpAccount>(
   context,
   label: context.t('addAccount.title'),
   // A drag would close it without asking about what was typed
@@ -161,7 +163,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     if (data == null) return;
     if (_onKey && _keepsOnKey) return unawaited(_toKey(data));
     unawaited(vault.addAccount(data));
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(data);
   }
 
   /// Whether "Keep it" is offered: to a vault that knows a key.
