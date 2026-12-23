@@ -628,6 +628,10 @@
   "breaches.snack.dealtWith": "Marked as dealt with.",
   "breaches.snack.failed": "Couldn’t save that. Try again.",
   "app.undo": "Undo",
+  "app.unsaved.title": "Discard your changes?",
+  "app.unsaved.body": "What you typed hasn\u2019t been saved.",
+  "app.unsaved.keep": "Keep editing",
+  "app.unsaved.discard": "Discard",
 
   "nav.label": "Main",
   "app.detail.empty.title": "Nothing selected",

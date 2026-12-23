@@ -11,6 +11,7 @@ import '../../models/passkey.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_passkey_access.dart' show noPasskeyUsePolicy;
@@ -18,6 +19,7 @@ import '../spaces/space_policies.dart' show shortSpaceId;
 import '../spaces/space_policies_provider.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../sync/sync_store.dart';
 
 /// Opens a passkey from the Vault tab.
@@ -25,7 +27,8 @@ Future<void> showPasskeySheet(BuildContext context, Passkey passkey) => showAppB
   context,
   label: passkey.displayName,
   builder: (_) => PasskeySheet(passkeyId: passkey.id),
-  inDetailPane: true,
+  // Edited in place, so modal: opening another item, another tab or a turned tablet would drop what was typed
+  enableDrag: false,
 );
 
 /// A passkey: the site and account it signs in to and when it was made,
@@ -147,7 +150,15 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  bool _unsaved() {
+    final initial = _initial;
+    final opened = _opened;
+    return initial != null && opened != null && canonical(_edited(initial).toJson()) != canonical(opened.toJson());
+  }
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final passkey = ref.watch(vaultControllerProvider.select((state) => state.passkeys.firstWhereOrNull((p) => p.id == widget.passkeyId)));
     if (passkey == null) {

@@ -25,10 +25,12 @@ import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../export/space_export.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'card_keys.dart';
@@ -46,7 +48,8 @@ Future<void> showKeySheet(BuildContext context, VaultKey key) => showAppBottomSh
   context,
   label: key.name,
   builder: (_) => KeySheet(keyId: key.id),
-  inDetailPane: true,
+  // Edited in place, so modal: opening another item, another tab or a turned tablet would drop what was typed
+  enableDrag: false,
 );
 
 /// Writes a key's private half out; tests replace it with one that needs no isolate.
@@ -332,7 +335,15 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  bool _unsaved() {
+    final initial = _initial;
+    final opened = _opened;
+    return initial != null && opened != null && canonical(_edited(initial).toJson()) != canonical(opened.toJson());
+  }
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
     if (key == null) {

@@ -9,6 +9,7 @@ import '../../models/vault_file.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../fields/unsaved_guard.dart';
 import '../notes/note_files.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
@@ -18,6 +19,8 @@ import 'new_file.dart';
 Future<void> showFileEditSheet(BuildContext context, VaultFile file) => showAppBottomSheet<void>(
   context,
   label: context.t('files.edit.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => FileEditSheet(file: file),
 );
 
@@ -99,7 +102,11 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving || _busy, child: _form(context));
+
+  bool _unsaved() => canonical(_draft.toJson()) != canonical(_opened.toJson());
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final named = _name.text.trim().isNotEmpty;
     return Column(

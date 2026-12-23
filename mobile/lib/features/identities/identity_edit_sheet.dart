@@ -13,10 +13,12 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'countries.dart';
 import 'identity_sheet.dart' show documentTypeId;
@@ -25,6 +27,8 @@ import 'identity_sheet.dart' show documentTypeId;
 Future<void> showIdentityEditSheet(BuildContext context, {Identity? identity}) => showAppBottomSheet<void>(
   context,
   label: context.t(identity == null ? 'identities.new.title' : 'identities.edit.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => IdentityEditSheet(identity: identity),
 );
 
@@ -165,7 +169,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _showCountries(Localizations.localeOf(context).languageCode);
-    if (widget.identity != null) _opened ??= _draft();
+    _opened ??= _draft();
   }
 
   /// Shows the stored country codes as the countries' names, once the language is known.
@@ -372,7 +376,12 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving, child: _form(context));
+
+  // A new identity's id is made anew by each draft
+  bool _unsaved() => canonical(_draft().toJson()..remove('id')) != canonical(_opened!.toJson()..remove('id'));
+
+  Widget _form(BuildContext context) {
     final language = Localizations.localeOf(context).languageCode;
     final draft = _draft();
     final incomplete = _f('name').text.trim().isNotEmpty && !draft.isComplete;

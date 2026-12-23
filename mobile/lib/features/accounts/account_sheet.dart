@@ -20,12 +20,14 @@ import '../backup/coverage.dart';
 import '../breaches/breach_widgets.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../logins/account_login.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'account_websites.dart';
@@ -112,6 +114,31 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   }
 
   void _toggle(_Panel panel) => setState(() => _panel = _panel == panel ? _Panel.details : panel);
+
+  /// The edit form in a sheet of its own, following the account in the vault as this sheet does.
+  void _editApart(OtpAccount account) => unawaited(
+    showAppBottomSheet<void>(
+      context,
+      label: context.t('accountSheet.edit'),
+      enableDrag: false,
+      builder: (context) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Consumer(
+          builder: (context, ref, _) => _EditPanel(
+            account:
+                ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == account.id))) ??
+                account,
+            allTags: widget.allTags,
+            onCancel: () => Navigator.of(context).pop(),
+            onSave: (changed) {
+              widget.onUpdate(changed);
+              Navigator.of(context).pop();
+            },
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +376,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     label: context.t('accountSheet.edit'),
                     active: _panel == _Panel.edit,
                     expanded: _panel == _Panel.edit,
-                    onTap: () => _toggle(_Panel.edit),
+                    // Another item would take this one's place in the detail pane, so there the form opens over everything
+                    onTap: () => InDetailPane.of(context) ? _editApart(account) : _toggle(_Panel.edit),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1031,8 +1059,12 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     );
   }
 
+  bool _unsaved() => canonical(_draft(_original, _tags).toJson()) != canonical(_opened.toJson());
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     // The space picker takes no room when there is no space to pick and the account is in none
     final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));

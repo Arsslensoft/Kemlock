@@ -628,6 +628,10 @@
   "breaches.snack.dealtWith": "Marquée comme réglée.",
   "breaches.snack.failed": "Enregistrement impossible. Réessayez.",
   "app.undo": "Annuler",
+  "app.unsaved.title": "Abandonner les modifications\u00a0?",
+  "app.unsaved.body": "Ce que vous avez saisi n\u2019est pas enregistr\u00e9.",
+  "app.unsaved.keep": "Continuer",
+  "app.unsaved.discard": "Abandonner",
 
   "nav.label": "Principal",
   "app.detail.empty.title": "Rien de sélectionné",

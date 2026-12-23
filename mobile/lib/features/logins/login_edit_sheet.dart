@@ -21,12 +21,14 @@ import '../autofill/website_hints.dart';
 import '../autofill/website_rule_fields.dart';
 import '../backup/two_factor_directory.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../generator/generator_sheet.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'code_picker.dart';
 import 'login_sites.dart';
@@ -46,6 +48,8 @@ Future<bool> showLoginEditSheet(
     await showAppBottomSheet<bool>(
       context,
       label: context.t(login == null ? 'logins.new.title' : 'logins.edit.title'),
+      // A drag would close it without asking about what was typed
+      enableDrag: false,
       builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username),
     ) ??
     false;
@@ -99,7 +103,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   var _saving = false;
 
   /// The login as the form gave it when it opened: only what the person changes from it is saved over the vault's login.
-  Login? _opened;
+  late final Login _opened;
 
   /// Whether the password field may still hold the saved password, or some
   /// of it: until the field is emptied or the generator fills it.
@@ -127,7 +131,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     _password.addListener(() {
       if (_password.text.isEmpty) _holdsSaved = false;
     });
-    if (widget.login != null) _opened = _draft(null);
+    _opened = _draft(null);
   }
 
   @override
@@ -238,7 +242,12 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving, child: _form(context));
+
+  // A new login's id is made anew by each draft
+  bool _unsaved() => canonical(_draft(null).toJson()..remove('id')) != canonical(_opened.toJson()..remove('id'));
+
+  Widget _form(BuildContext context) {
     final b = context.bmc;
     final editing = widget.login;
     final hiddenNow = editing != null && ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(editing)));
