@@ -25,8 +25,13 @@ class _Notifications {
   Future<void>? _ready;
 
   /// Sets the plugin up once, asking for nothing: iOS would otherwise show its permission prompt here, at the
-  /// first notification.
-  Future<void> ready() => _ready ??= plugin.initialize(
+  /// first notification. One that failed is tried again at the next call.
+  Future<void> ready() => _ready ??= _set().onError((Object error, StackTrace stack) {
+    _ready = null;
+    Error.throwWithStackTrace(error, stack);
+  });
+
+  Future<void> _set() => plugin.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings('ic_stat_key'),
       iOS: DarwinInitializationSettings(requestAlertPermission: false, requestSoundPermission: false, requestBadgePermission: false),
@@ -182,6 +187,9 @@ class PluginApprovalNotice implements ApprovalNotice {
   /// The notification's id.
   static const id = 0x4B01;
 
+  /// How long a sign-in request stands on the server.
+  static const standsFor = Duration(minutes: 15);
+
   final String Function() channelName;
   final String Function() title;
   final String Function() body;
@@ -211,6 +219,9 @@ class PluginApprovalNotice implements ApprovalNotice {
           channelName(),
           importance: Importance.high,
           visibility: NotificationVisibility.private,
+          // A second request while the notice stands doesn't ring again, and the notice goes with the request
+          onlyAlertOnce: true,
+          timeoutAfter: standsFor.inMilliseconds,
         ),
         iOS: const DarwinNotificationDetails(),
       ),
