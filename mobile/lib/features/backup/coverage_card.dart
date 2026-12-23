@@ -115,37 +115,44 @@ class _MissingRow extends StatelessWidget {
     final p = context.palette;
     final service = rules.serviceOf(account);
     final name = service.trim().isEmpty ? context.t('accountCard.unknown') : service;
+    final tile = ServiceTile(name: name, size: 34);
+    final title = Expanded(
+      child: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontFamily: fontSans, fontSize: 14.5, fontWeight: FontWeight.w500, color: p.text),
+      ),
+    );
+    final buttons = [
+      TextButton(style: smallButtonStyle, onPressed: () => onAddCodes(name), child: Text(context.t('coverage.add'))),
+      Semantics(
+        label: context.t('coverage.none.label', {'name': name}),
+        excludeSemantics: true,
+        button: true,
+        child: TextButton(
+          style: smallButtonStyle.merge(TextButton.styleFrom(foregroundColor: p.textSecondary)),
+          onPressed: () => onNoCodes(account),
+          child: Text(context.t('coverage.none')),
+        ),
+      ),
+    ];
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: p.divider)),
       ),
-      child: Row(
-        children: [
-          ServiceTile(name: name, size: 34),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: fontSans, fontSize: 14.5, fontWeight: FontWeight.w500, color: p.text),
-            ),
-          ),
-          TextButton(style: smallButtonStyle, onPressed: () => onAddCodes(name), child: Text(context.t('coverage.add'))),
-          Semantics(
-            label: context.t('coverage.none.label', {'name': name}),
-            excludeSemantics: true,
-            button: true,
-            child: TextButton(
-              style: smallButtonStyle.merge(TextButton.styleFrom(foregroundColor: p.textSecondary)),
-              onPressed: () => onNoCodes(account),
-              child: Text(context.t('coverage.none')),
-            ),
-          ),
-        ],
-      ),
+      // With large text the two buttons are wider than the card, let alone beside the name: they go under it
+      child: MediaQuery.textScalerOf(context).scale(10) > 13
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [tile, const SizedBox(width: 10), title]),
+                Wrap(alignment: WrapAlignment.end, children: buttons),
+              ],
+            )
+          : Row(children: [tile, const SizedBox(width: 10), title, ...buttons]),
     );
   }
 }
