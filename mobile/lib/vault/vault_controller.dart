@@ -1217,7 +1217,6 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> replaceLogins(Iterable<Login> changed) async {
     final session = state.session;
     if (session == null) return false;
-    // One in the Trash since the caller read it is left there
     final replacements = {for (final login in changed) login.id: login};
     final previous = state.allLogins;
     // Nothing is written into or out of a space the person may not change
@@ -1230,6 +1229,7 @@ class VaultController extends Notifier<VaultState> {
       _toast('space.item.readOnly', const {}, ToastSeverity.error);
       if (replacements.isEmpty) return false;
     }
+    // One moved to the Trash since the caller read it is left there
     final next = _stamp([for (final login in previous) login.isTrashed ? login : replacements[login.id] ?? login], previous);
     state = _logins.write(state, next);
     _bump();
