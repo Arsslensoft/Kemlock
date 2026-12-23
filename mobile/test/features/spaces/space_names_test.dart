@@ -220,6 +220,22 @@ void main() {
     await close(tester, shown);
   });
 
+  testWidgets('a sync that goes through ends the wait after failed reads', (tester) async {
+    final server = _Server()..failure = refused;
+    final app = await startWith(tester, server);
+    final shown = await show(tester, app);
+    await tester.pump(spaceNamesRetry);
+    await tester.pump(spaceNamesRetry * 2);
+    final asked = server.loads;
+    server.failure = null;
+    final sync = app.container.read(syncProvider.notifier);
+    sync.setScopeStatus('kemlock', ScopeStatus(lastSyncAt: DateTime.now().millisecondsSinceEpoch + 1));
+    await tester.pumpAndSettle();
+    expect(server.loads, asked + 1);
+    expect(shown.read().spaces[space], 'Harbour team');
+    await close(tester, shown);
+  });
+
   testWidgets('the picker shows the names read before while the server refuses, and the new ones once it answers', (tester) async {
     final server = _Server()..failure = refused;
     final app = await startWith(tester, server);

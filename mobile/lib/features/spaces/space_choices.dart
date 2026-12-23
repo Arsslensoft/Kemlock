@@ -7,6 +7,7 @@
 // vault records it before the item is in the space. Nothing waits for an item to turn up.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ import 'kept_space_names.dart';
 import 'km_server_spaces.dart' show KmServerSpaces, kmSpaceCacheKey;
 import 'server_spaces_list.dart' show ServerSpaceEntry, serverSpacesSourceProvider;
 import 'space_overview.dart' show shortId;
+import 'space_policies_provider.dart' show spacePoliciesProvider;
 import 'space_scope.dart' show serverSpaceUuidOrNull, spaceCollectionsOf;
 import 'space_state.dart';
 
@@ -95,6 +97,9 @@ class _FailedReads {
   }
 }
 
+/// When a sync last went through, of the vault's own entries or a space.
+int _lastSync(SyncSnapshot sync) => sync.status.values.fold(0, (last, scope) => max(last, scope.lastSyncAt ?? 0));
+
 final _failedReadsProvider = Provider.autoDispose<_FailedReads>((ref) => _FailedReads());
 
 /// What one read of the server gave, and the vault it was read for.
@@ -105,6 +110,8 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
   final source = ref.watch(serverSpacesSourceProvider);
   final failedReads = ref.watch(_failedReadsProvider);
   final reported = ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces.keys.join(' ')));
+  // A space compared since, here or on another device, has names to open now
+  ref.watch(spacePoliciesProvider.select((policies) => (policies.known.toList()..sort()).join(' ')));
   final stored = ref.watch(storedSpaceHoldsProvider.future);
   final (vault, session) = ref.watch(vaultControllerProvider.select((state) => (state.vault.id, state.session)));
   var entries = const <ServerSpaceEntry>[];
@@ -161,6 +168,12 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
     final again = Timer(failedReads.pause, ref.invalidateSelf);
     failedReads.count++;
     ref.onDispose(again.cancel);
+    // A sync that went through says the server answers again: nobody waits out a long pause then
+    ref.listen(syncProvider.select(_lastSync), (before, after) {
+      if (after <= before!) return;
+      failedReads.count = 0;
+      ref.invalidateSelf();
+    });
   }
   return answer();
 });
