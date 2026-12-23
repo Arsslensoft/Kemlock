@@ -76,6 +76,8 @@ void main() {
     expect(_shownChunk(), startsWith('BMC1:01/01:'));
     expect(find.text(t('qrExport.chunkLabel', {'index': 1, 'total': 1})), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
+    // Larger than the 220 it was drawn at, which a camera struggled with
+    expect(tester.getSize(find.byType(QrImageView)).width, greaterThan(220));
     expect(find.text(t('qrExport.next')), findsNothing);
     // Codes on the screen are no copy kept anywhere
     expect(container.read(prefsProvider).lastBackupAt, isNull);
