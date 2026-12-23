@@ -240,6 +240,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _ssoOnly = true;
       _step = _Step.ways;
     }
+    // The second step came too late: its challenge is spent, so the sign-in starts again from the password or the passkey
+    if (error is KmSignInError && error.issue == KmSignInIssue.challengeExpired) {
+      _second = null;
+      _code.clear();
+      _step = _Step.ways;
+    }
     if (error is KmSignInError && error.issue == KmSignInIssue.secretKeyRequired) {
       // Asked for again after a key was given: it is the other version's. The first time, the step only asks
       _error = _step == _Step.secretKey ? const KmSecretKeyEntryError(KmSecretKeyEntryProblem.version) : null;

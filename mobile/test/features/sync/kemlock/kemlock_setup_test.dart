@@ -320,6 +320,26 @@ void main() {
     expect(kit.settings?.kemlock, isNull);
   });
 
+  testWidgets('a second step answered too late says so and goes back to the password', (tester) async {
+    final server = await _opaqueServer();
+    server.secondStep = ['totp'];
+    final kit = await _open(tester, server);
+    await _connect(tester);
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+    server.respond = (request) async =>
+        request.url.path.endsWith('/auth/two-factor') ? server.problem(400, 'challenge-expired') : server.handle(request);
+
+    await tester.enterText(field(t('kemlock.step.code')), server.totpCode);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+
+    expect(find.text(t('kemlock.signin.challengeExpired')), findsOneWidget);
+    expect(field(t('kemlock.field.password')), findsOneWidget);
+    expect(kit.settings?.kemlock, isNull);
+  });
+
   testWidgets('a second step is a code, and the sign-in finishes with it', (tester) async {
     final server = await _opaqueServer();
     server.secondStep = ['totp'];

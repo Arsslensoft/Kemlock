@@ -3067,6 +3067,7 @@
   "kemlock.failover.list.strangers": "La liste des serveurs n’a pas pu être vérifiée : elle ne nomme aucun serveur que ce téléphone connaît. L’ancienne liste est conservée.",
   "kemlock.failover.unknown": "{server} ne connaît pas encore ce téléphone.",
   "kemlock.failover.using": "Utilise {server}",
+  "kemlock.signin.challengeExpired": "La connexion a pris trop de temps. Recommencez avec votre mot de passe ou votre clé d’accès.",
   "kemlock.signin.cancelled": "Connexion annulée. Ce téléphone est toujours déconnecté.",
   "kemlock.signin.downgrade": "Ce n’est pas le serveur que vous avez configuré, ou il a été ramené en arrière. {host} a répondu avec une version du protocole de connexion ou de la clé secrète plus basse que celle que ce téléphone a vue pour votre compte, ou avec une autre clé de serveur. Kemlock s’est arrêté et n’a rien envoyé qui dérive de votre mot de passe. Vérifiez que l’adresse du serveur est bien celle que vous avez configurée.",
   "kemlock.signin.kdfBounds": "Ce serveur a demandé un coût de dérivation de clé hors des limites que Kemlock accepte. Rien de dérivé de votre mot de passe n’a été envoyé.",
