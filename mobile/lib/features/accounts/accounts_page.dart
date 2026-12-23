@@ -21,6 +21,7 @@ import '../backup/recovery_codes.dart';
 import '../security_keys/key_codes.dart';
 import '../security_keys/key_codes_flow.dart';
 import '../settings/prefs.dart';
+import '../spaces/hidden_passwords.dart';
 import 'account_card.dart';
 import 'account_sheet.dart';
 import 'add_account_sheet.dart';
@@ -326,6 +327,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       unawaited(_vault.reorderAccounts([for (final a in ordered) a.id]));
     }
 
+    // A code of a space the person may not change keeps its place: the order is kept on the code itself
+    final access = ref.watch(hiddenPasswordsProvider);
+
     Widget list(List<OtpAccount> list, int offset, _Section section) => _ListCard(
       children: [
         for (final (i, account) in list.indexed)
@@ -334,8 +338,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                   key: ValueKey(account.id),
                   account: account,
                   divider: i > 0,
-                  canMoveUp: i > 0,
-                  canMoveDown: i < list.length - 1,
+                  canMoveUp: i > 0 && !access.refusesWrite(account),
+                  canMoveDown: i < list.length - 1 && !access.refusesWrite(account),
                   onMove: (delta) => move(section, i, delta),
                 )
               : AccountCard(

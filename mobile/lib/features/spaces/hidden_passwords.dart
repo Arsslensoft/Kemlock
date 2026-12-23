@@ -105,8 +105,8 @@ class HiddenPasswords {
   }
 
   /// Whether a change to [entry] would stay on this phone alone, so it is refused: its space doesn't let this account write it,
-  /// or hasn't said yet. Nothing is known while the sync settings aren't read, and nothing is refused then.
-  bool refusesWrite(VaultEntry<Object?> entry) => webDavSpaces != null && !canEdit(entry);
+  /// or hasn't said yet. It fails closed: an entry of a space is refused while the sync settings aren't read.
+  bool refusesWrite(VaultEntry<Object?> entry) => !canEdit(entry);
 
   /// Whether this account may sign in with [passkey], which a passkey provider asks before it offers it (`docs/space-passkeys.md` of
   /// Kemlock-core): the vault's own always, and one of a WebDAV space that has not moved (it has no roles and no policies). One of a

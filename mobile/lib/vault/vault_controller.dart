@@ -824,13 +824,16 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Saves a custom order: the given ids take positions 0, 1, 2… and the rest keep theirs.
+  /// Saves a custom order: the given ids take positions 0, 1, 2… and the rest keep theirs, and so does a code of a space the
+  /// person may not change.
   Future<void> reorderAccounts(List<String> orderedIds) async {
     final session = state.session;
     if (session == null) return;
     final position = {for (final (i, id) in orderedIds.indexed) id: i};
     final previous = state.allAccounts;
-    final next = _touchAccounts([for (final a in previous) position.containsKey(a.id) ? a.copyWith(order: position[a.id]) : a]);
+    final next = _touchAccounts([
+      for (final a in previous) position.containsKey(a.id) && _mayWrite(a) ? a.copyWith(order: position[a.id]) : a,
+    ]);
     state = state.copyWith(accounts: next);
     _bump();
     try {
@@ -847,7 +850,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> deleteAccount(OtpAccount removed, {bool forever = false}) async {
     if (!forever) return _trashItem(_accounts, removed);
     final session = state.session;
-    if (session == null) return;
+    if (session == null || _refusesWrite(_held(removed))) return;
     final index = state.allAccounts.indexWhere((a) => a.id == removed.id);
     _bump();
     try {
@@ -1069,15 +1072,20 @@ class VaultController extends Notifier<VaultState> {
   /// seconds (openspec: breach-alerts). It is kept on each entry, so sync and exports
   /// carry it. A failed save puts the lists back.
   Future<void> dismissBreach(String name, {Iterable<String> accountIds = const [], Iterable<String> serviceIds = const []}) async {
-    final accounts = {
+    final asked = <VaultEntry<Object?>>[
       for (final a in state.allAccounts)
-        if (accountIds.contains(a.id) && !(a.breachesDismissed?.contains(name) ?? false)) a.id,
-    };
-    final services = {
+        if (accountIds.contains(a.id) && !(a.breachesDismissed?.contains(name) ?? false)) a,
       for (final s in state.allBackupServices)
-        if (serviceIds.contains(s.id) && !(s.breachesDismissed?.contains(name) ?? false)) s.id,
-    };
-    if (accounts.isEmpty && services.isEmpty) return;
+        if (serviceIds.contains(s.id) && !(s.breachesDismissed?.contains(name) ?? false)) s,
+    ];
+    // What a space the person may not change holds is not marked: the mark would stay on this phone alone
+    final marked = asked.where(_mayWrite).toList();
+    if (marked.isEmpty) {
+      if (asked.isNotEmpty) _refusesWrite(asked.first);
+      return;
+    }
+    final accounts = {for (final account in marked.whereType<OtpAccount>()) account.id};
+    final services = {for (final service in marked.whereType<BackupService>()) service.id};
     final saved = await _saveBreachMarks(
       accounts: [
         for (final a in state.allAccounts) accounts.contains(a.id) ? a.copyWith(breachesDismissed: [...?a.breachesDismissed, name]) : a,
@@ -1212,6 +1220,16 @@ class VaultController extends Notifier<VaultState> {
     // One in the Trash since the caller read it is left there
     final replacements = {for (final login in changed) login.id: login};
     final previous = state.allLogins;
+    // Nothing is written into or out of a space the person may not change
+    final closed = [
+      for (final login in previous)
+        if (replacements[login.id] case final next? when !_mayWrite(login) || !_mayWrite(next)) login.id,
+    ];
+    if (closed.isNotEmpty) {
+      closed.forEach(replacements.remove);
+      _toast('space.item.readOnly', const {}, ToastSeverity.error);
+      if (replacements.isEmpty) return false;
+    }
     final next = _stamp([for (final login in previous) login.isTrashed ? login : replacements[login.id] ?? login], previous);
     state = _logins.write(state, next);
     _bump();
@@ -1359,7 +1377,9 @@ class VaultController extends Notifier<VaultState> {
   /// different password goes in, the old one kept among the previous
   /// passwords; the same password changes nothing. One that matches no
   /// login, or a login deleted since, is added. A generated password is
-  /// kept unless a login holds it. One save for all, no toast; the counts of
+  /// kept unless a login holds it. A login of a space the person may not change
+  /// is left as it is, and what was saved over it becomes a login of their own.
+  /// One save for all, no toast; the counts of
   /// logins added and updated, or null when a save failed and nothing changed.
   /// Taking the same records again changes nothing.
   Future<({int added, int updated})?> takeLoginRecords(List<LoginInboxRecord> records, {PublicSuffixList? suffixes}) async {
@@ -1379,15 +1399,29 @@ class VaultController extends Notifier<VaultState> {
         }
         continue;
       }
-      var match = logins.indexWhere((login) => login.id == record.id);
-      if (match < 0 && record.site != null) {
-        // A login in the Trash is not the one the person signs in with: a new one is saved beside it
-        match = logins.indexWhere(
-          (login) => !login.isTrashed && sameSite(login, record.site!) && folded(login.username) == folded(record.username),
-        );
-      }
+      bool theirs(Login login) =>
+          record.site != null && !login.isTrashed && sameSite(login, record.site!) && folded(login.username) == folded(record.username);
+      // A login of a space the person may not change is not written: what they saved is kept as their own
+      var match = logins.indexWhere((login) => login.id == record.id && _mayWrite(login));
+      // A login in the Trash is not the one the person signs in with: a new one is saved beside it
+      if (match < 0) match = logins.indexWhere((login) => _mayWrite(login) && theirs(login));
       if (match < 0) {
-        logins.add(record.toLogin());
+        final shared = logins.firstWhereOrNull((login) => !_mayWrite(login) && (login.id == record.id || theirs(login)));
+        // The shared login holds this password, or the copy kept from an earlier take of this record does
+        final held =
+            shared != null &&
+            logins.any(
+              (login) =>
+                  !login.isTrashed &&
+                  login.password == record.password &&
+                  folded(login.username) == folded(record.username) &&
+                  (record.site == null || sameSite(login, record.site!)),
+            );
+        if (held) {
+          generated.removeWhere((g) => g.password == record.password);
+          continue;
+        }
+        logins.add(shared == null ? record.toLogin() : record.toLogin().copyWith(id: newUuid()));
         added++;
       } else if (logins[match].isTrashed) {
         // The login was deleted since, and saved again: it comes back out of the Trash with the password
@@ -1653,6 +1687,8 @@ class VaultController extends Notifier<VaultState> {
     for (final key in keys) {
       final identity = keyIdentity(key);
       final held = at[identity];
+      // A key of a space the person may not change stays as it is
+      if (held != null && !_mayWrite(next[held])) continue;
       if (held != null && next[held].isTrashed) {
         // The import brings a key in the Trash back: in its place when it is the same item, else beside it
         final restored = addingImported([next[held]], [key], at: _now);
@@ -1846,7 +1882,12 @@ class VaultController extends Notifier<VaultState> {
   Future<void> _addAll<T extends Trashable<T>>(_ItemList<T> kind, List<T> fresh, VaultSession session) async {
     if (fresh.isEmpty) return;
     final list = kind.read(state);
-    final next = _stamp(addingImported(list, fresh, at: _now), list);
+    // One held for a space the person may not change is left where it is, in the Trash or not
+    final closed = {
+      for (final item in list)
+        if (!_mayWrite(item)) item.id,
+    };
+    final next = _stamp(addingImported(list, [...fresh.where((item) => !closed.contains(item.id))], at: _now), list);
     state = kind.write(state, next);
     _bump();
     try {
