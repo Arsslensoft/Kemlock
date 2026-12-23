@@ -36,6 +36,9 @@ void main() {
     final seen = <String>[];
     // The space whose chain the server fails to give
     String? broken;
+    // Loses the answer to a chain append and lets nothing be read after it
+    var lose = false;
+    var target = server;
     final connection = KmConnection(
       api: KmApi(
         MockClient((request) async {
@@ -43,7 +46,10 @@ void main() {
           if (broken != null && request.url.path.contains('/spaces/$broken/chain')) {
             return http.Response('{}', 500);
           }
-          return server.handle(request);
+          if (lose && request.method == 'GET') throw http.ClientException('still down');
+          final answer = await target.handle(request);
+          if (lose && request.method == 'POST') throw http.ClientException('the answer was lost');
+          return answer;
         }),
       ),
       server: FakeSpaceServer.url,
@@ -100,6 +106,23 @@ void main() {
     broken = made.id;
     final rows = await sourceOf().load();
     expect([for (final row in rows) row.status], ['cantBeChecked'], reason: 'one space that can’t be read hides no other');
+
+    // A creation whose answer is lost is looked for at the next try, not made a second time
+    broken = null;
+    target = FakeSpaceServer(uuid(0x5a), ChainBuilder(uuid(0x5a)));
+    seen.clear();
+    final source = sourceOf();
+    lose = true;
+    await expectLater(source.make('Lost Co'), throwsA(isA<KmError>()));
+    lose = false;
+    final found = await source.make('Lost Co');
+    expect(
+      [
+        for (final request in seen)
+          if (request.startsWith('POST')) request,
+      ],
+      ['POST /kem/v1/spaces/${found.id}/chain'],
+    );
     expect(listed.single.status, 'owner');
   });
 

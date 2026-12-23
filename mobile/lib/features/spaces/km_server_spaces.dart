@@ -341,16 +341,46 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     return _make(name);
   }
 
+  /// The space whose creation got no answer, with the name asked for and the record signed: looked for before a space of that
+  /// name is made again.
+  ({String name, String space, SignedChainEntry signed})? _lost;
+
   Future<ServerSpaceEntry> _make(String name) => run((connection, account) async {
-    final space = newUuid();
-    await _create(connection, account, space, name);
+    var space = newUuid();
+    final lost = _lost;
+    if (lost != null && lost.name == name && await _isMade(connection, account, lost.space, lost.signed)) {
+      space = lost.space;
+    } else {
+      await _create(connection, account, space, name, onNoAnswer: (signed) => _lost = (name: name, space: space, signed: signed));
+    }
+    _lost = null;
     final state = await _sync(space, connection, account).chainState();
     return (id: space, name: name, status: serverSpaceStatus(state, account.accountId));
   });
 
+  /// Whether the space of a creation that got no answer is there after all, and now remembered as this device's.
+  Future<bool> _isMade(KmConnection connection, KmAccount account, String space, SignedChainEntry signed) async {
+    try {
+      await _sync(space, connection, account).rememberCreated(signed);
+      return true;
+    } on KmError catch (e) {
+      // Unreachable still says nothing, and a second space is not made on nothing
+      if (e.problem == KmProblem.network) rethrow;
+      return false;
+    } on SpaceSyncError {
+      return false;
+    }
+  }
+
   /// Makes the space [space] named [name], with "Everyone": its `create` record, with its seals and names, is `records[0]` of the
   /// chain route of [space], and the server makes the space from it. The keys made for it are wiped when it returns.
-  Future<void> _create(KmConnection connection, KmAccount account, String space, String name) async {
+  Future<void> _create(
+    KmConnection connection,
+    KmAccount account,
+    String space,
+    String name, {
+    void Function(SignedChainEntry signed)? onNoAnswer,
+  }) async {
     // The `create` is a chain record: it goes to the home alone
     _sync(space, connection, account).requireHome();
     final bundle = KeyBundle(
@@ -377,7 +407,19 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
               signChainEntry(entry, key, suite: SigSuite.fromPublicKeyLength(account.sig1PublicKey.length));
       signed = await sign(built.action.entry, account.sig1PrivateKey);
       // The `create` is records[0] of the chain route of the new id, with its seals and names: the server makes the space
-      await SpaceChainClient(connection: connection, server: connection.server, space: space).append(built.action.request(signed));
+      try {
+        await SpaceChainClient(connection: connection, server: connection.server, space: space).append(built.action.request(signed));
+      } on KmError catch (e, stack) {
+        if (e.problem != KmProblem.network) rethrow;
+        // The answer may be all that was lost: the space is this account's when its chain begins with the record just signed
+        onNoAnswer?.call(signed);
+        try {
+          await _sync(space, connection, account).rememberCreated(signed);
+        } on Object {
+          Error.throwWithStackTrace(e, stack);
+        }
+        return;
+      }
     } finally {
       built.spaceKey.fillRange(0, built.spaceKey.length, 0);
       built.collectionKey.fillRange(0, built.collectionKey.length, 0);
