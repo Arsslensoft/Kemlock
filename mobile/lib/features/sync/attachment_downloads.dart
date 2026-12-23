@@ -136,8 +136,8 @@ class AttachmentDownloads extends Notifier<Map<String, AttachmentStatus>> {
     }
     _set(id, AttachmentStatus.fetching);
     try {
-      // No file a note takes is longer, sealed; a server's answer past that is no such file
-      final bytes = await ref.read(webDavProvider).readBytes(wanted.dav, syncedFileName(id), maxBytes: kma1Length(attachmentSizeLimit));
+      // No file a note holds is longer, sealed; an answer past that is no such file
+      final bytes = await ref.read(webDavProvider).readBytes(wanted.dav, syncedFileName(id), maxBytes: kma1Length(attachmentReadLimit));
       if (cleared != _cleared) return true;
       if (bytes == null) {
         _wanted.remove(id);
