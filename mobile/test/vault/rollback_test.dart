@@ -1,0 +1,145 @@
+// A save that fails takes back only what it changed, in the lists as they are then: what a sync brought in while it ran stays,
+// or the next run would read it as deleted here.
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/core/providers.dart';
+import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/vault/edit_rebase.dart';
+import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock/vault/vault_providers.dart';
+import 'package:kemlock/vault/vault_registry.dart';
+import 'package:kemlock/vault/vault_store.dart';
+
+import '../fakes/fake_unlock_keys.dart';
+import 'fast_kdf.dart';
+
+/// A vault store whose next save of logins or of accounts waits to be let through, and then fails.
+class _FailingStore extends VaultStore {
+  _FailingStore(super.store, super.vaults) : super(deriveKey: fastKdf);
+
+  Completer<void>? logins;
+  Completer<void>? accounts;
+
+  @override
+  Future<void> saveLogins(List<Login> logins, VaultSession session) async {
+    final wait = this.logins;
+    this.logins = null;
+    if (wait != null) {
+      await wait.future;
+      throw StateError('disk full');
+    }
+    await super.saveLogins(logins, session);
+  }
+
+  @override
+  Future<void> saveAccounts(List<OtpAccount> accounts, VaultSession session) async {
+    final wait = this.accounts;
+    this.accounts = null;
+    if (wait != null) {
+      await wait.future;
+      throw StateError('disk full');
+    }
+    await super.saveAccounts(accounts, session);
+  }
+}
+
+void main() {
+  late MessageCatalog catalog;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    catalog = await MessageCatalog.load();
+  });
+
+  Future<(VaultController, VaultState Function(), _FailingStore)> unlocked() async {
+    final store = KeyValueStore.memory();
+    final vaults = VaultRegistry(store);
+    final vaultStore = _FailingStore(store, vaults);
+    final container = ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(store),
+        messageCatalogProvider.overrideWithValue(catalog),
+        vaultRegistryProvider.overrideWithValue(vaults),
+        vaultStoreProvider.overrideWithValue(vaultStore),
+        FakeUnlockKeys(available: false).asOverride,
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(vaultControllerProvider.notifier);
+    await controller.open(await vaultStore.setupVault('pw'));
+    return (controller, () => container.read(vaultControllerProvider), vaultStore);
+  }
+
+  const remote = Login(id: 'r', name: 'Remote', addedAt: 0);
+
+  test('a failed edit takes back its own change, not what a sync brought meanwhile', () async {
+    final (controller, state, store) = await unlocked();
+    await controller.addLogin(const Login(id: 'l', name: 'Bank', addedAt: 0));
+    final mine = state().logins.single;
+
+    final gate = store.logins = Completer<void>();
+    final saving = controller.updateLogin(mine.copyWith(name: 'Bank, edited'), from: mine);
+    await pumpEventQueue();
+    // Another device's note on the item being saved, and an item of its own
+    expect(
+      await controller.applySynced(Lists(logins: [state().logins.single.copyWith(note: 'from the other phone'), remote])),
+      isTrue,
+    );
+    gate.complete();
+
+    expect(await saving, isFalse);
+    expect({for (final held in state().logins) held.id: (held.name, held.note)}, {
+      'l': ('Bank', 'from the other phone'),
+      'r': ('Remote', null),
+    });
+  });
+
+  test('a failed move to the Trash leaves what a sync brought meanwhile', () async {
+    final (controller, state, store) = await unlocked();
+    await controller.addLogin(const Login(id: 'l', name: 'Bank', addedAt: 0));
+
+    final gate = store.logins = Completer<void>();
+    final deleting = controller.deleteLogin(state().logins.single);
+    await pumpEventQueue();
+    expect(await controller.applySynced(Lists(logins: [...state().allLogins, remote])), isTrue);
+    gate.complete();
+    await deleting;
+
+    expect([for (final held in state().logins) held.id], ['l', 'r']);
+  });
+
+  test('a failed add takes out the new item alone', () async {
+    final (controller, state, store) = await unlocked();
+    const theirs = OtpAccount(id: 'r', issuer: 'Remote', label: 'me', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0);
+
+    final gate = store.accounts = Completer<void>();
+    final adding = controller.addAccount(const OtpAccount(id: '', issuer: 'New', label: 'me', secret: 'KRSXG5CTMVRXEZLU', addedAt: 0));
+    await pumpEventQueue();
+    expect(await controller.applySynced(Lists(accounts: [...state().allAccounts, theirs])), isTrue);
+    gate.complete();
+    await adding;
+
+    expect([for (final held in state().accounts) held.issuer], ['Remote']);
+  });
+
+  test('what a failed change took out goes back in its place, and what changed since stays', () {
+    const a = Login(id: 'a', name: 'A', addedAt: 0);
+    const b = Login(id: 'b', name: 'B', addedAt: 0);
+    const c = Login(id: 'c', name: 'C', addedAt: 0);
+    const d = Login(id: 'd', name: 'D', addedAt: 0);
+    final renamedA = a.copyWith(name: 'A2');
+    final renamedC = c.copyWith(name: 'C2');
+
+    // The change renamed a and c, took b out and added d. Meanwhile c was deleted elsewhere and e came in
+    const e = Login(id: 'e', name: 'E', addedAt: 0);
+    final back = takenBack<Login>([a, b, c], [renamedA, renamedC, d], [renamedA, d, e]);
+
+    expect([for (final held in back) held.name], ['A', 'B', 'E']);
+  });
+}
