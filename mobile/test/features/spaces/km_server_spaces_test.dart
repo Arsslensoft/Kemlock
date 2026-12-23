@@ -88,6 +88,8 @@ void main() {
     expect(listed, hasLength(1));
     expect(listed.single.id, made.id);
     expect(listed.single.name, 'Example Co');
+    final names = await sourceOf().collectionNames(made.id, await sourceOf().readChain(made.id));
+    expect(names.values, ['Everyone'], reason: 'the sheet names the collections it gives access to');
     expect(listed.single.status, 'owner');
   });
 

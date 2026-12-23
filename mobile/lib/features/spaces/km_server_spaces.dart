@@ -441,6 +441,11 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   Future<void> closeCopy(String appSpaceId) =>
       run((connection, account) => _sync(serverSpaceUuid(appSpaceId), connection, account).markBridge(closed: true, now: _millis));
 
+  /// The text of the collections' names of [space], by id, opened through [chain]'s commitments (`KmSpaceSync.openNames`).
+  /// One that can't be shown is left out.
+  Future<Map<String, String>> collectionNames(String space, SpaceState chain) =>
+      run((connection, account) async => (await _sync(space, connection, account).openNames(chain)).collections);
+
   /// The space's chain, read and checked.
   Future<SpaceState> readChain(String space) => run((connection, account) => _sync(space, connection, account).chainState());
 
@@ -598,6 +603,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
 
   /// What the server tells of the members beside the chain: the bundles to compare and confirm, and the names.
   var _members = const SpaceMembers();
+
+  /// The collections' names by id, opened with the space key.
+  var _collectionNames = const <String, String>{};
   var _failed = false;
 
   /// For an invitation not yet answered: the chain as verified, held back from the device until the fingerprint matched.
@@ -663,6 +671,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           members = const SpaceMembers();
         }
       }
+      // Without them a collection shows as the start of its id, and access would be given by guesswork. The space key is
+      // only opened once first contact is done
+      var collectionNames = const <String, String>{};
+      if (first == null) {
+        try {
+          collectionNames = await source.collectionNames(space, state);
+        } catch (_) {
+          collectionNames = const {};
+        }
+      }
       // The record that turned server matching on, which a notice shown once is remembered by
       final since = state.flagSince('duplicateMatching');
       final matchingSeen = since == null || (source.noticesSeen?.call()[matchingSeenKey(space)] ?? 0) > since;
@@ -677,6 +695,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _state = state;
           _own = own;
           _members = members;
+          _collectionNames = collectionNames;
           _compared = compared;
           _ownKeyMismatch = !ownKey;
         });
@@ -803,6 +822,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       scan: () => scanFingerprint(context),
       data: SpaceSheetData(
         spaceName: widget.entry.name,
+        collectionNames: _collectionNames,
         memberNames: _members.names,
         offers: _members.offers,
         reconfirm: _members.reconfirm,
