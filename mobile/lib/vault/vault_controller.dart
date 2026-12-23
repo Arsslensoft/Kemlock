@@ -1903,6 +1903,10 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> _addItem<T extends VaultEntry<T>>(_ItemList<T> kind, T item) async {
     final session = state.session;
     if (session == null) return false;
+    if (ref.read(hiddenPasswordsProvider).writesNothingIn(item.spaceId)) {
+      _toast('space.item.readOnly', const {}, ToastSeverity.error);
+      return false;
+    }
     final next = _stamp([...kind.read(state), item], kind.read(state));
     state = kind.write(state, next);
     _bump();

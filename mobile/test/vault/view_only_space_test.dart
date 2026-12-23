@@ -106,6 +106,18 @@ void main() {
     expect(state().logins, hasLength(2));
   });
 
+  test('adds nothing new to a space that lets the account write nowhere', () async {
+    final space = uuid(0x5a);
+    final (container, controller, state) = await unlocked();
+    final (chain, bob) = granted(space, CollectionPermission.view);
+    container.read(hiddenPasswordsProvider.notifier).report(space, bob, chain);
+
+    expect(await controller.addCard(PaymentCard(id: 'c1', name: 'New', spaceId: space, addedAt: 0)), isFalse);
+
+    expect(state().cards, isEmpty);
+    expect(container.read(toastsProvider)?.message, catalog.of(AppLocale.en).t('space.item.readOnly'));
+  });
+
   test('marks no breach, moves no code and switches no login of a view-only space', () async {
     final space = uuid(0x5a);
     final (container, controller, state) = await unlocked();

@@ -135,6 +135,16 @@ class HiddenPasswords {
     return mine.isNotEmpty && mine.every((id) => hold.chain.accessOf(hold.account, id)?.edit ?? false);
   }
 
+  /// Whether the verified chain of [space] gives this account no collection to write in, so that a new item put there would
+  /// stay on this phone alone. False while no chain of it is reported.
+  bool writesNothingIn(String? space) {
+    if (space == null || space.isEmpty) {
+      return false;
+    }
+    final hold = spaces[space] ?? _heldUnderUuid(space);
+    return hold != null && !hold.chain.collectionsOf(hold.account).any((id) => hold.chain.accessOf(hold.account, id)?.edit ?? false);
+  }
+
   /// Whether a change to [entry] would stay on this phone alone, so it is refused: its space doesn't let this account write it,
   /// or hasn't said yet. It fails closed: an entry of a space is refused while the sync settings aren't read.
   bool refusesWrite(VaultEntry<Object?> entry) => !canEdit(entry);
