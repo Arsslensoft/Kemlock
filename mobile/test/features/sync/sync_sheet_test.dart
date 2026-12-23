@@ -208,6 +208,16 @@ void main() {
     expect(find.text(t('sync.on.hint')), findsNothing);
   });
 
+  testWidgets('turning sync off asks first, and Cancel leaves it on', (tester) async {
+    final kit = await _open(tester);
+    await _turnOn(tester, kit);
+
+    await tapButton(tester, t('sync.off'));
+    await tapButton(tester, t('changePw.cancel'));
+
+    expect(kit.settings?.personal, isNotNull);
+  });
+
   testWidgets('asks for a passphrase of at least 8 characters', (tester) async {
     final kit = await _open(tester);
 
