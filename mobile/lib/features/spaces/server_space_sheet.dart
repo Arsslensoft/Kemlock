@@ -81,6 +81,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.lookupAccount,
     this.resendInvite,
     this.replaceKeys,
+    this.nameItems,
     this.loadUnderOldKey,
     this.itemCount,
     this.scan,
@@ -139,8 +140,13 @@ class ServerSpaceSheet extends StatefulWidget {
 
   /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), telling each batch of items sealed again. It also
   /// carries on with a replacement that stopped. [left] counts the keys someone else has to replace, [held] the items
-  /// the server keeps back, and [reportStale] says the report settings are still under the old key.
-  final Future<({int left, int held, bool reportStale})> Function(void Function(int done, int total) onBatch)? replaceKeys;
+  /// the server keeps back, and [reportStale] says the report settings are still under the old key. It throws a
+  /// [KeyReplacementError] that names the items nobody can open, and goes on when [holdUnreadable] names them.
+  final Future<({int left, int held, bool reportStale})> Function(void Function(int done, int total) onBatch, Set<String> holdUnreadable)?
+  replaceKeys;
+
+  /// What the items with these ids were called when this phone could open them, for the question about setting them aside.
+  final Future<Map<String, String>> Function(Set<String> ids)? nameItems;
 
   /// How many items of [state] are under an old key and this account may seal again (`KmSpaceSync.itemsUnderOldKey`).
   final Future<int> Function(SpaceState state)? loadUnderOldKey;
@@ -659,20 +665,29 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     });
     ({int left, int held, bool reportStale})? done;
     String? problem;
-    try {
-      done = await replace((batch, total) {
-        if (mounted) {
-          setState(() => _progress = context.t('space.keys.progress', {'done': batch, 'total': total}));
+    var aside = const <String>{};
+    while (true) {
+      try {
+        done = await replace((batch, total) {
+          if (mounted) {
+            setState(() => _progress = context.t('space.keys.progress', {'done': batch, 'total': total}));
+          }
+        }, aside);
+      } on KeyReplacementError catch (e) {
+        // Asked again for each item that wasn't named before, so a run never sets aside what the person didn't see
+        if (e.problem == KeyReplacementProblem.unreadable && !aside.containsAll(e.items) && await _setAside(e.items)) {
+          aside = {...aside, ...e.items};
+          continue;
         }
-      });
-    } on KeyReplacementError catch (e) {
-      problem = switch (e.problem) {
-        KeyReplacementProblem.notAllowed => 'keysNotAllowed',
-        KeyReplacementProblem.unreadable => 'keysUnreadable',
-        _ => 'keys',
-      };
-    } catch (_) {
-      problem = 'keys';
+        problem = switch (e.problem) {
+          KeyReplacementProblem.notAllowed => 'keysNotAllowed',
+          KeyReplacementProblem.unreadable => 'keysUnreadable',
+          _ => 'keys',
+        };
+      } catch (_) {
+        problem = 'keys';
+      }
+      break;
     }
     // Read again whatever happened: a run that stopped may have replaced the keys already, and the button then carries on
     SpaceState? next;
@@ -702,6 +717,36 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     if (mounted) {
       setState(() => _replacing = false);
     }
+  }
+
+  /// Whether the person agrees to replace the keys without the items [ids], which don't open: they are set aside, and
+  /// can then only be deleted.
+  Future<bool> _setAside(Set<String> ids) async {
+    var names = const <String, String>{};
+    try {
+      names = await widget.nameItems?.call(ids) ?? names;
+    } catch (_) {
+      // Listed by their ids
+    }
+    if (!mounted) {
+      return false;
+    }
+    return showConfirmDialog(
+      context,
+      title: context.t('space.keys.aside.title', {'count': ids.length}),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(context.t('space.keys.aside.body')),
+          for (final id in ids)
+            Text(names[id] ?? context.t('space.keys.aside.unnamed', {'id': id.length > 8 ? id.substring(0, 8) : id})),
+        ],
+      ),
+      confirmLabel: context.t('space.keys.aside.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
   }
 
   /// What a member could open, for the words before a removal: each collection they have access to, with its items.

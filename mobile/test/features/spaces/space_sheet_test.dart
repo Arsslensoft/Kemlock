@@ -8,6 +8,7 @@ import 'package:kemlock/features/spaces/space_invites.dart';
 import 'package:kemlock/features/spaces/space_overview.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
+import 'package:kemlock/features/spaces/space_replace.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
@@ -140,7 +141,7 @@ void main() {
       tester,
       sheet(
         alice,
-        replaceKeys: (onBatch) async {
+        replaceKeys: (onBatch, holdUnreadable) async {
           left = 0;
           return (left: 0, held: 0, reportStale: false);
         },
@@ -161,7 +162,7 @@ void main() {
     final messages = testCatalog.of(AppLocale.en);
     await pumpScreen(
       tester,
-      sheet(alice, replaceKeys: (onBatch) async => throw StateError('the network went'), loadUnderOldKey: (state) async => 2),
+      sheet(alice, replaceKeys: (onBatch, holdUnreadable) async => throw StateError('the network went'), loadUnderOldKey: (state) async => 2),
     );
     await tester.pump(const Duration(seconds: 10));
 
@@ -169,6 +170,37 @@ void main() {
 
     expect(find.text(messages.t('space.keys.failed')), findsOneWidget);
     expect(find.byKey(const ValueKey('keys-replace')), findsOneWidget);
+  });
+
+  testWidgets('asks before setting aside the items that can’t be opened, then replaces the keys without them', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    const garbage = '99999999-0000-4000-8000-000000000009';
+    final held = <Set<String>>[];
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        replaceKeys: (onBatch, holdUnreadable) async {
+          held.add(holdUnreadable);
+          if (holdUnreadable.isEmpty) {
+            throw const KeyReplacementError.unreadable({garbage});
+          }
+          return (left: 0, held: 1, reportStale: false);
+        },
+        loadUnderOldKey: (state) async => 2,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    await _tapOn(tester, find.byKey(const ValueKey('keys-replace')));
+    expect(find.text(messages.t('space.keys.aside.unnamed', {'id': '99999999'})), findsOneWidget);
+    expect(held, [<String>{}]);
+
+    await _tapOn(tester, find.text(messages.t('space.keys.aside.confirm')));
+    expect(held, [
+      <String>{},
+      {garbage},
+    ]);
   });
 
   testWidgets('makes a grant that hides passwords without a warning when no WebDAV copy is open', (tester) async {

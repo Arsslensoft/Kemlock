@@ -524,12 +524,30 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   /// Replaces the keys of [space] that are marked and this account may replace, and seals its items again under them; a
   /// run that stopped carries on (`KmSpaceSync.replaceKeys`).
-  Future<({int left, int held, bool reportStale})> replaceKeys(String space, void Function(int done, int total) onBatch) =>
+  Future<({int left, int held, bool reportStale})> replaceKeys(
+    String space,
+    void Function(int done, int total) onBatch, {
+    Set<String> holdUnreadable = const {},
+  }) =>
       run((connection, account) async {
         final sync = _sync(space, connection, account);
-        final done = await sync.replaceKeys(now: _millis, readNames: sync.readNames, onBatch: onBatch);
+        final done = await sync.replaceKeys(
+          now: _millis,
+          readNames: sync.readNames,
+          onBatch: onBatch,
+          holdUnreadable: holdUnreadable,
+        );
         return (left: done.left.length, held: done.held, reportStale: done.reportStale);
       });
+
+  /// What the items [ids] of [space] are called in the copies this phone accepted before. One with none has no entry.
+  Future<Map<String, String>> itemNames(String space, Set<String> ids) async {
+    final cache = KmCache.fromJson(await loadValue(kmSpaceCacheKey(space)));
+    return {
+      for (final id in ids)
+        if ((cache.items[id]?.entry?['name'] ?? cache.items[id]?.entry?['issuer']) case final String name when name.isNotEmpty) id: name,
+    };
+  }
 
   /// How many items of [space] this account may still seal again under the keys [state] gives.
   Future<int> itemsUnderOldKey(String space, SpaceState state) =>
@@ -849,10 +867,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       ),
       confirmMember: (member, offer) => source.confirmMember(space, member, offer),
       // A lock would cut the run short halfway, so the app stays unlocked while it goes
-      replaceKeys: (onBatch) async {
+      nameItems: (ids) => source.itemNames(space, ids),
+      replaceKeys: (onBatch, holdUnreadable) async {
         final sync = ref.read(syncProvider.notifier);
         try {
-          return await ref.read(autoLockHoldsProvider).withHeld(() => source.replaceKeys(space, onBatch));
+          return await ref
+              .read(autoLockHoldsProvider)
+              .withHeld(() => source.replaceKeys(space, onBatch, holdUnreadable: holdUnreadable));
         } finally {
           sync.requestSync();
         }
