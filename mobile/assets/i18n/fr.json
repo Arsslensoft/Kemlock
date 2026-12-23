@@ -3776,6 +3776,7 @@
   "space.keys.held": "Certains éléments sont retenus : voyez Éléments retenus.",
   "space.keys.reportStale": "Les réglages du rapport sont encore sous l’ancienne clé. Ouvrez le rapport de sécurité pour les réinitialiser.",
   "space.item.readOnly": "Vous ne pouvez pas modifier cet élément : son espace ne vous donne que la lecture, ou n’a pas été vérifié depuis le déverrouillage.",
+  "space.item.in": "Dans l’espace {name}",
   "space.item.gone": "Vous n’êtes plus dans l’espace de cet élément, ou cet espace a été supprimé. L’élément présent sur ce téléphone est de nouveau à vous.",
   "space.item.moveHome": "Déplacer vers Moi seul",
   "space.item.moveHomeFailed": "Impossible de déplacer l’élément. Réessayez.",

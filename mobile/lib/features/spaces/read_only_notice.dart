@@ -9,7 +9,11 @@ import '../../i18n/messages.dart';
 import '../../models/vault_entry.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../sync/sync_store.dart';
 import 'hidden_passwords.dart';
+import 'space_choices.dart';
+import 'space_policies.dart' show shortSpaceId;
+import 'space_policies_provider.dart';
 
 class SpaceReadOnlyNotice extends StatelessWidget {
   const SpaceReadOnlyNotice({super.key});
@@ -56,6 +60,31 @@ class SpaceGoneNotice extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Which shared space an item is in, by name; nothing for the vault's own, or for a space that is gone, which
+/// [SpaceGoneNotice] says.
+class SpaceLine extends ConsumerWidget {
+  const SpaceLine({super.key, required this.entry});
+
+  final VaultEntry<Object?> entry;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final space = entry.spaceId;
+    if (space == null || space.isEmpty || ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.spaceGone(space)))) {
+      return const SizedBox.shrink();
+    }
+    final name =
+        spaceName(ref.watch(syncProvider.select((sync) => sync.settings)), space) ??
+        ref.watch(spacePoliciesProvider).nameOf(space) ??
+        ref.watch(serverSpaceNamesProvider).value?.spaces[space] ??
+        shortSpaceId(space);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(context.t('space.item.in', {'name': name}), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
     );
   }
 }

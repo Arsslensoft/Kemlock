@@ -55,6 +55,9 @@ void main() {
     await tester.pumpAndSettle();
     await tapOn(tester, find.text(t('cards.save')));
 
+    // The sheet says which space it is in
+    final name = space.substring(0, 8);
+    expect(find.text(t('space.item.in', {'name': name})), findsOneWidget);
     final saved = app.state.cards.single;
     expect(saved.spaceId, space);
     expect(app.container.read(syncProvider.notifier).placedIds[space], {saved.id: finance});

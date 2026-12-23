@@ -46,6 +46,7 @@ import '../pgp/pgp_actions.dart';
 import '../security/change_password_requests.dart' show changePasswordRequestsProvider, mayEditRequestedLogin;
 import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
+import '../spaces/space_choices.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_policies_provider.dart';
 import '../sync/account/account_emergency_access.dart' show EmergencyRequestsNotice;
@@ -401,6 +402,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     };
     final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
     final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
+    // The server's spaces are named by the server, read only while there is a space to filter by
+    final serverNames = spaces.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value?.spaces;
     final filter = ref.watch(shownVaultFilterProvider);
     final searching = _searched.trim().isNotEmpty;
     final items = shownVaultItems(
@@ -524,7 +527,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               if (spaces.isNotEmpty)
                 VaultSpaceFilter(
                   spaces: spaces,
-                  nameOf: (id) => spaceName(syncSettings, id) ?? policies.nameOf(id) ?? context.t('vault.space.unnamed'),
+                  nameOf: (id) => spaceName(syncSettings, id) ?? policies.nameOf(id) ?? serverNames?[id] ?? context.t('vault.space.unnamed'),
                   active: activeSpace,
                   ownSpace: vaultOwnSpace,
                   onSelect: (space) => setState(() {
