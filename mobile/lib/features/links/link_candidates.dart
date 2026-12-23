@@ -6,6 +6,7 @@ import 'package:kemlock_core/vault/item_links.dart';
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/vault_entry.dart';
+import '../accounts/service_names.dart' show fold;
 import '../sync/sync_merge.dart' show Lists;
 import 'link_view.dart';
 
@@ -30,12 +31,12 @@ List<VaultEntry<Object?>> linkCandidates(
     for (final item in linked)
       if (item.entry case final other?) (other.runtimeType, other.id),
   };
-  final words = query.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+  final words = fold(query).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
   bool matches(VaultEntry<Object?> candidate) {
     if (words.isEmpty) {
       return true;
     }
-    final text = entrySearchText(candidate).map((line) => line.toLowerCase()).toList();
+    final text = entrySearchText(candidate).map(fold).toList();
     return words.every((word) => text.any((line) => line.contains(word)));
   }
 
@@ -49,7 +50,7 @@ List<VaultEntry<Object?>> linkCandidates(
         candidate,
   ];
   found.sort((a, b) {
-    final byName = entryName(a).toLowerCase().compareTo(entryName(b).toLowerCase());
+    final byName = fold(entryName(a)).compareTo(fold(entryName(b)));
     return byName != 0 ? byName : entryKindLabelId(a).compareTo(entryKindLabelId(b));
   });
   return found;
