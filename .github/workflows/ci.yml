@@ -304,7 +304,9 @@ jobs:
     name: iOS tests
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
-    runs-on: macos-26
+    # An Intel Mac: the Swift tests run on an x86_64 simulator, and the arm64 ones (macos-26) can be so
+    # short that GitHub cancels the job before it starts. Both images have the same Xcode.
+    runs-on: macos-26-intel
     permissions:
       contents: read
     defaults:
