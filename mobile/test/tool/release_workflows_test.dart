@@ -1,0 +1,43 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// What the repository's workflows and release files must hold to (the tests run from mobile/).
+String _repo(String path) => File('../$path').readAsStringSync().replaceAll('\r\n', '\n');
+
+/// The lines of [yaml] that are not comments.
+String _code(String yaml) => yaml.split('\n').where((line) => !line.trimLeft().startsWith('#')).join('\n');
+
+/// The steps of a workflow or composite action, each from its `- ` line to the next.
+List<String> _steps(String yaml) => _code(yaml).split(RegExp(r'^(?= +- (?:name|uses|id):)', multiLine: true));
+
+void main() {
+  group('the jobs that sign the store builds', () {
+    final store = _repo('.github/workflows/store.yml');
+
+    test('restore no cache of their own', () {
+      expect(_code(store), isNot(contains('actions/cache')));
+    });
+
+    test('set up Flutter without its caches', () {
+      final setups = _steps(store).where((step) => step.contains('uses: ./.github/actions/setup-flutter')).toList();
+      expect(setups, hasLength(2));
+      for (final step in setups) {
+        expect(step, contains('cache: "false"'));
+      }
+    });
+
+    test('and the action has no cache step that ignores that', () {
+      final caches = _steps(_repo('.github/actions/setup-flutter/action.yml')).where((step) => step.contains('actions/cache@')).toList();
+      expect(caches, isNotEmpty);
+      for (final step in caches) {
+        expect(step, contains("if: inputs.cache == 'true'"));
+      }
+    });
+  });
+
+  test('the licence check runs no package fetched unpinned from PyPI', () {
+    final licences = _code(_repo('.github/workflows/licences.yml'));
+    expect(licences, isNot(matches(RegExp(r'\b(pipx|pip|pip3|uvx)\b'))));
+  });
+}

@@ -59,12 +59,20 @@ jobs:
         with:
           persist-credentials: false
 
+      # reuse from Ubuntu's archive, whose packages apt checks against the distribution's signature.
+      # Not from PyPI: that ran whatever reuse and its dependencies were published that day.
+      - name: Install reuse
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends reuse
+          reuse --version
+
       # LICENSES/ holds the texts of AGPL-3.0-only, Apache-2.0, BSD-3-Clause, CC0-1.0, MIT and OFL-1.1, copied
       # from files the repository already holds (and two LicenseRef-* notices for NIST and FIDO). The texts of MPL-2.0, CC-BY-4.0 and CC-BY-3.0-US
       # are not committed yet: this fetches whatever LICENSES/ lacks from the SPDX list.
       # TODO(owner): run `reuse download --all` once, commit LICENSES/, and drop this step.
       - name: Fetch the licence texts LICENSES/ lacks
-        run: pipx run "reuse>=5,<7" download --all
+        run: reuse download --all
 
       - name: reuse lint
-        run: pipx run "reuse>=5,<7" lint
+        run: reuse lint
