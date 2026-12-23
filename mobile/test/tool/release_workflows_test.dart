@@ -44,6 +44,13 @@ void main() {
     expect(ci, contains(r'[ "$REQUIRE_IOS" = false ]'));
   });
 
+  test('the settings script keeps the review rules the auto-merge workflows count on', () {
+    final script = _repo('tool/github/apply_settings.sh');
+    for (final rule in ['dismiss_stale_reviews_on_push', 'require_code_owner_review', 'require_last_push_approval']) {
+      expect(script, contains('"$rule": true'), reason: rule);
+    }
+  });
+
   test('the licence check runs no package fetched unpinned from PyPI', () {
     final licences = _code(_repo('.github/workflows/licences.yml'));
     expect(licences, isNot(matches(RegExp(r'\b(pipx|pip|pip3|uvx)\b'))));
