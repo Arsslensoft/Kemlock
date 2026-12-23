@@ -172,7 +172,7 @@ void main() {
 
     final own = _account.bundle.fingerprintDigits.split(' ');
     final asked = _asked(tester);
-    expect(asked.length, greaterThanOrEqualTo(2));
+    expect(asked, hasLength(kmApprovalGroups));
     expect(find.text(t('kemlock.compare.body', {'groups': _listed(asked)})), findsOneWidget);
     // Every asked group has its own field, the other groups are shown and the asked ones are not
     expect(find.byKey(ValueKey('kemlock-compare-group-${asked.length - 1}')), findsOneWidget);
