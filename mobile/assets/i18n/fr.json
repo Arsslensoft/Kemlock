@@ -2899,7 +2899,7 @@
   "kemlock.move.vw.step.remember": "Mémoriser cet appareil",
   "kemlock.move.vw.step.unsupported": "La connexion en deux étapes de ce compte n’est pas encore possible dans Kemlock, par exemple Duo. Connectez-vous plutôt avec une clé d’API.",
   "kemlock.cert.title": "Certificat non reconnu",
-  "kemlock.cert.body": "Votre téléphone ne reconnaît pas le certificat de ce serveur. S’il s’agit de votre serveur avec un certificat auto-signé, vérifiez que cette empreinte est celle qu’affiche votre serveur, puis faites-lui confiance.",
+  "kemlock.cert.body": "Votre téléphone ne fait pas confiance au certificat de ce serveur. S’il s’agit de votre propre serveur avec un certificat auto-signé, vérifiez que cette empreinte SHA-256 est celle du certificat qu’utilise votre serveur, puis faites-lui confiance. Sur le serveur, openssl x509 -noout -fingerprint -sha256 -in cert.pem l’affiche pour le fichier de certificat cert.pem, et le navigateur d’un ordinateur la montre dans les détails du certificat.",
   "kemlock.cert.warning": "Un serveur qui fonctionne d’habitude sans cela ne devrait jamais le demander. Si le vôtre le demande, quelqu’un se trouve peut-être entre votre téléphone et le serveur : ne faites pas confiance à ce certificat, et réessayez sur un autre réseau.",
   "kemlock.cert.changed": "Le certificat de ce serveur n’est pas celui auquel vous aviez fait confiance. Sauf si vous l’avez remplacé vous-même, quelqu’un s’interpose peut-être entre votre téléphone et le serveur : ne l’acceptez pas.",
   "kemlock.cert.trust": "Faire confiance à ce certificat",

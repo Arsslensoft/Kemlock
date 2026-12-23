@@ -2899,7 +2899,7 @@
   "kemlock.move.vw.step.remember": "Remember this device",
   "kemlock.move.vw.step.unsupported": "This account’s two-step login is one Kemlock can’t do yet, such as Duo. Sign in with an API key instead.",
   "kemlock.cert.title": "Untrusted certificate",
-  "kemlock.cert.body": "Your phone doesn’t trust this server’s certificate. If it’s your own server with a self-signed certificate, check that this fingerprint is the one your server shows, then trust it.",
+  "kemlock.cert.body": "Your phone doesn’t trust this server’s certificate. If it’s your own server with a self-signed certificate, check that this SHA-256 fingerprint is the one of the certificate your server uses, then trust it. On the server, openssl x509 -noout -fingerprint -sha256 -in cert.pem prints it for the certificate file cert.pem, and a computer’s browser shows it in the certificate’s details.",
   "kemlock.cert.warning": "A server that normally works without this should never ask. If yours does, someone may be between your phone and the server: don’t trust this certificate, and try again on another network.",
   "kemlock.cert.changed": "This server’s certificate is not the one you trusted before. Unless you replaced it yourself, someone may be between your phone and the server: don’t trust it.",
   "kemlock.cert.trust": "Trust this certificate",
