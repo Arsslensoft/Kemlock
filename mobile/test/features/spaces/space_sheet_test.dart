@@ -82,6 +82,7 @@ void main() {
     Set<String> returned = const {},
     Future<void> Function(String member)? keepReturned,
     Set<String> unchecked = const {},
+    Map<String, String>? names,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -109,7 +110,7 @@ void main() {
       data: SpaceSheetData(
         spaceName: 'Example Co',
         collectionNames: {everyone: 'Everyone'},
-        memberNames: {alice.id: 'Alice', bob.id: 'Bob', carol.id: 'Carol', theo.id: 'Theo', dave.id: 'Dave', newcomer.id: 'New'},
+        memberNames: names ?? {alice.id: 'Alice', bob.id: 'Bob', carol.id: 'Carol', theo.id: 'Theo', dave.id: 'Dave', newcomer.id: 'New'},
         offers: {theo.id: (bundle: theo.bundle, bundleSignature: theo.bundleSignature)},
       ),
     ),
@@ -118,6 +119,18 @@ void main() {
   setUp(() {
     chain = build().state;
     calls = [];
+  });
+
+  testWidgets('shows a person just invited by the address typed, not the start of their account id', (tester) async {
+    await pumpScreen(tester, sheet(alice, names: {alice.id: 'Alice'}));
+    await tester.pump(const Duration(seconds: 10));
+
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite')));
+    await tester.enterText(find.byKey(const ValueKey('space-invite-email')), 'new@example.com');
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite-send')));
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
+
+    expect(tester.widget<Text>(find.byKey(actionKey('member', newcomer.id))).data, 'new@example.com');
   });
 
   testWidgets('says that a grant which hides passwords closes the WebDAV copy, and makes it only once agreed', (tester) async {

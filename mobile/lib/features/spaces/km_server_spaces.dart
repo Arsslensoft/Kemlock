@@ -874,6 +874,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     }
   }
 
+  /// What the server tells of the members, read again after a change made here.
+  Future<void> _readMembers(SpaceState state) async {
+    try {
+      final members = await widget.source.readMembers(widget.entry.id, state);
+      if (mounted) setState(() => _members = members);
+    } catch (_) {
+      // What was read before stays
+    }
+  }
+
   /// Reads what the server's shorter chain changes, for the person to accept or leave.
   Future<void> _readRestore() async {
     final source = widget.source;
@@ -1061,8 +1071,12 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
         final reason = context.t('history.reveal.confirm');
         return mounted && await ref.read(ownerCheckProvider)(context, ref, reason);
       },
-      // A role changed, a member removed or a group changed: a run right away writes what that asks of the space
-      onChanged: (_) => ref.read(syncProvider.notifier).requestSync(),
+      // A role changed, a member removed or a group changed: a run right away writes what that asks of the space, and the
+      // members are read again, as one just invited has a name the first read didn't hold
+      onChanged: (next) {
+        ref.read(syncProvider.notifier).requestSync();
+        unawaited(_readMembers(next));
+      },
       actions: source._actions(space),
       lookupAccount: (email) => source.run((connection, account) => source._invites(space, connection).lookup(email)),
       resendInvite: (member) => source.run((connection, account) => source._invites(space, connection).resend(member)),

@@ -459,6 +459,10 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   String? _lookupProblem;
   InviteeLookup? _found;
   String _foundEmail = '';
+
+  /// The address typed for each member invited from here, shown until the server's list of members names them.
+  final _typed = <String, String>{};
+  SpaceSheetData get _data => widget.data.naming(_typed);
   var _mismatch = false;
   var _unreadable = false;
   final _email = TextEditingController();
@@ -600,7 +604,9 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     final collection = _inviteCollection;
     final grants = {if (collection != null && _state.collections.containsKey(collection)) collection: _invitePermission};
+    final email = _foundEmail;
     if (await _make(() => actions.invite(found.account, _inviteRole, grants: grants))) {
+      _typed[found.account] = email;
       _back();
     }
   }
@@ -638,7 +644,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   Future<void> _confirmTarget() async {
     final member = _target;
     final confirm = widget.confirmMember;
-    final offer = member == null ? null : widget.data.offers[member];
+    final offer = member == null ? null : _data.offers[member];
     if (member == null || confirm == null || offer == null) {
       return;
     }
@@ -649,7 +655,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
 
   Future<void> _scanTarget() async {
     final scan = widget.scan;
-    final offer = _target == null ? null : widget.data.offers[_target!];
+    final offer = _target == null ? null : _data.offers[_target!];
     if (scan == null || offer == null) {
       return;
     }
@@ -827,10 +833,10 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     final list = [
       for (final collection in _state.collectionsOf(member).toList()..sort())
         if (count == null)
-          widget.data.collection(collection)
+          _data.collection(collection)
         else
           context.t('space.remove.item', {
-            'name': widget.data.collection(collection),
+            'name': _data.collection(collection),
             'items': context.t('space.remove.items', {'form': count(collection) == 1 ? 'one' : 'other', 'items': count(collection)}),
           }),
     ];
@@ -882,7 +888,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
               children: [
                 Text(
                   context.t(widget.unchecked.contains(id) ? 'space.unchecked' : 'space.returned', {
-                    'name': widget.data.memberNames[id] ?? shortId(id),
+                    'name': _data.memberNames[id] ?? shortId(id),
                   }),
                 ),
                 TextButton(
@@ -907,7 +913,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         MembersSection(
           state: _state,
           account: widget.account,
-          data: widget.data,
+          data: _data,
           enabled: _canAct,
           onInvite: mayInvite ? () => setState(() => _view = _View.invite) : null,
           onConfirm: (member) => setState(() {
@@ -924,7 +930,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         CollectionsSection(
           state: _state,
           account: widget.account,
-          data: widget.data,
+          data: _data,
           enabled: _canAct,
           onGrant: (collection, grantee, permission) => unawaited(_grant(collection, grantee, permission)),
           onUngrant: (collection, grantee) => unawaited(_make(() => widget.actions!.ungrant(collection, grantee))),
@@ -952,7 +958,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           ),
         KeysSection(
           state: _state,
-          data: widget.data,
+          data: _data,
           onReplace: mayReplace ? _replaceKeys : null,
           replacing: _replacing,
           progress: _progress,
@@ -1004,7 +1010,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             looked: _shown.containsKey(item.id),
             content: _shown[item.id],
             writer: switch (_shown[item.id]?.writer) {
-              final String writer => widget.data.memberNames[writer] ?? shortId(writer),
+              final String writer => _data.memberNames[writer] ?? shortId(writer),
               null => null,
             },
             // Secrets stay hidden where the person's grant on the collection hides passwords, or nothing says it doesn't
@@ -1021,8 +1027,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   @override
   Widget build(BuildContext context) {
     final close = FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('space.sheet.close')));
-    final name = _target == null ? '' : widget.data.member(_target!);
-    final offer = _target == null ? null : widget.data.offers[_target!];
+    final name = _target == null ? '' : _data.member(_target!);
+    final offer = _target == null ? null : _data.offers[_target!];
     final cancel = TextButton(
       key: const ValueKey('space-back'),
       onPressed: _working ? null : _back,
@@ -1032,7 +1038,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       case _View.main:
         return SyncSheetFrame(
           icon: const Icon(Icons.groups_rounded),
-          title: widget.data.spaceName ?? context.t('space.title'),
+          title: _data.spaceName ?? context.t('space.title'),
           actions: [close],
           children: _mainChildren(context),
         );
@@ -1111,7 +1117,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
                 for (final id in _state.collections.keys.toList()..sort())
                   DropdownMenuItem(
                     value: id,
-                    child: Text(widget.data.collection(id), overflow: TextOverflow.ellipsis),
+                    child: Text(_data.collection(id), overflow: TextOverflow.ellipsis),
                   ),
               ],
               onChanged: _working ? null : (id) => setState(() => _inviteCollection = id),
