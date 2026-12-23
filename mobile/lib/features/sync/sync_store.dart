@@ -175,12 +175,17 @@ final kemlockSignOutProvider = Provider<Future<void> Function(KemlockTarget targ
   (ref) => (target) async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
-    await makeKmHost(
-      vault: ref.read(vaultStoreProvider),
-      session: session,
-      clientFor: ref.read(kemlockClientFactoryProvider),
-      deviceKeys: ref.read(deviceKeysProvider),
-    ).signOut(target);
+    // The host that syncs, when there is one: a second would renew the same token beside it, which a server takes for
+    // a stolen session
+    final host =
+        ref.read(kemlockHostProvider) ??
+        makeKmHost(
+          vault: ref.read(vaultStoreProvider),
+          session: session,
+          clientFor: ref.read(kemlockClientFactoryProvider),
+          deviceKeys: ref.read(deviceKeysProvider),
+        );
+    await host.signOut(target);
   },
 );
 
