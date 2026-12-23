@@ -135,6 +135,20 @@ void main() {
     expect([for (final held in state().accounts) held.issuer], ['Remote']);
   });
 
+  test('a failed add is a change too, so a sync writing meanwhile writes again', () async {
+    final (controller, state, store) = await unlocked();
+
+    final gate = store.logins = Completer<void>();
+    final adding = controller.addLogin(const Login(id: 'l', name: 'Bank', addedAt: 0));
+    await pumpEventQueue();
+    final counted = state().revision;
+    gate.complete();
+    await adding;
+
+    expect(state().logins, isEmpty);
+    expect(state().revision, counted + 1);
+  });
+
   test('what a failed change took out goes back in its place, and what changed since stays', () {
     const a = Login(id: 'a', name: 'A', addedAt: 0);
     const b = Login(id: 'b', name: 'B', addedAt: 0);

@@ -2174,7 +2174,8 @@ class VaultController extends Notifier<VaultState> {
         return false;
       }
     }
-    final next = _stamp([...kind.read(state), item], kind.read(state));
+    final list = kind.read(state);
+    final next = _stamp([...list, item], list);
     state = kind.write(state, next);
     _bump();
     try {
@@ -2183,12 +2184,7 @@ class VaultController extends Notifier<VaultState> {
       return true;
     } catch (_) {
       // Only the new one goes: what else changed meanwhile stays
-      if (identical(state.session, session)) {
-        state = kind.write(state, [
-          for (final other in kind.read(state))
-            if (other.id != item.id) other,
-        ]);
-      }
+      if (identical(state.session, session)) _takeBack(kind, list, next);
       _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
       return false;
     }
