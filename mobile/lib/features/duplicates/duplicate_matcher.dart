@@ -7,7 +7,6 @@ import 'package:kemlock_core/features/duplicates/dedup_cache.dart';
 import 'package:kemlock_core/features/duplicates/dedup_tagger.dart';
 import 'package:kemlock_core/features/duplicates/duplicate_matcher.dart';
 import 'package:kemlock_core/features/duplicates/duplicate_normalise.dart';
-import 'package:kemlock_core/features/duplicates/duplicate_rules.dart';
 import 'package:kemlock_core/features/duplicates/duplicate_tags.dart';
 
 export 'package:kemlock_core/features/duplicates/duplicate_matcher.dart';
