@@ -279,6 +279,9 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     _removalChoice = null;
     _restartFiles.clear();
     _moving.clear();
+    // What was recorded for this vault is saved with its states, and is no other vault's
+    placedIds.clear();
+    renamedIds.clear();
     _update(const SyncSnapshot());
   }
 
@@ -366,13 +369,16 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// Says of the new ids in [renamed] what the scopes' states say of the old ones ([withNewIdsIn]).
   Future<void> renameInScopes(Map<String, String> renamed, VaultSession session) async {
     renamedIds.addAll(renamed);
-    // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded
-    for (final ids in placedIds.values) {
+    final stored = await loadScopeStates(session);
+    // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded. Where the
+    // new id is in a collection already (the two entries are joined), it stays there
+    for (final MapEntry(key: scope, value: ids) in placedIds.entries) {
+      final there = spaceCollectionsOf(stored[scope]?.extra ?? const {});
       for (final MapEntry(:key, :value) in renamed.entries) {
-        if (ids[key] case final collection?) ids[value] = collection;
+        if (ids[key] case final collection? when !there.containsKey(value)) ids.putIfAbsent(value, () => collection);
       }
     }
-    final states = withPlaced(await loadScopeStates(session));
+    final states = withPlaced(stored);
     var changed = placedIds.isNotEmpty;
     for (final MapEntry(:key, value: held) in states.entries.toList()) {
       final next = withNewIdsIn(held, renamed);
@@ -404,26 +410,36 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// The collection picked for items put in a server space, by space and item, until a run has saved it.
   final placedIds = <String, Map<String, String>>{};
 
-  /// Records that the items [ids] (each with its collection) were put in the space [space].
+  /// Records that the items [ids] (each with its collection) were put in the space [space], and saves it: a space whose
+  /// first run hasn't ended has no state yet, and one is made for it.
   Future<void> placeInScope(String space, Map<String, String> ids, VaultSession session) async {
     (placedIds[space] ??= {}).addAll(ids);
     final states = await loadScopeStates(session);
-    if (!states.containsKey(space)) return;
-    await saveScopeStates(withPlaced(states), session);
+    // [ids] over them again: a run that ended meanwhile has taken them out of [placedIds]
+    await saveScopeStates(_placing(withPlaced(states), space, ids), session);
   }
 
-  /// [states] with what [placedIds] says of each scope's items.
-  Map<String, ScopeState> withPlaced(Map<String, ScopeState> states) => {
-    for (final MapEntry(:key, value: held) in states.entries)
-      key: placedIds[key] == null
-          ? held
-          : ScopeState(
-              known: held.known,
-              lastSyncAt: held.lastSyncAt,
-              extra: withSpaceCollections(held.extra, {...spaceCollectionsOf(held.extra), ...placedIds[key]!}),
-              deletedAt: held.deletedAt,
-            ),
-  };
+  /// [states] with what [placedIds] says of each scope's items, a state made for a scope that has none.
+  Map<String, ScopeState> withPlaced(Map<String, ScopeState> states) {
+    var next = states;
+    for (final MapEntry(:key, :value) in placedIds.entries) {
+      if (value.isNotEmpty) next = _placing(next, key, value);
+    }
+    return next;
+  }
+
+  static Map<String, ScopeState> _placing(Map<String, ScopeState> states, String scope, Map<String, String> ids) {
+    final held = states[scope] ?? const ScopeState(known: []);
+    return {
+      ...states,
+      scope: ScopeState(
+        known: held.known,
+        lastSyncAt: held.lastSyncAt,
+        extra: withSpaceCollections(held.extra, {...spaceCollectionsOf(held.extra), ...ids}),
+        deletedAt: held.deletedAt,
+      ),
+    };
+  }
 
   /// The ids of the entries the server space [space] is known to have had, or null when that can't be told. An entry of the
   /// space that isn't among them was never written there: this phone holds its only copy.

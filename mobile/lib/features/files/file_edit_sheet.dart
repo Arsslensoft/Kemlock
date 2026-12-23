@@ -12,6 +12,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/unsaved_guard.dart';
 import '../notes/note_files.dart';
+import '../spaces/hidden_passwords.dart' show CollectionPick;
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import 'new_file.dart';
@@ -41,6 +42,9 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
   late final _notes = TextEditingController(text: widget.file.notes ?? '');
   late var _favorite = widget.file.favorite == true;
   late String? _spaceId = widget.file.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
   late var _entry = widget.file.file;
   var _busy = false;
   var _saving = false;
@@ -96,7 +100,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final saved = await ref.read(vaultControllerProvider.notifier).updateFile(_draft, from: widget.file, opened: _opened);
+    final saved = await ref.read(vaultControllerProvider.notifier).updateFile(_draft, from: widget.file, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -162,7 +166,15 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
                     ),
                   ],
                 ),
-                SpacePicker(entryId: widget.file.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                SpacePicker(
+                  entryId: widget.file.id,
+                  value: _spaceId,
+                  picked: _collection,
+                  onChanged: (id, picked) => setState(() {
+                    _spaceId = id;
+                    _collection = picked;
+                  }),
+                ),
                 if (!named) Text(context.t('files.error.name'), style: AppType.caption.copyWith(color: p.textSecondary)),
                 FilledButton(
                   style: largeButtonStyle,

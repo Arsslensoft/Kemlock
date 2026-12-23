@@ -62,6 +62,9 @@ String accountTitle(BuildContext context, OtpAccount account) {
   return name.isNotEmpty ? name : context.t('accountCard.unknown');
 }
 
+/// A change to an account from its sheet, with the collection picked when the change puts it in a server space.
+typedef AccountUpdate = void Function(OtpAccount updated, {CollectionPick? collection});
+
 /// Opens an account's detail sheet, `AccountSheet.tsx`: the code in large,
 /// its countdown or HOTP counter and the next code, copying, pinning, the
 /// details, the secret and its QR code behind a tap, editing, and removing.
@@ -74,7 +77,7 @@ Future<void> showAccountSheet(
   required OtpAccount account,
   List<String> allTags = const [],
   required ValueChanged<String> onDelete,
-  required ValueChanged<OtpAccount> onUpdate,
+  required AccountUpdate onUpdate,
   ValueChanged<OtpAccount>? onCopied,
 }) => showAppBottomSheet<void>(
   context,
@@ -99,7 +102,7 @@ class AccountSheet extends ConsumerStatefulWidget {
   final OtpAccount account;
   final List<String> allTags;
   final ValueChanged<String> onDelete;
-  final ValueChanged<OtpAccount> onUpdate;
+  final AccountUpdate onUpdate;
   final ValueChanged<OtpAccount>? onCopied;
 
   @override
@@ -118,40 +121,46 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
   void _toggle(_Panel panel) => setState(() => _panel = _panel == panel ? _Panel.details : panel);
 
+  /// The id the account shown goes by. Once followed to a new name, it isn't taken back by another one under the old id.
+  late var _at = widget.account.id;
+
   /// The edit form in a sheet of its own, following the account in the vault as this sheet does.
-  void _editApart(OtpAccount account) => unawaited(
-    showAppBottomSheet<void>(
-      context,
-      label: context.t('accountSheet.edit'),
-      enableDrag: false,
-      builder: (context) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        child: Consumer(
-          builder: (context, ref, _) {
-            final id = followedId(ref, account.id);
-            return _EditPanel(
-              account:
-                  ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ??
-                  account,
-              allTags: widget.allTags,
-              onCancel: () => Navigator.of(context).pop(),
-              onSave: (changed) {
-                widget.onUpdate(changed);
-                Navigator.of(context).pop();
-              },
-            );
-          },
+  void _editApart(OtpAccount account) {
+    var at = account.id;
+    unawaited(
+      showAppBottomSheet<void>(
+        context,
+        label: context.t('accountSheet.edit'),
+        enableDrag: false,
+        builder: (context) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final id = at = followedId(ref, at);
+              return _EditPanel(
+                account:
+                    ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ??
+                    account,
+                allTags: widget.allTags,
+                onCancel: () => Navigator.of(context).pop(),
+                onSave: (changed, {collection}) {
+                  widget.onUpdate(changed, collection: collection);
+                  Navigator.of(context).pop();
+                },
+              );
+            },
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
     // The vault's copy, so a pin or an edit shows at once; the one given when the vault doesn't have it
-    final id = followedId(ref, widget.account.id);
+    final id = _at = followedId(ref, _at);
     final account = ref.watch(vaultControllerProvider.select((s) => s.accounts.firstWhereOrNull((a) => a.id == id))) ?? widget.account;
     final nowSec = ref.watch(nowSecondsProvider);
     final name = accountTitle(context, account);
@@ -433,8 +442,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               account: account,
               allTags: widget.allTags,
               onCancel: () => setState(() => _panel = _Panel.details),
-              onSave: (changed) {
-                widget.onUpdate(changed);
+              onSave: (changed, {collection}) {
+                widget.onUpdate(changed, collection: collection);
                 setState(() => _panel = _Panel.details);
               },
             ),
@@ -1049,7 +1058,7 @@ class _EditPanel extends ConsumerStatefulWidget {
   final OtpAccount account;
   final List<String> allTags;
   final VoidCallback onCancel;
-  final ValueChanged<OtpAccount> onSave;
+  final AccountUpdate onSave;
 
   @override
   ConsumerState<_EditPanel> createState() => _EditPanelState();
@@ -1066,6 +1075,9 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
   late final _note = TextEditingController(text: widget.account.note ?? '');
   late var _tags = widget.account.tags ?? const <String>[];
   late String? _spaceId = widget.account.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this account alone.
+  CollectionPick? _collection;
   late var _noCodes = widget.account.noBackupCodes ?? false;
   late var _customFields = <CustomField>[...widget.account.fields];
   final _tagInput = GlobalKey<TagInputState>();
@@ -1102,7 +1114,10 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     if (!_valid) return;
     // A tag still in the field counts, as leaving the field would have added it
     final tags = _tagInput.currentState?.commitDraft() ?? _tags;
-    widget.onSave(rebasedEdit(original: _original, opened: _opened, edited: _draft(_original, tags), current: widget.account));
+    widget.onSave(
+      rebasedEdit(original: _original, opened: _opened, edited: _draft(_original, tags), current: widget.account),
+      collection: _collection,
+    );
   }
 
   OtpAccount _draft(OtpAccount base, List<String> tags) {
@@ -1183,7 +1198,15 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
             TagInput(key: _tagInput, value: _tags, onChanged: (next) => setState(() => _tags = next), suggestions: widget.allTags),
             if (hasSpaces || _spaceId != null) ...[
               const SizedBox(height: 14),
-              SpacePicker(entryId: widget.account.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+              SpacePicker(
+                entryId: widget.account.id,
+                value: _spaceId,
+                picked: _collection,
+                onChanged: (id, picked) => setState(() {
+                  _spaceId = id;
+                  _collection = picked;
+                }),
+              ),
             ],
             const SizedBox(height: 6),
             MergeSemantics(

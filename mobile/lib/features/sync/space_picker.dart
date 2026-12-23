@@ -14,6 +14,9 @@ import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'sync.dart';
 import 'sync_store.dart';
 
+/// The space a [SpacePicker] was set to, and the collection picked in it when it was a server space's.
+typedef SpaceChanged = void Function(String? space, CollectionPick? picked);
+
 /// The menu's value for the vault's own entries, which have no space id.
 const _mine = '__mine__';
 
@@ -22,7 +25,8 @@ const _at = '|';
 
 /// Where an item lives: the vault itself or a shared space, ported from `SpacePicker.tsx`. [onChanged] gets the space's
 /// id, or null for the vault's own entries. Besides the WebDAV spaces it offers each collection of a server space this
-/// account may write in, and remembers which was picked ([pickedCollectionProvider]).
+/// account may write in: the one picked goes to [onChanged] too, for the form to hold, show ([picked]) and pass with the
+/// save of its item.
 ///
 /// It shows only when there's a space to pick, or when the entry is already
 /// in one so it can be taken back out; otherwise it takes no room. An entry
@@ -30,17 +34,27 @@ const _at = '|';
 /// picked again; picking "Just me" brings the entry home.
 ///
 /// ```dart
-/// SpacePicker(value: account.spaceId, onChanged: (id) => setState(() => _spaceId = id))
+/// SpacePicker(
+///   value: _spaceId,
+///   picked: _picked,
+///   onChanged: (id, picked) => setState(() {
+///     _spaceId = id;
+///     _picked = picked;
+///   }),
+/// )
 /// ```
 class SpacePicker extends ConsumerStatefulWidget {
-  const SpacePicker({super.key, required this.value, required this.onChanged, this.entryId, this.small = false});
+  const SpacePicker({super.key, required this.value, required this.onChanged, this.picked, this.entryId, this.small = false});
 
   /// The item being edited, null for one being added: a saved item of a server space may be moved between its collections.
   final String? entryId;
 
   /// The entry's space id, or null when it's the vault's own.
   final String? value;
-  final ValueChanged<String?> onChanged;
+  final SpaceChanged onChanged;
+
+  /// The collection the form holds, as [onChanged] last gave it.
+  final CollectionPick? picked;
 
   /// The compact field (MUI's `size="small"`), as on a backup-code card.
   final bool small;
@@ -79,7 +93,6 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     final writable = writableCollections(holds);
     if (spaces.isEmpty && writable.isEmpty && current == null) return const SizedBox.shrink();
     final names = writable.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value;
-    final pick = ref.watch(pickedCollectionProvider);
 
     // A WebDAV space moved to the server keeps its id on this phone; it is offered by its collections
     final moved = {
@@ -114,6 +127,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
       }
     }
     if (current != null && selected == current) {
+      final pick = widget.picked;
       final picked = pick != null && pick.space == current ? '$current$_at${pick.collection}' : null;
       if (picked != null && options.containsKey(picked)) {
         selected = picked;
@@ -192,16 +206,13 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
 
   void _picked(String? picked) {
     if (picked == _selected) return;
-    final collections = ref.read(pickedCollectionProvider.notifier);
     if (picked == null || picked == _mine) {
-      collections.clear();
-      widget.onChanged(null);
+      widget.onChanged(null, null);
       return;
     }
     final at = picked.indexOf(_at);
     if (at < 0) {
-      if (picked != widget.value) collections.clear();
-      widget.onChanged(picked);
+      widget.onChanged(picked, picked == widget.value ? widget.picked : null);
       return;
     }
     final space = picked.substring(0, at);
@@ -213,11 +224,9 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
         return;
       }
       // Back from another choice before saving: it stays where it is
-      collections.clear();
-      widget.onChanged(space);
+      widget.onChanged(space, null);
       return;
     }
-    collections.pick(space, collection);
-    widget.onChanged(space);
+    widget.onChanged(space, (space: space, collection: collection));
   }
 }

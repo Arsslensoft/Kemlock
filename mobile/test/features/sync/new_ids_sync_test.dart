@@ -6,18 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
 import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmFileKey;
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
 import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_scheduler.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
+import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -29,6 +32,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/item_link.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_unlock_keys.dart';
@@ -139,6 +143,17 @@ class _Timer implements Timer {
   int get tick => 0;
 }
 
+/// A vault whose cards can't be written while [failCards].
+class _Store extends VaultStore {
+  _Store(super.store, super.vaults) : super(deriveKey: fastKdf);
+
+  bool failCards = false;
+
+  @override
+  Future<void> saveCards(List<PaymentCard> cards, VaultSession session) =>
+      failCards ? Future.error(Exception('disk full')) : super.saveCards(cards, session);
+}
+
 void main() {
   final space = uuid(0x5a);
   final card = uuid(0xc1);
@@ -148,6 +163,7 @@ void main() {
   late ProviderContainer container;
   late _Server server;
   late SyncScheduler scheduler;
+  late _Store vaultStore;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -161,7 +177,7 @@ void main() {
   setUp(() async {
     final store = KeyValueStore.memory();
     final vaults = VaultRegistry(store);
-    final vaultStore = VaultStore(store, vaults, deriveKey: fastKdf);
+    vaultStore = _Store(store, vaults);
     container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(store),
@@ -193,7 +209,7 @@ void main() {
       applySynced: vault().applySynced,
       kemlock: server,
       serverSpaces: server,
-      renewIds: vault().giveNewIds,
+      renewIds: vault().renewRefused,
       clock: () => DateTime.fromMillisecondsSinceEpoch(clock += 1000),
       startTimer: (delay, callback) => _Timer(),
       startPeriodicTimer: (period, callback) => _Timer(),
@@ -269,9 +285,62 @@ void main() {
     await start();
 
     final held = cards().single;
-    expect((held.id == card, held.spaceId), (false, space));
+    // The id every device that sees the refusal makes, so two of them don't each make a copy
+    expect((held.id, held.spaceId), (kmMovedId(card, Owner.space(space)), space));
     expect(server.refused, [card]);
     expect(server.live[space], {held.id});
+  });
+
+  test('a refused id whose new id the space already holds is joined with it, not made twice', () async {
+    final there = kmMovedId(card, Owner.space(space));
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
+    await vault().addCard(PaymentCard(id: there, name: 'Visa', spaceId: space, addedAt: 0));
+
+    expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
+
+    expect([for (final held in cards()) held.id], [there]);
+  });
+
+  test('a change of ids stopped between two lists is finished when the vault next opens', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    await vault().addLogin(Login(id: login, name: 'Bank', addedAt: 0, links: [ItemLink(card)]));
+
+    // The logins are saved, naming the new id, and the cards are not
+    vaultStore.failCards = true;
+    expect(await vault().giveNewIds([card]), isFalse);
+    vaultStore.failCards = false;
+    vault().lock();
+    await vault().open(await vaultStore.unlockVault('pw'));
+
+    final renamed = cards().single.id;
+    expect(renamed, isNot(card));
+    expect(lists().logins.single.links.ids, {renamed});
+    final session = container.read(vaultControllerProvider).session!;
+    expect(await vaultStore.loadEncryptedValue(keyPendingRenames, session), isNull);
+    expect((await vaultStore.loadCards(session)).single.id, renamed);
+  });
+
+  test('two entries joined under a new id keep what is kept for the new one', () async {
+    final there = kmMovedId(card, Owner.space(space));
+    final sync = container.read(syncProvider.notifier);
+    final held = container.read(vaultControllerProvider).session!;
+    await sync.placeInScope(space, {card: uuid(0xe0), there: uuid(0xe1)}, held);
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
+    await vault().addCard(PaymentCard(id: there, name: 'Visa', spaceId: space, addedAt: 0));
+    final used = container.read(lastUsedProvider.notifier);
+    used.record(there);
+    await used.idle;
+    final kept = container.read(lastUsedProvider)[there];
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    used.record(card);
+    await used.idle;
+
+    expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
+    await used.follow();
+
+    final states = await sync.loadScopeStates(held);
+    expect(spaceCollectionsOf(states[space]!.extra)[there], uuid(0xe1));
+    expect(container.read(lastUsedProvider), {there: kept});
   });
 
   test('an item given a new id keeps its collection, not the space’s first', () async {
@@ -314,6 +383,29 @@ void main() {
     expect(held, isNot(card));
     await sync();
     expect(cards().single.id, held);
+  });
+
+  test('an old id that is an item again is not followed, and a copy taken before the rename still finds its own', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Mine', addedAt: 0));
+    final mine = cards().single;
+    expect(await vault().giveNewIds([card]), isTrue);
+    final renamed = cards().single.id;
+    // The space that holds the old id brings its own copy in beside the renamed one
+    final theirs = PaymentCard(id: card, name: 'Theirs', spaceId: space, addedAt: 0);
+    expect(await vault().applySynced(Lists(cards: [...cards(), theirs])), isTrue);
+
+    final ids = container.read(newIdsProvider.notifier);
+    expect(ids.current(card), card);
+    expect(ids.currentOf(mine), renamed);
+    expect(ids.currentOf(theirs), card);
+
+    // A form opened before the rename saves into its own item
+    expect(await vault().updateCard(mine.copyWith(name: 'Mine, edited'), from: mine), isTrue);
+    expect({for (final held in cards()) held.id: held.name}, {renamed: 'Mine, edited', card: 'Theirs'});
+    // And the space's item, asked for by its id, is the one changed and deleted
+    expect(await vault().updateCard(theirs.copyWith(name: 'Theirs, edited'), from: theirs), isTrue);
+    await vault().deleteCard(cards().firstWhere((held) => held.id == card));
+    expect({for (final held in cards()) held.id: held.name}, {renamed: 'Mine, edited'});
   });
 
   test('an id that is not a UUID stays: its item id is made for each owner', () async {

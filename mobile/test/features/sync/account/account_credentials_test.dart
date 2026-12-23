@@ -1,4 +1,5 @@
 // The password and address sheets: what they check on the phone before anything is sent, and the address change's steps.
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,13 +10,33 @@ import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
 import 'package:kemlock/features/sync/kemlock/km_account_changes.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
-import 'package:material_ui/material_ui.dart' show Builder, SizedBox, ValueKey;
+import 'package:kemlock/vault/vault_store.dart';
+import 'package:material_ui/material_ui.dart' show Builder, Navigator, SizedBox, ValueKey;
 
 import '../../../helpers/test_app.dart';
+import '../../../vault/fast_kdf.dart';
 import '../sync_screen_kit.dart';
 import 'account_kit.dart';
 
 const _profile = KmProfile(userId: accountUserId, email: accountEmail);
+
+/// A vault whose sealed values are read once [gate] completes.
+class _GatedStore extends VaultStore {
+  _GatedStore(super.store, super.vaults) : super(deriveKey: fastKdf);
+
+  Completer<void>? gate;
+
+  @override
+  Future<Object?> loadEncryptedValue(String base, VaultSession session) async {
+    await gate?.future;
+    return super.loadEncryptedValue(base, session);
+  }
+}
+
+class _GatedKit extends SyncSheetKit {
+  @override
+  late final _GatedStore vaultStore = _GatedStore(kv, vaults);
+}
 
 void main() {
   setUpAll(makeAccountOwner);
@@ -106,6 +127,33 @@ void main() {
     final sent = routes.bodies['POST /account/password/first']! as Map<String, Object?>;
     expect(sent.containsKey('keyProof'), isTrue);
     expect(sent.containsKey('proof'), isFalse);
+  });
+
+  testWidgets('a sheet closed while the phone\'s keys are read sends nothing and fails at nothing', (tester) async {
+    final routes = AccountRoutes();
+    final kit = _GatedKit();
+    await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockPasswordSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, canSetFirstPassword: true),
+      ),
+      kit: kit,
+    );
+    await tester.enterText(field(t('kemlock.acct.password.next')), 'a first long password');
+    await tester.enterText(field(t('kemlock.acct.password.again')), 'a first long password');
+    await tester.pump();
+
+    final gate = kit.vaultStore.gate = Completer<void>();
+    await tester.tap(find.byKey(const ValueKey('account-password-change')));
+    await tester.pump();
+    Navigator.of(tester.element(find.byType(KemlockPasswordSheet))).pop();
+    await tester.pumpAndSettle();
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(routes.count('POST /account/password/first'), 0);
   });
 
   testWidgets('a pending address change can be cancelled', (tester) async {

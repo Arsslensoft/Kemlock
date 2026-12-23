@@ -97,6 +97,8 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+    // Closed while the keys were read: there is no sheet left to say anything on
+    if (!mounted) return held.wipeKeys();
     final bool? changed;
     setState(() => _needsPasskey = false);
     try {
@@ -274,6 +276,8 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+    // Closed while the keys were read: there is no sheet left to say anything on
+    if (!mounted) return held.wipeKeys();
     final KmEmailChange? change;
     try {
       change = await run((connection, account) {

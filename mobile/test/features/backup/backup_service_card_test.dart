@@ -49,7 +49,7 @@ Future<Calls> setup(
         service: service,
         open: open,
         onToggle: () => calls.toggles++,
-        onUpdate: calls.updates.add,
+        onUpdate: (updated, {collection}) => calls.updates.add(updated),
         onDelete: calls.deletes.add,
         onUseNext: calls.usedNext.add,
       ),

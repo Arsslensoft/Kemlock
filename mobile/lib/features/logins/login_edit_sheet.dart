@@ -96,6 +96,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   late var _tags = <String>[...?widget.login?.tags];
   late var _spaceId = widget.login?.spaceId;
 
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
+
   /// The custom fields, as the editor last gave them.
   late var _fields = <CustomField>[...?widget.login?.fields];
 
@@ -240,8 +243,8 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
     final saved = widget.login == null
-        ? await controller.addLogin(draft)
-        : await controller.updateLogin(draft, from: widget.login, opened: _opened);
+        ? await controller.addLogin(draft, collection: _collection)
+        : await controller.updateLogin(draft, from: widget.login, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop(true);
@@ -424,7 +427,16 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                   hideSecrets: hidden,
                 ),
                 // Not offered for a password that is hidden from them: moved out of the space it would be theirs to read
-                if (!hidden) SpacePicker(entryId: widget.login?.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                if (!hidden)
+                  SpacePicker(
+                    entryId: widget.login?.id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 // The sweep marks the main button of the new-login form, once there is something to save
                 Sheen(

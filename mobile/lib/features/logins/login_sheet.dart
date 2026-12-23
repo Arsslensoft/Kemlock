@@ -73,7 +73,10 @@ class LoginSheet extends ConsumerStatefulWidget {
 
 class _LoginSheetState extends ConsumerState<LoginSheet> {
   /// The item's id now: one that changes owner may be given a new one.
-  String get _id => ref.read(newIdsProvider.notifier).current(widget.loginId);
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.loginId;
 
   var _shown = false;
 
@@ -177,7 +180,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     if (added == null || !mounted) return;
     final state = ref.read(vaultControllerProvider);
     final account = state.accounts.lastWhereOrNull((account) => account.secret == added.secret);
-    final login = state.logins.firstWhereOrNull((login) => login.id == widget.loginId);
+    final login = state.logins.firstWhereOrNull((login) => login.id == _id);
     if (account == null || login == null || login.accountId != null) return;
     await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: account.id), from: login);
   }

@@ -90,6 +90,8 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     final bool? erased;
     if (_profile.hasPassword) {
       final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+      // Closed while the keys were read: there is no sheet left to say anything on
+      if (!mounted) return held.wipeKeys();
       try {
         erased = await run((connection, account) async {
           await kemlockAccountChanges(

@@ -52,13 +52,19 @@ class PasskeySheet extends ConsumerStatefulWidget {
 
 class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   /// The item's id now: one that changes owner may be given a new one.
-  String get _id => ref.read(newIdsProvider.notifier).current(widget.passkeyId);
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.passkeyId;
 
   late final Passkey? _initial = ref.read(vaultControllerProvider).passkeys.firstWhereOrNull((p) => p.id == _id);
   late final _label = TextEditingController(text: _initial?.label ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
   late var _tags = <String>[...?_initial?.tags];
   late String? _spaceId = _initial?.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this passkey alone.
+  CollectionPick? _collection;
 
   /// Why the passkey can't be saved as it is, when it can't.
   String? _error;
@@ -136,7 +142,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
       );
       if (!confirmed || !mounted) return;
     }
-    final saved = await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey), from: _initial, opened: _opened);
+    final saved = await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey), from: _initial, opened: _opened, collection: _collection);
     if (saved && mounted) Navigator.of(context).pop();
   }
 
@@ -273,8 +279,10 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                   SpacePicker(
                     entryId: _id,
                     value: _spaceId,
-                    onChanged: (id) => setState(() {
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
                       _spaceId = id;
+                      _collection = picked;
                       _error = null;
                     }),
                   ),

@@ -183,10 +183,10 @@ void main() {
           spacing: 20,
           children: [
             const SizedBox(height: 40),
-            SpacePicker(value: null, onChanged: (_) {}),
-            SpacePicker(value: 'fam', onChanged: (_) {}),
-            SpacePicker(value: 'fam', small: true, onChanged: (_) {}),
-            SpacePicker(value: 'gone', onChanged: (_) {}),
+            SpacePicker(value: null, onChanged: (_, _) {}),
+            SpacePicker(value: 'fam', onChanged: (_, _) {}),
+            SpacePicker(value: 'fam', small: true, onChanged: (_, _) {}),
+            SpacePicker(value: 'gone', onChanged: (_, _) {}),
           ],
         ),
         overrides: [

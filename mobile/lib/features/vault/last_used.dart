@@ -118,10 +118,13 @@ class LastUsedNotifier extends Notifier<Map<String, int>> {
     final held = _itemIds(ref.read(vaultControllerProvider));
     final renamed = ref.read(newIdsProvider);
     final kept = <String, int>{};
-    for (final MapEntry(:key, :value) in times.entries) {
-      // An item given a new id keeps its time
-      final id = held.contains(key) ? key : currentIdIn(renamed, key);
-      if (held.contains(id)) kept[id] = max(value, kept[id] ?? 0);
+    // An item given a new id keeps its time. Joined with one already under that id, it takes the time of that one: the times
+    // under an id no entry has are read first, and an entry's own goes over them
+    for (final moved in const [true, false]) {
+      for (final MapEntry(:key, :value) in times.entries) {
+        final id = held.contains(key) ? key : currentIdIn(renamed, key);
+        if (held.contains(id) && (id != key) == moved) kept[id] = moved ? max(value, kept[id] ?? 0) : value;
+      }
     }
     if (kept.length <= lastUsedKept) return kept;
     final newest = kept.entries.toList()..sort((a, b) => b.value.compareTo(a.value));

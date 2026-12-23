@@ -230,7 +230,18 @@ class LocalHealthIgnoreNotifier extends Notifier<LocalHealthIgnore> {
     final renamed = ref.read(newIdsProvider);
     try {
       if (!(await current()).keys.any(renamed.containsKey)) return;
-      await _change((held) => {for (final MapEntry(:key, :value) in held.entries) currentIdIn(renamed, key): value});
+      final ids = ref.read(newIdsProvider.notifier);
+      await _change((held) {
+        final next = <String, Map<String, HealthIgnoreEntry>>{};
+        // Joined with the item already under its new id, an item's dismissals give way to that one's: its own are read last
+        for (final moved in const [true, false]) {
+          for (final MapEntry(:key, :value) in held.entries) {
+            final id = ids.current(key);
+            if ((id != key) == moved) next[id] = {...?next[id], ...value};
+          }
+        }
+        return next;
+      });
     } catch (_) {
       // Not saved: the finding shows again, to be dismissed again
     }

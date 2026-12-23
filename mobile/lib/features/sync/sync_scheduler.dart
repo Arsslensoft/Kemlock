@@ -24,6 +24,7 @@ library;
 
 import 'dart:async';
 
+import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/secure_note.dart';
 import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/pending_deletions.dart';
@@ -124,8 +125,9 @@ class SyncScheduler {
   /// device restored would be deleted, and the deletion would beat the restore everywhere).
   final Future<void> Function()? afterSync;
 
-  /// Gives the items with these ids new ones (`VaultController.giveNewIds`); false when that could not be saved.
-  final Future<bool> Function(Set<String> ids)? renewIds;
+  /// Gives the items whose ids the server refused new ones, by the owner of the scope that sent them
+  /// (`VaultController.renewRefused`); false when that could not be saved.
+  final Future<bool> Function(Map<Owner, Set<String>> refused)? renewIds;
 
   final DateTime Function() _clock;
   final StartTimer _startTimer;
@@ -269,8 +271,9 @@ class SyncScheduler {
       _restarted.clear();
       // What the scopes a run took nothing of knew: their deletions were not carried, so their dates stay
       final untouched = <String>{};
-      // Ids the server holds as another owner's: left out of their run, to be given new ones
-      final refused = <String>{};
+      // Ids the server holds as another owner's, by the owner of the scope that sent them: left out of their run, to be given
+      // new ones
+      final refused = <Owner, Set<String>>{};
       // What this run dates the deletions at; the ids are settled when the run carries them
       final deletedAt = deletions?.dates ?? const <String, int>{};
 
@@ -304,7 +307,11 @@ class SyncScheduler {
               if (!keptOut.contains(id) && (!outside.contains(id) || held.known.contains(id))) id,
           ];
           states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
-          refused.addAll(result.refused);
+          if (result.refused.isNotEmpty) {
+            // Only a scope on the server refuses one: the vault's own, or a space's under its UUID
+            final owner = key == kemlockScope ? Owner.user(settings.kemlock!.accountId) : Owner.space(serverSpaceUuidOrNull(key)!);
+            (refused[owner] ??= {}).addAll(result.refused);
+          }
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
           statuses.add((

@@ -49,7 +49,10 @@ class FileSheet extends ConsumerStatefulWidget {
 
 class _FileSheetState extends ConsumerState<FileSheet> {
   /// The item's id now: one that changes owner may be given a new one.
-  String get _id => ref.read(newIdsProvider.notifier).current(widget.fileId);
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.fileId;
 
   /// Whether this phone holds the file, by attachment id, once looked.
   final _stored = <String, bool>{};

@@ -96,7 +96,7 @@ class RecoveryCodes extends ConsumerWidget {
             service: service,
             open: openId == service.id,
             onToggle: () => onToggle(service.id),
-            onUpdate: (updated) => unawaited(vault().updateBackupService(updated)),
+            onUpdate: (updated, {collection}) => unawaited(vault().updateBackupService(updated, collection: collection)),
             onDelete: (id) => unawaited(vault().deleteBackupService(id)),
             onUseNext: (service) => unawaited(_takeNextCode(context, ref, service)),
           ),

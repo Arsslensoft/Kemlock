@@ -439,6 +439,8 @@ Future<KmMoveOutcome> runKmMove(
           files: VaultKmFiles(attachments, vaultId),
           oldStore: oldStore,
           lists: moving.lists,
+          // For the new id of one the server refuses: a space's entry may hold the one it would get
+          wholeVault: () => ref.read(vaultControllerProvider).lists,
           oldState: () async => (await sync.loadScopeStates(session))[scope] ?? const ScopeState(known: []),
           applySynced: (synced) async {
             stillWanted();
