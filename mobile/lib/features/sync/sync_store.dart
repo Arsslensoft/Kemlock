@@ -285,6 +285,9 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
   }
 
+  /// The states [restartScope] set since the scheduler's run began, which that run must not write over.
+  final restartedScopes = <String, ScopeState>{};
+
   /// Makes the next run of the server space [space] a first sync, for a space the server stopped listing and for one an
   /// item was taken home from: what the scope held goes, and the cache of its items, so what is missing on this phone is
   /// never written as a deletion to the other members when the space is listed again. The scope itself stays, which keeps
@@ -311,6 +314,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
           if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
         },
       );
+      restartedScopes[key] = next;
       if (held == next) continue;
       states[key] = next;
       changed = true;

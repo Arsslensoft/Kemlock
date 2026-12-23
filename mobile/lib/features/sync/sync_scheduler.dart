@@ -256,6 +256,7 @@ class SyncScheduler {
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
       _restarted.clear();
+      store.restartedScopes.clear();
       // What the scopes a run took nothing of knew: their deletions were not carried, so their dates stay
       final untouched = <String>{};
       // What this run dates the deletions at; the ids are settled when the run carries them
@@ -281,7 +282,15 @@ class SyncScheduler {
           final keptOut = heldElsewhere(lists, scope, result.doc);
           lists = applyScope(lists, scope, result.doc);
           final at = _clock().millisecondsSinceEpoch;
-          final known = keptOut.isEmpty ? result.known : [...result.known.where((id) => !keptOut.contains(id))];
+          // Nor is an id the phone holds only outside the scope newly known to it, however old the copy that came under it:
+          // the scope never held it here, and the next run would read its absence as a deletion for everyone. One the
+          // scope knew already is an item moved out on purpose, whose deletion is still to be sent
+          final inside = {...scopeLists(lists, scope).ids};
+          final outside = {...lists.ids}.difference(inside);
+          final known = [
+            for (final id in result.known)
+              if (!keptOut.contains(id) && (!outside.contains(id) || held.known.contains(id))) id,
+          ];
           states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
@@ -451,6 +460,8 @@ class SyncScheduler {
       }
       // Disposed while the lists were written, as when the key pair is replaced
       if (_disposed) return;
+      // A scope started over while this run went (an item taken home) stays so, not as the run read it before
+      states.addAll(store.restartedScopes);
       await store.saveScopeStates(states, session);
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
