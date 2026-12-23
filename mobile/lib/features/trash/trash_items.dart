@@ -61,13 +61,7 @@ List<TrashItem> trashItemsOf(VaultState state) =>
           TrashItem(entry: service, name: service.serviceName, trashedAt: at, kindId: 'trash.kind.backupCodes', icon: Icons.pin_outlined),
       for (final contact in state.allContacts)
         if (contact.trashedAt case final at?)
-          TrashItem(
-            entry: contact,
-            name: contact.name,
-            trashedAt: at,
-            kindId: 'trash.kind.contact',
-            icon: Icons.person_outline_rounded,
-          ),
+          TrashItem(entry: contact, name: contact.name, trashedAt: at, kindId: 'trash.kind.contact', icon: Icons.person_outline_rounded),
     ]..sort((a, b) {
       final byTime = b.trashedAt.compareTo(a.trashedAt);
       return byTime != 0 ? byTime : a.id.compareTo(b.id);
