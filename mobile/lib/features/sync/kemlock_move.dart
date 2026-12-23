@@ -95,6 +95,17 @@ class KmMoveEdited implements Exception {
   String toString() => 'The vault changed while the old store was read.';
 }
 
+/// Runs [step] again while the vault's own entries change under it, three times in all.
+Future<T> kmAgainWhenEdited<T>(Future<T> Function() step) async {
+  for (var attempt = 1; ; attempt++) {
+    try {
+      return await step();
+    } on KmMoveEdited {
+      if (attempt >= 3) rethrow;
+    }
+  }
+}
+
 /// The vault as a move reads and writes it: the one it started in, and no other. The move goes on while the person
 /// does other things, so the vault may lock meanwhile, or another one open, and entries may be added or edited.
 class KmMoveVault {
@@ -455,15 +466,7 @@ Future<KmMoveOutcome> runKmMove(
           clock: clock,
         );
         // An edit made while the old store was read isn't in what was merged: the step runs again with it
-        KmMoveOutcome? ran;
-        for (var attempt = 1; ran == null; attempt++) {
-          try {
-            ran = await runner.run(choice: choice);
-          } on KmMoveEdited {
-            if (attempt >= 3) rethrow;
-          }
-        }
-        final outcome = ran;
+        final outcome = await kmAgainWhenEdited(() => runner.run(choice: choice));
         // The first Kemlock sync starts from what the check read back, instead of reading everything again
         if (outcome.cache case final cache?) {
           await values.save(keyKemlockCache, cache.toJson());

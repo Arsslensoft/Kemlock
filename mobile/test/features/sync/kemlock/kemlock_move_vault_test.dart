@@ -63,6 +63,27 @@ void main() {
     expect(stillWanted, throwsStateError);
   });
 
+  test('a step whose result was refused runs again, three times in all', () async {
+    var runs = 0;
+    expect(
+      await kmAgainWhenEdited(() async {
+        if (++runs < 3) throw const KmMoveEdited();
+        return runs;
+      }),
+      3,
+    );
+
+    runs = 0;
+    await expectLater(
+      kmAgainWhenEdited<void>(() async {
+        runs++;
+        throw const KmMoveEdited();
+      }),
+      throwsA(isA<KmMoveEdited>()),
+    );
+    expect(runs, 3);
+  });
+
   testWidgets('nothing is read or written once the vault locked', (tester) async {
     final (kit, moving) = await _start(tester);
     moving.lists();

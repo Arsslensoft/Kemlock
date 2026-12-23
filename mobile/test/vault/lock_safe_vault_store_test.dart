@@ -5,6 +5,7 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:kemlock/vault/vault_store.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import 'fast_kdf.dart';
@@ -56,6 +57,14 @@ void main() {
     final opened = await store.unlockVault('first password');
     expect(await store.loadEncryptedValue(held, opened), 'kept');
     expect(store.hasBiometricUnlock(), isFalse);
+  });
+
+  test('no Recovery Kit is wrapped around a key a lock already wiped', () async {
+    final session = await store.setupVault('first password');
+    session.wipe();
+
+    final kit = RecoveryKey(kitId: 'KIT01', key: Uint8List(32), threshold: 2, shares: 3, createdAt: '2026-01-01T00:00:00.000Z');
+    await expectLater(store.setRecoveryKey(session, kit), throwsA(isA<SessionWipedError>()));
   });
 
   test('a sync value is not removed once its session was wiped', () async {
