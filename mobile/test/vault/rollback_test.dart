@@ -215,6 +215,21 @@ void main() {
     expect(takenBack<Login>([old], [written], [changed]).single.password, 'p2');
   });
 
+  test('a password set again while its save failed keeps the one before in the old passwords and the versions', () {
+    const first = Login(id: 'l', name: 'Bank', password: 'p0', addedAt: 0);
+    // Each save records the content it replaces
+    Login changed(Login from, String password, int at) =>
+        withVersions(from.withPassword(password, at), [ItemVersion(at: at, data: contentOf(from.toJson())), ...versionsOf(from)]);
+    final second = changed(first, 'p1', 1000);
+    final third = changed(second, 'p2', 2000);
+
+    final back = takenBack<Login>([first], [second], [third]).single;
+
+    expect(back.password, 'p2');
+    expect([for (final held in back.previousPasswords!) held.password], ['p1', 'p0']);
+    expect([for (final held in versionsOf(back)) held.data['password']], ['p1', 'p0']);
+  });
+
   test('what a failed change took out goes back in its place, and what changed since stays', () {
     const a = Login(id: 'a', name: 'A', addedAt: 0);
     const b = Login(id: 'b', name: 'B', addedAt: 0);

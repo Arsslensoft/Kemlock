@@ -6,7 +6,7 @@ library;
 import 'dart:math' show min;
 
 import 'package:collection/collection.dart' show mergeSort;
-import 'package:kemlock_core/models/item_history.dart' show versionsOf, withVersions;
+import 'package:kemlock_core/models/item_history.dart' show contentOf, versionsOf, withVersions;
 import 'package:kemlock_core/models/json.dart' show unset;
 import 'package:kemlock_core/models/report_settings.dart';
 
@@ -46,8 +46,14 @@ List<T> takenBack<T extends VaultEntry<T>>(List<T> before, List<T> written, List
     if (mine.toJson()['updatedAt'] case final time?) json['updatedAt'] = time;
     final target = _revertible((mergeItemOf(mergeKindOf(old), json)! as T).toJson(), mine.toJson(), item.toJson());
     var reverted = mergeItemOf(mergeKindOf(item), _rebaseMap(mine.toJson(), target, item.toJson()))! as T;
-    // Versions and replaced passwords are lists a sync adds to: only what the failed change added goes, and what it took comes back
-    reverted = withVersions(reverted, _undone(versionsOf(old), versionsOf(mine), versionsOf(item), (v) => v.toJson(), (v) => v.at));
+    // Versions and replaced passwords are lists a sync adds to: only what the failed change added goes, and what it took comes back.
+    // Content or a password the change set that was set again since stays, and then what the change added may be the only copy of
+    // what was there before it, so that stays too
+    final contentStays = _setSince(contentOf(old.toJson()), contentOf(mine.toJson()), contentOf(item.toJson()));
+    reverted = withVersions(
+      reverted,
+      _undone(versionsOf(old), versionsOf(mine), versionsOf(item), (v) => v.toJson(), (v) => v.at, keepAdded: contentStays),
+    );
     if ((old, mine, item, reverted) case (final Login old, final Login mine, final Login item, final Login login)) {
       final passwords = _undone(
         [...?old.previousPasswords],
@@ -55,6 +61,7 @@ List<T> takenBack<T extends VaultEntry<T>>(List<T> before, List<T> written, List
         [...?item.previousPasswords],
         (p) => p.toJson(),
         (p) => p.until,
+        keepAdded: _setSince(old.password, mine.password, item.password),
       ).take(previousPasswordsKept).toList();
       return login.copyWith(previousPasswords: passwords.isEmpty ? unset : passwords) as T;
     }
@@ -89,14 +96,18 @@ Map<String, Object?> _revertible(Map<String, Object?> old, Map<String, Object?> 
   return out;
 }
 
-/// [held], a list newest first, without what a change that made [wrote] of [was] added, and with what it took out.
-List<E> _undone<E>(List<E> was, List<E> wrote, List<E> held, Object? Function(E) body, int Function(E) time) {
+/// Whether what a change made [wrote] of [was] has been set again since, as [held] has it.
+bool _setSince(Object? was, Object? wrote, Object? held) => !_same(was, wrote) && !_same(wrote, held);
+
+/// [held], a list newest first, without what a change that made [wrote] of [was] added (with [keepAdded], that stays), and with
+/// what it took out.
+List<E> _undone<E>(List<E> was, List<E> wrote, List<E> held, Object? Function(E) body, int Function(E) time, {required bool keepAdded}) {
   final before = {for (final element in was) canonical(body(element))};
   final after = {for (final element in wrote) canonical(body(element))};
   final there = {for (final element in held) canonical(body(element))};
   final out = [
     for (final element in held)
-      if (before.contains(canonical(body(element))) || !after.contains(canonical(body(element)))) element,
+      if (keepAdded || before.contains(canonical(body(element))) || !after.contains(canonical(body(element)))) element,
     for (final element in was)
       if (!after.contains(canonical(body(element))) && !there.contains(canonical(body(element)))) element,
   ];

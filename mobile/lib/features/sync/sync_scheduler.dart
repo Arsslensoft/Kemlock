@@ -145,6 +145,10 @@ class SyncScheduler {
 
   /// Whether ids were already given anew for what the server refused, with no run since that it took whole.
   var _renewed = false;
+
+  /// Whether giving new ids failed since the last periodic sync: the failed try counts as a change, which starts the next run,
+  /// so it is left to the periodic sync or to the app coming to the front.
+  var _renewFailed = false;
   int _busy = 0;
   final _idleWaiters = <Completer<void>>[];
 
@@ -162,7 +166,9 @@ class SyncScheduler {
     _started = true;
     _stopRequests = store.onSyncRequest(_trigger);
     _period = _startPeriodicTimer(syncPeriod, (_) {
-      if (_visible) _trigger();
+      if (!_visible) return;
+      _renewFailed = false;
+      _trigger();
     });
     try {
       await store.load(session);
@@ -186,7 +192,9 @@ class SyncScheduler {
   /// the front syncs, and the five-minute syncs only run while in front.
   void setVisible(bool visible) {
     _visible = visible;
-    if (visible) _trigger();
+    if (!visible) return;
+    _renewFailed = false;
+    _trigger();
   }
 
   /// Stops syncing and forgets the settings, when the vault locks or its
@@ -493,12 +501,14 @@ class SyncScheduler {
       // Once for what the server refused, and once more only after a run it took whole: a server that refuses every id
       // would otherwise have them made anew for good
       if (refused.isEmpty) {
-        _renewed = false;
-      } else if (!_renewed && renewIds != null) {
-        // Not said done when it failed, so that the next run tries again
+        _renewed = _renewFailed = false;
+      } else if (!_renewed && !_renewFailed && renewIds != null) {
+        // Not said done when it failed, so that a later run tries again
         if (await renewIds!(refused)) {
           _renewed = true;
           _again = true;
+        } else {
+          _renewFailed = true;
         }
         if (_disposed) return;
       }

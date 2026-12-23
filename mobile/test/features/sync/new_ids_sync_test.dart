@@ -167,6 +167,10 @@ void main() {
   late SyncScheduler scheduler;
   late _Store vaultStore;
   late FakeAutofill autofill;
+  // The scheduler's timers, for a test to fire, and what each try at new ids answered
+  void Function()? settle;
+  void Function(Timer)? period;
+  final renewals = <bool>[];
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -205,6 +209,8 @@ void main() {
     container.read(hiddenPasswordsProvider.notifier).report(space, alice.id, chain.state);
 
     server = _Server(space);
+    settle = period = null;
+    renewals.clear();
     var clock = 10000;
     scheduler = SyncScheduler(
       store: sync,
@@ -214,10 +220,22 @@ void main() {
       applySynced: vault().applySynced,
       kemlock: server,
       serverSpaces: server,
-      renewIds: vault().renewRefused,
+      renewIds: (refused) async {
+        final done = await vault().renewRefused(refused);
+        renewals.add(done);
+        // As the sync host does when the revision rises, which a try that fails raises too
+        if (!done) scheduler.userChanged();
+        return done;
+      },
       clock: () => DateTime.fromMillisecondsSinceEpoch(clock += 1000),
-      startTimer: (delay, callback) => _Timer(),
-      startPeriodicTimer: (period, callback) => _Timer(),
+      startTimer: (delay, callback) {
+        settle = callback;
+        return _Timer();
+      },
+      startPeriodicTimer: (every, callback) {
+        period = callback;
+        return _Timer();
+      },
     );
     addTearDown(() {
       scheduler.dispose();
@@ -428,6 +446,26 @@ void main() {
     expect(held, isNot(card));
     await sync();
     expect(cards().single.id, held);
+  });
+
+  test('new ids that can’t be saved are tried again by the periodic sync, not by each change the try counts', () async {
+    server.refuseAll = true;
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    vaultStore.failCards = true;
+    await start();
+    for (var i = 0; i < 3; i++) {
+      settle!();
+      await scheduler.idle;
+    }
+    expect(renewals, [false]);
+
+    period!(_Timer());
+    await scheduler.idle;
+    expect(renewals, [false, false]);
+
+    scheduler.setVisible(true);
+    await scheduler.idle;
+    expect(renewals, [false, false, false]);
   });
 
   test('an old id that is an item again is not followed, and a copy taken before the rename still finds its own', () async {
