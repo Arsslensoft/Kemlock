@@ -1,0 +1,49 @@
+// The live socket of Kemlock Server opens while the app is in front, also when the host was built under a system prompt.
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/app/kemlock_live_host.dart';
+import 'package:kemlock/features/sync/kemlock/km_host.dart';
+import 'package:kemlock/features/sync/kemlock/km_live.dart';
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/sync.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/sync/sync_screen_kit.dart';
+
+const _target = KemlockTarget(
+  accountId: '00000000-0000-4000-8000-000000000001',
+  email: 'me@example.com',
+  servers: [KemlockServer(url: 'https://kem.example.com')],
+  deviceId: '00000000-0000-4000-8000-0000000000d1',
+);
+
+/// Counts the upgrades asked for, and never answers one.
+class _Host extends Fake implements KmHost {
+  var asked = 0;
+
+  @override
+  Future<KmLiveUpgrade> liveUpgrade(KemlockTarget target) {
+    asked++;
+    return Completer<KmLiveUpgrade>().future;
+  }
+}
+
+void main() {
+  testWidgets('opens the socket on a resume that follows no show', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, (context) => showDialog<void>(context: context, builder: (_) => const KemlockLiveHost(child: SizedBox())));
+    await kit.save(const SyncSettings(kemlock: _target));
+    final host = _Host();
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+
+    await kit.open(tester);
+    expect(host.asked, 0);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(host.asked, 1);
+  });
+}

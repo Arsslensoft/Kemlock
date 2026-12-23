@@ -42,6 +42,12 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
         _front = true;
         _update();
       },
+      // A host built while a system prompt still covered the app, as after a fingerprint unlock, is never shown:
+      // it only resumes
+      onResume: () {
+        _front = true;
+        _update();
+      },
       onHide: () {
         _front = false;
         _update();
