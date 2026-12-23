@@ -36,7 +36,14 @@ class _RefusingPreferences extends MemoryPreferences {
 /// The app's own vault store, which marks what an erase removes.
 VaultStore _appStore(TestApp app) => LockSafeVaultStore(app.store, app.vaults, deriveKey: fastKdf, unlockKeys: app.unlockKeys);
 
-List<Override> get _phone => [pushTokensProvider.overrideWithValue(FakePushTokens.apns()), FakeCredentialExport().asOverride];
+/// Every part an erase or a deletion removes from that the app harness doesn't fake. One left on its channel never answers in
+/// a widget test's fake time, so the removal never ends and nothing is said of what it left.
+List<Override> get _phone => [
+  pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+  FakeCredentialExport().asOverride,
+  deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
+  ...nothingShared(),
+];
 
 void main() {
   test('finishes at launch a deletion the app was killed in the middle of', () {
