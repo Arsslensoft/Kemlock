@@ -380,7 +380,8 @@ void main() {
     testWidgets('nothing is imported when the vault locks while the file is taken in', (tester) async {
       await openExportOf(tester, [contactOf(grace1)], whileReading: () => vault.lock());
 
-      await importIt(tester, 'import.button.merge', {'count': 1});
+      // With a contact beside the code, the button names no count of accounts
+      await importIt(tester, 'import.button.items');
 
       expect(vault.imports, isEmpty);
       expect(vault.contactImports, isEmpty);
