@@ -57,7 +57,7 @@ void main() {
     catalog = await MessageCatalog.load();
   });
 
-  Future<(VaultController, VaultState Function(), _FailingStore)> unlocked() async {
+  Future<(VaultController, VaultState Function(), _FailingStore)> unlocked({DateTime Function()? clock}) async {
     final store = KeyValueStore.memory();
     final vaults = VaultRegistry(store);
     final vaultStore = _FailingStore(store, vaults);
@@ -67,6 +67,7 @@ void main() {
         messageCatalogProvider.overrideWithValue(catalog),
         vaultRegistryProvider.overrideWithValue(vaults),
         vaultStoreProvider.overrideWithValue(vaultStore),
+        if (clock != null) clockProvider.overrideWithValue(clock),
         FakeUnlockKeys(available: false).asOverride,
       ],
     );
@@ -164,6 +165,27 @@ void main() {
 
     final stored = await store.loadLogins(state().session!);
     expect({for (final held in stored) held.id: held.name}, {'l': 'Bank', 'r': 'Remote'});
+  });
+
+  test('a purge that cannot be saved waits for the next unlock, so it starts no round of syncs', () async {
+    var days = 0;
+    final (controller, state, store) = await unlocked(clock: () => DateTime.utc(2026).add(Duration(days: days)));
+    await controller.addLogin(const Login(id: 'l', name: 'Bank', addedAt: 0));
+    await controller.deleteLogin(state().logins.single);
+    days = 31;
+
+    final gate = store.logins = Completer<void>();
+    final purging = controller.purgeTrash();
+    await pumpEventQueue();
+    gate.complete();
+    await purging;
+    await pumpEventQueue();
+    final counted = state().revision;
+
+    await controller.purgeTrash();
+
+    expect(state().revision, counted);
+    expect([for (final held in state().allLogins) held.id], ['l']);
   });
 
   test('what a failed change took out goes back in its place, and what changed since stays', () {

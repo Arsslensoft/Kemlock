@@ -2517,9 +2517,13 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return;
     final change = state.trash.purgeExpired(_now);
-    if (change.isEmpty) return;
-    await _removeFromTrash(session, change, null);
+    if (change.isEmpty || identical(session, _purgeFailedIn)) return;
+    if (!await _removeFromTrash(session, change, null)) _purgeFailedIn = session;
   }
+
+  /// The session whose purge could not be saved. A failed save counts as a change, which starts a sync, which purges again:
+  /// it is left to the next unlock.
+  VaultSession? _purgeFailedIn;
 
   Future<bool> _removeFromTrash(VaultSession session, TrashChange change, String? message) async {
     if (change.removed.isEmpty) return true;
