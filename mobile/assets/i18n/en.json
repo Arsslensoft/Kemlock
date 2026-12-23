@@ -1774,6 +1774,8 @@
   "history.field.websites": "Websites",
   "history.field.note": "Notes",
   "history.field.text": "Text",
+  "history.field.linkedLoginId": "Linked login",
+  "history.linkedGone": "An item no longer in the vault",
   "history.field.accountId": "Linked code",
   "history.field.piv": "Security key PIV",
   "history.field.cardholder": "Cardholder",

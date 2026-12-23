@@ -1774,6 +1774,8 @@
   "history.field.websites": "Sites web",
   "history.field.note": "Notes",
   "history.field.text": "Texte",
+  "history.field.linkedLoginId": "Identifiant lié",
+  "history.linkedGone": "Un élément qui n’est plus dans le coffre",
   "history.field.accountId": "Code lié",
   "history.field.piv": "PIV de la clé de sécurité",
   "history.field.cardholder": "Titulaire",
