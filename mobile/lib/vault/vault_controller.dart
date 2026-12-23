@@ -809,12 +809,15 @@ class VaultController extends Notifier<VaultState> {
     // The next code of a counter is how the account is used, not a change to it: a member who may only view still takes it
     final used = before != null && _sameBut(updated.toJson(), before.toJson(), 'counter');
     if (!used && (_refusesWrite(updated) || (before != null && _refusesWrite(before)))) return;
-    final next = _touchAccounts([for (final a in previous) a.id == updated.id ? _keepingLinks(updated, a) : a]);
+    final back = before != null && _inTrash(before);
+    final written = back ? _outOfTrash(updated) : updated;
+    final next = _touchAccounts([for (final a in previous) a.id == written.id ? _keepingLinks(written, a) : a]);
     state = state.copyWith(accounts: next);
     _bump();
     try {
       await _store.saveAccounts(next, session);
-      await _relinkAfterMove(before, updated);
+      if (back) _saidBroughtBack(_displayName(written));
+      await _relinkAfterMove(before, written);
     } catch (_) {
       state = state.copyWith(accounts: previous);
       _toast('app.snack.accountUpdateFailed', const {}, ToastSeverity.error);
@@ -1012,12 +1015,15 @@ class VaultController extends Notifier<VaultState> {
         const ListEquality<String>().equals([for (final c in updated.codes) c.code], [for (final c in before.codes) c.code]) &&
         _sameBut(updated.toJson(), before.toJson(), 'codes');
     if (!used && (_refusesWrite(updated) || (before != null && _refusesWrite(before)))) return;
-    final next = _touchServices([for (final s in previous) s.id == updated.id ? _keepingLinks(updated, s) : s]);
+    final back = before != null && _inTrash(before);
+    final written = back ? _outOfTrash(updated) : updated;
+    final next = _touchServices([for (final s in previous) s.id == written.id ? _keepingLinks(written, s) : s]);
     state = state.copyWith(backupServices: next);
     _bump();
     try {
       await _store.saveBackupServices(next, session);
-      await _relinkAfterMove(before, updated);
+      if (back) _saidBroughtBack(written.serviceName);
+      await _relinkAfterMove(before, written);
     } catch (_) {
       state = state.copyWith(backupServices: previous);
       _toast('app.snack.backupUpdateFailed', const {}, ToastSeverity.error);
@@ -1203,9 +1209,10 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> replaceLogins(Iterable<Login> changed) async {
     final session = state.session;
     if (session == null) return false;
+    // One in the Trash since the caller read it is left there
     final replacements = {for (final login in changed) login.id: login};
     final previous = state.allLogins;
-    final next = _stamp([for (final login in previous) replacements[login.id] ?? login], previous);
+    final next = _stamp([for (final login in previous) login.isTrashed ? login : replacements[login.id] ?? login], previous);
     state = _logins.write(state, next);
     _bump();
     try {
@@ -1887,6 +1894,10 @@ class VaultController extends Notifier<VaultState> {
     // Both ends of a move between spaces: leaving one and entering another are each a write
     if (_refusesWrite(updated) || _refusesWrite(before)) return false;
     if (from != null) updated = rebasedEdit(original: from, opened: opened ?? from, edited: updated, current: before);
+    // Another device may have moved the item to the Trash while the person had it open: saved in there, what they typed would
+    // be seen by nobody and purged with it. A restored version is left where it is, the Trash's own page restores those
+    final back = !restore && _inTrash(before);
+    if (back) updated = _outOfTrash(updated);
     final next = _stamp([
       for (final item in previous) item.id == updated.id ? _keepingHistory(_keepingLinks(updated, item), item, restore) : item,
     ], previous);
@@ -1894,6 +1905,7 @@ class VaultController extends Notifier<VaultState> {
     _bump();
     try {
       await kind.save(next, session);
+      if (back) _saidBroughtBack(kind.name(updated));
       await _relinkAfterMove(before, updated);
       return true;
     } catch (_) {
@@ -1902,6 +1914,9 @@ class VaultController extends Notifier<VaultState> {
       return false;
     }
   }
+
+  /// Says that the change of an item which was in the Trash brought it back.
+  void _saidBroughtBack(String name) => _toast('vault.snack.editedFromTrash', {'name': name}, ToastSeverity.info);
 
   /// Says that [held], which was to be added again, is in the Trash, and offers to take it out.
   void _offerRestore(VaultEntry<Object?> held, String messageId, String name) {

@@ -666,6 +666,7 @@
   "vault.snack.noteAddFailed": "Impossible d’enregistrer la note.",
   "vault.snack.noteUpdateFailed": "Impossible d’enregistrer la modification de la note.",
   "vault.snack.noteRemoved": "«\u00a0{name}\u00a0» déplacée dans la corbeille.",
+  "vault.snack.editedFromTrash": "«\u00a0{name}\u00a0» avait été placé dans la corbeille. Votre modification est enregistrée et l’élément est de retour.",
   "vault.snack.itemRemoved": "Cet \u00e9l\u00e9ment a \u00e9t\u00e9 supprim\u00e9 ou n\u2019est plus partag\u00e9 avec vous\u00a0: la modification n\u2019a pas \u00e9t\u00e9 enregistr\u00e9e.",
   "vault.snack.saveAsNew": "Enregistrer comme nouvel \u00e9l\u00e9ment",
   "vault.snack.noteRemoveFailed": "Impossible de supprimer la note.",

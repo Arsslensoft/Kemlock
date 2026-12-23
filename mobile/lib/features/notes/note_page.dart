@@ -150,7 +150,8 @@ class _NotePageState extends ConsumerState<NotePage> {
     setState(() => _saving = true);
     final vault = ref.read(vaultControllerProvider.notifier);
     final draft = _draft;
-    final saved = _isNew && !ref.read(vaultControllerProvider).notes.any((note) => note.id == draft.id)
+    // One in the Trash is held: a save brings it back rather than add a second note with its id
+    final saved = _isNew && !ref.read(vaultControllerProvider).allNotes.any((note) => note.id == draft.id)
         ? await vault.addNote(draft)
         : await vault.updateNote(draft, from: _saved, opened: _opened);
     if (!mounted) return saved;
