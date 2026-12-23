@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_choices.dart';
-import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf;
+import 'package:kemlock/features/spaces/space_scope.dart' show serverSpaceUuid, spaceCollectionsOf;
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -132,6 +132,17 @@ void main() {
     expect(await stored(app), isEmpty);
     expect(await vault.addCard(card, collection: (space: space, collection: finance)), isTrue);
     expect(await stored(app), {'c2': finance});
+  });
+
+  testWidgets('a pick in a moved WebDAV space is recorded under the UUID its chain is held by', (tester) async {
+    final app = await withOwnCard(tester);
+    app.container.read(hiddenPasswordsProvider.notifier).remember(serverSpaceUuid('fam-01'), hold());
+    final card = PaymentCard(id: 'c3', name: 'Family Visa', spaceId: 'fam-01', addedAt: 0);
+
+    expect(await app.container.read(vaultControllerProvider.notifier).addCard(card, collection: (space: 'fam-01', collection: finance)), isTrue);
+
+    // May be changed at once, without waiting for a run to say which collection it is in
+    expect(app.container.read(hiddenPasswordsProvider).canEdit(app.state.cards.firstWhere((held) => held.id == 'c3')), isTrue);
   });
 
   testWidgets('a card is put in the collection picked for it, not the space’s first', (tester) async {
