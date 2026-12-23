@@ -79,7 +79,15 @@ void main() {
     final space = uuid(0x5a);
     final (container, controller, state) = await unlocked();
     await controller.addLogin(
-      Login(id: 'l1', name: 'Shared', username: 'ada', password: 'theirs', websites: const ['larkspur.example'], spaceId: space, addedAt: 0),
+      Login(
+        id: 'l1',
+        name: 'Shared',
+        username: 'ada',
+        password: 'theirs',
+        websites: const ['larkspur.example'],
+        spaceId: space,
+        addedAt: 0,
+      ),
     );
     final (chain, bob) = granted(space, CollectionPermission.view);
     container.read(hiddenPasswordsProvider.notifier).report(space, bob, chain);
