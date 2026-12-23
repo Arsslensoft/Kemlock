@@ -6,20 +6,25 @@ import org.unifiedpush.android.connector.data.PushEndpoint
 import org.unifiedpush.android.connector.data.PushMessage
 
 /**
- * What the person's distributor tells this app, through the connector. The server sends an empty Web Push
- * body, so a message's content is never read: any message means "sync now". Nothing here shows a
- * notification, and nothing is logged.
+ * What the person's distributor tells this app, through the connector. A message says to sync, or that a device
+ * asks to sign in ([readPush]); the second raises a notification when no Flutter engine runs to hear it
+ * ([ApprovalRequestNotice]). Nothing is logged.
  */
 class KemlockPushService : PushService() {
     private val endpoints by lazy { EndpointStore(PreferencesMemory(this)) }
 
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
-        endpoints.set(endpoint.url)
+        endpoints.set(endpoint.url, endpoint.pubKeySet?.let { EndpointKeys(it.pubKey, it.auth) })
         PushEvents.emit("endpoint")
     }
 
     override fun onMessage(message: PushMessage, instance: String) {
-        PushEvents.emit("message")
+        when (readPush(message.content, message.decrypted, System.currentTimeMillis())) {
+            Asked.SYNC -> PushEvents.emit("message", "sync")
+            // With Dart listening, the app decides: it reads the request, or raises the same notice itself
+            Asked.APPROVAL -> if (PushEvents.sink == null) ApprovalRequestNotice.show(this) else PushEvents.emit("message", "approval")
+            Asked.NOTHING -> Unit
+        }
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {

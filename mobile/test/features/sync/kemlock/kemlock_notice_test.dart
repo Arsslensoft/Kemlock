@@ -88,6 +88,19 @@ void main() {
     expect(opened.requests, isEmpty);
   });
 
+  testWidgets('a notice raised before this run, by the Android plugin, is taken back when the vault opens', (tester) async {
+    final opened = await _open(tester);
+    opened.kit.vault.lock();
+    await tester.pumpAndSettle();
+    // Shown by other than the bridge
+    await opened.kit.notice.show();
+
+    await opened.kit.vault.open(opened.kit.session);
+    await tester.pumpAndSettle();
+
+    expect(opened.kit.notice.showing, isFalse);
+  });
+
   testWidgets('a sync nudge at a locked vault raises no notification and fetches nothing', (tester) async {
     final opened = await _open(tester);
     opened.kit.vault.lock();

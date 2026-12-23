@@ -17,10 +17,10 @@ import 'sync_store.dart';
 
 /// The phone's push token as the server takes it, with the kind the phone's push service gives: `apns` on iOS, and the
 /// UnifiedPush endpoint's URL as `unifiedpush` on Android. Null when there is none (no push in this build, notifications
-/// refused, no distributor chosen, offline mode, a channel that fails). A phone that gives an APNs token is asked, once, to
-/// show the notification a sign-in request raises; the answer changes nothing here (a UnifiedPush message is shown by no
-/// one: the phone only syncs). Nothing waits on the answer, and the caller never waits on this: a channel that never
-/// answers only leaves the token unregistered. Tests override it.
+/// refused, no distributor chosen, offline mode, a channel that fails). A phone that gives a token is asked, once, to
+/// show the notification a sign-in request raises (Android 13 and iOS show nothing without it); the answer changes
+/// nothing here. Nothing waits on the answer, and the caller never waits on this: a channel that never answers only
+/// leaves the token unregistered. Tests override it.
 final kemlockPushTokenProvider = Provider<Future<KmPushToken?> Function()>((ref) {
   var asked = false;
   return () async {
@@ -33,7 +33,7 @@ final kemlockPushTokenProvider = Provider<Future<KmPushToken?> Function()>((ref)
       if (token == null) {
         return null;
       }
-      if (!asked && token.kind == pushKindApns) {
+      if (!asked) {
         asked = true;
         try {
           unawaited(ref.read(approvalNoticeProvider).requestPermission().then<void>((_) {}, onError: (Object _) {}));
@@ -41,7 +41,7 @@ final kemlockPushTokenProvider = Provider<Future<KmPushToken?> Function()>((ref)
           // No notification service: the request shows at the next open
         }
       }
-      return (kind: token.kind, token: token.token);
+      return (kind: token.kind, token: token.token, keys: token.keys);
     } on Object {
       return null;
     }

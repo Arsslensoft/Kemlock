@@ -108,19 +108,22 @@ class UnifiedPushPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCall
     }
 
     /**
-     * The endpoint this phone has, or null. With no distributor saved (it was uninstalled and its end of the registration
+     * The endpoint this phone has (`url`, and `p256dh` and `auth` when it has keys), or null. With no distributor saved (it was uninstalled and its end of the registration
      * never heard) the kept endpoint is dead: it is forgotten, and Dart hears `unregistered` so the server drops it. A phone
      * that has a distributor but no endpoint yet registers again (the first call of a run registers too, to make sure the
      * distributor is still there), which needs no screen.
      */
-    private fun endpoint(app: Context): String? {
+    private fun endpoint(app: Context): Map<String, String>? {
         val saved = UnifiedPush.getSavedDistributor(app)
         val kept = endpoints?.getFor(saved) {
             registered = false
             PushEvents.emit("unregistered")
         }
+        // Registering again also has the connector hand over the keys an older version of this plugin did not keep
         if ((kept == null || !registered) && saved != null) register(app)
-        return kept
+        if (kept == null) return null
+        val keys = endpoints?.keys() ?: return mapOf("url" to kept)
+        return mapOf("url" to kept, "p256dh" to keys.p256dh, "auth" to keys.auth)
     }
 
     private fun register(app: Context) {

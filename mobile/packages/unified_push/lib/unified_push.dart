@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/services.dart';
+import 'package:kemlock_ports/kemlock_ports.dart';
 
 /// The channel the plugin's Kotlin class answers on.
 const unifiedPushChannel = MethodChannel('com.kemlock.app/unified_push');
@@ -37,6 +38,9 @@ class UnifiedPushDistributors {
   final String? inUse;
 }
 
+/// The endpoint the distributor gave, with its Web Push keys when the connector has them.
+typedef UnifiedPushAddress = ({String url, PushKeys? keys});
+
 /// What the service heard from the distributor, while the app runs.
 sealed class UnifiedPushEvent {
   const UnifiedPushEvent();
@@ -59,9 +63,12 @@ class UnifiedPushRegistrationFailed extends UnifiedPushEvent {
   final String reason;
 }
 
-/// A push message arrived. Its content is never read: the server sends none, and any message means "sync now".
+/// A push message arrived, and what it asks for. The plugin's Kotlin side read it: only a message the connector
+/// decrypted can be an approval.
 class UnifiedPushMessage extends UnifiedPushEvent {
-  const UnifiedPushMessage();
+  const UnifiedPushMessage([this.nudge = PushNudge.sync]);
+
+  final PushNudge nudge;
 }
 
 /// Android's UnifiedPush connector, behind [channel]. Tests give their own.
@@ -78,7 +85,7 @@ class UnifiedPushChannel {
       'endpoint' => const UnifiedPushEndpointChanged(),
       'unregistered' => const UnifiedPushUnregistered(),
       'failed' => UnifiedPushRegistrationFailed(call.arguments is String ? call.arguments as String : 'INTERNAL_ERROR'),
-      'message' => const UnifiedPushMessage(),
+      'message' => UnifiedPushMessage(PushNudge.parse(call.arguments) ?? PushNudge.sync),
       _ => throw MissingPluginException(),
     };
     _events.add(event);
@@ -114,10 +121,15 @@ class UnifiedPushChannel {
 
   /// The endpoint the distributor gave this app, or null when there is none yet. With a distributor chosen
   /// and no endpoint, it asks the distributor again.
-  Future<String?> endpoint() async {
+  Future<UnifiedPushAddress?> endpoint() async {
     try {
-      final url = await _channel.invokeMethod<String>('endpoint');
-      return url == null || url.isEmpty ? null : url;
+      final got = await _channel.invokeMapMethod<String, Object?>('endpoint');
+      final url = got?['url'];
+      if (url is! String || url.isEmpty) return null;
+      final p256dh = got!['p256dh'];
+      final auth = got['auth'];
+      final keyed = p256dh is String && p256dh.isNotEmpty && auth is String && auth.isNotEmpty;
+      return (url: url, keys: keyed ? (p256dh: p256dh, auth: auth) : null);
     } on MissingPluginException {
       return null;
     } on PlatformException {

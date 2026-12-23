@@ -52,7 +52,7 @@ class ChannelPushTokens implements PushTokens {
     }
     try {
       final token = await _channel.invokeMethod<String>('token');
-      return token == null || token.isEmpty ? null : (kind: pushKindApns, token: token);
+      return token == null || token.isEmpty ? null : (kind: pushKindApns, token: token, keys: null);
     } on MissingPluginException {
       return null;
     } on PlatformException {

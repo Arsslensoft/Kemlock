@@ -18,8 +18,10 @@ import '../vault/vault_controller.dart';
 /// mounting `SyncHost` without `KemlockApp` get the same single subscription.
 class _KemlockPushBridge {
   _KemlockPushBridge(this._ref) {
-    _ref.listen(kemlockHostProvider, (_, host) {
-      if (host != null) {
+    // Whenever the vault opens, the notice goes: the request is about to be shown. It may be one the Android plugin
+    // raised in an earlier process, so what this bridge raised itself is not enough to go by
+    _ref.listen(vaultControllerProvider.select((state) => state.session), (_, session) {
+      if (session != null) {
         unawaited(_clearNotice());
       }
     }, fireImmediately: true);
@@ -33,7 +35,6 @@ class _KemlockPushBridge {
   late final StreamSubscription<PushNudge> _nudges;
   late final StreamSubscription<void> _tokenChanges;
   late final StreamSubscription<void> _taps;
-  var _noticeShown = false;
   var _disposed = false;
 
   /// The fixed-text notice was tapped while the app runs: the unlock comes first if the vault is locked, and the
@@ -50,19 +51,14 @@ class _KemlockPushBridge {
   /// (no permission, no notifications) shows nothing: the request is read at the next open.
   Future<void> _raiseNotice() async {
     try {
-      _noticeShown = true;
       await _ref.read(approvalNoticeProvider).show();
     } on Object {
       // Nothing to show with; the request waits for the next open
     }
   }
 
-  /// Takes back the notice this bridge raised, once the vault is open and the request is read.
+  /// Takes the notice back, once the vault is open and the request is read.
   Future<void> _clearNotice() async {
-    if (!_noticeShown) {
-      return;
-    }
-    _noticeShown = false;
     try {
       await _ref.read(approvalNoticeProvider).clear();
     } on Object {

@@ -30,22 +30,29 @@ const _endpoint = 'https://ntfy.example.com/upAbc123';
 
 void main() {
   group('the token the server is given', () {
+    test('the keys of an endpoint go with it', () async {
+      const keys = (p256dh: 'BPublicKey', auth: 'secret');
+      final s = _container(FakePushTokens.unifiedPush(token: (kind: pushKindUnifiedPush, token: _endpoint, keys: keys)));
+
+      expect(await s.container.read(kemlockPushTokenProvider)(), (kind: 'unifiedpush', token: _endpoint, keys: keys));
+    });
+
     test('an iPhone gives its APNs token, as `apns`, and is asked once to show the sign-in notification', () async {
       final s = _container(FakePushTokens.apns('apns-hex-1'));
       final read = s.container.read(kemlockPushTokenProvider);
 
-      expect(await read(), (kind: 'apns', token: 'apns-hex-1'));
-      expect(await read(), (kind: 'apns', token: 'apns-hex-1'));
+      expect(await read(), (kind: 'apns', token: 'apns-hex-1', keys: null));
+      expect(await read(), (kind: 'apns', token: 'apns-hex-1', keys: null));
 
       expect(s.notice.permissionRequests, 1);
     });
 
-    test('an Android phone gives its UnifiedPush endpoint, as `unifiedpush`, and is asked for no notification', () async {
-      final s = _container(FakePushTokens.unifiedPush(token: (kind: pushKindUnifiedPush, token: _endpoint)));
+    test('an Android phone gives its UnifiedPush endpoint, as `unifiedpush`, and is asked once to show the sign-in notification', () async {
+      final s = _container(FakePushTokens.unifiedPush(token: (kind: pushKindUnifiedPush, token: _endpoint, keys: null)));
 
-      expect(await s.container.read(kemlockPushTokenProvider)(), (kind: 'unifiedpush', token: _endpoint));
+      expect(await s.container.read(kemlockPushTokenProvider)(), (kind: 'unifiedpush', token: _endpoint, keys: null));
 
-      expect(s.notice.permissionRequests, 0, reason: 'a UnifiedPush message is a nudge to sync, which no one is shown');
+      expect(s.notice.permissionRequests, 1);
     });
 
     test('a phone with no token gives none', () async {
@@ -54,7 +61,7 @@ void main() {
     });
 
     test('is none while offline mode is on, and the push service is not asked', () async {
-      final push = FakePushTokens.unifiedPush(token: (kind: pushKindUnifiedPush, token: _endpoint));
+      final push = FakePushTokens.unifiedPush(token: (kind: pushKindUnifiedPush, token: _endpoint, keys: null));
       final s = _container(push, offline: true);
 
       expect(await s.container.read(kemlockPushTokenProvider)(), isNull);

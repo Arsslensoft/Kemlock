@@ -216,7 +216,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   final signedOut = <String>[];
 
   /// What `POST` and `DELETE /devices/push-token` were given, in order: the kind and token, or null for a delete.
-  final pushTokens = <({String kind, String token})?>[];
+  final pushTokens = <({String kind, String token, ({String p256dh, String auth})? keys})?>[];
 
   /// The device ids this server knows, which it signs in on a replica with their key and no password.
   final knownDevices = <String>{};
@@ -511,9 +511,15 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       if (request.method == 'POST') {
         final body = jsonDecode(request.body) as Map<String, Object?>;
         final token = body['token'];
-        // As the server's `PushTokenRequest`: only kind and token, apns or unifiedpush (fcm is refused), 1 to 512
-        // characters, no whitespace; a UnifiedPush endpoint is an https URL on port 443 or 8443, with no user info
-        if (!{'kind', 'token'}.containsAll(body.keys) ||
+        // As the server's `PushTokenRequest`: kind and token, apns or unifiedpush (fcm is refused), 1 to 512
+        // characters, no whitespace; a UnifiedPush endpoint is an https URL on port 443 or 8443, with no user info,
+        // and only it takes p256dh and auth, both or neither
+        final p256dh = body['p256dh'];
+        final auth = body['auth'];
+        final keyed = p256dh is String && auth is String;
+        if (!{'kind', 'token', 'p256dh', 'auth'}.containsAll(body.keys) ||
+            (p256dh == null) != (auth == null) ||
+            (keyed && body['kind'] != 'unifiedpush') ||
             !{'apns', 'unifiedpush'}.contains(body['kind']) ||
             token is! String ||
             token.isEmpty ||
@@ -522,7 +528,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
             (body['kind'] == 'unifiedpush' && !_usableEndpoint(token))) {
           return problem(400, 'invalid-request');
         }
-        pushTokens.add((kind: body['kind']! as String, token: token));
+        pushTokens.add((kind: body['kind']! as String, token: token, keys: keyed ? (p256dh: p256dh, auth: auth) : null));
         return answer({}, status: 204);
       }
     }

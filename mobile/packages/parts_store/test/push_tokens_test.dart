@@ -80,7 +80,7 @@ void main() {
       _answer((call) async => call.method == 'token' ? 'token-1' : null);
       final push = ChannelPushTokens(platform: TargetPlatform.iOS);
 
-      expect(await push.pushToken(), (kind: pushKindApns, token: 'token-1'));
+      expect(await push.pushToken(), (kind: pushKindApns, token: 'token-1', keys: null));
       expect(push.available, isTrue);
     });
 

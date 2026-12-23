@@ -48,15 +48,19 @@ void main() {
   });
 
   group('the token', () {
-    test('is the endpoint, of kind unifiedpush', () async {
-      _answer((call) async => call.method == 'endpoint' ? 'https://ntfy.sh/up1' : null);
+    test('is the endpoint, of kind unifiedpush, with its keys', () async {
+      _answer((call) async => call.method == 'endpoint' ? {'url': 'https://ntfy.sh/up1', 'p256dh': 'BPublicKey', 'auth': 'secret'} : null);
 
-      expect(await UnifiedPushTokens().pushToken(), (kind: pushKindUnifiedPush, token: 'https://ntfy.sh/up1'));
+      expect(await UnifiedPushTokens().pushToken(), (
+        kind: pushKindUnifiedPush,
+        token: 'https://ntfy.sh/up1',
+        keys: (p256dh: 'BPublicKey', auth: 'secret'),
+      ));
     });
 
     test('is null with no endpoint yet, or one the server would refuse', () async {
       expect(await UnifiedPushTokens().pushToken(), isNull);
-      _answer((call) async => 'http://ntfy.sh/up1');
+      _answer((call) async => {'url': 'http://ntfy.sh/up1'});
       expect(await UnifiedPushTokens().pushToken(), isNull);
     });
   });
@@ -68,7 +72,7 @@ void main() {
     expect(push.choosesDistributor, isTrue);
   });
 
-  test('turns any message into a sync nudge, and a new endpoint or its loss into a changed token', () async {
+  test('turns a message into its nudge, a sync without one, and a new endpoint or its loss into a changed token', () async {
     final push = UnifiedPushTokens();
     final nudges = <PushNudge>[];
     var changes = 0;
@@ -76,7 +80,8 @@ void main() {
     final changing = push.onTokenChanged.listen((_) => changes++);
 
     await _heard('message');
-    await _heard('message');
+    await _heard('message', 'approval');
+    await _heard('message', 'unknown');
     await _heard('endpoint');
     await _heard('unregistered');
     await _heard('failed', 'NETWORK');
@@ -84,7 +89,7 @@ void main() {
     await nudging.cancel();
     await changing.cancel();
 
-    expect(nudges, [PushNudge.sync, PushNudge.sync]);
+    expect(nudges, [PushNudge.sync, PushNudge.approval, PushNudge.sync]);
     expect(changes, 2);
   });
 

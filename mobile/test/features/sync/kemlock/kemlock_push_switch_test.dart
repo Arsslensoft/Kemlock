@@ -104,7 +104,7 @@ void main() {
     testWidgets('turning the switch on asks for a sync once it is saved, which registers an endpoint that came first', (tester) async {
       final push = FakePushTokens.unifiedPush(
         installed: [_ntfy],
-        token: (kind: pushKindUnifiedPush, token: 'https://ntfy.example.com/up1'),
+        token: (kind: pushKindUnifiedPush, token: 'https://ntfy.example.com/up1', keys: null),
       );
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
       var requests = 0;

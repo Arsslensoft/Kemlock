@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock_ports/kemlock_ports.dart';
 import 'package:unified_push/unified_push.dart';
 
 const _channel = MethodChannel('com.kemlock.app/unified_push');
@@ -66,15 +67,23 @@ void main() {
   });
 
   group('endpoint', () {
-    test('gives the endpoint the native side holds', () async {
-      _answer((call) async => call.method == 'endpoint' ? 'https://ntfy.example/up1' : null);
+    test('gives the endpoint the native side holds, with its keys', () async {
+      _answer(
+        (call) async => call.method == 'endpoint' ? {'url': 'https://ntfy.example/up1', 'p256dh': 'BPublicKey', 'auth': 'secret'} : null,
+      );
 
-      expect(await UnifiedPushChannel().endpoint(), 'https://ntfy.example/up1');
+      expect(await UnifiedPushChannel().endpoint(), (url: 'https://ntfy.example/up1', keys: (p256dh: 'BPublicKey', auth: 'secret')));
+    });
+
+    test('has no keys unless both are there', () async {
+      _answer((call) async => {'url': 'https://ntfy.example/up1', 'p256dh': 'BPublicKey'});
+
+      expect(await UnifiedPushChannel().endpoint(), (url: 'https://ntfy.example/up1', keys: null));
     });
 
     test('is null when there is none, an empty one, or no plugin', () async {
       expect(await UnifiedPushChannel().endpoint(), isNull);
-      _answer((call) async => '');
+      _answer((call) async => {'url': ''});
       expect(await UnifiedPushChannel().endpoint(), isNull);
       _answer((call) async => throw PlatformException(code: 'x'));
       expect(await UnifiedPushChannel().endpoint(), isNull);
@@ -123,6 +132,7 @@ void main() {
 
     await _heard('endpoint');
     await _heard('message');
+    await _heard('message', 'approval');
     await _heard('failed', 'NETWORK');
     await _heard('failed');
     await _heard('unregistered');
@@ -132,11 +142,14 @@ void main() {
     expect(got.map((event) => event.runtimeType), [
       UnifiedPushEndpointChanged,
       UnifiedPushMessage,
+      UnifiedPushMessage,
       UnifiedPushRegistrationFailed,
       UnifiedPushRegistrationFailed,
       UnifiedPushUnregistered,
     ]);
-    expect((got[2] as UnifiedPushRegistrationFailed).reason, 'NETWORK');
-    expect((got[3] as UnifiedPushRegistrationFailed).reason, 'INTERNAL_ERROR');
+    expect((got[1] as UnifiedPushMessage).nudge, PushNudge.sync);
+    expect((got[2] as UnifiedPushMessage).nudge, PushNudge.approval);
+    expect((got[3] as UnifiedPushRegistrationFailed).reason, 'NETWORK');
+    expect((got[4] as UnifiedPushRegistrationFailed).reason, 'INTERNAL_ERROR');
   });
 }

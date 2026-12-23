@@ -20,7 +20,7 @@ class FakePushTokens implements PushTokens {
   FakePushTokens.none() : this(available: false, startAnswer: false);
 
   /// An iPhone's push: a token of kind `apns`, and no distributor to choose.
-  FakePushTokens.apns([String token = 'relay-token']) : this(token: (kind: pushKindApns, token: token));
+  FakePushTokens.apns([String token = 'relay-token']) : this(token: (kind: pushKindApns, token: token, keys: null));
 
   /// An Android phone's push: UnifiedPush through the [installed] distributors.
   FakePushTokens.unifiedPush({PushToken? token, List<PushDistributor> installed = const [], PushDistributor? inUse})

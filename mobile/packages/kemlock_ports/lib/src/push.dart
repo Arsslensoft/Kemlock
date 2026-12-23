@@ -22,9 +22,13 @@ enum PushNudge {
   }
 }
 
-/// How the server reaches this phone: the push service that [kind] names and the address [token] it gives. The
-/// shape of the server's `PushTokenRequest`.
-typedef PushToken = ({String kind, String token});
+/// How the server reaches this phone: the push service that [kind] names, the address [token] it gives and, for a
+/// UnifiedPush endpoint, its [keys]. The shape of the server's `PushTokenRequest`.
+typedef PushToken = ({String kind, String token, PushKeys? keys});
+
+/// The Web Push keys of a UnifiedPush endpoint (RFC 8291), each in base64url without padding. The server encrypts the
+/// type of each push with them, so no distributor can tell a sign-in request from a sync.
+typedef PushKeys = ({String p256dh, String auth});
 
 /// The `kind` of an iPhone's token: the hex of its APNs device token.
 const pushKindApns = 'apns';
