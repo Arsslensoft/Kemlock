@@ -42,9 +42,17 @@ class _PieceCollectorState extends State<PieceCollector> {
   @override
   void initState() {
     super.initState();
-    // Add piece turns on and off with the field's text.
-    _text.addListener(() => setState(() {}));
+    _text.addListener(_typed);
   }
+
+  var _lastText = '';
+
+  /// Add piece turns on and off with the field's text, and what was wrong with a piece goes once it is corrected.
+  void _typed() => setState(() {
+    if (_text.text == _lastText) return;
+    _lastText = _text.text;
+    _error = null;
+  });
 
   @override
   void dispose() {
@@ -124,6 +132,8 @@ class _PieceCollectorState extends State<PieceCollector> {
             enabled: !widget.busy,
             minLines: 2,
             maxLines: 5,
+            // Add piece, under the field, stays above the keyboard with it
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 84),
             keyboardType: TextInputType.multiline,
             autocorrect: false,
             enableSuggestions: false,

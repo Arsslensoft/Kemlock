@@ -160,7 +160,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await settle();
-    final importOne = find.text(t('import.button.merge', {'count': 1}));
+    final importOne = find.text(t('import.button.items'));
     await pumpUntil(tester, importOne);
     await tester.ensureVisible(importOne);
     await tester.pumpAndSettle();

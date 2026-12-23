@@ -33,7 +33,7 @@ String documentTypeId(IdentityDocumentType type) => 'identities.doc.${type.wire}
 /// A `yyyy-mm-dd` date as the language writes it ("14 Mar 2031"), or the text as stored when it isn't one.
 String identityDateText(String stored, String locale) {
   final date = DateTime.tryParse(stored);
-  return date == null ? stored : DateFormat('d MMM y', locale).format(date);
+  return date == null ? stored : DateFormat.yMMMd(locale).format(date);
 }
 
 /// Opens an identity from the Vault tab.

@@ -463,7 +463,10 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               // Codes alone leave the vault at its start, and are still to back up
               const BackupNudge(),
             ] else ...[
-              if (offerReminders) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
+              // While searching, what was found has the room above the keyboard. Its place in the list stays: without it the
+              // search field under it is made anew at the first letter, and loses the keyboard
+              if (offerReminders)
+                searching ? const SizedBox.shrink() : _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
               const SizedBox(height: 20),
               Row(
                 children: [
@@ -671,11 +674,13 @@ class _RemindersOffer extends StatelessWidget {
                     child: Text(context.t('keys.reminders.offer.body'), style: AppType.body2.copyWith(color: p.textSecondary)),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // One under the other when the text is too large for both on a line
+                  OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: 4,
                     children: [
                       TextButton(onPressed: () => onAnswer(false), child: Text(context.t('keys.reminders.offer.dismiss'))),
-                      const SizedBox(width: 4),
                       TextButton(onPressed: () => onAnswer(true), child: Text(context.t('keys.reminders.offer.accept'))),
                     ],
                   ),

@@ -33,6 +33,8 @@ class EncryptedBar extends ConsumerWidget {
                   Flexible(
                     child: Text(
                       context.t('accounts.encrypted'),
+                      // As large as the chip's height holds: beyond it the letters were cut off top and bottom
+                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontFamily: fontSans, fontSize: 12, fontWeight: FontWeight.w600, color: b.accentText),

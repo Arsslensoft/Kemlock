@@ -1099,6 +1099,23 @@ void main() {
       done(phone);
     });
 
+    testWidgets('keeps the password field above the keyboard with the line over it', (tester) async {
+      final phone = sharingPhone();
+      await phone.createVault(tester, 'secret');
+      await open(tester, phone);
+      final height = tester.view.physicalSize.height;
+      tester.view.viewInsets = FakeViewPadding(bottom: height * 0.5);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.tap(passwordField());
+      await tester.pumpAndSettle();
+      await share(tester, sharedFile('contract.pdf'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SharedItemWaiting), findsOneWidget);
+      expect(tester.getRect(passwordField()).bottom, lessThanOrEqualTo(height * 0.5 / tester.view.devicePixelRatio));
+      done(phone);
+    });
+
     testWidgets('"Not now" takes the line away and forgets the item and its file', (tester) async {
       final phone = sharingPhone();
       await phone.createVault(tester, 'secret');

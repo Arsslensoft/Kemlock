@@ -148,11 +148,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
   }
 
   Future<void> _delete(Login login) async {
+    final hasCode = ref.read(vaultControllerProvider).accounts.any((account) => account.id == login.accountId);
     final confirmed = await showConfirmDialog(
       context,
       icon: const Icon(Icons.delete_outline_rounded),
       title: context.t('logins.delete.title'),
-      body: Text(context.t('logins.delete.body', {'name': login.name})),
+      body: Text(context.t(hasCode ? 'logins.delete.body' : 'logins.delete.body.noCode', {'name': login.name})),
       confirmLabel: context.t('logins.delete.confirm'),
       cancelLabel: context.t('logins.cancel'),
     );

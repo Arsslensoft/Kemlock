@@ -325,7 +325,8 @@ ThemeData buildAppTheme(Brightness brightness) {
       splashRadius: 0,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: p.selected,
+      // Outlined until chosen: filled, every chip of a row looked chosen
+      backgroundColor: Colors.transparent,
       selectedColor: b.accentSoft,
       labelStyle: TextStyle(fontFamily: fontSans, fontSize: 13, fontWeight: FontWeight.w500, color: p.text),
       side: BorderSide(color: b.line2),

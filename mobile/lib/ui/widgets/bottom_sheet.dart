@@ -138,7 +138,11 @@ class AppBottomSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SheetHandle(),
-                          Flexible(child: child),
+                          Flexible(
+                            // The keyboard's Next goes on in the form's own order. By place on the screen, a field scrolled
+                            // out of view comes after the buttons under the form, and Next went to Cancel.
+                            child: FocusTraversalGroup(policy: WidgetOrderTraversalPolicy(), child: child),
+                          ),
                         ],
                       ),
                     ),

@@ -22,13 +22,15 @@ class GateLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth, minHeight: constraints.maxHeight),
-            child: IntrinsicHeight(
-              child: Padding(padding: EdgeInsets.fromLTRB(24, safe.top + 48, 24, safe.bottom + 28), child: child),
+      builder: (context, constraints) => StatusBarScrim(
+        child: SingleChildScrollView(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth, minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(padding: EdgeInsets.fromLTRB(24, safe.top + 48, 24, safe.bottom + 28), child: child),
+              ),
             ),
           ),
         ),

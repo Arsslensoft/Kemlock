@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
+import '../../platform/biometric_name.dart';
 import '../../platform/unlock_keys.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
@@ -10,10 +11,9 @@ import '../../vault/vault_providers.dart';
 import '../settings/auto_lock.dart';
 import 'error_text.dart';
 
-/// What the phone's biometrics are called, and what they do here.
-({String labelId, String hintId}) _platformIds() => defaultTargetPlatform == TargetPlatform.iOS
-    ? (labelId: 'enableBiometric.platform.ios.label', hintId: 'enableBiometric.platform.ios.hint')
-    : (labelId: 'enableBiometric.platform.android.label', hintId: 'enableBiometric.platform.android.hint');
+/// What the phone's biometrics do here.
+String get _hintId =>
+    defaultTargetPlatform == TargetPlatform.iOS ? 'enableBiometric.platform.ios.hint' : 'enableBiometric.platform.android.hint';
 
 /// Offers biometric unlock for the open vault, as `EnableBiometricDialog.tsx`
 /// did in the phone app: Face ID or Touch ID on an iPhone, the fingerprint
@@ -21,12 +21,13 @@ import 'error_text.dart';
 /// which shows the system prompt once, with auto-lock held while it is up.
 /// The sheet can't be dismissed while the prompt is up.
 Future<void> showEnableBiometricSheet(BuildContext context) async {
-  final ids = _platformIds();
-  final label = context.t(ids.labelId);
+  final labelId = await ProviderScope.containerOf(context, listen: false).read(biometricLabelProvider.future);
+  if (!context.mounted) return;
+  final label = context.t(labelId);
   await showAppBottomSheet<void>(
     context,
     label: context.t('enableBiometric.unlock', {'label': label}),
-    builder: (_) => _EnableBiometric(label: label, hintId: ids.hintId),
+    builder: (_) => _EnableBiometric(label: label, hintId: _hintId),
   );
 }
 

@@ -99,6 +99,11 @@ class PasswordField extends StatefulWidget {
 class _PasswordFieldState extends State<PasswordField> {
   bool _shown = false;
 
+  void _toNextField(BuildContext context) {
+    final scope = FocusScope.of(context)..nextFocus();
+    if (widget.revealable && widget.enabled) scope.nextFocus();
+  }
+
   // Shown and copied, the password goes through the secret clipboard
   @override
   Widget build(BuildContext context) => SecretSelection(
@@ -115,6 +120,8 @@ class _PasswordFieldState extends State<PasswordField> {
       contextMenuBuilder: secretTextMenu,
       keyboardType: TextInputType.visiblePassword,
       textInputAction: widget.textInputAction,
+      // "Next" goes to the next field, past the eye, which would only close the keyboard
+      onEditingComplete: widget.textInputAction == TextInputAction.next ? () => _toNextField(context) : null,
       decoration: InputDecoration(
         labelText: widget.label,
         helperText: widget.helperText,

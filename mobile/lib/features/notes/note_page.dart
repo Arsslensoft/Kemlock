@@ -36,6 +36,8 @@ import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
+import '../vault/shown_filter.dart';
+import '../vault/vault_items.dart';
 import 'note_files.dart';
 
 /// The id in a note page's path that opens a new, empty note.
@@ -155,6 +157,8 @@ class _NotePageState extends ConsumerState<NotePage> {
         ? await vault.addNote(draft)
         : await vault.updateNote(draft, from: _saved, opened: _opened);
     if (!mounted) return saved;
+    // The Vault tab under the page lists the notes, for the new one to be seen
+    if (saved && _isNew) ref.read(shownVaultFilterProvider.notifier).showAdded(VaultFilter.notes);
     setState(() {
       _saving = false;
       if (saved) {

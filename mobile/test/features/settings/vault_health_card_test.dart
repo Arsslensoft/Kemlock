@@ -55,6 +55,17 @@ void main() {
     expect(pressed, 1);
   });
 
+  testWidgets('puts an item’s action under its text in the largest text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 4000);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpOnPage(tester, VaultHealthCard(items: _items(3)));
+
+    expect(tester.getRect(find.text('Fix 3')).top, greaterThanOrEqualTo(tester.getRect(find.text('Missing 3')).bottom));
+  });
+
   testWidgets('turns amber while more than one item is missing', (tester) async {
     await pumpOnPage(tester, VaultHealthCard(items: _items(3)));
     final palette = tester.element(find.byType(VaultHealthCard)).palette;

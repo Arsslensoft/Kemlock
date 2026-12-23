@@ -121,6 +121,8 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   /// with no password. Opening the sheet again shows it.
   late final bool _hiddenAtOpen = widget.login != null && ref.read(hiddenPasswordsProvider).hides(widget.login!);
 
+  final _passwordFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -136,6 +138,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
 
   @override
   void dispose() {
+    _passwordFocus.dispose();
     for (final field in [_name, _username, _password, _note]) {
       field.dispose();
     }
@@ -279,7 +282,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
         ),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
@@ -326,6 +329,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                 TextField(
                   enableIMEPersonalizedLearning: false,
                   controller: _username,
+                  textInputAction: TextInputAction.next,
+                  // To the password, past the dice in the field, which would only close the keyboard
+                  onEditingComplete: _passwordFocus.requestFocus,
                   autocorrect: false,
                   enableSuggestions: false,
                   // Null, as for the website: kept from the phone's password manager
@@ -357,6 +363,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                         child: TextField(
                           enableIMEPersonalizedLearning: false,
                           controller: _password,
+                          focusNode: _passwordFocus,
                           obscureText: !_show,
                           autocorrect: false,
                           enableSuggestions: false,

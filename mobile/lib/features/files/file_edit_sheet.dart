@@ -117,7 +117,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
         DialogHeading(icon: Icon(fileIcon(_entry)), title: context.t('files.edit.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,

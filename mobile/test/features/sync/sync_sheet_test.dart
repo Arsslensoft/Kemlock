@@ -99,6 +99,28 @@ void main() {
     expect(kit.server.requests, isEmpty);
   });
 
+  testWidgets('Next goes through the folder’s fields to the passphrase, also when it is scrolled out behind the buttons', (tester) async {
+    await _open(tester);
+    // A phone with its keyboard up
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 850);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    FocusNode focusOf(String id) =>
+        tester.widget<EditableText>(find.descendant(of: field(t(id)), matching: find.byType(EditableText))).focusNode;
+
+    await tester.ensureVisible(field(t('sync.field.url')));
+    await tester.pumpAndSettle();
+    await tester.tap(field(t('sync.field.url')));
+    await tester.pumpAndSettle();
+    for (final id in ['sync.field.username', 'sync.field.password', 'sync.field.passphrase']) {
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(focusOf(id).hasFocus, isTrue, reason: id);
+    }
+  });
+
   testWidgets('keeps the passphrase from the phone’s password manager and the keyboard’s learning', (tester) async {
     await _open(tester);
 
