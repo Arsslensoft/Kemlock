@@ -150,6 +150,20 @@ final class AutofillTests: XCTestCase {
     XCTAssertFalse(AutofillStore.isVaultId(""))
   }
 
+  func testAPlainPickFollowsAnItemGivenANewId() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    try store.write(try AutofillPlainPicks(picks: [.web("acme.test", account: "l1")]).json(), to: store.plainPicksURL("main"))
+
+    store.renameIds("main", ids: ["l1": "l2"])
+    // A second change of the same item is followed from the first
+    store.renameIds("main", ids: ["l2": "l3"])
+
+    let data = try XCTUnwrap(store.read(store.plainPicksURL("main")))
+    XCTAssertEqual(try AutofillPlainPicks(json: data).picks, [.web("acme.test", account: "l3")])
+  }
+
   // ─── Backups ───────────────────────────────────────────────────────────────
 
   func testKeepsTheFolderOutOfBackupsEachTimeItIsMade() throws {

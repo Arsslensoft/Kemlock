@@ -184,6 +184,9 @@ abstract interface class AutofillPlatform {
   /// Removes the vault's copy, index and remembered picks.
   Future<void> removeVault(String vaultId);
 
+  /// Items of [vaultId] given new ids, old to new: the picks remembered for them follow.
+  Future<void> renameIds(String vaultId, Map<String, String> ids);
+
   /// Removes every vault's files, the key, and what the phone shows above the keyboard.
   Future<void> removeAll();
 }
@@ -252,6 +255,9 @@ class ChannelAutofillPlatform implements AutofillPlatform {
 
   @override
   Future<void> removeVault(String vaultId) => _call('removeVault', {'vault': vaultId});
+
+  @override
+  Future<void> renameIds(String vaultId, Map<String, String> ids) => _call('renameIds', {'vault': vaultId, 'ids': ids});
 
   @override
   Future<void> removeAll() => _call('removeAll');

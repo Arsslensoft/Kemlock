@@ -96,6 +96,13 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
                 PasskeyStore(appContext).clearInbox(call.argument<String>("vault")!!, call.argument<List<String>>("names").orEmpty())
                 null
             }
+            "renameIds" -> background(result) {
+                AutofillStore(appContext).renameIds(
+                    call.argument<String>("vault")!!,
+                    call.argument<Map<String, String>>("ids").orEmpty(),
+                )
+                null
+            }
             "removeVault" -> background(result) {
                 val vault = call.argument<String>("vault")!!
                 AutofillStore(appContext).removeVault(vault)

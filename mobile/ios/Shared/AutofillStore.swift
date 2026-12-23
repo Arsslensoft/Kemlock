@@ -132,7 +132,26 @@ struct AutofillStore {
   /// Removes the vault's files, its passkeys and the passkeys waiting in its inbox.
   func removeVault(_ vault: String) {
     let urls = [copyURL(vault), indexURL(vault), picksURL(vault), plainPicksURL(vault), passkeyVaultURL(vault), madeFolder(vault), inboxFolder(vault)]
-    for url in urls { remove(url) }
+    for url in urls + [renamesURL(vault)] { remove(url) }
+  }
+
+  /// Items of [vault] were given new ids, old to new. The sealed picks can't be
+  /// rewritten without the key, so the ids are kept, in the clear as they name
+  /// nothing but themselves, and read over each pick.
+  func renameIds(_ vault: String, ids: [String: String]) {
+    let all = renames(vault).mapValues { ids[$0] ?? $0 }.merging(ids) { _, new in new }
+    if let data = try? JSONSerialization.data(withJSONObject: all) { try? write(data, to: renamesURL(vault)) }
+    let url = plainPicksURL(vault)
+    guard let data = read(url), let plain = try? AutofillPlainPicks(json: data) else { return }
+    let picks = plain.picks.map { AutofillPick(target: $0.target, account: all[$0.account] ?? $0.account) }
+    if let json = try? AutofillPlainPicks(picks: picks).json() { try? write(json, to: url) }
+  }
+
+  private func renamesURL(_ vault: String) -> URL { picksURL(vault).appendingPathExtension("renames") }
+
+  private func renames(_ vault: String) -> [String: String] {
+    guard let data = read(renamesURL(vault)) else { return [:] }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: String] ?? [:]
   }
 
   func removeAll() { remove(folder) }
@@ -314,7 +333,8 @@ struct AutofillStore {
         try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)
       }
     }
-    return compacted
+    let renamed = renames(vault)
+    return compacted.map { AutofillPick(target: $0.target, account: renamed[$0.account] ?? $0.account) }
   }
 
   /// Remembers [pick] for [vault]: an encrypted line, which needs only the

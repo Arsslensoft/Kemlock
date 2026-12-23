@@ -33,6 +33,7 @@ import '../features/security/security_local.dart' show localHealthIgnoreProvider
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import '../features/duplicates/follow_ids.dart';
 import '../features/sync/kemlock/km_cache.dart';
 import '../features/sync/kemlock/km_files.dart' show KmFiles, kmServerFileId, kmUnnamedFile;
 import '../features/sync/kemlock/km_kinds.dart' show kmItemId;
@@ -2402,6 +2403,9 @@ class VaultController extends Notifier<VaultState> {
     // Told before the screen is drawn again: what is open by an old id finds its item
     ref.read(newIdsProvider.notifier).add(renamed);
     unawaited(ref.read(lastUsedProvider.notifier).follow());
+    // What the device keeps by id elsewhere: the remembered autofill picks, "not duplicates" and the merges to undo
+    unawaited(ref.read(autofillPlatformProvider).renameIds(state.vault.id, renamed).catchError((Object _) {}));
+    unawaited(followIdsInDuplicates(_store, session, renamed).catchError((Object _) {}));
     unawaited(ref.read(localHealthIgnoreProvider.notifier).follow());
     return true;
   }

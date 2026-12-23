@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import java.io.File
 import javax.crypto.Cipher
+import org.json.JSONObject
 
 /**
  * The files autofill reads, in `noBackupFilesDir/autofill`, out of Android's backups: the key
@@ -123,8 +124,29 @@ class AutofillStore(context: Context) {
     }
 
     fun removeVault(vault: String) {
-        for (suffix in listOf(COPY, INDEX, PICKS, PLAIN_PICKS, NO_CODES, TAKES)) file(vault, suffix).delete()
+        for (suffix in listOf(COPY, INDEX, PICKS, PLAIN_PICKS, NO_CODES, TAKES, RENAMES)) file(vault, suffix).delete()
     }
+
+    /**
+     * Items of [vault] were given new ids, old to new. The sealed picks can't be rewritten without the key, so the ids
+     * are kept, in the clear as they name nothing but themselves, and read over each pick.
+     */
+    fun renameIds(vault: String, ids: Map<String, String>) {
+        dir.mkdirs()
+        val all = renames(vault).mapValues { ids[it.value] ?: it.value } + ids
+        writeAtomically(file(vault, RENAMES), JSONObject(all).toString())
+        val plain = file(vault, PLAIN_PICKS)
+        if (!plain.exists()) return
+        runCatching {
+            val picks = CopyFormat.parsePlainPicks(vault, plain.readText())
+            writeAtomically(plain, CopyFormat.plainPicks(picks.map { it.copy(account = all[it.account] ?: it.account) }))
+        }
+    }
+
+    private fun renames(vault: String): Map<String, String> = runCatching {
+        val json = JSONObject(file(vault, RENAMES).readText())
+        json.keys().asSequence().associateWith { json.getString(it) }
+    }.getOrDefault(emptyMap())
 
     /** Every vault's files and the key. */
     fun removeAll() {
@@ -186,7 +208,8 @@ class AutofillStore(context: Context) {
                     }
                 }
                 val compacted = compactPicks(decoded)
-                picks += compacted
+                val renamed = renames(vault)
+                picks += compacted.map { it.copy(account = renamed[it.account] ?: it.account) }
                 if (compacted.size < rawLines.size) {
                     runCatching {
                         if (compacted.isEmpty()) {
@@ -320,6 +343,7 @@ class AutofillStore(context: Context) {
         private const val PLAIN_PICKS = ".picks.json"
         private const val NO_CODES = ".nocodes"
         private const val TAKES = ".takes.json"
+        private const val RENAMES = ".renames.json"
         private const val BREACHED = "breached.json"
         private val validVault = Regex("^[A-Za-z0-9_-]{1,64}$")
 

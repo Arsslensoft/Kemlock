@@ -108,6 +108,12 @@ class FakeAutofill implements AutofillPlatform {
     breachedSites = domains;
   }
 
+  /// The ids given anew, as told.
+  final renamed = <String, String>{};
+
+  @override
+  Future<void> renameIds(String vaultId, Map<String, String> ids) async => renamed.addAll(ids);
+
   @override
   Future<void> removeVault(String vaultId) async {
     calls.add('remove $vaultId');
