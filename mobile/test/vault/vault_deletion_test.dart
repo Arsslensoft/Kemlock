@@ -5,11 +5,14 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import 'package:kemlock/platform/device_keys.dart';
+import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_deletion.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 
+import '../fakes/fake_credential_exchange.dart';
 import '../fakes/fake_device_keys.dart';
+import '../fakes/fake_push_tokens.dart';
 import '../helpers/app_harness.dart';
 import 'fast_kdf.dart';
 
@@ -101,5 +104,39 @@ void main() {
     expect(app.autofill.calls, contains('remove $gone'));
     expect(app.attachments.files, isNot(contains(gone)));
     expect(app.store.getItem(keyDeletingVault), isNull);
+  });
+
+  testWidgets('a hardware key that will not be deleted leaves no vault behind, and the next launch tries again', (tester) async {
+    final keys = FakeDeviceKeys();
+    final app = TestApp();
+    await tester.runAsync(() => app.createVault('pw'));
+    await app.pump(
+      tester,
+      overrides: [
+        deviceKeysProvider.overrideWithValue(keys),
+        pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+        FakeCredentialExport().asOverride,
+      ],
+    );
+    keys.failNext = DeviceKeyProblem.failed;
+
+    app.vaultStore.wipeVault();
+    app.controller.wiped();
+    await tester.pumpAndSettle();
+
+    expect(app.vaultStore.isVaultSetup(), isFalse);
+    expect(app.autofill.calls, contains('removeAll'));
+    expect(app.store.getItem(keyErasingBeside), isNotNull);
+
+    keys.calls.clear();
+    app.controller.finishCutShortErase();
+    await tester.pumpAndSettle();
+
+    expect(keys.calls, contains('deleteAll'));
+    expect(app.store.getItem(keyErasingBeside), isNull);
+  });
+
+  test('the launch finishes an erase left unfinished', () {
+    expect(File('lib/main.dart').readAsStringSync(), contains('.finishCutShortErase();'));
   });
 }
