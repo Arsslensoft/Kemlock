@@ -112,9 +112,13 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
 
   bool get _complete => _file ? _picked != null : _name.text.trim().isNotEmpty && _text.text.isNotEmpty;
 
-  /// Whether anything was typed: a text and name it was opened with were not.
+  /// Whether anything was typed or picked: a text and name it was opened with were not.
   bool _typed() =>
-      _name.text != (widget.name ?? '') || _text.text != (widget.text ?? '') || _notes.text.isNotEmpty || _password.text.isNotEmpty;
+      _picked != null ||
+      _name.text != (widget.name ?? '') ||
+      _text.text != (widget.text ?? '') ||
+      _notes.text.isNotEmpty ||
+      _password.text.isNotEmpty;
 
   Future<void> _pick() async {
     PickedFile? picked;
