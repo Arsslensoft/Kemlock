@@ -16,6 +16,7 @@ import '../spaces/server_spaces_list.dart';
 import '../spaces/space_bridge.dart';
 import '../spaces/space_move.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import 'certificate_trust.dart';
 import 'dav_fields.dart';
 import 'missing_file_choice.dart';
 import 'sync.dart';
@@ -66,6 +67,10 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
   bool _scanning = false;
   bool _busy = false;
   String? _error;
+
+  /// The server a join couldn't reach, whose certificate may be why; [_attempt] looks again each time.
+  String? _untrustedUrl;
+  var _attempt = 0;
 
   @override
   void initState() {
@@ -209,7 +214,15 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     } on InviteError catch (e) {
       if (mounted) error = context.t('spaces.error.invite.${e.problem.name}');
     } catch (e) {
-      if (mounted) error = problemText(context, problemOf(e));
+      final problem = problemOf(e);
+      if (mounted) error = problemText(context, problem);
+      // Asked about below the error; the panel shows only if the certificate is why
+      if (mounted && problem == SyncProblem.network) {
+        setState(() {
+          _untrustedUrl = dav.url;
+          _attempt++;
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -521,6 +534,11 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
 
   Widget? _errorAlert() => _error == null ? null : AppAlert(severity: AlertSeverity.error, child: Text(_error!));
 
+  Widget? _certificate() => switch (_untrustedUrl) {
+    final url? when _error != null => CertificateTrust(key: ValueKey(_attempt), url: url, onTrusted: _join),
+    _ => null,
+  };
+
   List<Widget> _list(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
@@ -623,6 +641,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       SheetText(context.t('spaces.join.body')),
       if (_offline) OfflineAlert(context.t('sync.offline.setup')),
       ?_errorAlert(),
+      ?_certificate(),
       if (_scanning)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

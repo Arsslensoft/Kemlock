@@ -81,7 +81,8 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
           ref.read(liveSocketConnectorProvider),
           url,
           headers: headers,
-          pin: pin,
+          // The certificate trusted on this phone since, in place of the saved target's
+          pin: ref.read(certificatePinsProvider).pinFor(url) ?? pin,
           resign: () => host.liveUpgrade(_currentTarget(target)),
         ),
         onFrame: _frame,

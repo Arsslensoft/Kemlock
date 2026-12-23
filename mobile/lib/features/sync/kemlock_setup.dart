@@ -128,6 +128,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   VaultSession? _flowSession;
   KmMethods? _methods;
   String? _untrusted;
+  var _certificateChanged = false;
   var _trust = true;
   var _inBrowser = false;
   var _platformPasskey = false;
@@ -286,10 +287,16 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     } on KmError catch (e) {
       // Only a handshake the phone broke off may be over a self-signed certificate; the probe tells whether
       // the certificate is the cause
-      if (e.problem != KmProblem.network || !e.handshakeFailed || pin != null) rethrow;
-      final fingerprint = await ref.read(kemlockCertificateProbeProvider)(kmServerUrl(_server.text));
-      if (fingerprint == null || !mounted) rethrow;
+      if (e.problem != KmProblem.network || !e.handshakeFailed) rethrow;
+      final server = kmServerUrl(_server.text);
+      final fingerprint = await ref.read(kemlockCertificateProbeProvider)(server);
+      final trusted = ref.read(certificatePinsProvider).pinFor(server) ?? pin;
+      // The one already trusted isn't asked again; another one is, as changed
+      if (fingerprint == null || !mounted || (trusted != null && normalizeFingerprint(trusted) == normalizeFingerprint(fingerprint))) {
+        rethrow;
+      }
       setState(() {
+        _certificateChanged = trusted != null;
         _untrusted = fingerprint;
         _step = _Step.certificate;
       });
@@ -299,6 +306,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Future<void> _trustCertificate() async {
     final fingerprint = _untrusted;
     if (fingerprint == null) return;
+    // Kept for every later request to this server, those made before a sign-in ends included
+    ref.read(certificatePinsProvider).trust(kmServerUrl(_server.text), fingerprint);
     await _connect(pin: fingerprint);
   }
 
@@ -984,7 +993,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     children: [
       Text(context.t('kemlock.cert.title'), style: AppType.h6),
       SheetText(context.t('kemlock.cert.body')),
-      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.cert.warning'))),
+      AppAlert(
+        severity: AlertSeverity.warning,
+        child: Text(context.t(_certificateChanged ? 'kemlock.cert.changed' : 'kemlock.cert.warning')),
+      ),
       ?_alert,
       SelectableText(_untrusted ?? '', style: AppType.mono(fontSize: 13, color: context.palette.text)),
       if (_busy) _progress(),

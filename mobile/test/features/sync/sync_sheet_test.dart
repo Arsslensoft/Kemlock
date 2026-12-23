@@ -142,6 +142,13 @@ void main() {
     expect(find.text(t('sync.problem.certificate')), findsOneWidget);
     expect(find.text(t('sync.problem.network')), findsNothing);
     expect(kit.settings?.personal, isNull);
+    // Shown with its fingerprint, and trusted only by the person's own tap, for that one server
+    expect(find.text('AB12'), findsOneWidget);
+    final pins = kit.container.read(certificatePinsProvider);
+    expect(pins.pinFor(Uri.parse(folder)), isNull);
+    await tapButton(tester, t('kemlock.cert.trust'));
+    expect(pins.pinFor(Uri.parse(folder)), 'AB12');
+    expect(pins.pinFor(Uri.parse('https://other.example.com/')), isNull);
   });
 
   testWidgets('joins an existing sync only with its passphrase', (tester) async {

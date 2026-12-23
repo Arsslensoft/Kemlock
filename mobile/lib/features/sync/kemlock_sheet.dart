@@ -18,6 +18,7 @@ import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'account/account_emergency_access.dart';
 import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
+import 'certificate_trust.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart';
@@ -190,6 +191,9 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               child: Text(statusText(context, status)),
             ),
           ),
+          // A certificate that changed stops every request; they go on only once the person has compared the new one
+          if (problem == SyncProblem.network && !offline)
+            CertificateTrust(url: _target.home.url, pin: _target.home.pin, onTrusted: ref.read(syncProvider.notifier).requestSync),
           if (needsSignIn(problem))
             FilledButton.icon(
               key: const ValueKey('kemlock-sign-in-again'),
