@@ -3016,7 +3016,7 @@
   "kemlock.approval.notice.title": "Kemlock",
   "kemlock.approval.problem.expired": "This request has expired.",
   "kemlock.compare.title": "Compare the fingerprint",
-  "kemlock.compare.body": "The device that approved now shows your account’s fingerprint, 12 groups of five digits. Type groups {groups} from your other device, counting left to right, top to bottom. The other groups should read the same there. Nothing is kept on this phone until they all match.",
+  "kemlock.compare.body": "The device that approved now shows your account’s fingerprint, 12 groups of five digits. Type groups {groups} from your other device, counting left to right, top to bottom. Then check that all the other groups read the same there. Nothing is kept on this phone until the typed groups match.",
   "kemlock.compare.group": "Group {number}",
   "kemlock.compare.list": "{head} and {last}",
   "kemlock.compare.hidden": "Group {number}, hidden",

@@ -3016,7 +3016,7 @@
   "kemlock.approval.notice.title": "Kemlock",
   "kemlock.approval.problem.expired": "Cette demande a expiré.",
   "kemlock.compare.title": "Comparez l’empreinte",
-  "kemlock.compare.body": "L’appareil qui a approuvé affiche maintenant l’empreinte de votre compte, 12 groupes de cinq chiffres. Saisissez les groupes {groups} depuis votre autre appareil, en comptant de gauche à droite puis de haut en bas. Les autres groupes doivent y être identiques. Rien n’est conservé sur ce téléphone tant qu’ils ne correspondent pas tous.",
+  "kemlock.compare.body": "L’appareil qui a approuvé affiche maintenant l’empreinte de votre compte, 12 groupes de cinq chiffres. Saisissez les groupes {groups} depuis votre autre appareil, en comptant de gauche à droite puis de haut en bas. Vérifiez ensuite que tous les autres groupes y sont identiques. Rien n’est conservé sur ce téléphone tant que les groupes saisis ne correspondent pas.",
   "kemlock.compare.group": "Groupe {number}",
   "kemlock.compare.list": "{head} et {last}",
   "kemlock.compare.hidden": "Groupe {number}, masqué",
