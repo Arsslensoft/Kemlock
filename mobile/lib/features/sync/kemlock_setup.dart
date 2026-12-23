@@ -41,6 +41,7 @@ import '../security_keys/key_widgets.dart';
 import '../security_keys/pin_forms.dart';
 import '../settings/auto_lock.dart';
 import '../settings/offline_alert.dart';
+import '../spaces/fingerprint.dart' show fingerprintGroupsPerRow;
 import '../spaces/space_policies_provider.dart';
 import 'account/account_secret_key_step.dart';
 import 'account/account_signup.dart';
@@ -143,9 +144,11 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// The account the last sign-in was for, which an approval of this phone has to be of.
   String? _signedIn;
 
-  /// An approval that answered, until the person typed the digits of its fingerprint. Nothing of it is kept before.
+  /// An approval that answered, until the person typed the asked groups of its fingerprint. Nothing of it is kept before.
   KmApprovalCompare? _compare;
-  final _digits = TextEditingController();
+
+  /// What was typed for each of the two asked groups.
+  final _groups = [TextEditingController(), TextEditingController()];
 
   KmKeyStep? _keyStep;
   KmKeyStatus? _keyStatus;
@@ -160,7 +163,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   @override
   void initState() {
     super.initState();
-    for (final controller in [_server, _email, _passwordText, _code, _secretKey, _digits]) {
+    for (final controller in [_server, _email, _passwordText, _code, _secretKey, ..._groups]) {
       controller.addListener(() => setState(() {}));
     }
   }
@@ -175,7 +178,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       // Ending the session needs the flow's client, so it closes after
       unawaited(compare.reject().whenComplete(() => flow?.close()));
     }
-    for (final controller in [_server, _email, _passwordText, _code, _secretKey, _digits]) {
+    for (final controller in [_server, _email, _passwordText, _code, _secretKey, ..._groups]) {
       controller.dispose();
     }
     super.dispose();
@@ -482,7 +485,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         case KmApproved(:final compare):
           setState(() {
             _passwordText.clear();
-            _digits.clear();
+            for (final group in _groups) {
+              group.clear();
+            }
             _error = null;
             _notice = null;
             _compare = compare;
@@ -513,14 +518,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   void _cancelApproval() => _approval?.cancel();
 
-  /// Keeps what an approval opened, once the digits typed are those the approving device shows.
+  /// Keeps what an approval opened, once the groups typed are those the approving device shows.
   Future<void> _confirmFingerprint() => _run(() async {
     final compare = _compare;
     if (compare == null) return;
     // Taken: the sheet closing from here on ends nothing
     _compare = null;
     try {
-      final signed = await compare.confirm(_digits.text);
+      final signed = await compare.confirm([for (final group in _groups) group.text]);
       await _finish(signed.session, signed.account!);
     } catch (_) {
       // The session is ended or the sign-in can't be kept: it starts over
@@ -529,7 +534,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     }
   });
 
-  /// The digits differ: the keys are dropped and the session ended.
+  /// The fingerprints differ: the keys are dropped and the session ended.
   Future<void> _rejectFingerprint() => _run(() async {
     final compare = _compare;
     _compare = null;
@@ -975,41 +980,77 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   /// The approval answered. Nothing in the answer says who sealed the keys it carries, so their fingerprint is
   /// compared with the approving device's, by typing its last group, before anything of the account is kept.
-  Widget _compareStep(BuildContext context) => _frame(
-    context,
-    actions: [
-      _cancel(context),
-      FilledButton(
-        key: const ValueKey('kemlock-compare-confirm'),
-        onPressed: !_busy && _compare != null && _digits.text.length == 5 ? _confirmFingerprint : null,
-        child: Text(context.t('kemlock.continue')),
-      ),
-    ],
-    children: [
-      Text(context.t('kemlock.compare.title'), style: AppType.h6),
-      SheetText(context.t('kemlock.compare.body')),
-      ?_alert,
-      TextField(
-        key: const ValueKey('kemlock-compare-digits'),
-        enableIMEPersonalizedLearning: false,
-        controller: _digits,
-        enabled: !_busy,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
-        autocorrect: false,
-        enableSuggestions: false,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(labelText: context.t('kemlock.compare.digits')),
-      ),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton(
-          key: const ValueKey('kemlock-compare-differ'),
-          onPressed: !_busy && _compare != null ? _rejectFingerprint : null,
-          child: Text(context.t('kemlock.compare.differ')),
+  Widget _compareStep(BuildContext context) {
+    final asked = _compare?.asked ?? const <int>[];
+    return _frame(
+      context,
+      actions: [
+        _cancel(context),
+        FilledButton(
+          key: const ValueKey('kemlock-compare-confirm'),
+          onPressed: !_busy && _compare != null && _groups.every((group) => group.text.length == 5) ? _confirmFingerprint : null,
+          child: Text(context.t('kemlock.continue')),
         ),
-      ),
-      if (_busy) _progress(),
-    ],
-  );
+      ],
+      children: [
+        Text(context.t('kemlock.compare.title'), style: AppType.h6),
+        if (_compare case final compare?) ...[
+          SheetText(context.t('kemlock.compare.body', {'first': asked.first, 'second': asked.last})),
+          _fingerprintGroups(context, compare),
+        ],
+        ?_alert,
+        for (final (index, number) in asked.indexed)
+          TextField(
+            key: ValueKey('kemlock-compare-group-$index'),
+            enableIMEPersonalizedLearning: false,
+            controller: _groups[index],
+            enabled: !_busy,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+            autocorrect: false,
+            enableSuggestions: false,
+            textInputAction: index == 0 ? TextInputAction.next : TextInputAction.done,
+            decoration: InputDecoration(labelText: context.t('kemlock.compare.group', {'number': number})),
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('kemlock-compare-differ'),
+            onPressed: !_busy && _compare != null ? _rejectFingerprint : null,
+            child: Text(context.t('kemlock.compare.differ')),
+          ),
+        ),
+        if (_busy) _progress(),
+      ],
+    );
+  }
+
+  /// The twelve groups this phone was given, in rows of four, with the two it asks for hidden: they are typed from
+  /// the other device, and the rest can be read against it.
+  Widget _fingerprintGroups(BuildContext context, KmApprovalCompare compare) {
+    final groups = compare.fingerprint.split(' ');
+    final p = context.palette;
+    return Column(
+      spacing: 10,
+      children: [
+        for (var start = 0; start < groups.length; start += fingerprintGroupsPerRow)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var number = start + 1; number <= start + fingerprintGroupsPerRow; number++)
+                Text(
+                  compare.asked.contains(number) ? '•••••' : groups[number - 1],
+                  key: ValueKey('kemlock-compare-shown-$number'),
+                  semanticsLabel: compare.asked.contains(number) ? context.t('kemlock.compare.hidden', {'number': number}) : null,
+                  style: AppType.mono(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w500,
+                    color: compare.asked.contains(number) ? context.bmc.accentText : p.text,
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
 }

@@ -90,7 +90,7 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
   var _busy = false;
   Object? _error;
 
-  /// The account's fingerprint, once approved: the new device asks for its last digits.
+  /// The account's fingerprint, once approved: the new device asks for two of its groups.
   Uint8List? _fingerprint;
 
   KmPendingApproval get _pending => widget.pending;

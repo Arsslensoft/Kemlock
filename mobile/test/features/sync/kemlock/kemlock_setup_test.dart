@@ -93,6 +93,21 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTe
   return (kit: kit, server: server);
 }
 
+/// The numbers, from 1, of the groups the sheet asks for: the ones it hides.
+List<int> _asked(WidgetTester tester) => [
+  for (var number = 1; number <= 12; number++)
+    if (tester.widget<Text>(find.byKey(ValueKey('kemlock-compare-shown-$number'))).data == '•••••') number,
+];
+
+/// Types [groups] into the two asked inputs and continues.
+Future<void> _typeGroups(WidgetTester tester, List<String> groups) async {
+  for (final (index, group) in groups.indexed) {
+    await tester.enterText(find.byKey(ValueKey('kemlock-compare-group-$index')), group);
+  }
+  await tester.pump();
+  await tapButton(tester, t('kemlock.continue'));
+}
+
 Future<FakeKemlockAccountServer> _opaqueServer() async {
   final server = FakeKemlockAccountServer(userId: _account.userId);
   await server.registerOpaque(_password, _account);
@@ -148,13 +163,19 @@ void main() {
   testWidgets('an approved phone keeps nothing until the digits of the fingerprint are typed', (tester) async {
     final (:kit, server: _) = await _approved(tester);
 
-    expect(find.byKey(const ValueKey('kemlock-compare-digits')), findsOneWidget);
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    final asked = _asked(tester);
+    expect(asked, hasLength(2));
+    expect(find.text(t('kemlock.compare.body', {'first': asked.first, 'second': asked.last})), findsOneWidget);
+    // The other ten are shown, and the asked two are not
+    for (var number = 1; number <= 12; number++) {
+      final shown = tester.widget<Text>(find.byKey(ValueKey('kemlock-compare-shown-$number'))).data;
+      expect(shown, asked.contains(number) ? '•••••' : own[number - 1]);
+    }
     expect(kit.settings?.kemlock, isNull);
     expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
 
-    await tester.enterText(find.byKey(const ValueKey('kemlock-compare-digits')), _account.bundle.fingerprintDigits.split(' ').last);
-    await tester.pump();
-    await tapButton(tester, t('kemlock.continue'));
+    await _typeGroups(tester, [for (final number in asked) own[number - 1]]);
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNotNull);
@@ -190,6 +211,20 @@ void main() {
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(keys.calls.where((call) => call.startsWith('create')), isEmpty);
+  });
+
+  testWidgets('one wrong group ends the sign-in and saves nothing', (tester) async {
+    final (:kit, :server) = await _approved(tester);
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    final asked = _asked(tester);
+    final wrong = own[asked.last - 1] == '00000' ? '00001' : '00000';
+
+    await _typeGroups(tester, [own[asked.first - 1], wrong]);
+
+    expect(find.text(t('kemlock.approval.problem.fingerprintMismatch')), findsOneWidget);
+    expect(server.signedOut, hasLength(1));
+    expect(kit.settings?.kemlock, isNull);
+    expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
   });
 
   testWidgets('an approval whose fingerprint does not match is dropped and its session ended', (tester) async {
