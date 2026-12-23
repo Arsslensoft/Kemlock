@@ -15,7 +15,6 @@ import '../../ui/ui.dart';
 import '../../vault/qr_transfer.dart';
 import '../../vault/vault_controller.dart';
 import '../settings/auto_lock.dart';
-import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/remembered_export_policies.dart';
 import '../vault/owner_check.dart';
@@ -97,14 +96,11 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
     final items = qrItemsOf(exportable, scoped.contacts, ref.read(hiddenPasswordsProvider)).forTransfer(encrypted: encrypted);
     // Codes that leave items out for want of their rules are a partial backup, and no full backup was made
     final partial = encrypted && exportable.unknown > 0;
-    final prefs = ref.read(prefsProvider.notifier);
     final now = ref.read(clockProvider)();
     try {
       final chunks = encrypted
           ? await exportVaultQr(exportable.accounts, exportable.backupServices, _password, items: items)
           : exportVaultQrPlaintext(exportable.accounts, exportable.backupServices, items: items);
-      // Feeds the "Encrypted backup" item of Vault health, unless the codes left items out that it couldn't read the rules of
-      if (encrypted && !partial) prefs.recordBackup();
       if (!mounted) return;
       setState(() {
         _made = QrPrintout(
