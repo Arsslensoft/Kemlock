@@ -5,6 +5,7 @@ import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../helpers/screenshots.dart' show loadAppFonts;
 import '../../helpers/test_app.dart';
 import 'codes_fakes.dart';
 
@@ -65,6 +66,23 @@ void main() {
       expect(find.text('GitHub'), findsOneWidget);
       expect(find.text('octocat'), findsOneWidget);
       expect(findCode('287 082'), findsOneWidget);
+    });
+
+    testCodes('puts the code under the name in the largest text, and inside the card', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      tester.view.physicalSize = const Size(375, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, rfcAccount);
+
+      final card = tester.getRect(find.byType(AccountCard));
+      final name = tester.getRect(find.text('GitHub'));
+      final code = tester.getRect(find.byType(CodeDigits));
+      expect(name.width, greaterThan(100));
+      expect(code.top, greaterThanOrEqualTo(name.bottom));
+      expect(code.right, lessThanOrEqualTo(card.right));
     });
 
     testCodes('makes no entrance far down the list', (tester) async {
