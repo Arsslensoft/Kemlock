@@ -3097,6 +3097,7 @@
   "kemlock.ways.password": "Or use your master password",
   "kemlock.ways.trust": "Trust this phone",
   "kemlock.ways.trustHint": "Keeps a copy of your account key on the server that only this phone’s hardware can open, so signing in with SSO later needs no approval. You can remove trust at any time.",
+  "kemlock.step.notAccepted": "The second step wasn’t accepted. Try again, or go back and sign in again.",
   "kemlock.step.title": "Two-step login",
   "kemlock.step.totp": "Authenticator app",
   "kemlock.step.email": "Email",

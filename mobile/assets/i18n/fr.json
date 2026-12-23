@@ -3097,6 +3097,7 @@
   "kemlock.ways.password": "Ou utilisez votre mot de passe maître",
   "kemlock.ways.trust": "Faire confiance à ce téléphone",
   "kemlock.ways.trustHint": "Garde sur le serveur une copie de la clé de votre compte que seul le matériel de ce téléphone peut ouvrir : se connecter ensuite par authentification unique ne demandera aucune approbation. Vous pouvez retirer cette confiance à tout moment.",
+  "kemlock.step.notAccepted": "La deuxième étape n’a pas été acceptée. Réessayez, ou revenez en arrière et reconnectez-vous.",
   "kemlock.step.title": "Connexion en deux étapes",
   "kemlock.step.totp": "Application d’authentification",
   "kemlock.step.email": "E-mail",

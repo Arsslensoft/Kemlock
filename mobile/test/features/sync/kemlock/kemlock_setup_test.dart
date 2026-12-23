@@ -466,6 +466,8 @@ void main() {
       await tapButton(tester, t('kemlock.continue'));
       expect(kit.settings?.kemlock, isNull);
       expect(find.byType(AppAlert), findsOneWidget);
+      // Not "wrong email or password": both were taken
+      expect(find.text(t('kemlock.step.notAccepted')), findsOneWidget);
     });
 
     testWidgets('an account that offers only methods the phone can\'t answer still gets the recovery code', (tester) async {

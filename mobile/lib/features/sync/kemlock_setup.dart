@@ -707,9 +707,11 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (_notice case final notice?) return AppAlert(severity: AlertSeverity.info, child: Text(notice));
     final error = _error;
     if (error == null) return null;
+    // At the second step a 401 is about the code or the key, not the email and password, which were taken
+    final refused = _step == _Step.secondStep && error is KmError && error.problem == KmProblem.auth;
     return AppAlert(
       severity: AlertSeverity.error,
-      child: Text(kemlockProblemText(context, error, host: kmHost(_server.text))),
+      child: Text(refused ? context.t('kemlock.step.notAccepted') : kemlockProblemText(context, error, host: kmHost(_server.text))),
     );
   }
 
