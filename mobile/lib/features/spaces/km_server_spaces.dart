@@ -179,13 +179,15 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   KmSpaceSync _sync(String space, KmConnection connection, KmAccount account, {bool joining = false, bool bridged = false}) {
     final store = files;
+    final cache = KmCacheStore(kmSpaceCacheKey(space), load: loadValue, save: saveValue);
     return KmSpaceSync(
       connection: connection,
       server: connection.server,
       account: account,
       space: space,
-      loadCache: () async => KmCache.fromJson(await loadValue(kmSpaceCacheKey(space))),
-      saveCache: (cache) => saveValue(kmSpaceCacheKey(space), cache.toJson()),
+      loadCache: cache.read,
+      saveCache: cache.write,
+      saveSent: cache.writeSent,
       loadAnchor: (id) async {
         final load = loadAnchors;
         return load == null ? null : SpaceAnchors.fromJson(await load()).of(id);

@@ -20,7 +20,7 @@ import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'certificate_trust.dart';
 import 'kemlock/km_api.dart';
-import 'kemlock/km_cache.dart' show KmCache;
+import 'kemlock/km_cache.dart' show KmCache, kmSentKey;
 import 'kemlock/km_failover.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
@@ -91,7 +91,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
       // Locked meanwhile: what is removed below would be whichever vault is open now
       if (!controller.stillOpen(session)) return;
       // The Secret Keys go with the account's keys; the downgrade pins stay
-      for (final key in const [keyKemlockSession, keyKemlockAccount, keyKemlockCache, keyKemlockSecretKeys]) {
+      for (final key in [keyKemlockSession, keyKemlockAccount, keyKemlockCache, kmSentKey(keyKemlockCache), keyKemlockSecretKeys]) {
         vault.removeEncryptedValue(key);
       }
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
