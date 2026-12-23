@@ -1763,6 +1763,9 @@ class VaultController extends Notifier<VaultState> {
   /// Credential ids a server didn't take, which AutoFill's inbox may still bring in.
   final _refusedPasskeys = <String>{};
 
+  /// The credential ids of every passkey held, those in the Trash included.
+  Set<String> passkeyIds() => {for (final passkey in state.allPasskeys) passkey.credentialId};
+
   /// Takes out a passkey the server didn't take, into the Trash, now or when the inbox brings it.
   Future<void> refusePasskey(String rpId, String credentialId) async {
     _refusedPasskeys.add(credentialId);

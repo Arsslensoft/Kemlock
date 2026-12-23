@@ -12,6 +12,7 @@ import 'package:kemlock/features/sync/kemlock/km_sync.dart' show KmHeldItem;
 import 'package:kemlock/features/sync/kemlock_held.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/features/sync/kemlock_move.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/removal_guard.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_messages.dart';
@@ -80,6 +81,8 @@ Future<SyncSheetKit> _open(WidgetTester tester, {List<KemlockTarget>? signedOut,
     showSyncSheet,
     overrides: [
       pushTokensProvider.overrideWithValue(push),
+      // A server that can't be reached is asked about its certificate: without opening a socket
+      kemlockCertificateProbeProvider.overrideWithValue((server) async => null),
       kemlockSignOutProvider.overrideWithValue((target) async {
         signedOut?.add(target);
         if (unreachable) throw StateError('no route to host');
@@ -279,6 +282,7 @@ void main() {
       );
 
       await tapButton(tester, t('sync.off'));
+      await tapButton(tester, t('sync.off.confirm'));
 
       expect(await record.load(), isNull);
       expect(kit.container.read(kemlockMoveProvider).unfinished, isFalse);
@@ -299,6 +303,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tapButton(tester, t('sync.off'));
+      await tapButton(tester, t('sync.off.confirm'));
 
       expect(signedOut, [_target]);
       expect(kit.settings?.kemlock, isNull);
@@ -316,10 +321,25 @@ void main() {
       await kit.vaultStore.saveEncryptedValue(keyKemlockSession, {'tokens': 'x'}, kit.session);
 
       await tapButton(tester, t('sync.off'));
+      await tapButton(tester, t('sync.off.confirm'));
 
       expect(signedOut, hasLength(1));
       expect(kit.settings?.kemlock, isNull);
       expect(await kit.vaultStore.loadEncryptedValue(keyKemlockSession, kit.session), isNull);
+    });
+
+    testWidgets('asks first, and Cancel leaves sync and the session as they are', (tester) async {
+      final signedOut = <KemlockTarget>[];
+      final kit = await _open(tester, signedOut: signedOut);
+      await kit.vaultStore.saveEncryptedValue(keyKemlockSession, {'tokens': 'x'}, kit.session);
+
+      await tapButton(tester, t('sync.off'));
+      expect(find.text(t('sync.off.title')), findsOneWidget);
+      await tapButton(tester, t('changePw.cancel'));
+
+      expect(signedOut, isEmpty);
+      expect(kit.settings?.kemlock, _target);
+      expect(await kit.vaultStore.loadEncryptedValue(keyKemlockSession, kit.session), {'tokens': 'x'});
     });
 
     testWidgets('leaves WebDAV spaces and the other sealed values alone', (tester) async {
@@ -327,6 +347,7 @@ void main() {
       await kit.vaultStore.saveEncryptedValue(keyOtherSealed, {'a': 1}, kit.session);
 
       await tapButton(tester, t('sync.off'));
+      await tapButton(tester, t('sync.off.confirm'));
 
       expect(await kit.vaultStore.loadEncryptedValue(keyOtherSealed, kit.session), {'a': 1});
     });

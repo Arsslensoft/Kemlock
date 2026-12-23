@@ -17,6 +17,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../../../vault/vault_controller.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_two_step_api.dart';
@@ -297,7 +298,10 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   Future<void> _addKey() async {
     final name = _keyName.text.trim().isEmpty ? context.t('kemlock.acct.twoStep.keyDefault') : _keyName.text.trim();
     final typed = _typed;
-    final creator = RecordingPasskeyCreator(ref.read(kemlockPasskeyCreatorProvider));
+    final creator = RecordingPasskeyCreator(
+      ref.read(kemlockPasskeyCreatorProvider),
+      held: ref.read(vaultControllerProvider.notifier).passkeyIds,
+    );
     final made = await run((connection, account) async {
       // A wrong password is found before the key is touched, not after
       await checkPasswordFirst(ref, connection, typed);

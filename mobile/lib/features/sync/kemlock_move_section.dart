@@ -27,6 +27,7 @@ class KemlockMoveSection extends ConsumerWidget {
           AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.move.unfinished'))),
           if (move.error case final error?) ...[
             AppAlert(severity: AlertSeverity.error, child: Text(kmMoveProblemText(context, error))),
+            KemlockMoveCertificate(error: error),
             if (needsVaultwardenSignIn(error)) const Align(alignment: AlignmentDirectional.centerStart, child: VaultwardenSignInButton()),
           ],
           if (move.running)

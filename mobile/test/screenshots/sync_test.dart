@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/sync/space_picker.dart';
 import 'package:kemlock/features/sync/spaces_sheet.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -87,7 +88,13 @@ void main() {
     testScreenshot('sync: on with a problem, syncing, $name', (tester) async {
       usePhoneScreen(tester);
       final kit = SyncSheetKit();
-      await kit.pump(tester, showSyncSheet, brightness: brightness);
+      await kit.pump(
+        tester,
+        showSyncSheet,
+        brightness: brightness,
+        // Without opening a socket to the server that can't be reached
+        overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => null)],
+      );
       await kit.save(
         SyncSettings(
           personal: SyncTarget(dav: _dav, file: syncFile, key: b64(randomBytes(32)), kdf: newKdf()),

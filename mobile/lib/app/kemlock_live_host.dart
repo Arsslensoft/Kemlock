@@ -32,6 +32,7 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
   KmLive? _live;
   KmHost? _liveHost;
   String? _liveHome;
+  String? _liveDevice;
 
   @override
   void initState() {
@@ -55,7 +56,11 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       },
     );
     ref.listenManual(kemlockHostProvider, (_, _) => _update());
-    ref.listenManual(syncProvider.select((sync) => sync.settings?.kemlock?.home.url), (_, _) => _update());
+    // The device too: signing in again makes another, and the socket doesn't sit out the back-off its dead one earned
+    ref.listenManual(
+      syncProvider.select((sync) => (sync.settings?.kemlock?.home.url, sync.settings?.kemlock?.deviceId)),
+      (_, _) => _update(),
+    );
     ref.listenManual(offlineProvider, (_, _) => _update());
     WidgetsBinding.instance.addPostFrameCallback((_) => _update());
   }
@@ -68,13 +73,15 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
     final host = ref.read(kemlockHostProvider);
     final target = ref.read(syncProvider).settings?.kemlock;
     final live = _live;
-    if (live != null && (!_front || host == null || target == null || !identical(host, _liveHost) || target.home.url != _liveHome)) {
+    final moved = target != null && (target.home.url != _liveHome || target.deviceId != _liveDevice);
+    if (live != null && (!_front || host == null || target == null || !identical(host, _liveHost) || moved)) {
       _live = null;
       unawaited(live.stop());
     }
     if (_front && host != null && target != null && _live == null && !ref.read(offlineProvider)) {
       _liveHost = host;
       _liveHome = target.home.url;
+      _liveDevice = target.deviceId;
       _live = KmLive(
         upgrade: () => host.liveUpgrade(_currentTarget(target)),
         connect: (url, {headers = const {}, pin}) => connectWithServerNonce(

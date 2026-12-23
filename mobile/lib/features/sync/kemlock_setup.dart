@@ -89,6 +89,10 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
   KmPlatformPasskeyError(code: 'noCredential') => context.t('kemlock.passkey.noCredential'),
   KmPlatformPasskeyError(:final code, :final message) => context.t('kemlock.passkey.failed', {'reason': message ?? code}),
   KmSecretKeyEntryError(:final problem) => context.t('kemlock.acct.secretKey.problem.${problem.name}'),
+  KmOtherAccount(:final email, :final host, :final ownEmail, :final ownHost) => context.t(
+    email == null ? 'kemlock.resume.otherUnnamed' : 'kemlock.resume.other',
+    {'email': email ?? '', 'host': host, 'ownEmail': ownEmail, 'ownHost': ownHost},
+  ),
   KmKeyStepError(:final problem, :final rpId) => context.t('kemlock.key.${problem.name}', {'host': rpId ?? ''}),
   SecurityKeyError() || PinError() || CtapError() => keyErrorText(context, error) ?? '',
   _ => problemText(context, problemOf(error)),
@@ -236,6 +240,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _ssoOnly = true;
       _step = _Step.ways;
     }
+    // The second step came too late: its challenge is spent, so the sign-in starts again from the password or the passkey
+    if (error is KmSignInError && error.issue == KmSignInIssue.challengeExpired) {
+      _second = null;
+      _code.clear();
+      _step = _Step.ways;
+    }
     if (error is KmSignInError && error.issue == KmSignInIssue.secretKeyRequired) {
       // Asked for again after a key was given: it is the other version's. The first time, the step only asks
       _error = _step == _Step.secretKey ? const KmSecretKeyEntryError(KmSecretKeyEntryProblem.version) : null;
@@ -266,6 +276,37 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   String? get _resumePin {
     final home = widget.resume?.home;
     return home != null && _server.text.trim() == home.url ? home.pin : null;
+  }
+
+  /// The account being signed in to again, as the settings have it now: they may know more of it than
+  /// [KemlockSetup.resume].
+  KemlockTarget? get _resumed {
+    final before = widget.resume;
+    return before == null ? null : ref.read(syncProvider).settings?.kemlock ?? before;
+  }
+
+  /// Ends a sign-in that is for another account or server than the one being signed in to again, before any session,
+  /// key, setting or cache of it is made or kept. True when it did: the sheet is back at its first step, saying who
+  /// signed in.
+  Future<bool> _refuseAnother(KmSession session, KmAccount? account) async {
+    final before = _resumed;
+    final flow = _flow!;
+    if (before == null || resumesAccount(before, session.userId, flow.server)) return false;
+    final email = await flow.emailOf(session);
+    await flow.abandon(session, account);
+    if (!mounted) return true;
+    setState(() {
+      _passwordText.clear();
+      _secretKey.clear();
+      _step = _Step.address;
+      _error = KmOtherAccount(
+        email: email,
+        host: kmHost(flow.server.toString()),
+        ownEmail: before.email,
+        ownHost: kmHost(before.home.url),
+      );
+    });
+    return true;
   }
 
   Future<void> _connect({String? pin}) => _run(() async {
@@ -456,6 +497,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         });
         if (_method == 'email') await _mailFirst();
       case final KmSignedIn signed:
+        // Before the account's keys are made or a trusted copy is tried: nothing of another account is touched
+        if (await _refuseAnother(signed.session, signed.account)) return;
+        if (!mounted) return;
         _signedIn = signed.session.userId;
         // An account with no keys yet (SSO made it) is enrolled by this phone, which holds its copy of the root key
         // from then on; any other account opens with the phone's copy, or is left for an approval or the password
@@ -478,7 +522,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone}) async {
-    final before = widget.resume;
+    // Every way in ends here, an approval's included: nothing is kept of another account than the one signed in to again
+    if (await _refuseAnother(session, account) || !mounted) return;
+    final before = _resumed;
     // The device this phone was is dead: the new session takes it off the list
     if (before != null && before.accountId == session.userId) await _flow!.forgetDevice(session, before.deviceId);
     final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust);
@@ -487,14 +533,12 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (vaultSession == null || !identical(vaultSession, _flowSession) || !mounted) return;
     final store = ref.read(syncProvider.notifier);
     if (before != null) {
-      final current = store.snapshot.settings;
-      final resumed = resumedTarget(current?.kemlock ?? before, done.target);
-      if (current != null && resumed != null) {
-        await store.saveSettings(current.copyWith(kemlock: resumed), vaultSession);
-        if (mounted) _passwordText.clear();
-        widget.onResumed?.call();
-        return;
-      }
+      // Signed in again to the same account, which was checked above: its settings and what sync knows of its items stay
+      final resumed = resumedTarget(before, done.target) ?? done.target;
+      await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: resumed), vaultSession);
+      if (mounted) _passwordText.clear();
+      widget.onResumed?.call();
+      return;
     }
     await store.forgetScope(kemlockScope, vaultSession);
     final settings = store.snapshot.settings ?? noSync;
@@ -663,9 +707,11 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (_notice case final notice?) return AppAlert(severity: AlertSeverity.info, child: Text(notice));
     final error = _error;
     if (error == null) return null;
+    // At the second step a 401 is about the code or the key, not the email and password, which were taken
+    final refused = _step == _Step.secondStep && error is KmError && error.problem == KmProblem.auth;
     return AppAlert(
       severity: AlertSeverity.error,
-      child: Text(kemlockProblemText(context, error, host: kmHost(_server.text))),
+      child: Text(refused ? context.t('kemlock.step.notAccepted') : kemlockProblemText(context, error, host: kmHost(_server.text))),
     );
   }
 
@@ -733,15 +779,17 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         onSubmitted: (_) => _canConnect ? _connect() : null,
         decoration: InputDecoration(labelText: context.t('kemlock.field.email')),
       ),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton(
-          key: const ValueKey('kemlock-create-account'),
-          // Without an address too: an invitation link names the server
-          onPressed: _busy ? null : () => setState(() => _step = _Step.signup),
-          child: Text(context.t('kemlock.acct.register.entry')),
+      // Signing in again is for the account the vault syncs with, so there is none to make
+      if (widget.resume == null)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            key: const ValueKey('kemlock-create-account'),
+            // Without an address too: an invitation link names the server
+            onPressed: _busy ? null : () => setState(() => _step = _Step.signup),
+            child: Text(context.t('kemlock.acct.register.entry')),
+          ),
         ),
-      ),
       if (_busy) _progress(),
     ],
   );

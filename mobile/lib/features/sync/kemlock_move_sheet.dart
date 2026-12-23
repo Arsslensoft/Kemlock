@@ -12,8 +12,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../i18n/messages.dart';
+import '../../platform/network.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import 'certificate_trust.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_move_end.dart';
 import 'kemlock/km_move_old_store.dart';
@@ -49,6 +51,25 @@ String kmMoveProblemText(BuildContext context, Object error) => switch (error) {
   KmMoveEdited() => context.t('kemlock.move.problem.edited'),
   _ => problemText(context, problemOf(error)),
 };
+
+/// The WebDAV folder a move reads may be what [error] couldn't reach, over a certificate that changed: it is asked about
+/// here, and the move goes on once the person trusted it.
+class KemlockMoveCertificate extends ConsumerWidget {
+  const KemlockMoveCertificate({super.key, required this.error});
+
+  final Object error;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final url = ref.watch(syncProvider.select((sync) => sync.settings?.personal?.dav.url));
+    if (url == null || problemOf(error) != SyncProblem.network || ref.watch(offlineProvider)) return const SizedBox.shrink();
+    return CertificateTrust(
+      key: ObjectKey(error),
+      url: url,
+      onTrusted: () => unawaited(ref.read(kemlockMoveProvider.notifier).resume()),
+    );
+  }
+}
 
 /// Opens the move's sheet for [target], the Kemlock Server the person just signed in to.
 Future<void> showKemlockMoveSheet(BuildContext context, KemlockTarget target) => showAppBottomSheet<void>(
@@ -190,6 +211,7 @@ class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
       spacing: 8,
       children: [
         AppAlert(severity: AlertSeverity.error, child: Text(kmMoveProblemText(context, error))),
+        KemlockMoveCertificate(error: error),
         if (needsVaultwardenSignIn(error)) const VaultwardenSignInButton(),
         if (error is VwSyncError && error.issue == VwSyncIssue.removals) ...[
           SheetText(context.t('sync.removals.body', {'count': error.count})),

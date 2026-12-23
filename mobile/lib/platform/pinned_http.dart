@@ -60,7 +60,9 @@ Future<String?> untrustedCertificate(Uri server, {Duration timeout = const Durat
 class CertificatePins {
   CertificatePins(this._store);
 
-  static const _key = 'backmycodes_cert_pins';
+  /// With `::` and no vault's id after it, the key is no vault's (`VaultRegistry.keysOf`): the pins are the phone's, and
+  /// deleting one vault leaves them to the others.
+  static const _key = 'backmycodes_cert_pins::phone';
 
   final KeyValueStore _store;
 
@@ -86,7 +88,8 @@ class CertificatePins {
 }
 
 /// Sends each request with the certificate trusted for its own server: the one in [pins], else [fallback], the one a
-/// saved target carries. Without either, only what the system trusts is accepted.
+/// saved target carries, for the server this client is made for alone: the first it is used with. Without either, only
+/// what the system trusts is accepted. No redirect is followed by what sends through it (WebDAV, the Kemlock API).
 class OriginPinnedClient extends http.BaseClient {
   OriginPinnedClient(this.pins, this.make, {this.fallback});
 
@@ -94,10 +97,12 @@ class OriginPinnedClient extends http.BaseClient {
   final http.Client Function(String? pin) make;
   final String? fallback;
   final _clients = <String?, http.Client>{};
+  String? _home;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
-    final pin = pins.pinFor(request.url) ?? fallback;
+    final origin = CertificatePins._origin(request.url);
+    final pin = pins.pinFor(request.url) ?? (origin == (_home ??= origin) ? fallback : null);
     return (_clients[pin] ??= make(pin)).send(request);
   }
 

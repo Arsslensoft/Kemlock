@@ -10,6 +10,7 @@ import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
 import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
+import 'generate_key_sheet.dart' show isKeyAddress;
 import 'key_bridge.dart';
 import 'key_edit_gate.dart';
 
@@ -64,6 +65,7 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
 
   bool get _nameMissing => _name.text.trim().isEmpty;
   bool get _emailMissing => _email.text.trim().isEmpty;
+  bool get _emailInvalid => !_emailMissing && !isKeyAddress(_email.text.trim());
 
   /// Whether [key] has the user ID the form makes.
   bool _held(VaultKey key) {
@@ -75,7 +77,7 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
 
   Future<void> _add(VaultKey key) async {
     setState(() => _tried = true);
-    if (_nameMissing || _emailMissing || _held(key)) return;
+    if (_nameMissing || _emailMissing || _emailInvalid || _held(key)) return;
     setState(() => _working = true);
     final outcome = await runPgpChange(
       context,
@@ -129,6 +131,8 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
                       hintText: 'ada@example.org',
                       errorText: _tried && _emailMissing
                           ? context.t('keys.generate.pgp.emailMissing')
+                          : _tried && _emailInvalid
+                          ? context.t('keys.generate.pgp.emailInvalid')
                           : held
                           ? context.t('keys.change.userId.duplicate')
                           : null,

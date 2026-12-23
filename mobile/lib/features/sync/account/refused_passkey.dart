@@ -4,10 +4,12 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/public_suffixes.dart';
 import '../../../platform/platform_passkeys.dart';
 import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart' show KmAccountError;
 import '../kemlock/km_api.dart';
+import '../kemlock/km_passkey.dart';
 import '../kemlock/km_webauthn_create.dart';
 
 /// A passkey the page made, by where it is for and its credential id.
@@ -25,14 +27,29 @@ class KmPasskeyNotAdded implements Exception {
 
 /// [KmPasskeyCreator] that keeps what [inner] last made, so a refusal can be followed by taking it back.
 class RecordingPasskeyCreator implements KmPasskeyCreator {
-  RecordingPasskeyCreator(this.inner);
+  RecordingPasskeyCreator(this.inner, {required this.held});
 
   final KmPasskeyCreator inner;
+
+  /// The credential ids the vault holds now.
+  final Set<String> Function() held;
+
   MadePasskey? made;
+
+  /// The server [made] is for, and what the vault held before its page opened.
+  Uri? server;
+  var _before = const <String>{};
+
+  /// Whether the vault held [credentialId] before the page opened, however the id is written.
+  bool heldBefore(String credentialId) => _before.contains(_plain(credentialId));
+
+  static String _plain(String id) => id.replaceAll('=', '').replaceAll('+', '-').replaceAll('/', '_');
 
   @override
   Future<KmNewCredential?> create(Map<String, Object?> options, Uri server, {required bool prf}) async {
     made = null;
+    this.server = server;
+    _before = {for (final id in held()) _plain(id)};
     final answer = await inner.create(options, server, prf: prf);
     final id = answer?.credential['rawId'];
     final wrapped = options['publicKey'];
@@ -59,7 +76,18 @@ Future<Object> afterRefusedPasskey(WidgetRef ref, RecordingPasskeyCreator creato
   };
   if (made == null || !refused) return error;
   final signal = ref.read(passkeySignalProvider);
-  await ref.read(vaultControllerProvider.notifier).refusePasskey(made.rpId, made.credentialId);
+  final controller = ref.read(vaultControllerProvider.notifier);
+  // The site and the id are both the server's word. A hostile one could name a passkey made long ago, or one of another
+  // site, and have it thrown away: only what this page made, for this server's own site, is taken back
+  if (creator.heldBefore(made.credentialId) || !await _ownSite(ref, made.rpId, creator.server!)) return KmPasskeyNotAdded(error);
+  await controller.refusePasskey(made.rpId, made.credentialId);
   await signal(made.rpId, made.credentialId);
   return KmPasskeyNotAdded(error);
+}
+
+/// Whether [rpId] is one a page on [server] may make passkeys for. The suffix list is read only for a parent domain.
+Future<bool> _ownSite(WidgetRef ref, String rpId, Uri server) async {
+  if (kmPasskeyRpIdAllowed(rpId, server)) return true;
+  if (!server.host.toLowerCase().endsWith('.${rpId.trim().toLowerCase()}')) return false;
+  return kmPasskeyRpIdAllowed(rpId, server, suffixes: await ref.read(publicSuffixListProvider.future));
 }

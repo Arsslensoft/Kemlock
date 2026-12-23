@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/bytes.dart';
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
+import '../../platform/pinned_http.dart' show normalizeFingerprint;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../settings/offline_alert.dart';
@@ -138,17 +139,31 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     final server = Uri.tryParse(url.trim());
     if (server == null || server.scheme != 'https' || server.host.isEmpty) return false;
     try {
-      return await ref.read(kemlockCertificateProbeProvider)(server) != null;
+      final shown = await ref.read(kemlockCertificateProbeProvider)(server);
+      final trusted = ref.read(certificatePinsProvider).pinFor(server);
+      // The one already trusted is accepted: the server wasn't reached for another reason
+      return shown != null && (trusted == null || normalizeFingerprint(trusted) != normalizeFingerprint(shown));
     } catch (_) {
       return false;
     }
   }
 
   Future<void> _turnOff() async {
-    final settings = ref.read(syncProvider).settings;
+    final personal = ref.read(syncProvider).settings?.personal;
     final session = ref.read(vaultControllerProvider).session;
-    if (settings == null || session == null) return;
+    if (personal == null || session == null) return;
+    final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(syncProvider.notifier);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('sync.off.title'),
+      body: Text(context.t('sync.off.davBody', {'host': davHost(personal.dav)})),
+      confirmLabel: context.t('sync.off.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    // Read again: the vault may have locked, or a space been joined, while the question was open
+    final settings = store.snapshot.settings;
+    if (!confirmed || !mounted || !controller.stillOpen(session) || settings == null) return;
     await store.saveSettings(settings.copyWith(personal: null), session);
     await store.forgetScope(personalScope, session);
   }

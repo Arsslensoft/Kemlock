@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart' show KmAccountError, KmAccountIssue;
 import '../kemlock/km_two_step_api.dart';
 import '../kemlock/km_webauthn_create.dart';
@@ -170,7 +171,10 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   Future<void> _add() async {
     final name = _newName.text.trim().isEmpty ? context.t('kemlock.acct.passkeys.defaultName') : _newName.text.trim();
     final typed = _typed;
-    final creator = RecordingPasskeyCreator(ref.read(kemlockPasskeyCreatorProvider));
+    final creator = RecordingPasskeyCreator(
+      ref.read(kemlockPasskeyCreatorProvider),
+      held: ref.read(vaultControllerProvider.notifier).passkeyIds,
+    );
     final made = await run((connection, account) async {
       // A wrong password is found before a credential is made, which it would leave on the device with nothing storing it
       await checkPasswordFirst(ref, connection, typed);
