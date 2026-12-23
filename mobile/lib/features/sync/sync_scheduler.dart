@@ -261,10 +261,13 @@ class SyncScheduler {
       final revision = _revision;
       // Before anything is read, so that a change made meanwhile is kept
       store.restartedScopes.clear();
+      store.forgottenScopes.clear();
       store.renamedIds.clear();
       // The lists before the states: an item given a new id has its collection in the states by the time it is in the lists
       final base = getLists();
       final states = store.withPlaced(await store.loadScopeStates(session));
+      // The scopes this run went through, the only ones it writes back: another's state may be newer by the time it ends
+      final ran = <String, ScopeState>{};
       var lists = base;
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
@@ -306,7 +309,7 @@ class SyncScheduler {
             for (final id in result.known)
               if (!keptOut.contains(id) && (!outside.contains(id) || held.known.contains(id))) id,
           ];
-          states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
+          states[key] = ran[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
           if (result.refused.isNotEmpty) {
             // Only a scope on the server refuses one: the vault's own, or a space's under its UUID
             final owner = key == kemlockScope ? Owner.user(settings.kemlock!.accountId) : Owner.space(serverSpaceUuidOrNull(key)!);
@@ -482,7 +485,7 @@ class SyncScheduler {
       if (_disposed) return;
       // A scope started over while this run went (an item taken home) stays so, not as the run read it before, and items put
       // in a space or given new ids meanwhile keep their collections
-      await store.saveRunStates(states, session);
+      final stored = await store.saveRunStates(ran, session);
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
       _restarted.forEach(store.clearMissingFileChoice);
@@ -506,7 +509,7 @@ class SyncScheduler {
         // A server space synced before and no longer listed: the account was removed from it, or it was deleted. The
         // server's word alone takes nothing off the phone, so the person is asked
         store.setLeftSpaces({
-          for (final key in states.keys)
+          for (final key in stored.keys)
             if (isServerSpaceId(key) && !taken.contains(key) && scopeLists(lists, key).ids.isNotEmpty) key,
         });
       }
