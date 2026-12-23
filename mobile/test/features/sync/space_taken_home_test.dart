@@ -58,6 +58,44 @@ void main() {
     expect(other.lists.accounts.map((account) => account.id), contains('acc-3'), reason: 'the other members keep it');
   }, timeout: timeout);
 
+  test('a sync between accepting a restore and comparing takes nothing off, and the unsent edits go after', () async {
+    final family = await MovedFamily.make(sam);
+    final phone = await openRig(
+      settings: const SyncSettings(kemlock: rigTarget),
+      source: sourceOn(family.server, sam, comparedStore(family.server)),
+      webDav: family.webDav,
+    );
+    final kept = (await phone.store.loadScopeStates(phone.session))[familyUuid]!;
+    phone.lists = Lists(
+      accounts: [
+        for (final account in phone.lists.accounts)
+          account.id == 'acc-3' ? account.copyWith(issuer: 'Unsent', updatedAt: 9000) : account,
+        OtpAccount(id: 'acc-new', issuer: 'New', label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: familyUuid, addedAt: 9000),
+      ],
+      logins: phone.lists.logins,
+    );
+    final held = idsOf(phone.lists);
+
+    // The restore was accepted: the anchor the phone holds now is one no fingerprint was compared for
+    phone.spaces.source = sourceOn(family.server, sam, <String, Object?>{});
+    await phone.sync();
+
+    expect(idsOf(phone.lists), held);
+    expect(phone.account('acc-3').issuer, 'Unsent');
+    final between = (await phone.store.loadScopeStates(phone.session))[familyUuid]!;
+    expect(between.known, kept.known);
+    expect(between.lastSyncAt, kept.lastSyncAt);
+
+    // Compared
+    phone.spaces.source = sourceOn(family.server, sam, comparedStore(family.server));
+    await phone.sync();
+
+    final other = family.serverPhone();
+    await other.run(now: phone.clock + 1000);
+    expect(other.lists.accounts.map((account) => account.id), containsAll(['acc-new', 'acc-3']));
+    expect(other.lists.accounts.firstWhere((account) => account.id == 'acc-3').issuer, 'Unsent');
+  }, timeout: timeout);
+
   test('starting a space over drops what its cache held, keeping what it knows was deleted', () async {
     final family = await MovedFamily.make(sam);
     final phone = await openRig(

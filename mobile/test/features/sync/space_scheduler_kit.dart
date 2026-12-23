@@ -36,7 +36,7 @@ const rigTarget = KemlockTarget(
 class RigSpaces implements KemlockSpacesBackend {
   RigSpaces(this.source);
 
-  final KmServerSpaces source;
+  KmServerSpaces source;
 
   /// When set, the ids the list answers instead of the server's own.
   List<String>? confirmedOverride;

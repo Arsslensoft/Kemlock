@@ -256,6 +256,8 @@ class SyncScheduler {
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
       _restarted.clear();
+      // What the scopes a run took nothing of knew: their deletions were not carried, so their dates stay
+      final untouched = <String>{};
       // What this run dates the deletions at; the ids are settled when the run carries them
       final deletedAt = deletions?.dates ?? const <String, int>{};
 
@@ -268,6 +270,12 @@ class SyncScheduler {
             deletedAt.isEmpty ? held : ScopeState(known: held.known, lastSyncAt: held.lastSyncAt, extra: held.extra, deletedAt: deletedAt),
             _clock().millisecondsSinceEpoch,
           );
+          if (result == null) {
+            // Nothing of the scope is applied or kept: its entries, the ids it knew and its state stay as they were
+            untouched.addAll(held.known);
+            statuses.add((key, ScopeStatus(lastSyncAt: held.lastSyncAt, unsent: kmUnsentFilesOf(held.extra).length)));
+            return true;
+          }
           // What the document holds under the id of an entry kept in another scope stays out of this
           // one, and out of what it held: the next run must not write it down as deleted here
           final keptOut = heldElsewhere(lists, scope, result.doc);
@@ -486,7 +494,7 @@ class SyncScheduler {
       }
       if (!_disposed && statuses.every((status) => status.$2.problem == null)) {
         // Every scope went through: the deletions are carried, and the Trash is purged on what was merged
-        deletions?.settle(deletedAt.keys);
+        deletions?.settle(deletedAt.keys.where((id) => !untouched.contains(id)));
         await afterSync?.call();
       }
     } on SessionWipedError {
@@ -566,8 +574,15 @@ class SyncScheduler {
   _RunScope _serverSpaceScope(KemlockSpacesBackend backend, KemlockTarget target, String space) => (local, state, now) async {
     // A space that never had a WebDAV copy carries no closure: what a run throws is its problem as it is
     final result = await backend.syncSpace(target, space, local, state, now: now);
-    return (doc: result.doc, known: result.known, state: takeBridgeSignal(result.state).state, count: result.skipped, failure: null);
+    final taken = takeBridgeSignal(result.state);
+    if (_holdsNothing(taken.signal)) return null;
+    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null);
   };
+
+  /// Whether a run of a space said it holds nothing of it here: no fingerprint was compared for it, as after a restore was
+  /// accepted, or its chain doesn't show this account as a confirmed member. The answer is then empty, and taking it would
+  /// take the space's entries off this phone.
+  static bool _holdsNothing(BridgeSignal? signal) => signal == BridgeSignal.uncompared || signal == BridgeSignal.gone;
 
   /// One run of a moved WebDAV space whose copies are both synced (`runBridged`): [writeFile] false for a phone that found the
   /// space and merges the file in once. The server knows the space by [uuid] and its entries as that space's, so they go
@@ -619,11 +634,7 @@ class SyncScheduler {
     }
     final taken = takeBridgeSignal(result.state);
     told(taken.signal, taken.reason);
-    if (taken.signal == BridgeSignal.gone || taken.signal == BridgeSignal.uncompared) {
-      // This account isn't a confirmed member, or no fingerprint was compared for the space: the empty answer deletes nothing here,
-      // as in a bridged run, and the entries and the ids the scope knew stay as they were
-      return (doc: listsAsDoc(local), known: state.known, state: state.extra, count: 0, failure: null);
-    }
+    if (_holdsNothing(taken.signal)) return null;
     return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null);
   };
 
@@ -665,7 +676,7 @@ class SyncScheduler {
 /// last sync, to the merged document, the ids it holds, the state to keep
 /// for next time, a count to show (the items left alone), and the failure of one side of a moved space that synced on
 /// the other (null otherwise).
-typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure})> Function(
+typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure})?> Function(
   Lists local,
   ScopeState state,
   int now,
