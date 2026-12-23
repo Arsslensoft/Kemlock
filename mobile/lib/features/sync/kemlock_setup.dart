@@ -274,7 +274,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Future<void> _sso() => _run(() async {
     setState(() => _inBrowser = true);
     try {
-      await _after(await _flow!.sso());
+      // The browser covers the app, which must not lock under it
+      await _after(await ref.read(autoLockHoldsProvider).withHeld(() => _flow!.sso()));
     } finally {
       if (mounted) setState(() => _inBrowser = false);
     }
