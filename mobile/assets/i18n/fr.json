@@ -794,6 +794,7 @@
   "vault.snack.duplicatesMergeFailed": "Impossible de fusionner les doublons. Rien n’a été modifié.",
   "vault.snack.mergeNeedsFiles": "Ce téléphone n’a pas tous les fichiers joints des copies qui seraient supprimées. Synchronisez, puis fusionnez à nouveau. Rien n’a été supprimé.",
   "vault.snack.duplicatesUndone": "Fusion annulée.",
+  "vault.snack.duplicatesUndoneKept": "Fusion annulée. L’élément conservé a été modifié depuis : il reste tel qu’il est.",
   "vault.snack.duplicatesUndoFailed": "Impossible d’annuler la fusion.",
   "vault.snack.passkeyRemoveFailed": "Impossible de supprimer la clé d’accès.",
   "vault.snack.passkeyExists": "Cette clé d’accès pour «\u00a0{name}\u00a0» est déjà dans le coffre.",

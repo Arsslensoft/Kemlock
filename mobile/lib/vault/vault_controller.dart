@@ -2520,6 +2520,14 @@ class VaultController extends Notifier<VaultState> {
     };
   }
 
+  static bool _inTrash(Object item) => item is Trashable && item.trashedAt != null;
+
+  /// [item] taken out of the Trash, its change time left for the save to set; [item] as it is when it isn't in it.
+  static T _outOfTrash<T extends Object>(T item) {
+    final Object entry = item;
+    return entry is Trashable && entry.trashedAt != null ? entry.withTrashedAt(null) as T : item;
+  }
+
   /// [item], of any kind that goes to the Trash, moved there now.
   VaultEntry<Object?> _trashed(Object item) => switch (item) {
     final OtpAccount item => item.movedToTrash(_now),
@@ -2669,10 +2677,11 @@ class VaultController extends Notifier<VaultState> {
     return true;
   }
 
-  /// Puts back the items of the merge with [recordId] as they were, in the vault it was made in and
-  /// no other (when [from] is given it must be the open session), stamped as just changed so they
-  /// outlive the removals sync may already have shared, and drops the record. False when there is
-  /// no such record, it is older than 30 days, or the save failed.
+  /// Undoes the merge with [recordId], in the vault it was made in and no other (when [from] is given it must be the open session),
+  /// and drops the record. The copies the merge took come back and the logins it relinked are linked as they were; the item that
+  /// stayed goes back to what it was only while nothing changed it since, and a toast says when it stays as it is (core's
+  /// `planUndo`). What is put back is stamped as just changed, so it outlives the removals sync may already have shared. False
+  /// when there is no such record, it is older than 30 days, a copy is in a space the person may not change, or the save failed.
   Future<bool> undoMerge(String recordId, {VaultSession? from}) async {
     final session = state.session;
     if (session == null || (from != null && !identical(session, from))) return false;
@@ -2682,30 +2691,45 @@ class VaultController extends Notifier<VaultState> {
       final answers = await store.loadAnswers(session);
       final record = answers.mergeRecords.firstWhereOrNull((record) => record.id == recordId);
       if (record == null || !record.undoable(_now)) return false;
-      final kept = mergeItemOf(record.kind, record.kept);
-      if (kept == null) return false;
-      _bump();
-      final removed = <Object>[for (final json in record.removed) ?mergeItemOf(record.kind, json)];
-      // Logins that went to another code are linked as they were, unless they are gone since
-      final heldLogins = {for (final login in state.allLogins) login.id};
-      final relinked = <Object>[
-        for (final json in record.relinked)
-          if (mergeItemOf('login', json) case final Login login when heldLogins.contains(login.id)) login,
+      final taken = {for (final json in record.removed) json['id']};
+      final held = {for (final entry in entriesOf(state.lists)) entry.id: entry};
+      final plan = planUndo(
+        record,
+        find: (id) {
+          final entry = held[id];
+          // A copy still in the Trash is one the merge took away
+          return entry != null && taken.contains(id) && _inTrash(entry) ? null : entry;
+        },
+      );
+      if (plan == null) return false;
+      // A copy changed since the merge moved it to the Trash comes out as it is now, not as the record has it
+      final back = <VaultEntry<Object?>>[
+        for (final item in plan.removed.whereType<VaultEntry<Object?>>())
+          if (held[item.id] case final now? when now.changedAt > record.at) _outOfTrash(now) else item,
       ];
-      if (relinked.isNotEmpty) {
-        undo.add(await _applyKind(session, put: relinked));
+      if (back.any((item) => _refusesWrite(held[item.id] ?? item))) return false;
+      final kept = plan.kept as VaultEntry<Object?>;
+      final current = held[kept.id];
+      final put = <Object>[if (!plan.keptEdited && current != null && _mayWrite(current)) kept, ...back];
+      _bump();
+      // A relinked login gets only its code back, and only while it still names the one that stayed
+      final relinks = [
+        for (final MapEntry(key: id, value: account) in plan.relinks.entries)
+          if (held[id] case final Login login when _mayWrite(login))
+            _Edit(login, (item) => (item as Login).copyWith(accountId: account)),
+      ];
+      if (relinks.isNotEmpty) {
+        undo.add(await _applyEntries(session, edits: relinks));
       }
-      undo.add(await _applyKind(session, put: [kept, ...removed]));
+      if (put.isNotEmpty) {
+        undo.add(await _applyKind(session, put: put));
+      }
       // The links the merge moved go back to the items they were taken from
-      final relinkUndo = record.relinkUndo;
-      if (relinkUndo.isNotEmpty) {
-        final members = {
-          for (final item in [kept, ...removed])
-            if (item is VaultEntry<Object?>) (item.runtimeType, item.id),
-        };
+      if (plan.relinkUndo.isNotEmpty) {
+        final members = {record.kept['id'], ...taken};
         List<VaultEntry<Object?>> undone() => [
-          for (final other in undoRelink(state.lists, relinkUndo, now: _now))
-            if (!members.contains((other.runtimeType, other.id)) && _mayWrite(other)) other,
+          for (final other in undoRelink(state.lists, plan.relinkUndo, now: _now))
+            if (!members.contains(other.id) && _mayWrite(other)) other,
         ];
         final edits = [
           for (final other in undone())
@@ -2716,7 +2740,7 @@ class VaultController extends Notifier<VaultState> {
         }
       }
       await store.saveAnswers(answers.withoutMerge(recordId), session);
-      _toast('vault.snack.duplicatesUndone');
+      _toast(plan.keptEdited ? 'vault.snack.duplicatesUndoneKept' : 'vault.snack.duplicatesUndone');
       return true;
     } catch (_) {
       for (final step in undo.reversed) {

@@ -794,6 +794,7 @@
   "vault.snack.duplicatesMergeFailed": "Couldn’t merge the duplicates. Nothing was changed.",
   "vault.snack.mergeNeedsFiles": "This phone doesn’t have every attached file of the copies that would be removed. Sync, then merge again. Nothing was removed.",
   "vault.snack.duplicatesUndone": "Merge undone.",
+  "vault.snack.duplicatesUndoneKept": "Merge undone. The item you kept was changed since, so it stays as it is now.",
   "vault.snack.duplicatesUndoFailed": "Couldn’t undo the merge.",
   "vault.snack.passkeyRemoveFailed": "Couldn’t delete the passkey.",
   "vault.snack.passkeyExists": "This passkey for \"{name}\" is in the vault already.",

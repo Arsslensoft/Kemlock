@@ -380,6 +380,37 @@ void main() {
       expect(state().logins.single.accountId, ids.root);
     });
 
+    test('leaves the item that stayed as it is when it was changed since, and says so', () async {
+      await openNew();
+      await twoLogins();
+      await controller().mergeDuplicates(loginChoices());
+      final id = (await records()).single.id;
+      later(const Duration(days: 7));
+      final kept = state().logins.single;
+      expect(await controller().updateLogin(kept.copyWith(password: 'newer'), from: kept), isTrue);
+
+      expect(await controller().undoMerge(id), isTrue);
+
+      expect(state().logins.map((login) => login.id), unorderedEquals(['a', 'b']));
+      expect(state().logins.firstWhere((login) => login.id == 'b').password, 'newer');
+      expect(state().logins.firstWhere((login) => login.id == 'a').password, 'old');
+      expect(toast()?.message, t('vault.snack.duplicatesUndoneKept'));
+    });
+
+    test('gives a relinked login back its code and keeps what was changed on it since', () async {
+      await openNew();
+      final ids = await twoCodesAndALink();
+      await controller().mergeDuplicates(MergeChoices(dedupItems(accounts: state().accounts)));
+      later(const Duration(days: 1));
+      final login = state().logins.single;
+      expect(await controller().updateLogin(login.copyWith(username: 'sam@work'), from: login), isTrue);
+
+      expect(await controller().undoMerge((await records()).single.id), isTrue);
+
+      expect(state().logins.single.accountId, ids.root);
+      expect(state().logins.single.username, 'sam@work');
+    });
+
     test('is no longer offered after 30 days', () async {
       await openNew();
       await twoLogins();
