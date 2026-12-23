@@ -1,7 +1,8 @@
 /// Erasing the Kemlock Server account from the app (`DELETE /kem/v1/account`), which Google Play asks to be reachable
 /// from inside the app. It is the one step that can't be undone, so it asks four things: that the person has read what
 /// goes, the account's address typed back, the master password again, and, when the account has a second step on, a fresh
-/// code of it. The server erases the account and its vault (or, when its admin set a grace period, schedules it); either
+/// code of it. An account with no master password answers with its passkey or security key instead, or, with neither,
+/// has signed in with single sign-on within the last ten minutes. The server erases the account and its vault (or, when its admin set a grace period, schedules it); either
 /// way this phone then forgets the sign-in, and the items stay in this phone's own vault.
 library;
 
@@ -12,7 +13,9 @@ import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
+import '../kemlock/km_account.dart';
 import '../kemlock/km_account_changes.dart';
+import '../kemlock/km_api.dart';
 import '../kemlock/km_session.dart' show keyKemlockAccount, keyKemlockCache, keyKemlockSession;
 import '../kemlock_move.dart';
 import '../sync.dart';
@@ -43,6 +46,9 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
   var _understood = false;
   var _sent = false;
 
+  /// The server wants a fresh single sign-on before it erases an account with no password and no passkey.
+  var _signInFirst = false;
+
   @override
   void initState() {
     super.initState();
@@ -63,11 +69,9 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
 
   bool get _ready =>
       !busy &&
-      _profile.hasPassword &&
       _understood &&
       confirmsEmail(_typed.text, _profile.email) &&
-      _password.text.isNotEmpty &&
-      (!_profile.twoStep || _proof.text.trim().isNotEmpty);
+      (!_profile.hasPassword || (_password.text.isNotEmpty && (!_profile.twoStep || _proof.text.trim().isNotEmpty)));
 
   Future<void> _mailCode() async {
     final sent = await run((connection, account) => kemlockAccountChanges(ref, connection).mailProofCode().then((_) => true));
@@ -79,19 +83,24 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     final target = kemlockTargetOf(ref);
     final session = ref.read(vaultControllerProvider).session;
     if (keys == null || target == null || session == null) return;
-    final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
     final bool? erased;
-    try {
-      erased = await run((connection, account) async {
-        await kemlockAccountChanges(
-          ref,
-          connection,
-        ).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
-        return true;
-      });
-    } finally {
-      // The keys were loaded for this erasure only
-      held.wipeKeys();
+    if (_profile.hasPassword) {
+      final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+      try {
+        erased = await run((connection, account) async {
+          await kemlockAccountChanges(
+            ref,
+            connection,
+          ).deleteAccount(profile: _profile, password: _password.text, proof: _proof.text, secretKey: held);
+          return true;
+        });
+      } finally {
+        // The keys were loaded for this erasure only
+        held.wipeKeys();
+      }
+    } else {
+      setState(() => _signInFirst = false);
+      erased = await run(_deleteWithoutPassword);
     }
     if (erased != true) return;
     // The account is gone (or scheduled to go): this phone forgets the sign-in, as "Turn off" does, with no request to make
@@ -106,6 +115,36 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     ref.read(kemlockMoveProvider.notifier).forget();
     await store.forgetScope(kemlockScope, session);
     if (mounted) Navigator.of(context).maybePop();
+  }
+
+  /// Erases an account that has no master password to prove: with the answer of a passkey or security key, or, when the
+  /// account has none, on the strength of a single sign-on of the last ten minutes, which the server checks.
+  Future<bool> _deleteWithoutPassword(KmConnection connection, KmAccount account) async {
+    Map<String, Object?>? credential;
+    try {
+      credential = await proveWebauthn(context, ref, connection);
+    } on KmAccountError catch (e) {
+      // No credential on the account
+      if (e.issue != KmAccountIssue.proofNeeded) rethrow;
+    }
+    try {
+      await connection.call(
+        (token) => connection.api.call(
+          'DELETE',
+          connection.server,
+          '/account',
+          token: token,
+          body: {
+            if (credential != null) 'proof': {'webauthn': credential},
+          },
+        ),
+      );
+    } on KmError catch (e) {
+      if (e.slug != 'sign-in-again') rethrow;
+      if (mounted) setState(() => _signInFirst = true);
+      return false;
+    }
+    return true;
   }
 
   @override
@@ -129,9 +168,9 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
           AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.acct.delete.warning'))),
           SheetText(context.t('kemlock.acct.delete.body')),
           ?alert,
-          if (!_profile.hasPassword)
-            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.delete.noPassword')))
-          else ...[
+          if (!_profile.hasPassword) SheetText(context.t('kemlock.acct.delete.noPassword')),
+          if (_signInFirst) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.delete.signInFirst'))),
+          ...[
             CheckboxListTile(
               key: const ValueKey('account-delete-understood'),
               value: _understood,
@@ -148,16 +187,18 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
               keyboard: TextInputType.emailAddress,
               fieldKey: const ValueKey('account-delete-typed'),
             ),
-            accountField(
-              context,
-              controller: _password,
-              label: context.t('kemlock.acct.password.current'),
-              enabled: !busy,
-              obscure: true,
-              autofill: const [AutofillHints.password],
-              fieldKey: const ValueKey('account-delete-password'),
-            ),
-            if (_profile.twoStep) ProofField(controller: _proof, enabled: !busy, onSend: _mailCode, sent: _sent, canSend: _profile.mail),
+            if (_profile.hasPassword) ...[
+              accountField(
+                context,
+                controller: _password,
+                label: context.t('kemlock.acct.password.current'),
+                enabled: !busy,
+                obscure: true,
+                autofill: const [AutofillHints.password],
+                fieldKey: const ValueKey('account-delete-password'),
+              ),
+              if (_profile.twoStep) ProofField(controller: _proof, enabled: !busy, onSend: _mailCode, sent: _sent, canSend: _profile.mail),
+            ],
             if (busy) const LinearProgressIndicator(),
           ],
         ],
