@@ -6,12 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
 import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmFileKey;
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
 import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -193,7 +195,7 @@ void main() {
       applySynced: vault().applySynced,
       kemlock: server,
       serverSpaces: server,
-      renewIds: vault().giveNewIds,
+      renewIds: vault().renewRefused,
       clock: () => DateTime.fromMillisecondsSinceEpoch(clock += 1000),
       startTimer: (delay, callback) => _Timer(),
       startPeriodicTimer: (period, callback) => _Timer(),
@@ -269,9 +271,20 @@ void main() {
     await start();
 
     final held = cards().single;
-    expect((held.id == card, held.spaceId), (false, space));
+    // The id every device that sees the refusal makes, so two of them don't each make a copy
+    expect((held.id, held.spaceId), (kmMovedId(card, Owner.space(space)), space));
     expect(server.refused, [card]);
     expect(server.live[space], {held.id});
+  });
+
+  test('a refused id whose new id the space already holds is joined with it, not made twice', () async {
+    final there = kmMovedId(card, Owner.space(space));
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
+    await vault().addCard(PaymentCard(id: there, name: 'Visa', spaceId: space, addedAt: 0));
+
+    expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
+
+    expect([for (final held in cards()) held.id], [there]);
   });
 
   test('an item given a new id keeps its collection, not the space’s first', () async {

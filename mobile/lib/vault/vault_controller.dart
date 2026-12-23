@@ -42,6 +42,7 @@ import '../features/sync/kemlock/km_session.dart' show keyKemlockCache;
 import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/kemlock_host_factory.dart' show VaultKmFiles;
+import '../features/sync/kemlock/km_move.dart' show kmRefusedIds;
 import '../features/sync/sync.dart' show Space;
 import '../features/sync/sync_merge.dart';
 import '../features/sync/sync_store.dart';
@@ -2482,14 +2483,20 @@ class VaultController extends Notifier<VaultState> {
     return true;
   }
 
-  /// Gives the items with the ids [ids] a new one: the server holds the old id as another owner's, and would refuse it from
-  /// this one (a move gives only those [needsNewIdToMove]). The old id is deleted where it was, as any deletion; links,
-  /// codes, files, the collection a space has it in and what this device keeps by id follow. The one place an item's id
-  /// changes. False when the change could not be saved.
+  /// Gives the items with the ids [ids] a new one, for a move the person makes: the server holds the old id as the owner's
+  /// the item leaves, and would refuse it from the next (a move gives only those [needsNewIdToMove]). The old id is deleted
+  /// where it was, as any deletion; links, codes, files, the collection a space has it in and what this device keeps by id
+  /// follow. False when the change could not be saved.
   Future<bool> giveNewIds(Iterable<String> ids) => renameIds({for (final id in ids) id: newUuid()});
 
-  /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault to the server picks and records them
-  /// first. An id the vault doesn't hold is left out.
+  /// Gives new ids to the entries whose ids a server refused, [refused] by the owner of the scope that sent them: the id
+  /// every device that sees the refusal makes (`kmRefusedIds`), so that two of them make one item and not a copy each.
+  Future<bool> renewRefused(Map<Owner, Set<String>> refused) => renameIds({
+    for (final MapEntry(key: owner, value: ids) in refused.entries) ...kmRefusedIds(state.lists, ids, owner),
+  });
+
+  /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault or of a space to the server picks them.
+  /// The one place an item's id changes. An id the vault doesn't hold is left out.
   Future<bool> renameIds(Map<String, String> newIds) async {
     final session = state.session;
     if (session == null) return false;
@@ -2555,7 +2562,8 @@ class VaultController extends Notifier<VaultState> {
         // A cache that won't open says nothing: the run after the move names what the server refuses
       }
     }
-    return giveNewIds(held);
+    // The server would refuse these from the space, so they get the ids a refusal would give them
+    return target == null ? giveNewIds(held) : renewRefused({Owner.space(target): held});
   }
 
   /// Fetches the server files of [entry] this phone lacks, as the owner it has now keeps them: a new item can't name the old
