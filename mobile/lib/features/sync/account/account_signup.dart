@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/providers.dart';
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../certificate_trust.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_register.dart';
 import '../kemlock_flow.dart';
@@ -227,6 +228,20 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
     if (ok == true && mounted) setState(() => _notice = context.t('kemlock.acct.register.resent'));
   }
 
+  /// Asks about the server's certificate where it may be why the server wasn't reached; looks again each time.
+  Widget? get _certificate => switch (_error) {
+    KmError(problem: KmProblem.network) when _server.isNotEmpty => CertificateTrust(
+      key: ObjectKey(_error),
+      url: _server,
+      pin: widget.pin,
+      onTrusted: () {
+        setState(() => _error = null);
+        unawaited(_ask());
+      },
+    ),
+    _ => null,
+  };
+
   Widget? get _alert {
     if (_error case final problem?) return AppAlert(severity: AlertSeverity.error, child: Text(accountProblemText(context, problem)));
     if (_notice case final text?) return AppAlert(severity: AlertSeverity.info, child: Text(text));
@@ -263,6 +278,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
                 : context.t('kemlock.acct.register.body', {'host': kmHost(_server)}),
           ),
           ?_alert,
+          ?_certificate,
           if (_open == false) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.register.closed'))),
           // Also with no address typed, which the link gives
           if (_open == false || widget.server.trim().isEmpty)
@@ -355,6 +371,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
           ),
         ),
         ?_alert,
+        ?_certificate,
         if (made.confirmationRequired)
           Align(
             alignment: AlignmentDirectional.centerStart,
