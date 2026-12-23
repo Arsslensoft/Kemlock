@@ -487,6 +487,7 @@
 
   "qrScanner.error.denied": "Camera access denied. Allow the camera in your phone’s settings, or add it another way.",
   "qrScanner.retry": "Try again",
+  "qrScanner.openSettings": "Open settings",
   "qrScanner.error.notFound": "No QR code found in the image. Try a clearer image.",
   "qrScanner.flip": "Flip camera",
   "qrScanner.start": "Start Camera",
