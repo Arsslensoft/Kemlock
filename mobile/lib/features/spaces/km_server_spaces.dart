@@ -30,6 +30,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
 import 'package:kemlock_core/models/space_report_meta.dart';
@@ -101,8 +102,8 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     this.homeUrl,
     this.ownBundle,
     this.chainCrypto = const RealChainCrypto(),
-    this.manifestCrypto = const RealSpaceManifestCrypto(),
-    this.signRecord = signChainEntry,
+    this.manifestCrypto,
+    this.signRecord,
     this.clock = DateTime.now,
     this.onChain,
     this.onComparedChain,
@@ -141,8 +142,9 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   final Future<KeyBundle?> Function()? ownBundle;
 
   final ChainCrypto chainCrypto;
-  final SpaceManifestCrypto manifestCrypto;
-  final Future<SignedChainEntry> Function(SpaceChainEntry entry, Uint8List sig1PrivateKey) signRecord;
+  /// Null for the production ones, which the core picks by the account's signing suite.
+  final SpaceManifestCrypto? manifestCrypto;
+  final Future<SignedChainEntry> Function(SpaceChainEntry entry, Uint8List sig1PrivateKey)? signRecord;
   final DateTime Function() clock;
 
   /// Told every chain a space of this account verified (`KmSpaceSync.onChain`).
@@ -368,7 +370,11 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     );
     final SignedChainEntry signed;
     try {
-      signed = await signRecord(built.action.entry, account.sig1PrivateKey);
+      final sign =
+          signRecord ??
+          (SpaceChainEntry entry, Uint8List key) =>
+              signChainEntry(entry, key, suite: SigSuite.fromPublicKeyLength(account.sig1PublicKey.length));
+      signed = await sign(built.action.entry, account.sig1PrivateKey);
       // The `create` is records[0] of the chain route of the new id, with its seals and names: the server makes the space
       await SpaceChainClient(connection: connection, server: connection.server, space: space).append(built.action.request(signed));
     } finally {
