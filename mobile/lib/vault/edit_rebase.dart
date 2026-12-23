@@ -3,8 +3,13 @@
 /// person changed is applied, over the item the vault holds now.
 library;
 
+import 'dart:math' show min;
+
+import 'package:kemlock_core/models/report_settings.dart';
+
 import '../features/duplicates/duplicate_merge.dart' show mergeItemOf, mergeKindOf;
 import '../features/sync/sync_merge.dart' show canonical;
+import '../models/key_account.dart';
 import '../models/vault_entry.dart';
 
 /// [edited], what the form gives now, over [current], the vault's item: the members that differ from [opened], what the form gave
@@ -14,6 +19,36 @@ T rebasedEdit<T extends VaultEntry<T>>({required T original, required T opened, 
   if (identical(current, original) || _same(current.toJson(), original.toJson())) return edited;
   final merged = _rebaseMap(opened.toJson(), edited.toJson(), current.toJson());
   return mergeItemOf(mergeKindOf(current), merged)! as T;
+}
+
+/// [now] with the change a failed save made taken back: the change made [written] of [before]. Only what it touched goes back,
+/// in the list as it is by now: what a sync brought in, changed or took out while the save ran is the vault's.
+List<T> takenBack<T extends VaultEntry<T>>(List<T> before, List<T> written, List<T> now) {
+  final was = {for (final item in before) item.id: item};
+  final wrote = {for (final item in written) item.id: item};
+  final held = {for (final item in now) item.id};
+
+  T? back(T item) {
+    final old = was[item.id];
+    final mine = wrote[item.id];
+    // Not written by the change: it came since, or the change took it out and it is here again
+    if (mine == null || identical(old, mine)) return item;
+    final untouched = _same(item.toJson(), mine.toJson());
+    if (old == null) return untouched ? null : item;
+    if (untouched) return old;
+    // Changed again since: only what the failed change set goes back, and the later time stays. These two kinds have no merge
+    if (item is KeyAccount || item is ReportSettings) return item;
+    final json = old.toJson()..remove('updatedAt');
+    if (mine.toJson()['updatedAt'] case final time?) json['updatedAt'] = time;
+    return rebasedEdit(original: mine, opened: mine, edited: mergeItemOf(mergeKindOf(old), json)! as T, current: item);
+  }
+
+  final out = [for (final item in now) ?back(item)];
+  // What the change took out goes back where it was
+  for (final (i, item) in before.indexed) {
+    if (!wrote.containsKey(item.id) && !held.contains(item.id)) out.insert(min(i, out.length), item);
+  }
+  return out;
 }
 
 bool _same(Object? a, Object? b) => identical(a, b) || canonical(a) == canonical(b);

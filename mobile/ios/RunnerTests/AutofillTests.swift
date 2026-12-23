@@ -194,6 +194,28 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(try AutofillPlainPicks(json: data).picks, [.web("acme.test", account: "l3")])
   }
 
+  func testSealedPicksSayANewIdOnceAndAPickForTheOldOneMadeLaterIsItsOwn() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    var error: Unmanaged<CFError>?
+    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
+    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    func line(_ host: String, _ account: String) throws -> String {
+      try AutofillKey.encrypt(try AutofillPick.web(host, account: account).lineJSON(), to: key).base64EncodedString() + "\n"
+    }
+    try store.write(Data(try line("acme.test", "l1").utf8), to: store.picksURL("main"))
+
+    store.renameIds("main", ids: ["l1": "l2"])
+    store.renameIds("main", ids: ["l2": "l3"])
+    XCTAssertEqual(store.openPicks("main", with: key), [.web("acme.test", account: "l3")])
+
+    // The old id is an item again, and a pick made for it stays its own
+    let held = try XCTUnwrap(store.read(store.picksURL("main")))
+    try store.write(held + Data(try line("other.test", "l1").utf8), to: store.picksURL("main"))
+    XCTAssertEqual(store.openPicks("main", with: key), [.web("acme.test", account: "l3"), .web("other.test", account: "l1")])
+  }
+
   // ─── Backups ───────────────────────────────────────────────────────────────
 
   func testKeepsTheFolderOutOfBackupsEachTimeItIsMade() throws {

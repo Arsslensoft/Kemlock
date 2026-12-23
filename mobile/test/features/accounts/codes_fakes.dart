@@ -59,7 +59,7 @@ class FakeVaultController extends VaultController {
   VaultState build() => initial;
 
   @override
-  Future<void> updateAccount(OtpAccount updated, {CollectionPick? collection}) async {
+  Future<void> updateAccount(OtpAccount updated, {CollectionPick? collection, OtpAccount? from}) async {
     this.updated.add(updated);
     if (apply) state = state.copyWith(accounts: [for (final a in state.accounts) a.id == updated.id ? updated : a]);
   }

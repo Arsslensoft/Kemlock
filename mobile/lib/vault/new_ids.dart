@@ -11,7 +11,7 @@ import 'package:kemlock_core/vault/item_links.dart' show entriesOf;
 import '../models/vault_entry.dart';
 import 'vault_controller.dart';
 
-export 'package:kemlock_core/vault/item_links.dart' show needsNewIdToMove, withNewIds;
+export 'package:kemlock_core/vault/item_links.dart' show needsNewIdToMove, renamesMade, withNewIds;
 
 /// The ids items were given anew while the app runs, by the old ones.
 final newIdsProvider = NotifierProvider<NewIds, Map<String, String>>(NewIds.new);

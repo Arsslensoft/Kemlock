@@ -116,7 +116,7 @@ void main() {
     await expectGated(
       tester,
       app,
-      (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_, {collection}) {}),
+      (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_, {collection, from}) {}),
       ['accountSheet.edit', 'accountSheet.pin', 'accountCard.tooltip.remove', 'accountWebsites.add'],
     );
   });
@@ -148,7 +148,7 @@ void main() {
         tester.element(find.byType(Scaffold).first),
         account: app.state.accounts.single,
         onDelete: (_) {},
-        onUpdate: (changed, {collection}) => unawaited(vault.updateAccount(changed, collection: collection)),
+        onUpdate: (changed, {collection, from}) => unawaited(vault.updateAccount(changed, collection: collection, from: from)),
       ),
     );
     await tester.pumpAndSettle();

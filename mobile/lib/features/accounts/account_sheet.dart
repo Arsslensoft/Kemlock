@@ -62,8 +62,9 @@ String accountTitle(BuildContext context, OtpAccount account) {
   return name.isNotEmpty ? name : context.t('accountCard.unknown');
 }
 
-/// A change to an account from its sheet, with the collection picked when the change puts it in a server space.
-typedef AccountUpdate = void Function(OtpAccount updated, {CollectionPick? collection});
+/// A change to an account from its sheet, with the collection picked when the change puts it in a server space, and [from] the
+/// copy the edit form opened on.
+typedef AccountUpdate = void Function(OtpAccount updated, {CollectionPick? collection, OtpAccount? from});
 
 /// Opens an account's detail sheet, `AccountSheet.tsx`: the code in large,
 /// its countdown or HOTP counter and the next code, copying, pinning, the
@@ -143,8 +144,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     account,
                 allTags: widget.allTags,
                 onCancel: () => Navigator.of(context).pop(),
-                onSave: (changed, {collection}) {
-                  widget.onUpdate(changed, collection: collection);
+                onSave: (changed, {collection, from}) {
+                  widget.onUpdate(changed, collection: collection, from: from);
                   Navigator.of(context).pop();
                 },
               );
@@ -442,8 +443,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               account: account,
               allTags: widget.allTags,
               onCancel: () => setState(() => _panel = _Panel.details),
-              onSave: (changed, {collection}) {
-                widget.onUpdate(changed, collection: collection);
+              onSave: (changed, {collection, from}) {
+                widget.onUpdate(changed, collection: collection, from: from);
                 setState(() => _panel = _Panel.details);
               },
             ),
@@ -1117,6 +1118,8 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     widget.onSave(
       rebasedEdit(original: _original, opened: _opened, edited: _draft(_original, tags), current: widget.account),
       collection: _collection,
+      // A move says which item the form was on, where its old id is another's by now
+      from: _original,
     );
   }
 

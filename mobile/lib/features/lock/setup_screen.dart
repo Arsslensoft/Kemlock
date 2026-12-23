@@ -111,11 +111,11 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
       // A deletion the app was killed in the middle of left values sealed to a key that is gone, which the new vault
       // couldn't open over
       if (!store.isVaultSetup()) vaults.keysOf(mainVault).forEach(storage.removeItem);
+      // Listed before it is made: an app killed in between would leave it off the lock screen, as would the list a deletion
+      // of the last vault left
+      vaults.setListed(fresh ?? mainVault, true);
       final session = await store.setupVault(password, id: fresh);
-      if (fresh != null) {
-        vaults.setListed(fresh, true);
-        vaults.active = fresh;
-      }
+      if (fresh != null) vaults.active = fresh;
       // Said until a vault is made again
       storage.removeItem(keyErased);
       // The new vault remembers the choice, for when its password is changed

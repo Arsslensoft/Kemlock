@@ -146,13 +146,17 @@ struct AutofillStore {
 
   /// Items of [vault] were given new ids, old to new. The sealed picks can't be
   /// rewritten without the key, so the ids are kept, in the clear as they name
-  /// nothing but themselves, and read over each pick.
+  /// nothing but themselves, until the picks are next opened and say the new
+  /// ones (`openPicks`).
   func renameIds(_ vault: String, ids: [String: String]) {
-    let all = renames(vault).mapValues { ids[$0] ?? $0 }.merging(ids) { _, new in new }
-    if let data = try? JSONSerialization.data(withJSONObject: all) { try? write(data, to: renamesURL(vault)) }
+    if FileManager.default.fileExists(atPath: picksURL(vault).path) {
+      // A pick not rewritten yet names its item by the oldest id, so what is kept for that one stands
+      let all = ids.merging(renames(vault).mapValues { ids[$0] ?? $0 }) { _, held in held }
+      if let data = try? JSONSerialization.data(withJSONObject: all) { try? write(data, to: renamesURL(vault)) }
+    }
     let url = plainPicksURL(vault)
     guard let data = read(url), let plain = try? AutofillPlainPicks(json: data) else { return }
-    let picks = plain.picks.map { AutofillPick(target: $0.target, account: all[$0.account] ?? $0.account) }
+    let picks = plain.picks.map { AutofillPick(target: $0.target, account: ids[$0.account] ?? $0.account) }
     if let json = try? AutofillPlainPicks(picks: picks).json() { try? write(json, to: url) }
   }
 
@@ -348,17 +352,22 @@ struct AutofillStore {
       guard let sealed = Data(base64Encoded: String(line)), let plain = try? AutofillKey.decrypt(sealed, with: key) else { return nil }
       return try? AutofillPick(lineJSON: plain)
     }
-    let compacted = Self.compactPicks(decoded)
-    if compacted.count < rawLines.count {
+    let renamed = renames(vault)
+    let compacted = Self.compactPicks(decoded.map { AutofillPick(target: $0.target, account: renamed[$0.account] ?? $0.account) })
+    if !renamed.isEmpty || compacted.count < rawLines.count {
       let url = picksURL(vault)
+      var written = false
       if compacted.isEmpty {
         remove(url)
+        written = true
       } else if let lines = try? compacted.map({ try AutofillKey.encrypt(try $0.lineJSON(), to: key).base64EncodedString() }) {
-        try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)
+        written = (try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)) != nil
       }
+      // The picks say the new ids now. Kept, the ids would send a pick made later for an old one, which may be an item
+      // again, to the other item
+      if written, renames(vault) == renamed { remove(renamesURL(vault)) }
     }
-    let renamed = renames(vault)
-    return compacted.map { AutofillPick(target: $0.target, account: renamed[$0.account] ?? $0.account) }
+    return compacted
   }
 
   /// Remembers [pick] for [vault]: an encrypted line, which needs only the

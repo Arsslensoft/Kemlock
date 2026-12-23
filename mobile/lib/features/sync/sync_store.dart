@@ -14,6 +14,7 @@
 /// ```
 library;
 
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -236,8 +237,54 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     if (ref.mounted) state = next;
   }
 
+  /// The last read or write of the scope states asked for, while one is under way: each waits for the one before, so none
+  /// writes over what another wrote since it read them. Held for the storage's own time only, never across the network.
+  Future<void>? _stateTurn;
+
+  Future<T> _inTurn<T>(Future<T> Function() run) {
+    // With none under way it starts at once: a future kept from before would carry the zone it was made in
+    final done = _stateTurn?.then((_) => run()) ?? run();
+    final turn = done.then<void>((_) {}, onError: (Object _) {});
+    _stateTurn = turn;
+    unawaited(
+      turn.whenComplete(() {
+        if (identical(_stateTurn, turn)) _stateTurn = null;
+      }),
+    );
+    return done;
+  }
+
   /// What each scope held after its last sync on this device.
-  Future<Map<String, ScopeState>> loadScopeStates(VaultSession session) async {
+  Future<Map<String, ScopeState>> loadScopeStates(VaultSession session) => _inTurn(() => _readScopeStates(session));
+
+  Future<void> saveScopeStates(Map<String, ScopeState> states, VaultSession session) => _inTurn(() => _writeScopeStates(states, session));
+
+  /// Writes what [change] makes of the stored states, with no other write between the read and this one; nothing when it
+  /// answers null.
+  Future<void> changeScopeStates(Map<String, ScopeState>? Function(Map<String, ScopeState> states) change, VaultSession session) =>
+      _inTurn(() async {
+        final next = change(await _readScopeStates(session));
+        if (next != null) await _writeScopeStates(next, session);
+      });
+
+  /// Saves the states a run ends with, [states], with what happened while it went: scopes started over ([restartedScopes],
+  /// put into [states] too), items put in a space ([placedIds]) and ids given anew ([renamedIds]).
+  Future<void> saveRunStates(Map<String, ScopeState> states, VaultSession session) => _inTurn(() async {
+    states.addAll(restartedScopes);
+    final placed = [
+      for (final MapEntry(:key, :value) in placedIds.entries) (space: key, ids: [...value.keys]),
+    ];
+    await _writeScopeStates({
+      for (final MapEntry(:key, :value) in withPlaced(states).entries) key: withNewIdsIn(value, renamedIds),
+    }, session);
+    for (final (:space, :ids) in placed) {
+      for (final id in ids) {
+        placedIds[space]?.remove(id);
+      }
+    }
+  });
+
+  Future<Map<String, ScopeState>> _readScopeStates(VaultSession session) async {
     final stored = await _vault.loadEncryptedValue(_keyState, session);
     if (stored is! Map<String, Object?>) return {};
     return {
@@ -246,7 +293,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     };
   }
 
-  Future<void> saveScopeStates(Map<String, ScopeState> states, VaultSession session) =>
+  Future<void> _writeScopeStates(Map<String, ScopeState> states, VaultSession session) =>
       _vault.saveEncryptedValue(_keyState, {for (final MapEntry(:key, :value) in states.entries) key: value.toJson()}, session);
 
   /// Reads the open vault's sync settings; called when it unlocks. Throws
@@ -301,9 +348,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   /// Drops the remembered state of a scope that is gone, so rejoining starts fresh.
   Future<void> forgetScope(String scope, VaultSession session) async {
-    final states = await loadScopeStates(session)
-      ..remove(scope);
-    await saveScopeStates(states, session);
+    await changeScopeStates((states) => states..remove(scope), session);
     if (!ref.mounted) return;
     _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
   }
@@ -320,30 +365,32 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   Future<ScopeState?> restartScope(String space, VaultSession session) async {
     final uuid = serverSpaceUuidOrNull(space);
     final (cache, readable) = await _spaceCache(uuid, session);
-    final states = await loadScopeStates(session);
-    var changed = false;
-    for (final key in {space, ?uuid}) {
-      final held = states[key];
-      if (held == null) continue;
-      final next = ScopeState(
-        known: const [],
-        extra: {
-          if (!readable || held.extra[_sentUnknown] == true) _sentUnknown: true,
-          if (readable)
-            _sent: [
-              ...{..._recorded(held), ..._cached(cache)},
-            ],
-          // The files that never went up are still only here
-          if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
-        },
-      );
-      restartedScopes[key] = next;
-      if (held == next) continue;
-      states[key] = next;
-      changed = true;
-    }
-    if (changed) await saveScopeStates(states, session);
-    final state = states[space] ?? (uuid == null ? null : states[uuid]);
+    ScopeState? state;
+    await changeScopeStates((states) {
+      var changed = false;
+      for (final key in {space, ?uuid}) {
+        final held = states[key];
+        if (held == null) continue;
+        final next = ScopeState(
+          known: const [],
+          extra: {
+            if (!readable || held.extra[_sentUnknown] == true) _sentUnknown: true,
+            if (readable)
+              _sent: [
+                ...{..._recorded(held), ..._cached(cache)},
+              ],
+            // The files that never went up are still only here
+            if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
+          },
+        );
+        restartedScopes[key] = next;
+        if (held == next) continue;
+        states[key] = next;
+        changed = true;
+      }
+      state = states[space] ?? (uuid == null ? null : states[uuid]);
+      return changed ? states : null;
+    }, session);
     if (uuid == null || (readable && cache.items.isEmpty && cache.staged.isEmpty && cache.cursor == null && cache.manifest == null)) {
       return state;
     }
@@ -366,24 +413,25 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// Says of the new ids in [renamed] what the scopes' states say of the old ones ([withNewIdsIn]).
   Future<void> renameInScopes(Map<String, String> renamed, VaultSession session) async {
     renamedIds.addAll(renamed);
-    final stored = await loadScopeStates(session);
-    // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded. Where the
-    // new id is in a collection already (the two entries are joined), it stays there
-    for (final MapEntry(key: scope, value: ids) in placedIds.entries) {
-      final there = spaceCollectionsOf(stored[scope]?.extra ?? const {});
-      for (final MapEntry(:key, :value) in renamed.entries) {
-        if (ids[key] case final collection? when !there.containsKey(value)) ids.putIfAbsent(value, () => collection);
+    await changeScopeStates((stored) {
+      // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded. Where
+      // the new id is in a collection already (the two entries are joined), it stays there
+      for (final MapEntry(key: scope, value: ids) in placedIds.entries) {
+        final there = spaceCollectionsOf(stored[scope]?.extra ?? const {});
+        for (final MapEntry(:key, :value) in renamed.entries) {
+          if (ids[key] case final collection? when !there.containsKey(value)) ids.putIfAbsent(value, () => collection);
+        }
       }
-    }
-    final states = withPlaced(stored);
-    var changed = placedIds.isNotEmpty;
-    for (final MapEntry(:key, value: held) in states.entries.toList()) {
-      final next = withNewIdsIn(held, renamed);
-      if (identical(next, held)) continue;
-      states[key] = next;
-      changed = true;
-    }
-    if (changed) await saveScopeStates(states, session);
+      final states = withPlaced(stored);
+      var changed = placedIds.isNotEmpty;
+      for (final MapEntry(:key, value: held) in states.entries.toList()) {
+        final next = withNewIdsIn(held, renamed);
+        if (identical(next, held)) continue;
+        states[key] = next;
+        changed = true;
+      }
+      return changed ? states : null;
+    }, session);
   }
 
   /// [held] with each new id of [renamed] in the collection its old id is in: a space puts an entry it has no collection for
@@ -411,9 +459,8 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// first run hasn't ended has no state yet, and one is made for it.
   Future<void> placeInScope(String space, Map<String, String> ids, VaultSession session) async {
     (placedIds[space] ??= {}).addAll(ids);
-    final states = await loadScopeStates(session);
     // [ids] over them again: a run that ended meanwhile has taken them out of [placedIds]
-    await saveScopeStates(_placing(withPlaced(states), space, ids), session);
+    await changeScopeStates((states) => _placing(withPlaced(states), space, ids), session);
   }
 
   /// [states] with what [placedIds] says of each scope's items, a state made for a scope that has none.

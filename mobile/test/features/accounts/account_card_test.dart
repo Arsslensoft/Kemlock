@@ -28,7 +28,7 @@ Future<_Calls> _pump(WidgetTester tester, OtpAccount account, {int atMs = 55000}
         child: AccountCard(
           account: account,
           onDelete: calls.deleted.add,
-          onUpdate: (updated, {collection}) => calls.updated.add(updated),
+          onUpdate: (updated, {collection, from}) => calls.updated.add(updated),
           onCopied: calls.copied.add,
         ),
       ),
@@ -95,7 +95,7 @@ void main() {
         tester,
         atMs: 55000,
         Scaffold(
-          body: AccountCard(account: rfcAccount, index: 100, onDelete: (_) {}, onUpdate: (_, {collection}) {}),
+          body: AccountCard(account: rfcAccount, index: 100, onDelete: (_) {}, onUpdate: (_, {collection, from}) {}),
         ),
       );
 

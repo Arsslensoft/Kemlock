@@ -22,6 +22,7 @@ import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -35,6 +36,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import 'package:kemlock_core/models/item_link.dart';
 
 import '../../fakes/fake_attachments.dart';
+import '../../fakes/fake_autofill.dart';
 import '../../fakes/fake_unlock_keys.dart';
 import '../../vault/fast_kdf.dart';
 import '../spaces/chain_kit.dart';
@@ -164,6 +166,7 @@ void main() {
   late _Server server;
   late SyncScheduler scheduler;
   late _Store vaultStore;
+  late FakeAutofill autofill;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -178,6 +181,7 @@ void main() {
     final store = KeyValueStore.memory();
     final vaults = VaultRegistry(store);
     vaultStore = _Store(store, vaults);
+    autofill = FakeAutofill();
     container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(store),
@@ -186,6 +190,7 @@ void main() {
         vaultStoreProvider.overrideWithValue(vaultStore),
         FakeUnlockKeys(available: false).asOverride,
         attachmentStoreProvider.overrideWithValue(FakeAttachmentStore()),
+        autofill.asOverride,
       ],
     );
     final session = await vaultStore.setupVault('pw');
@@ -353,6 +358,36 @@ void main() {
     expect(container.read(lastUsedProvider), {there: kept});
   });
 
+  test('a rename the lists can’t take leaves that item, and what is kept by its id', () async {
+    final other = uuid(0xc2);
+    final fresh = uuid(0xc9);
+    final sync = container.read(syncProvider.notifier);
+    final session = container.read(vaultControllerProvider).session!;
+    await sync.placeInScope(space, {card: uuid(0xe0), other: uuid(0xe1), login: uuid(0xe0)}, session);
+    await vault().saveEntries([
+      PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0),
+      PaymentCard(id: other, name: 'Amex', spaceId: space, addedAt: 0),
+      Login(id: login, name: 'Bank', spaceId: space, addedAt: 0),
+    ]);
+    final used = container.read(lastUsedProvider.notifier);
+    used.record(other);
+    await used.idle;
+
+    // The second card can't have the id a login holds
+    expect(await vault().renameIds({card: fresh, other: login}), isTrue);
+    await used.follow();
+
+    expect({for (final held in cards()) held.id}, {fresh, other});
+    expect(lists().logins.single.id, login);
+    final ids = container.read(newIdsProvider.notifier);
+    expect((ids.current(card), ids.current(other)), (fresh, other));
+    final collections = spaceCollectionsOf((await sync.loadScopeStates(session))[space]!.extra);
+    expect((collections[fresh], collections[login], collections[other]), (uuid(0xe0), uuid(0xe0), uuid(0xe1)));
+    expect(autofill.renamed, {card: fresh});
+    expect(container.read(lastUsedProvider).keys, [other]);
+    expect(await vaultStore.loadEncryptedValue(keyPendingRenames, session), isNull);
+  });
+
   test('an item given a new id keeps its collection, not the space’s first', () async {
     server.owners[card] = _Server.own;
     server.places[card] = uuid(0xe1);
@@ -397,12 +432,15 @@ void main() {
 
   test('an old id that is an item again is not followed, and a copy taken before the rename still finds its own', () async {
     await vault().addCard(PaymentCard(id: card, name: 'Mine', addedAt: 0));
+    await vault().addLogin(Login(id: login, name: 'Mine', addedAt: 0));
     final mine = cards().single;
-    expect(await vault().giveNewIds([card]), isTrue);
+    expect(await vault().giveNewIds([card, login]), isTrue);
     final renamed = cards().single.id;
+    final renamedLogin = lists().logins.single.id;
     // The space that holds the old id brings its own copy in beside the renamed one
     final theirs = PaymentCard(id: card, name: 'Theirs', spaceId: space, addedAt: 0);
-    expect(await vault().applySynced(Lists(cards: [...cards(), theirs])), isTrue);
+    final theirLogin = Login(id: login, name: 'Theirs', spaceId: space, addedAt: 0);
+    expect(await vault().applySynced(Lists(cards: [...cards(), theirs], logins: [...lists().logins, theirLogin])), isTrue);
 
     final ids = container.read(newIdsProvider.notifier);
     expect(ids.current(card), card);
@@ -416,7 +454,76 @@ void main() {
     expect(await vault().updateCard(theirs.copyWith(name: 'Theirs, edited'), from: theirs), isTrue);
     await vault().deleteCard(cards().firstWhere((held) => held.id == card));
     expect({for (final held in cards()) held.id: held.name}, {renamed: 'Mine, edited'});
+    // Taken home by its own form, the space's login does not go over the person's, which the old id led to
+    expect(await vault().updateLogin(Login(id: login, name: 'Theirs, home', addedAt: 0), from: theirLogin), isTrue);
+    expect(lists().logins.firstWhere((held) => held.id == renamedLogin).name, 'Mine');
+    expect([for (final held in lists().logins) held.name], unorderedEquals(['Mine', 'Theirs, home']));
   });
+
+  for (final home in [true, false]) {
+    final way = home ? "a space's item is taken home" : 'the person\'s own goes into the space';
+    test('where $way, a login, a code and backup codes change the item their form opened on', () async {
+      final backup = uuid(0xb2);
+      await vault().saveEntries([
+        Login(id: login, name: 'Mine', addedAt: 0),
+        OtpAccount(id: code, issuer: 'Mine', label: 'me', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0),
+        BackupService(id: backup, serviceName: 'Mine', codes: const [BackupCode(code: 'aaaa')], addedAt: 0),
+      ]);
+      final myLogin = lists().logins.single;
+      final myCode = lists().accounts.single;
+      final myBackup = lists().backupServices.single;
+      expect(await vault().giveNewIds([login, code, backup]), isTrue);
+      final renamed = [lists().logins.single.id, lists().accounts.single.id, lists().backupServices.single.id];
+
+      final theirLogin = Login(id: login, name: 'Theirs', spaceId: space, addedAt: 0);
+      final theirCode = OtpAccount(id: code, issuer: 'Theirs', label: 'them', secret: 'KRSXG5CTMVRXEZLU', spaceId: space, addedAt: 0);
+      final theirBackup = BackupService(
+        id: backup,
+        serviceName: 'Theirs',
+        codes: const [BackupCode(code: 'bbbb')],
+        spaceId: space,
+        addedAt: 0,
+      );
+      expect(
+        await vault().applySynced(
+          Lists(
+            logins: [...lists().logins, theirLogin],
+            accounts: [...lists().accounts, theirCode],
+            backupServices: [...lists().backupServices, theirBackup],
+          ),
+        ),
+        isTrue,
+      );
+
+      // The form opened on the space's items takes them home; the one opened on the person's own, before the rename, shares it
+      final name = home ? 'Theirs, home' : 'Mine, shared';
+      final to = home ? null : space;
+      expect(
+        await vault().updateLogin(Login(id: login, name: name, spaceId: to, addedAt: 0), from: home ? theirLogin : myLogin),
+        isTrue,
+      );
+      await vault().updateAccount(
+        OtpAccount(id: code, issuer: name, label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: to, addedAt: 0),
+        from: home ? theirCode : myCode,
+      );
+      await vault().updateBackupService(
+        BackupService(id: backup, serviceName: name, codes: const [BackupCode(code: 'aaaa')], spaceId: to, addedAt: 0),
+        from: home ? theirBackup : myBackup,
+      );
+
+      final names = {
+        for (final held in lists().logins) held.id: held.name,
+        for (final held in lists().accounts) held.id: held.issuer,
+        for (final held in lists().backupServices) held.id: held.serviceName,
+      };
+      final other = home ? 'Mine' : 'Theirs';
+      expect(names.values, unorderedEquals([name, name, name, other, other, other]));
+      // The one the form was not opened on is where it was, as it was
+      for (final id in home ? renamed : [login, code, backup]) {
+        expect(names[id], other);
+      }
+    });
+  }
 
   test('an id that is not a UUID stays: its item id is made for each owner', () async {
     await vault().addCard(const PaymentCard(id: 'c1', name: 'Visa', addedAt: 0));

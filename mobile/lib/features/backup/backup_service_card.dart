@@ -29,8 +29,9 @@ import 'two_factor_directory.dart';
 /// codes are left, a bar per code, and, when [open], the codes to tap off,
 /// copying the next one, a note, adding codes, deleting the service, where
 /// to get new codes and which space it is in.
-/// A change to a service from its card, with the collection picked when the change puts it in a server space.
-typedef BackupServiceUpdate = void Function(BackupService updated, {CollectionPick? collection});
+/// A change to a service from its card, with the collection picked when the change puts it in a server space, and [from] the
+/// copy the card showed when it is a move.
+typedef BackupServiceUpdate = void Function(BackupService updated, {CollectionPick? collection, BackupService? from});
 
 class BackupServiceCard extends ConsumerStatefulWidget {
   const BackupServiceCard({
@@ -366,7 +367,9 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
               _SpaceRow(
                 entryId: _service.id,
                 value: _service.spaceId,
-                onChanged: (spaceId, picked) => widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset), collection: picked),
+                // A move says which item this card showed, where its old id is another's by now
+                onChanged: (spaceId, picked) =>
+                    widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset), collection: picked, from: _service),
               ),
             LinkedItemsSection(entry: _service),
           ],
