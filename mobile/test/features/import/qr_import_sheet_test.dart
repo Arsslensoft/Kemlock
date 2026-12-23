@@ -25,7 +25,7 @@ final service = BackupService(
 
 const github = OtpAccount(id: 'gh', issuer: 'GitHub', label: 'octocat', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0);
 
-/// Enough accounts that their plain transfer takes two codes.
+/// Enough accounts that their plain transfer takes three codes.
 final many = [
   for (var i = 0; i < 20; i++)
     OtpAccount(
@@ -92,16 +92,17 @@ void main() {
       addedAt: 0,
     );
     final codes = exportVaultQrPlaintext(many, [newService]);
-    expect(codes, hasLength(2));
+    expect(codes, hasLength(3));
     await sheet.startCamera();
 
-    await sheet.scan(codes[1]);
-    expect(find.text(t('qrImport.progress', {'scanned': 1, 'total': 2})), findsOneWidget);
+    await sheet.scan(codes[2]);
+    expect(find.text(t('qrImport.progress', {'scanned': 1, 'total': 3})), findsOneWidget);
     expect(find.text('QR 1'), findsOneWidget);
-    expect(find.text('QR 2'), findsOneWidget);
+    expect(find.text('QR 3'), findsOneWidget);
     expect(find.text(t('qrImport.hint')), findsNothing);
 
     await sheet.scan(codes[0]);
+    await sheet.scan(codes[1]);
     expect(sheet.scanner.isScanning, isFalse);
     expect(find.text(t('export.chip.accounts', {'count': 20})), findsOneWidget);
     expect(find.text(t('export.chip.backupServices', {'count': 1})), findsOneWidget);
@@ -202,7 +203,7 @@ void main() {
     expect(sheet.reader.paths, ['/picked/screenshot.png']);
     // The picture holds the transfer: the picker's copy is deleted once it is read
     expect(sheet.files.forgotten, ['/picked/screenshot.png']);
-    expect(find.text(t('qrImport.progress', {'scanned': 1, 'total': 2})), findsOneWidget);
+    expect(find.text(t('qrImport.progress', {'scanned': 1, 'total': 3})), findsOneWidget);
   });
 
   testWidgets('says when a picture holds no transfer code', (tester) async {

@@ -277,6 +277,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     final canSave = draft.isComplete && websiteOk && changed && !_saving;
     final allTags = {for (final login in ref.watch(vaultControllerProvider.select((state) => state.logins))) ...?login.tags}.toList()
       ..sort();
+    final generate = TextButton(onPressed: () => unawaited(_generate()), child: Text(context.t('generator.open')));
+    // With large text the button beside the eye is wider than the field, and leaves the password no room: it goes under it
+    final generateBelow = MediaQuery.textScalerOf(context).scale(10) > 13;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -383,15 +386,13 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 RevealPasswordButton(shown: _show, onPressed: () => unawaited(_toggleShow())),
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(end: 6),
-                                  child: TextButton(onPressed: () => unawaited(_generate()), child: Text(context.t('generator.open'))),
-                                ),
+                                if (!generateBelow) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: generate),
                               ],
                             ),
                           ),
                         ),
                       ),
+                      if (generateBelow) Align(alignment: AlignmentDirectional.centerEnd, child: generate),
                       if (_password.text.isNotEmpty) PasswordStrengthBar(password: _password.text),
                     ],
                   ),
