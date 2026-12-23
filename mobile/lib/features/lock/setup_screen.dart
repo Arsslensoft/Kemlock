@@ -105,10 +105,16 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
     // Let the first step show before key derivation and the key pair get going
     await Future<void>.delayed(const Duration(milliseconds: 350));
     try {
+      // What an erase or a deletion left behind goes first; while some of it stays, the new vault takes another id
+      final fresh = await controller.finishRemovalsBeforeSetup();
       // A deletion the app was killed in the middle of left values sealed to a key that is gone, which the new vault
       // couldn't open over
       if (!store.isVaultSetup()) vaults.keysOf(mainVault).forEach(storage.removeItem);
-      final session = await store.setupVault(password);
+      final session = await store.setupVault(password, id: fresh);
+      if (fresh != null) {
+        vaults.setListed(fresh, true);
+        vaults.active = fresh;
+      }
       // Said until a vault is made again
       storage.removeItem(keyErased);
       // The new vault remembers the choice, for when its password is changed
@@ -196,6 +202,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
           if (ref.watch(erasedNoteProvider) case final erased?) ...[
             const SizedBox(height: 16),
             AppAlert(severity: AlertSeverity.warning, child: Text(_erasedText(context, erased))),
+          ],
+          if (ref.watch(removalFailedProvider)) ...[
+            const SizedBox(height: 16),
+            AppAlert(severity: AlertSeverity.error, child: Text(context.t('setup.leftBehind'))),
           ],
           const SizedBox(height: 16),
           Wrap(

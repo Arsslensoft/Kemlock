@@ -190,23 +190,34 @@ enum DeviceKeychain {
     return opened
   }
 
-  static func delete(_ tag: String) {
-    SecItemDelete(lookup(tag, accessGroup: accessGroup) as CFDictionary)
+  /// False when the Keychain refused to delete the key.
+  @discardableResult
+  static func delete(_ tag: String) -> Bool {
+    var removed = gone(SecItemDelete(lookup(tag, accessGroup: accessGroup) as CFDictionary))
     if let legacy = legacyAccessGroup {
-      SecItemDelete(lookup(tag, accessGroup: legacy) as CFDictionary)
+      removed = gone(SecItemDelete(lookup(tag, accessGroup: legacy) as CFDictionary)) && removed
     }
+    return removed
   }
 
   /// Deletes every Kemlock device key (application tag prefixed with [prefix]) across both the
   /// app-private and legacy shared access groups, leaving AutoFill and unlock keys untouched.
-  static func deleteAll() {
-    deleteAll(in: accessGroup)
+  /// False when the Keychain refused to list or delete a key.
+  @discardableResult
+  static func deleteAll() -> Bool {
+    var removed = deleteAll(in: accessGroup)
     if let legacy = legacyAccessGroup {
-      deleteAll(in: legacy)
+      removed = deleteAll(in: legacy) && removed
     }
+    return removed
   }
 
-  private static func deleteAll(in group: String?) {
+  /// Whether [status] leaves no key: a build with no Keychain, as an unsigned one, keeps none.
+  private static func gone(_ status: OSStatus) -> Bool {
+    status == errSecSuccess || status == errSecItemNotFound || status == errSecMissingEntitlement
+  }
+
+  private static func deleteAll(in group: String?) -> Bool {
     var query: [String: Any] = [
       kSecClass as String: kSecClassKey,
       kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
@@ -215,9 +226,9 @@ enum DeviceKeychain {
     ]
     if let group { query[kSecAttrAccessGroup as String] = group }
     var items: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &items) == errSecSuccess, let list = items as? [[String: Any]] else {
-      return
-    }
+    let listed = SecItemCopyMatching(query as CFDictionary, &items)
+    guard listed == errSecSuccess, let list = items as? [[String: Any]] else { return gone(listed) }
+    var removed = true
     let prefixData = Data(prefix.utf8)
     for item in list {
       guard let tagData = item[kSecAttrApplicationTag as String] as? Data, tagData.starts(with: prefixData) else {
@@ -229,8 +240,9 @@ enum DeviceKeychain {
         kSecAttrApplicationTag as String: tagData,
       ]
       if let group { deleteQuery[kSecAttrAccessGroup as String] = group }
-      SecItemDelete(deleteQuery as CFDictionary)
+      removed = gone(SecItemDelete(deleteQuery as CFDictionary)) && removed
     }
+    return removed
   }
 }
 
@@ -262,7 +274,7 @@ final class DeviceKeyChannel {
     }
     if call.method == "deleteAll" {
       return answer {
-        DeviceKeychain.deleteAll()
+        guard DeviceKeychain.deleteAll() else { throw DeviceKeyError.failed("A key is still in the Keychain") }
         return nil
       }
     }
@@ -297,7 +309,7 @@ final class DeviceKeyChannel {
       answer { FlutterStandardTypedData(bytes: try DeviceKeychain.unwrap(tag, wrapped: wrapped)) }
     case "delete":
       answer {
-        DeviceKeychain.delete(tag)
+        guard DeviceKeychain.delete(tag) else { throw DeviceKeyError.failed("The key is still in the Keychain") }
         return nil
       }
     default:

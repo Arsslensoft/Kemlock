@@ -170,7 +170,14 @@ void main() {
       final space = familySpace(newFileKey());
       server.withheld.add(serverItemUuid('acc-7', familyUuid));
       await expectLater(
-        moveWebDavSpace(space: space, mover: source, currentLists: () => local, applyNewIds: noRename, save: (next) async => saved.add(next), now: () => 5000),
+        moveWebDavSpace(
+          space: space,
+          mover: source,
+          currentLists: () => local,
+          applyNewIds: noRename,
+          save: (next) async => saved.add(next),
+          now: () => 5000,
+        ),
         throwsA(isA<SpaceMoveError>()),
       );
 
@@ -230,7 +237,11 @@ void main() {
       final server = newServer();
       final other = await realAccount(2);
       // Another account made the space under this id and invited Sam, who has not been confirmed
-      final made = await sourceOn(server, other, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: familyLists(), applyNewIds: noNewIds);
+      final made = await sourceOn(
+        server,
+        other,
+        {},
+      ).moveSpace(appSpaceId: familyId, name: 'Family', local: familyLists(), applyNewIds: noNewIds);
       expect(made.uuid, familyUuid);
       server.chain.invite(Person(2), Person(1), grants: {server.state.collections.keys.single: CollectionPermission.edit});
 

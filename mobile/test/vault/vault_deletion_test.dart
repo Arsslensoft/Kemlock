@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/core/storage/preferences_interface.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import 'package:kemlock/platform/device_keys.dart';
@@ -9,12 +11,30 @@ import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_deletion.dart';
 import 'package:kemlock/vault/vault_registry.dart';
+import 'package:kemlock/vault/vault_store.dart';
 
 import '../fakes/fake_credential_exchange.dart';
 import '../fakes/fake_device_keys.dart';
 import '../fakes/fake_push_tokens.dart';
 import '../helpers/app_harness.dart';
+import '../helpers/test_app.dart';
 import 'fast_kdf.dart';
+
+/// A phone whose storage refuses to remove a vault's config, while [refuses].
+class _RefusingPreferences extends MemoryPreferences {
+  var refuses = false;
+
+  @override
+  Future<void> remove(String key) async {
+    if (refuses && key.startsWith(keyConfig)) throw const FileSystemException('refused');
+    await super.remove(key);
+  }
+}
+
+/// The app's own vault store, which marks what an erase removes.
+VaultStore _appStore(TestApp app) => LockSafeVaultStore(app.store, app.vaults, deriveKey: fastKdf, unlockKeys: app.unlockKeys);
+
+List<Override> get _phone => [pushTokensProvider.overrideWithValue(FakePushTokens.apns()), FakeCredentialExport().asOverride];
 
 void main() {
   test('finishes at launch a deletion the app was killed in the middle of', () {
@@ -138,5 +158,85 @@ void main() {
 
   test('the launch finishes an erase left unfinished', () {
     expect(File('lib/main.dart').readAsStringSync(), contains('.finishCutShortErase();'));
+  });
+
+  test('the mark for what is beside the storage is written before the erase takes its own away', () async {
+    final phone = MemoryPreferences({'backmycodes_vault_config': '{"publicKey":"old"}', 'backmycodes_data': 'sealed'});
+    final store = await KeyValueStore.open(phone);
+
+    LockSafeVaultStore(store, VaultRegistry(store), deriveKey: fastKdf).wipeVault();
+    await store.flush();
+
+    final marked = phone.log.indexWhere((line) => line.startsWith('set $keyErasingBeside='));
+    expect(marked, isNonNegative);
+    expect(marked, lessThan(phone.log.indexOf('remove $keyErasing')));
+    expect(vaultsLeft(store).map((vault) => (vault.id, vault.publicKey)), [(mainVault, 'old')]);
+  });
+
+  testWidgets('an erase the storage refuses keeps the mark, setup says so, and the next launch removes the vault', (tester) async {
+    final phone = _RefusingPreferences();
+    final app = TestApp(store: await KeyValueStore.open(phone), vaultStoreFactory: _appStore);
+    await tester.runAsync(() => app.createVault('pw'));
+    await app.pump(tester, overrides: _phone);
+    phone.refuses = true;
+
+    app.vaultStore.wipeVault();
+    app.controller.wiped();
+    await tester.pumpAndSettle();
+
+    expect(phone.values, contains(keyConfig), reason: 'the vault is still on the phone');
+    expect(vaultsLeft(app.store).map((vault) => vault.id), [mainVault]);
+    expect(find.text(t('setup.leftBehind')), findsOneWidget);
+
+    // The app starts again, and reads what the phone holds
+    phone.refuses = false;
+    final next = TestApp(store: await KeyValueStore.open(phone), vaultStoreFactory: _appStore);
+    await next.pump(tester, overrides: _phone);
+    next.controller.finishCutShortErase();
+    await tester.pumpAndSettle();
+
+    expect(phone.values, isNot(contains(keyConfig)));
+    expect(next.store.getItem(keyErasingBeside), isNull);
+  });
+
+  testWidgets('a new vault keeps the mark while something of an erased one is left, and takes another id', (tester) async {
+    final app = TestApp(vaultStoreFactory: _appStore);
+    await tester.runAsync(() => app.createVault('pw'));
+    await app.pump(tester, overrides: _phone);
+    app.autofill.refusesRemoval = true;
+    app.vaultStore.wipeVault();
+    app.controller.wiped();
+    await tester.pumpAndSettle();
+
+    final finishing = app.controller.finishRemovalsBeforeSetup();
+    await tester.pumpAndSettle();
+    final fresh = (await finishing)!;
+    expect(fresh, isNot(mainVault));
+    await tester.runAsync(() => app.vaultStore.setupVault('new password', id: fresh));
+    app.vaults.setListed(fresh, true);
+    expect(vaultsLeft(app.store).map((vault) => vault.id), [mainVault]);
+
+    // A later launch goes on, vault by vault, so nothing of the new vault is touched
+    app.autofill.refusesRemoval = false;
+    app.autofill.calls.clear();
+    app.controller.finishCutShortErase();
+    await tester.pumpAndSettle();
+
+    expect(app.autofill.calls, ['remove $mainVault']);
+    expect(app.store.getItem(keyErasingBeside), isNull);
+  });
+
+  testWidgets('deleting the last vault says on setup that something stayed, and the mark stays', (tester) async {
+    final app = TestApp();
+    await tester.runAsync(() => app.createVault('pw'));
+    await app.pump(tester, overrides: _phone);
+    await app.unlock(tester, 'pw');
+    app.autofill.refusesRemoval = true;
+
+    app.controller.deleteVault();
+    await tester.pumpAndSettle();
+
+    expect(app.store.getItem(keyDeletingVault), isNotNull);
+    expect(find.text(t('setup.leftBehind')), findsOneWidget);
   });
 }

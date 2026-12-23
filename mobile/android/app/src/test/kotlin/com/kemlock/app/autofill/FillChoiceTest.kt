@@ -66,4 +66,26 @@ class FillChoiceTest {
         assertEquals("prompt", optionalPart { "prompt" })
         assertNull(optionalPart<String> { throw IllegalStateException("refused") })
     }
+
+    @Test
+    fun `a refused part is logged by its kind, without what it said`() {
+        val said = mutableListOf<String>()
+        val logger = java.util.logging.Logger.getLogger(FILL_LOG)
+        val listener = object : java.util.logging.Handler() {
+            override fun publish(record: java.util.logging.LogRecord) {
+                said += record.message
+            }
+
+            override fun flush() {}
+
+            override fun close() {}
+        }
+        logger.addHandler(listener)
+        try {
+            assertNull(optionalPart<String> { throw IllegalStateException("ada@example.org") })
+        } finally {
+            logger.removeHandler(listener)
+        }
+        assertEquals(listOf("Android refused a part of a fill reply: java.lang.IllegalStateException"), said)
+    }
 }

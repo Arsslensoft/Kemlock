@@ -67,10 +67,7 @@ final storedSpaceHoldsProvider = FutureProvider.autoDispose<Map<String, SpaceHol
 /// write in.
 final hasSpacesToPickProvider = Provider.autoDispose<bool>((ref) {
   if (ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false))) return true;
-  final holds = {
-    ...?ref.watch(storedSpaceHoldsProvider).value,
-    ...ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces)),
-  };
+  final holds = {...?ref.watch(storedSpaceHoldsProvider).value, ...ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces))};
   return writableCollections(holds).isNotEmpty;
 });
 

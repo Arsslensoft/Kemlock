@@ -299,12 +299,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       _passwordText.clear();
       _secretKey.clear();
       _step = _Step.address;
-      _error = KmOtherAccount(
-        email: email,
-        host: kmHost(flow.server.toString()),
-        ownEmail: before.email,
-        ownHost: kmHost(before.home.url),
-      );
+      _error = KmOtherAccount(email: email, host: kmHost(flow.server.toString()), ownEmail: before.email, ownHost: kmHost(before.home.url));
     });
     return true;
   }

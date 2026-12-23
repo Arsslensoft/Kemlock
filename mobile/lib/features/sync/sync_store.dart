@@ -152,10 +152,7 @@ final webDavProvider = Provider<WebDav>((ref) {
   final plain = ref.watch(plainClientProvider);
   final pinned = ref.watch(plainPinnedClientFactoryProvider);
   final pins = ref.watch(certificatePinsProvider);
-  final client = GatedClient(
-    () => OriginPinnedClient(pins, (pin) => pin == null ? plain() : pinned(pin)),
-    ref.watch(networkGateProvider),
-  );
+  final client = GatedClient(() => OriginPinnedClient(pins, (pin) => pin == null ? plain() : pinned(pin)), ref.watch(networkGateProvider));
   ref.onDispose(client.close);
   return WebDav(client);
 });

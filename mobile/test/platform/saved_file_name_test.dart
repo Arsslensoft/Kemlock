@@ -9,6 +9,9 @@ void main() {
   });
 
   test('a document named by its path says its name', () {
-    expect(savedFileName(Uri.parse('content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fmine.asc'), 'key.asc'), 'mine.asc');
+    expect(
+      savedFileName(Uri.parse('content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fmine.asc'), 'key.asc'),
+      'mine.asc',
+    );
   });
 }

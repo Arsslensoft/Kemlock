@@ -247,8 +247,13 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
       final removed = 'removed:${vault.id}';
       if (_last == removed) return;
       _last = removed;
-      await platform.removeVault(vault.id);
-      _inboxHanded = false;
+      try {
+        await platform.removeVault(vault.id);
+        _inboxHanded = false;
+      } catch (_) {
+        // Something of the copy stayed: removed again on the next change or unlock
+        _last = null;
+      }
       return;
     }
     TwoFactorDirectory? directory;

@@ -6,8 +6,10 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -174,6 +176,23 @@ class PasskeyStoreTest {
         assertEquals(emptyList<String>(), store.vaults())
         assertEquals(emptyList<Any>(), store.created())
         assertEquals(emptyList<Pair<String, String>>(), store.readInbox("ab12cd"))
+    }
+
+    @Test
+    fun saysWhenSomethingStays() {
+        store.setInboxKey("main", point)
+        store.save("main", record)
+        val folder = File(root, "inbox/main")
+        folder.setWritable(false)
+        // Not as root, which deletes all the same
+        assumeFalse(folder.canWrite())
+        try {
+            assertFalse(store.removeVault("main"))
+            assertFalse(store.removeAll())
+        } finally {
+            folder.setWritable(true)
+        }
+        assertTrue(store.removeAll())
     }
 
     @Test(expected = IllegalArgumentException::class)

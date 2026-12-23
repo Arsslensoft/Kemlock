@@ -139,7 +139,10 @@ void main() {
     app.container.read(hiddenPasswordsProvider.notifier).remember(serverSpaceUuid('fam-01'), hold());
     final card = PaymentCard(id: 'c3', name: 'Family Visa', spaceId: 'fam-01', addedAt: 0);
 
-    expect(await app.container.read(vaultControllerProvider.notifier).addCard(card, collection: (space: 'fam-01', collection: finance)), isTrue);
+    expect(
+      await app.container.read(vaultControllerProvider.notifier).addCard(card, collection: (space: 'fam-01', collection: finance)),
+      isTrue,
+    );
 
     // May be changed at once, without waiting for a run to say which collection it is in
     expect(app.container.read(hiddenPasswordsProvider).canEdit(app.state.cards.firstWhere((held) => held.id == 'c3')), isTrue);

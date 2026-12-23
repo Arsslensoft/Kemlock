@@ -19,7 +19,10 @@ class KmServerNonces {
   KmDpop proofs(DeviceKey key, {DateTime Function() clock = DateTime.now}) {
     final proofs = _NoncedDpop(key, this, clock);
     for (final seen in _nonces.values) {
-      proofs.seed(seen.url, {'dpop-nonce': seen.nonce, if (seen.offset != 0) 'date': HttpDate.format(clock().add(Duration(seconds: seen.offset)))});
+      proofs.seed(seen.url, {
+        'dpop-nonce': seen.nonce,
+        if (seen.offset != 0) 'date': HttpDate.format(clock().add(Duration(seconds: seen.offset))),
+      });
     }
     return proofs;
   }

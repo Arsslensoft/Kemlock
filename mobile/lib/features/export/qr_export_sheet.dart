@@ -31,6 +31,15 @@ Future<void> showQrExportSheet(BuildContext context) =>
 /// version 40 at error correction L, the densest there is.
 const qrCodeMaxSize = 420.0;
 
+/// What a screen keeps round a code: the gap above the sheet, its handle, the home bar and the code's quiet zone.
+const _aroundCode = 130.0;
+
+/// The smallest a code is drawn for a low screen's sake: under this it is scrolled to instead.
+const _qrCodeMinSize = 160.0;
+
+/// Screens lower than this have no room for a whole code between the sheet's heading and buttons.
+const _lowScreen = 600.0;
+
 /// The QR export sheet: encrypted by default (PBKDF2 and AES-GCM under an
 /// export password typed twice) or plain, then the codes one after another,
 /// each numbered, to scan on the other phone or print all at once. Before
@@ -161,6 +170,8 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
   Widget build(BuildContext context) {
     final made = _made;
     return TransferSheet(
+      // With the codes on screen, the heading and the buttons of a phone held sideways leave them too little
+      scrollsWhole: made != null && MediaQuery.sizeOf(context).height < _lowScreen,
       icon: Icons.qr_code_2_rounded,
       title: context.t('qrExport.title'),
       actions: [
@@ -321,11 +332,15 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
                   key: ValueKey(_active),
                   image: true,
                   label: label,
-                  // As wide as the card has room for: the more pixels a module gets, the easier a camera reads it
+                  // As large as the card and the screen have room for: the more pixels a module gets, the easier a camera reads
+                  // it, and it reads nothing of a code that isn't on screen whole
                   child: LayoutBuilder(
                     builder: (context, constraints) => QrImageView.withQr(
                       qr: _codes[_active],
-                      size: math.min(constraints.maxWidth, qrCodeMaxSize),
+                      size: math.min(
+                        math.min(constraints.maxWidth, qrCodeMaxSize),
+                        math.max(MediaQuery.sizeOf(context).height - _aroundCode, _qrCodeMinSize),
+                      ),
                       padding: EdgeInsets.zero,
                       backgroundColor: Colors.white,
                       eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),

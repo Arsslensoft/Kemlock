@@ -431,10 +431,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(signalled, [newCredentialJson()['rawId']]);
-      expect(
-        find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})),
-        findsOneWidget,
-      );
+      expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
     });
 
     for (final (name, rp, held) in [

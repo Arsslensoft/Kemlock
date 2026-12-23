@@ -27,9 +27,7 @@ void main() {
     await controller.addAccount(
       const OtpAccount(id: 'a', issuer: 'Larkspur Mail', label: 'ada@example.org', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0),
     );
-    await controller.addLogin(
-      const Login(id: 'l', name: 'Larkspur Mail', username: 'ada@example.org', password: 'password', addedAt: 0),
-    );
+    await controller.addLogin(const Login(id: 'l', name: 'Larkspur Mail', username: 'ada@example.org', password: 'password', addedAt: 0));
     await tester.pump(const Duration(seconds: 10));
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 640);

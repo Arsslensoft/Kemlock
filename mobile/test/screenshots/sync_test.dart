@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/space_picker.dart';
 import 'package:kemlock/features/sync/spaces_sheet.dart';
-import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';

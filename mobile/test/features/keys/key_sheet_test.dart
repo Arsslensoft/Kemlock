@@ -138,7 +138,7 @@ void main() {
     await keys.tap(keys.dialogButton('keys.export.button'));
 
     final saved = keys.files.saved.single;
-    expect(saved.name, 'laptop');
+    expect(saved.name, 'laptop.pem');
     final text = utf8.decode(saved.bytes);
     expect(text, contains('BEGIN OPENSSH PRIVATE KEY'));
     await tester.runAsync(() async {

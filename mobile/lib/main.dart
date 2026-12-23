@@ -19,7 +19,6 @@ import 'i18n/messages.dart';
 import 'platform/network.dart';
 import 'platform/scratch.dart';
 import 'vault/vault_controller.dart';
-import 'vault/vault_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,10 +42,8 @@ Future<void> main() async {
   // The backstop of offline mode: while it is on, no dart:io HTTP client can be made, by this code or a
   // package's (openspec: add-offline-mode, decision 3). Here only, because flutter_test installs its own.
   HttpOverrides.global = GatedHttpOverrides(container.read(networkGateProvider));
-  // An erase of every vault the app was killed in the middle of is finished, with what it does beside
-  // storage, before anything reads a vault: what it left would open, perhaps with the erase setting gone.
-  if (container.read(vaultRegistryProvider).finishCutShortErase()) container.read(vaultControllerProvider.notifier).wiped();
-  // And what an earlier launch left of an erase beside the storage
+  // An erase of every vault the app was killed in the middle of, or one that left something behind, is
+  // finished before anything reads a vault: what it left would open, perhaps with the erase setting gone.
   container.read(vaultControllerProvider.notifier).finishCutShortErase();
   // So is the deletion of one vault
   container.read(vaultControllerProvider.notifier).finishCutShortDeletion();

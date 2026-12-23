@@ -25,7 +25,12 @@ Future<_Calls> _pump(WidgetTester tester, OtpAccount account, {int atMs = 55000}
     atMs: atMs,
     Scaffold(
       body: SafeArea(
-        child: AccountCard(account: account, onDelete: calls.deleted.add, onUpdate: (updated, {collection}) => calls.updated.add(updated), onCopied: calls.copied.add),
+        child: AccountCard(
+          account: account,
+          onDelete: calls.deleted.add,
+          onUpdate: (updated, {collection}) => calls.updated.add(updated),
+          onCopied: calls.copied.add,
+        ),
       ),
     ),
   );

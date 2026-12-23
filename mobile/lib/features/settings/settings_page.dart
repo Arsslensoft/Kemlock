@@ -100,7 +100,10 @@ class SettingsPage extends ConsumerWidget {
     final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
     // The WebDAV spaces and the server's, one that moved counted once
     final listed = ref.watch(syncProvider.select((s) => s.listedSpaces));
-    final spaceCount = {for (final space in sync?.spaces ?? const <Space>[]) serverSpaceUuidOrNull(space.id) ?? space.id, ...?listed}.length;
+    final spaceCount = {
+      for (final space in sync?.spaces ?? const <Space>[]) serverSpaceUuidOrNull(space.id) ?? space.id,
+      ...?listed,
+    }.length;
 
     final lastBackupAt = prefs.lastBackupAt;
     final unbacked = entriesSince(addedTimes(state), lastBackupAt);
@@ -586,7 +589,8 @@ class _LabelledSwitch extends StatelessWidget implements RowToggle {
   final ValueChanged<bool> onChanged;
 
   @override
-  VoidCallback get toggle => () => onChanged(!value);
+  VoidCallback get toggle =>
+      () => onChanged(!value);
 
   @override
   Widget build(BuildContext context) => Semantics(

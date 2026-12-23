@@ -142,8 +142,10 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
       );
       if (!confirmed || !mounted) return;
     }
-    final saved = await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey), from: _initial, opened: _opened, collection: _collection);
-    if (saved && mounted) Navigator.of(context).pop();
+    final saved = await ref
+        .read(vaultControllerProvider.notifier)
+        .updatePasskey(_edited(passkey), from: _initial, opened: _opened, collection: _collection);
+    if (saved && mounted) closeSaved(context);
   }
 
   Future<void> _delete(Passkey passkey) async {

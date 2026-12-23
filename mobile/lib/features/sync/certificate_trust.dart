@@ -97,10 +97,7 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
       children: [
         Text(context.t('kemlock.cert.title'), style: AppType.h6),
         SheetText(context.t('kemlock.cert.body')),
-        AppAlert(
-          severity: AlertSeverity.warning,
-          child: Text(context.t(_changed ? 'kemlock.cert.changed' : 'kemlock.cert.warning')),
-        ),
+        AppAlert(severity: AlertSeverity.warning, child: Text(context.t(_changed ? 'kemlock.cert.changed' : 'kemlock.cert.warning'))),
         SelectableText(offered, style: AppType.mono(fontSize: 13, color: context.palette.text)),
         OutlinedButton(key: const ValueKey('certificate-trust'), onPressed: _trust, child: Text(context.t('kemlock.cert.trust'))),
       ],

@@ -171,8 +171,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
 
   /// Writes [data] to the key and never to the vault; the sheet stays, filled in, when it fails.
   Future<void> _toKey(OtpAccount data) async {
-    final navigator = Navigator.of(context);
-    if (await transferToKey(context, ref, data, KeyTransfer.add) && navigator.mounted) navigator.pop();
+    if (await transferToKey(context, ref, data, KeyTransfer.add) && mounted) closeSaved(context);
   }
 
   /// Whether anything was typed on the Manual tab: what was read from a QR code was not.

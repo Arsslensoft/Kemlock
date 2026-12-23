@@ -219,6 +219,26 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(try outOfBackups(), true)
   }
 
+  /// A removal that leaves something behind says so, so the app tries again.
+  func testSaysWhenTheFilesStay() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path)
+      try? FileManager.default.removeItem(at: base)
+    }
+    try store.write(Data([1]), to: store.copyURL("main"))
+    // A folder that can't be written keeps what is in it
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: store.folder.path)
+
+    XCTAssertFalse(store.removeVault("main"))
+    XCTAssertFalse(store.removeAll())
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path)
+    XCTAssertTrue(store.removeVault("main"))
+    XCTAssertTrue(store.removeAll())
+  }
+
   func testAStoreWhoseStateCantBeReadIsSealed() throws {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     defer { try? FileManager.default.removeItem(at: base) }
@@ -268,6 +288,12 @@ final class AutofillTests: XCTestCase {
     XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
     XCTAssertEqual(store.read(store.extensionStateURL), extensionSees)
     XCTAssertEqual(store.read(store.stateURL), appSees)
+
+    // One vault's copy that doesn't decrypt is left out, and says nothing of the key
+    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"0123456789ab","accounts":[]}"#.utf8), to: older), to: store.copyURL("0123456789ab"))
+    store.remove(store.extensionStateURL)
+    XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
+    XCTAssertEqual(try store.openCopies(with: key).map(\.vault), ["main"])
 
     // The app makes a new key: the folder goes, and what the extension saw with it
     store.removeAll()

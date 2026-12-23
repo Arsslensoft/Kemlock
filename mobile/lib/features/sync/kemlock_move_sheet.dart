@@ -63,11 +63,7 @@ class KemlockMoveCertificate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final url = ref.watch(syncProvider.select((sync) => sync.settings?.personal?.dav.url));
     if (url == null || problemOf(error) != SyncProblem.network || ref.watch(offlineProvider)) return const SizedBox.shrink();
-    return CertificateTrust(
-      key: ObjectKey(error),
-      url: url,
-      onTrusted: () => unawaited(ref.read(kemlockMoveProvider.notifier).resume()),
-    );
+    return CertificateTrust(key: ObjectKey(error), url: url, onTrusted: () => unawaited(ref.read(kemlockMoveProvider.notifier).resume()));
   }
 }
 

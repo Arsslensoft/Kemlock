@@ -48,7 +48,10 @@ class MovedFamily {
       await family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds);
     } else {
       server.withheld.add(serverItemUuid('acc-7', familyUuid));
-      await expectLater(family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds), throwsA(isA<SpaceMoveError>()));
+      await expectLater(
+        family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds),
+        throwsA(isA<SpaceMoveError>()),
+      );
       server.withheld.clear();
     }
     return family;

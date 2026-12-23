@@ -35,13 +35,17 @@ class LockSafeVaultStore extends VaultStore {
   final VaultRegistry _made;
 
   /// A vault made under the id of a deleted one takes the deletion's mark with it: the next launch must not finish that
-  /// deletion on the new vault.
+  /// deletion on the new vault. The mark of an erase stays: setup finishes it first, and gives the new vault another id
+  /// when something is still left.
   @override
   Future<VaultSession> setupVault(String password, {String? id, String? name, Uint8List? salt}) {
     endVaultDeletion(_marks, id ?? _made.active);
-    endVaultErase(_marks);
     return super.setupVault(password, id: id, name: name, salt: salt);
   }
+
+  /// The mark of what an erase removes beside the storage is up before the erase's own goes.
+  @override
+  void wipeVault({String? erasedNote}) => eraseVaultsMarked(_marks, _made, () => super.wipeVault(erasedNote: erasedNote));
 
   /// The public keys of the key pairs replaced while the app ran. A save
   /// given such a session, wiped since, is sealed to the new pair with a key

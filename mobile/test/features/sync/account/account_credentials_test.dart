@@ -35,6 +35,7 @@ class _GatedStore extends VaultStore {
 
 class _GatedKit extends SyncSheetKit {
   @override
+  // ignore: overridden_fields, the kit makes its store once and the gate must be the same object
   late final _GatedStore vaultStore = _GatedStore(kv, vaults);
 }
 

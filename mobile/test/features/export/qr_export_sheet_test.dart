@@ -83,6 +83,22 @@ void main() {
     expect(container.read(prefsProvider).lastBackupAt, isNull);
   });
 
+  testWidgets('draws a code that fits the screen of a phone held sideways', (tester) async {
+    await _open(tester);
+    await _makePlain(tester);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(844, 390) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+
+    final code = find.byType(QrImageView);
+    await tester.ensureVisible(code);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(code).height, inInclusiveRange(200, 260));
+    expect(tester.getRect(code).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(code).bottom, lessThanOrEqualTo(390));
+  });
+
   testWidgets('asks for matching passwords of at least 8 characters', (tester) async {
     await _open(tester);
     await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');

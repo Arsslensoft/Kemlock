@@ -179,7 +179,11 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     final added = await showAddAccountSheet(context);
     if (added == null || !mounted) return;
     final state = ref.read(vaultControllerProvider);
-    final account = state.accounts.lastWhereOrNull((account) => account.secret == added.secret);
+    // By more than the secret: a timed and a counter code of one secret are two codes, and the one just added may have been
+    // refused as already there
+    final account = state.accounts.lastWhereOrNull(
+      (account) => account.secret == added.secret && account.issuer == added.issuer && account.kind == added.kind,
+    );
     final login = state.logins.firstWhereOrNull((login) => login.id == _id);
     if (account == null || login == null || login.accountId != null) return;
     await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: account.id), from: login);
@@ -377,17 +381,18 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(context.t('health.login.noCode')),
-                          Wrap(
-                            spacing: 4,
-                            children: [
-                              TextButton(onPressed: () => unawaited(_addCode()), child: Text(context.t('health.login.addCode'))),
-                              if (!readOnly)
+                          // A login the space lets this account only view takes neither the link nor the choice
+                          if (!readOnly)
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                TextButton(onPressed: () => unawaited(_addCode()), child: Text(context.t('health.login.addCode'))),
                                 TextButton(
                                   onPressed: () => unawaited(_stopCodeWarning(login)),
                                   child: Text(context.t('health.login.noWarn')),
                                 ),
-                            ],
-                          ),
+                              ],
+                            ),
                         ],
                       ),
                     ),

@@ -116,19 +116,19 @@ KmHost makeKmHost({
   // Only those made before this one are waited for, so that two never wait for each other
   final earlier = [...made];
   final host = KmHost(
-  values: VaultKmValues(vault, session, sameVault: sameVault, earlier: () => kmSettled(earlier)),
-  flush: flush,
-  clientFor: (pin) => OneRenewalClient(clientFor(pin)),
-  proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
-  fileStore: files,
-  anchors: anchors,
-  clock: clock,
-  onAway: onAway,
-  pushToken: pushToken,
-  onList: onList,
-  dedupSites: dedupSites,
-  onHints: onHints,
-  onMatching: onMatching,
+    values: VaultKmValues(vault, session, sameVault: sameVault, earlier: () => kmSettled(earlier)),
+    flush: flush,
+    clientFor: (pin) => OneRenewalClient(clientFor(pin)),
+    proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
+    fileStore: files,
+    anchors: anchors,
+    clock: clock,
+    onAway: onAway,
+    pushToken: pushToken,
+    onList: onList,
+    dedupSites: dedupSites,
+    onHints: onHints,
+    onMatching: onMatching,
   );
   made.add(host);
   if (made.length > 3) made.removeAt(0);

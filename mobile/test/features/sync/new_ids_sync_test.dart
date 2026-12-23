@@ -296,7 +296,12 @@ void main() {
     await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
     await vault().addCard(PaymentCard(id: there, name: 'Visa', spaceId: space, addedAt: 0));
 
-    expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
+    expect(
+      await vault().renewRefused({
+        Owner.space(space): {card},
+      }),
+      isTrue,
+    );
 
     expect([for (final held in cards()) held.id], [there]);
   });
@@ -335,7 +340,12 @@ void main() {
     used.record(card);
     await used.idle;
 
-    expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
+    expect(
+      await vault().renewRefused({
+        Owner.space(space): {card},
+      }),
+      isTrue,
+    );
     await used.follow();
 
     final states = await sync.loadScopeStates(held);

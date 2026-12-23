@@ -121,7 +121,7 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
 
   Future<void> _save(Contact contact) async {
     final saved = await ref.read(vaultControllerProvider.notifier).updateContact(_edited(contact), from: _initial, opened: _opened);
-    if (saved && mounted) Navigator.of(context).pop();
+    if (saved && mounted) closeSaved(context);
   }
 
   /// Takes the key off the person, who stays with their details; the check goes with the key. Asks first.

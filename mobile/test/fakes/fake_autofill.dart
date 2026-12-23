@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:kemlock/platform/autofill.dart';
 
@@ -38,6 +39,9 @@ class FakeAutofill implements AutofillPlatform {
 
   /// The domains last handed over for the warning before a fill; not in [calls], which the host tests count.
   List<String> breachedSites = const [];
+
+  /// Makes [removeVault] and [removeAll] answer as a phone on which files stay.
+  bool refusesRemoval = false;
 
   /// Every call, in order: `write <vault>`, `remove <vault>`, `removeAll`,
   /// `turnOn`, `chrome`, `passkeySettings`, `readInbox <vault>`, `clearInbox <vault> <names>`.
@@ -117,6 +121,7 @@ class FakeAutofill implements AutofillPlatform {
   @override
   Future<void> removeVault(String vaultId) async {
     calls.add('remove $vaultId');
+    if (refusesRemoval) throw PlatformException(code: 'removeFailed');
     copies.remove(vaultId);
     indexes.remove(vaultId);
     inboxKeys.remove(vaultId);
@@ -126,6 +131,7 @@ class FakeAutofill implements AutofillPlatform {
   @override
   Future<void> removeAll() async {
     calls.add('removeAll');
+    if (refusesRemoval) throw PlatformException(code: 'removeFailed');
     copies.clear();
     indexes.clear();
     inboxKeys.clear();

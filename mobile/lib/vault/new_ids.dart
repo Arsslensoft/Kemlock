@@ -67,12 +67,7 @@ String currentIdIn(Map<String, String> renamed, String id) {
 /// The id the item asked for as [id] goes by, where [entryOf] gives the vault's entry under an id: [id] itself while an entry has it, else the one [renamed]
 /// leads to. With [copy], the entry under [id] is passed over when it is of another space than the copy and the renamed one
 /// is of the copy's: the copy was taken before the rename, and [id] has become another item since.
-String heldIdIn(
-  Map<String, String> renamed,
-  String id,
-  VaultEntry<Object?>? Function(String id) entryOf, {
-  VaultEntry<Object?>? copy,
-}) {
+String heldIdIn(Map<String, String> renamed, String id, VaultEntry<Object?>? Function(String id) entryOf, {VaultEntry<Object?>? copy}) {
   if (!renamed.containsKey(id)) return id;
   final next = currentIdIn(renamed, id);
   final here = entryOf(id);

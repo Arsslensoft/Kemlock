@@ -97,7 +97,10 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
   );
 
   Future<void> _signOut(KmDevice device) async {
-    final sure = await _confirm(context.t('kemlock.devices.confirm.one', {'name': device.name}), context.t('kemlock.devices.confirm.oneBody'));
+    final sure = await _confirm(
+      context.t('kemlock.devices.confirm.one', {'name': device.name}),
+      context.t('kemlock.devices.confirm.oneBody'),
+    );
     if (!sure || !mounted) return;
     await _run((connection, auth) => _end(connection, auth, device.id));
   }

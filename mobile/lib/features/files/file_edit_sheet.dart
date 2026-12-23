@@ -100,7 +100,9 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final saved = await ref.read(vaultControllerProvider.notifier).updateFile(_draft, from: widget.file, opened: _opened, collection: _collection);
+    final saved = await ref
+        .read(vaultControllerProvider.notifier)
+        .updateFile(_draft, from: widget.file, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();

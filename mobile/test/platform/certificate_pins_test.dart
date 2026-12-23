@@ -10,10 +10,14 @@ void main() {
   test('each server is reached with its own certificate, one trusted later over the saved one', () async {
     final pins = CertificatePins(KeyValueStore.memory());
     final used = <String?>[];
-    final client = OriginPinnedClient(pins, (pin) => MockClient((request) async {
-      used.add(pin);
-      return http.Response('', 200);
-    }), fallback: 'OLD');
+    final client = OriginPinnedClient(
+      pins,
+      (pin) => MockClient((request) async {
+        used.add(pin);
+        return http.Response('', 200);
+      }),
+      fallback: 'OLD',
+    );
     final server = Uri.parse('https://Dav.example.com/files/');
 
     await client.get(server);
@@ -27,10 +31,14 @@ void main() {
 
   test('the saved certificate of one server is never accepted from another', () async {
     final used = <String?>[];
-    final client = OriginPinnedClient(CertificatePins(KeyValueStore.memory()), (pin) => MockClient((request) async {
-      used.add(pin);
-      return http.Response('', 200);
-    }), fallback: 'SAVED');
+    final client = OriginPinnedClient(
+      CertificatePins(KeyValueStore.memory()),
+      (pin) => MockClient((request) async {
+        used.add(pin);
+        return http.Response('', 200);
+      }),
+      fallback: 'SAVED',
+    );
 
     await client.get(Uri.parse('https://kem.example.com/kem/v1/config'));
     await client.get(Uri.parse('https://id.example.com/.well-known/assetlinks.json'));

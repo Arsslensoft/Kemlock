@@ -86,19 +86,13 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     final spaces = settings?.spaces ?? const <Space>[];
     final current = widget.value == null || widget.value!.isEmpty ? null : widget.value;
     // What a run of this unlock reported, over what the last ones stored
-    final holds = {
-      ...?ref.watch(storedSpaceHoldsProvider).value,
-      ...ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces)),
-    };
+    final holds = {...?ref.watch(storedSpaceHoldsProvider).value, ...ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces))};
     final writable = writableCollections(holds);
     if (spaces.isEmpty && writable.isEmpty && current == null) return const SizedBox.shrink();
     final names = writable.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value;
 
     // A WebDAV space moved to the server keeps its id on this phone; it is offered by its collections
-    final moved = {
-      for (final space in spaces)
-        ?serverSpaceUuidOrNull(space.id): space,
-    };
+    final moved = {for (final space in spaces) ?serverSpaceUuidOrNull(space.id): space};
     final served = {for (final choice in writable) moved[choice.space]?.id ?? choice.space};
     String nameOf(String id) => spaces.firstWhereOrNull((space) => space.id == id)?.name ?? names?.spaces[id] ?? shortId(id);
 
@@ -117,7 +111,10 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     if (current != null && current == _original && entryId != null) {
       final uuid = serverSpaceUuidOrNull(current);
       final at = holds[uuid]?.collections[entryId];
-      final here = [for (final choice in writable) if (choice.space == uuid) choice.collection];
+      final here = [
+        for (final choice in writable)
+          if (choice.space == uuid) choice.collection,
+      ];
       if (at != null && here.contains(at) && here.length > 1) {
         String labelOf(String collection) => '${nameOf(current)} · ${names?.collections[collection] ?? shortId(collection)}';
         selected = '$current$_at$at';

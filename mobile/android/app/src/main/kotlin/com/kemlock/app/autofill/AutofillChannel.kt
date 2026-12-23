@@ -105,14 +105,16 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
             }
             "removeVault" -> background(result) {
                 val vault = call.argument<String>("vault")!!
-                AutofillStore(appContext).removeVault(vault)
-                PasskeyStore(appContext).removeVault(vault)
+                val copies = AutofillStore(appContext).removeVault(vault)
+                val passkeys = PasskeyStore(appContext).removeVault(vault)
+                if (!copies || !passkeys) throw AutofillError("removeFailed", "Files of $vault are still on the phone")
                 null
             }
             "removeAll" -> background(result) {
-                AutofillStore(appContext).removeAll()
-                PasskeyStore(appContext).removeAll()
+                val copies = AutofillStore(appContext).removeAll()
+                val passkeys = PasskeyStore(appContext).removeAll()
                 GeneratedPasswords.clearAll(appContext)
+                if (!copies || !passkeys) throw AutofillError("removeFailed", "Autofill files are still on the phone")
                 null
             }
             else -> result.notImplemented()
@@ -129,8 +131,10 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
         leftoversRemoved = true
         worker.execute {
             try {
-                AutofillStore(appContext).removeAll()
-                PasskeyStore(appContext).removeAll()
+                val copies = AutofillStore(appContext).removeAll()
+                val passkeys = PasskeyStore(appContext).removeAll()
+                // Tried again by the next screen
+                if (!copies || !passkeys) leftoversRemoved = false
             } catch (_: Exception) {
                 // Tried again by the next screen
                 leftoversRemoved = false

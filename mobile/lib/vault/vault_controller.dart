@@ -484,9 +484,7 @@ class VaultController extends Notifier<VaultState> {
       final identities = await _store.loadIdentities(session);
       final files = await _store.loadFiles(session);
       // A change of ids that was stopped before it reached every list, finished once the vault is open
-      unfinished = await _store
-          .loadEncryptedValue(keyPendingRenames, session)
-          .then<Object?>((value) => value, onError: (Object _) => null);
+      unfinished = await _store.loadEncryptedValue(keyPendingRenames, session).then<Object?>((value) => value, onError: (Object _) => null);
       // A vault written before the settings item has none: the defaults stand until a setting changes
       final reportSettings = await _store
           .loadSettings(session)
@@ -673,6 +671,9 @@ class VaultController extends Notifier<VaultState> {
   /// on screen, a wipe and a deletion clear it.
   void lockAutomatically() => lock(clearClipboard: false);
 
+  /// The removal beside the storage under way, or the last one: whether all of it ended well.
+  Future<bool>? _removal;
+
   /// Every vault was wiped from the lock screen; setup comes next. Codes
   /// other apps could fill go too, every file attached to a note, every
   /// vault's biometric unlock key, every hardware device key, push
@@ -686,36 +687,89 @@ class VaultController extends Notifier<VaultState> {
     final storage = ref.read(keyValueStoreProvider);
     markVaultErase(storage);
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
-    unawaited(_eraseBesideStorage(storage));
+    _start(_eraseBesideStorage(storage));
     state = VaultState(phase: VaultPhase.setup, vault: _describe());
   }
 
-  Future<void> _eraseBesideStorage(KeyValueStore storage) async {
-    final stored = _flushed(storage);
+  void _start(Future<bool> removal) {
+    _removal = removal;
+    unawaited(removal);
+  }
+
+  Future<bool> _eraseBesideStorage(KeyValueStore storage) async {
+    // Fails when the storage refused a removal: the vault is then still on the phone
+    final written = storage.flush();
+    // The hardware keys go only once the erase has reached the phone's storage, or it refused it
+    final stored = written.catchError((Object _) {});
     final unlockKeys = ref.read(unlockKeysProvider);
     final deviceKeys = ref.read(deviceKeysProvider);
     final ended = await Future.wait([
+      _attempt(() => written),
       _attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
       _attempt(() => ref.read(keyRemindersProvider).cancelAll()),
       _attempt(() => ref.read(autofillPlatformProvider).removeAll()),
       _attempt(() => ref.read(pushTokensProvider).stop()),
       _attempt(() => ref.read(credentialExportProvider).clearExports()),
       _attempt(() => ref.read(attachmentStoreProvider).deleteAll()),
-      // The hardware keys go only once the erase has reached the phone's storage
       _attempt(() => stored.then((_) => unlockKeys.deleteAll())),
       _attempt(() => stored.then((_) => deviceKeys.deleteAll())),
     ]);
-    // A vault made meanwhile took the mark with it (LockSafeVaultStore.setupVault)
-    if (!ended.contains(false)) endVaultErase(storage);
+    final done = !ended.contains(false);
+    if (done) endVaultErase(storage);
+    // Everything on the phone was asked to go, so this answers for what earlier removals left too
+    if (ref.mounted) ref.read(removalFailedProvider.notifier).report(!done);
+    return done;
   }
 
-  /// Finishes at launch what an erase left beside the storage, when the app was killed in the middle of it or one removal
-  /// failed. A vault made since keeps everything.
+  /// Finishes at launch what an erase left: the storage's own, cut short; a vault the storage still holds because it
+  /// refused the removal; and what is beside the storage, when the app was killed in the middle of it or a removal failed.
   void finishCutShortErase() {
     final storage = ref.read(keyValueStoreProvider);
+    if (storage.getItem(keyErasing) != null) {
+      eraseVaultsMarked(storage, _vaults, _vaults.finishCutShortErase);
+      return wiped();
+    }
     if (!vaultEraseUnfinished(storage)) return;
-    if (_store.isVaultSetup()) return endVaultErase(storage);
-    wiped();
+    vaultsStillStored(storage, _vaults).forEach(_vaults.removeVaultData);
+    if (!_store.isVaultSetup()) return wiped();
+    _start(_removeLeft(storage));
+  }
+
+  /// What an erase or a deletion left of vaults no longer stored, removed while there are other vaults: vault by vault,
+  /// so nothing of theirs is touched. One under an id a vault now has is that vault's to replace, and is let be.
+  Future<bool> _removeLeft(KeyValueStore storage) async {
+    final left = vaultsLeft(storage);
+    final stored = _vaults.allVaultIds();
+    var done = true;
+    for (final vault in left) {
+      if (!stored.contains(vault.id)) done = await _removeBesideStorage(vault.id, vault.account) && done;
+    }
+    // What another deletion added meanwhile is for the next time
+    if (done && vaultsLeft(storage).every(left.contains)) endVaultErase(storage);
+    return _removalEnded(done);
+  }
+
+  /// Before setup makes a vault: what an erase or a deletion left behind is tried once more. When something is still
+  /// left, gives the id the new vault is to take, a fresh one, so a later launch can go on removing the rest without
+  /// touching the new vault; null for the usual first vault.
+  Future<String?> finishRemovalsBeforeSetup() async {
+    await _removal;
+    final storage = ref.read(keyValueStoreProvider);
+    if (_store.isVaultSetup()) return null;
+    var done = true;
+    if (finishCutShortDelete(storage, _vaults) case final cut?) done = await _removeBesideStorage(cut.id, cut.accountId);
+    if (vaultEraseUnfinished(storage)) done = await _eraseBesideStorage(storage) && done;
+    ref.read(removalFailedProvider.notifier).report(!done);
+    return done ? null : VaultRegistry.newVaultId();
+  }
+
+  /// Tells the person when a deletion left something on the phone: on the setup screen, or, with other vaults left, in a
+  /// message over the lock screen.
+  bool _removalEnded(bool done) {
+    if (done || !ref.mounted) return done;
+    ref.read(removalFailedProvider.notifier).report(true);
+    if (_store.isVaultSetup()) _toast('erase.leftBehind', const {}, ToastSeverity.error);
+    return done;
   }
 
   /// Whether [removal] ended well. One that fails doesn't keep the others from running.
@@ -727,9 +781,6 @@ class VaultController extends Notifier<VaultState> {
       return false;
     }
   }
-
-  /// Once the removals so far have reached the phone's storage, or it refused one: the keys go all the same.
-  Future<void> _flushed(KeyValueStore storage) => storage.flush().catchError((Object _) {});
 
   /// Locks, with the lock screen set to another listed vault.
   void switchVault(String id) {
@@ -747,32 +798,38 @@ class VaultController extends Notifier<VaultState> {
     _wipeSession(state.session);
     _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
-    removeVaultMarked(ref.read(keyValueStoreProvider), _vaults, id, accountId: accountId);
+    final storage = ref.read(keyValueStoreProvider);
+    // There is one deletion mark: what an earlier deletion still has to remove is kept with what an erase left
+    if (deletionUnderWay(storage) case final earlier? when earlier.id != id) markVaultErase(storage, [earlier]);
+    removeVaultMarked(storage, _vaults, id, accountId: accountId);
     final anyLeft = _store.isVaultSetup();
-    unawaited(_removeBesideStorage(id, accountId));
+    _start(_removeBesideStorage(id, accountId).then(_removalEnded));
     state = VaultState(phase: anyLeft ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
   }
 
   /// Finishes at launch a deletion the app was killed in the middle of: what is left stored, and beside the storage.
   void finishCutShortDeletion() {
     final cut = finishCutShortDelete(ref.read(keyValueStoreProvider), _vaults);
-    if (cut != null) unawaited(_removeBesideStorage(cut.id, cut.accountId));
+    if (cut != null) _start(_removeBesideStorage(cut.id, cut.accountId).then(_removalEnded));
   }
 
   /// Removes what the phone keeps of the deleted vault [id] outside the storage, with all device-wide registrations when
   /// no vault is left. The deletion's mark goes once all of it ended well, so a launch after a kill or a failure does it
-  /// again.
-  Future<void> _removeBesideStorage(String id, String? accountId) async {
+  /// again. Gives whether it did.
+  Future<bool> _removeBesideStorage(String id, String? accountId) async {
     final storage = ref.read(keyValueStoreProvider);
     final anyLeft = _store.isVaultSetup();
-    // The hardware keys go only once the vault's removal has reached the phone's storage
-    final stored = _flushed(storage);
+    // Fails when the storage refused a removal: the vault is then still on the phone
+    final written = storage.flush();
+    // The hardware keys go only once the vault's removal has reached the phone's storage, or it refused it
+    final stored = written.catchError((Object _) {});
     final unlockKeys = ref.read(unlockKeysProvider);
     final deviceKeys = ref.read(deviceKeysProvider);
     Future<bool> attempt(Future<void> Function() removal) => _attempt(removal);
     Future<bool> attemptKey(Future<void> Function() removal) => _attempt(() => stored.then((_) => removal()));
 
     final ended = await Future.wait([
+      attempt(() => written),
       attempt(() => ref.read(keyRemindersProvider).cancelVault(id)),
       attemptKey(() => unlockKeys.delete(id)),
       attempt(() => ref.read(attachmentStoreProvider).deleteVault(id)),
@@ -791,7 +848,9 @@ class VaultController extends Notifier<VaultState> {
       ],
     ]);
     // One that failed leaves the mark, and the next launch tries again
-    if (!ended.contains(false)) endVaultDeletion(storage, id);
+    final done = !ended.contains(false);
+    if (done) endVaultDeletion(storage, id);
+    return done;
   }
 
   /// Re-reads the open vault's name and visibility after Settings changed them.
@@ -1296,8 +1355,11 @@ class VaultController extends Notifier<VaultState> {
 
   /// Adds a new note, as of now; true once it is saved. [collection] is what the form picked for it, as for every add and
   /// update here ([_place]).
-  Future<bool> addNote(SecureNote note, {CollectionPick? collection}) =>
-      _addItem(_notes, note.copyWith(addedAt: _now, updatedAt: unset), collection: collection);
+  Future<bool> addNote(SecureNote note, {CollectionPick? collection}) => _addItem(
+    _notes,
+    note.copyWith(addedAt: _now, updatedAt: unset),
+    collection: collection,
+  );
 
   /// Saves an edited note; on failure the list goes back as it was, and false.
   Future<bool> updateNote(SecureNote note, {SecureNote? from, SecureNote? opened, CollectionPick? collection}) =>
@@ -1403,8 +1465,11 @@ class VaultController extends Notifier<VaultState> {
   );
 
   /// Adds a new card, as of now; true once it is saved.
-  Future<bool> addCard(PaymentCard card, {CollectionPick? collection}) =>
-      _addItem(_cards, card.copyWith(addedAt: _now, updatedAt: unset), collection: collection);
+  Future<bool> addCard(PaymentCard card, {CollectionPick? collection}) => _addItem(
+    _cards,
+    card.copyWith(addedAt: _now, updatedAt: unset),
+    collection: collection,
+  );
 
   /// Saves an edited card; on failure the list goes back as it was, and false.
   Future<bool> updateCard(PaymentCard card, {PaymentCard? from, PaymentCard? opened, CollectionPick? collection}) =>
@@ -1428,8 +1493,11 @@ class VaultController extends Notifier<VaultState> {
   );
 
   /// Adds a new identity, as of now; true once it is saved.
-  Future<bool> addIdentity(Identity identity, {CollectionPick? collection}) =>
-      _addItem(_identities, identity.copyWith(addedAt: _now, updatedAt: unset), collection: collection);
+  Future<bool> addIdentity(Identity identity, {CollectionPick? collection}) => _addItem(
+    _identities,
+    identity.copyWith(addedAt: _now, updatedAt: unset),
+    collection: collection,
+  );
 
   /// Saves an edited identity; on failure the list goes back as it was, and false.
   Future<bool> updateIdentity(Identity identity, {Identity? from, Identity? opened, CollectionPick? collection}) =>
@@ -2517,9 +2585,8 @@ class VaultController extends Notifier<VaultState> {
 
   /// Gives new ids to the entries whose ids a server refused, [refused] by the owner of the scope that sent them: the id
   /// every device that sees the refusal makes (`kmRefusedIds`), so that two of them make one item and not a copy each.
-  Future<bool> renewRefused(Map<Owner, Set<String>> refused) => renameIds({
-    for (final MapEntry(key: owner, value: ids) in refused.entries) ...kmRefusedIds(state.lists, ids, owner),
-  });
+  Future<bool> renewRefused(Map<Owner, Set<String>> refused) =>
+      renameIds({for (final MapEntry(key: owner, value: ids) in refused.entries) ...kmRefusedIds(state.lists, ids, owner)});
 
   /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault or of a space to the server picks them.
   /// The one place an item's id changes. An id the vault doesn't hold is left out.
