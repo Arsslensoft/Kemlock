@@ -70,7 +70,11 @@ class RecoveryNoticeSection extends StatelessWidget {
         if (enrolled)
           AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.recovery.agreed')))
         else ...[
-          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.recovery.body'))),
+          // Where no one can agree from here, the notice offers no agreement
+          AppAlert(
+            severity: AlertSeverity.warning,
+            child: Text(context.t(onAgree == null ? 'space.recovery.noAgreement' : 'space.recovery.body')),
+          ),
           if (failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.recovery.failed'))),
           if (busy) const LinearProgressIndicator(),
           Wrap(

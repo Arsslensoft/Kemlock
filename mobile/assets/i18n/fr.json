@@ -3779,6 +3779,7 @@
   "space.policy.passkeyUse": "Les membres peuvent utiliser les clés d’accès partagées",
   "space.recovery.title": "Récupération de compte",
   "space.recovery.body": "La récupération de compte est activée dans cet espace : ses admins peuvent réinitialiser votre mot de passe principal et ouvrir votre coffre. Si vous acceptez, ce téléphone scelle la clé racine de votre coffre pour que seule la clé de récupération de l’espace puisse l’ouvrir. Rien n’est scellé tant que vous n’avez pas accepté. Si vous refusez, vous pouvez quitter l’espace.",
+  "space.recovery.noAgreement": "La récupération de compte est activée dans cet espace : ses admins peuvent réinitialiser le mot de passe principal d’un membre qui l’a acceptée et ouvrir son coffre. Cette application ne permet pas de l’accepter, elle ne scelle donc rien de votre coffre pour l’espace.",
   "space.recovery.agree": "J’accepte",
   "space.recovery.leave": "Quitter l’espace",
   "space.recovery.agreed": "Vous avez accepté. La clé racine de votre coffre est scellée pour la clé de récupération de l’espace.",
