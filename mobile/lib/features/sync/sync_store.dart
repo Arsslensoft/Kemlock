@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
 import '../../platform/pinned_http.dart';
@@ -312,7 +313,12 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     }
     final cache = KmCache.fromJson(stored);
     if (stored != null && cache.items.isEmpty && cache.staged.isEmpty && cache.cursor == null && cache.manifest == null) return;
-    await _vault.saveEncryptedValue(key, KmCache(deleted: cache.deleted, lost: cache.lost, extra: cache.extra).toJson(), session);
+    // An id that was made again and is live is no deletion any more, which a later restore of the server would read it as
+    final live = [
+      for (final MapEntry(key: id, value: item) in cache.items.entries)
+        if (!item.deleted) uuidBytes(id),
+    ];
+    await _vault.saveEncryptedValue(key, KmCache(deleted: cache.deleted.without(live), lost: cache.lost, extra: cache.extra).toJson(), session);
   }
 
   /// A scheduler may report after the tree is gone (it is stopped a moment after the screens), so nothing here touches the state of a

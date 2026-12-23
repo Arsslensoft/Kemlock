@@ -1,6 +1,8 @@
 // An item taken home from a space the server stopped listing, when the space is listed again: the other members still have
 // it and this phone keeps the copy it took home. Against the fake server with real keys, through the real space source.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show uuidBytes;
+import 'package:kemlock/crypto/account/manifest_compare.dart' show DeletedItems;
 import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_cache.dart';
@@ -64,9 +66,13 @@ void main() {
       webDav: family.webDav,
     );
     final key = kmSpaceCacheKey(familyUuid);
+    const live = '00000000-0000-4000-8000-0000000000aa';
+    const gone = '00000000-0000-4000-8000-0000000000bb';
     final cache = KmCache(
       cursor: '7',
-      items: {'00000000-0000-4000-8000-0000000000aa': const KmCachedItem(revision: 2, kind: 'otp', keyVersion: 1, hash: 'h')},
+      items: {live: const KmCachedItem(revision: 2, kind: 'otp', keyVersion: 1, hash: 'h')},
+      // Both were deleted once, and one was made again since
+      deleted: DeletedItems().recording(uuidBytes(live), 1, DateTime(2026)).recording(uuidBytes(gone), 4, DateTime(2026)),
     );
     await phone.vault.saveEncryptedValue(key, cache.toJson(), phone.session);
 
@@ -75,7 +81,8 @@ void main() {
     final kept = KmCache.fromJson(await phone.vault.loadEncryptedValue(key, phone.session));
     expect(kept.items, isEmpty);
     expect(kept.cursor, isNull);
-    expect(kept.deleted.toJson(), cache.deleted.toJson());
+    expect(kept.deleted.revisionOf(uuidBytes(gone)), 4);
+    expect(kept.deleted.revisionOf(uuidBytes(live)), isNull);
     expect((await phone.store.loadScopeStates(phone.session))[familyUuid]?.known, isEmpty);
   }, timeout: timeout);
 }
