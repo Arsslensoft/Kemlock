@@ -47,6 +47,7 @@ import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.regex.Pattern
+import kotlin.random.Random
 
 /**
  * Kemlock's autofill service (openspec: add-passwords, the code-autofill and password-autofill
@@ -599,7 +600,8 @@ class KemlockAutofillService : AutofillService() {
         private const val STATE_USERNAME = "com.kemlock.app.autofill.USERNAME"
         private const val STATE_PASSWORD = "com.kemlock.app.autofill.PASSWORD"
         private const val STATE_NEW_PASSWORDS = "com.kemlock.app.autofill.NEW_PASSWORDS"
-        private var requestCode = 0
+        /** Starts anywhere, so a new process doesn't reuse the codes of intents an older one still has out. */
+        private var requestCode = Random.nextInt(1 shl 30)
 
         @Synchronized
         private fun nextRequestCode(): Int = ++requestCode

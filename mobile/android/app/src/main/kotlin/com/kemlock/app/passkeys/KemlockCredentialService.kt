@@ -38,6 +38,7 @@ import com.kemlock.app.passwords.SavingVaults
 import java.time.Instant
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import kotlin.random.Random
 
 /**
  * Kemlock as a passkey and password provider (design decision 6), from Android 14. It never opens the vault
@@ -259,7 +260,8 @@ class KemlockCredentialService : CredentialProviderService() {
     companion object {
         /** Where the app keeps its storage keys (preferences_backend.dart), read here for vault names only. */
         private const val PREFERENCES = "CapacitorStorage"
-        private var requestCode = 0
+        /** Starts anywhere, so a new process doesn't reuse the codes of intents an older one still has out. */
+        private var requestCode = Random.nextInt(1 shl 30)
 
         @Synchronized
         private fun nextRequestCode(): Int = ++requestCode
