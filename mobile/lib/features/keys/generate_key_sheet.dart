@@ -49,6 +49,9 @@ const pgpDefaultExpiryYears = 2;
 String _expiryLabel(BuildContext context, int? years) =>
     context.t(years == null ? 'keys.generate.expires.never' : 'keys.generate.expires.in$years');
 
+/// Whether [text] is an address a PGP key can name: one `@` with something on both sides, no spaces or angle brackets.
+bool isKeyAddress(String text) => RegExp(r'^[^\s@<>]+@[^\s@<>]+$').hasMatch(text);
+
 /// The generate sheet: the kind, its algorithm (Ed25519 for SSH and
 /// signing keys, X25519 for exchange keys, unless changed), a name, and for
 /// a PGP key the name and email of its user ID and when it expires. A PGP
@@ -56,9 +59,6 @@ String _expiryLabel(BuildContext context, int? years) =>
 /// post-quantum one first. The key is made in a background isolate; the
 /// sheet shows that it is working and offers Cancel, which adds nothing. A
 /// vault that locks meanwhile gets nothing.
-/// Whether [text] is an address a PGP key can name: one `@` with something on both sides, no spaces or angle brackets.
-bool isKeyAddress(String text) => RegExp(r'^[^\s@<>]+@[^\s@<>]+$').hasMatch(text);
-
 class GenerateKeySheet extends ConsumerStatefulWidget {
   const GenerateKeySheet({super.key});
 
