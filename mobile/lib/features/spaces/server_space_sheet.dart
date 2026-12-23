@@ -327,6 +327,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     });
     try {
       await widget.approve(plan.change, await approvePending(plan, widget.sign));
+      widget.onChanged?.call(_state);
     } catch (_) {
       if (mounted) {
         setState(() => _sendFailed = true);

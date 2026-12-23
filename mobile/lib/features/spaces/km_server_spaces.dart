@@ -1045,6 +1045,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
         final reason = context.t('history.reveal.confirm');
         return mounted && await ref.read(ownerCheckProvider)(context, ref, reason);
       },
+      // A role changed, a member removed or a group changed: a run right away writes what that asks of the space
+      onChanged: (_) => ref.read(syncProvider.notifier).requestSync(),
       actions: source._actions(space),
       lookupAccount: (email) => source.run((connection, account) => source._invites(space, connection).lookup(email)),
       resendInvite: (member) => source.run((connection, account) => source._invites(space, connection).resend(member)),
