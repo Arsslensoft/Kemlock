@@ -3210,6 +3210,7 @@
   "kemlock.acct.emergency.comparedBox": "The digits match what the contact reads",
   "kemlock.acct.emergency.confirm": "Confirm the contact",
   "kemlock.acct.emergency.confirmed": "The contact was confirmed.",
+  "kemlock.acct.emergency.waitingNotice": "{count, plural, one {# emergency access step waits for you.} other {# emergency access steps wait for you.}} Open “Account and security”, then “Emergency access”.",
   "kemlock.acct.emergency.approve": "Approve now",
   "kemlock.acct.emergency.approveNow": "{email} gets access now, without the rest of the wait. This can’t be taken back once they have read what the account keeps.",
   "kemlock.acct.emergency.approved": "Access was approved.",

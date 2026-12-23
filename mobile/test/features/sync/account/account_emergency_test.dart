@@ -1,6 +1,8 @@
 // Emergency access: the contacts the account trusts and the accounts that trust it, with the step each can take.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_emergency_access.dart';
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/sync.dart';
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
@@ -102,6 +104,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(routes.bodies['POST /emergency/grants/g-1/approve'], {'proof': '123456'});
+  });
+
+  testWidgets('counts what waits on the person, for the sync sheet to say', (tester) async {
+    final routes = _routes(trusted: [_view(_grant('g-1', 'accepted')), _view(_grant('g-2', 'confirmed'))]);
+    final kit = await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await kit.save(
+      const SyncSettings(
+        kemlock: KemlockTarget(
+          accountId: accountUserId,
+          email: accountEmail,
+          servers: [KemlockServer(url: 'https://kem.example.com')],
+          deviceId: '00000000-0000-4000-8000-0000000000d1',
+        ),
+      ),
+    );
+
+    final waiting = kit.container.listen(emergencyWaitingProvider.future, (_, _) {});
+    await tester.pumpAndSettle();
+
+    expect(await waiting.read(), 1);
   });
 
   testWidgets('a contact is removed by its grant id', (tester) async {

@@ -16,14 +16,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
 import '../../../i18n/messages.dart';
+import '../../../platform/network.dart';
 import '../../../ui/ui.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_emergency_access.dart';
 import '../kemlock/km_two_step_api.dart';
 import '../sync_sheet_frame.dart';
+import '../sync_store.dart';
 import 'account_credentials.dart' show looksLikeEmail;
 import 'account_support.dart';
+
+/// How many emergency access grants wait on the person, a contact to confirm or a request to answer; 0 when it can't
+/// be read. The sync sheet says so, or a request would run out its wait unseen.
+final emergencyWaitingProvider = FutureProvider.autoDispose<int>((ref) async {
+  final host = ref.watch(kemlockHostProvider);
+  final target = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock));
+  if (host == null || target == null || ref.watch(offlineProvider)) return 0;
+  try {
+    return await host.withAccount(
+      target,
+      (connection, account) async => (await KmEmergencyAccess(connection: connection, account: account).overview()).waiting,
+    );
+  } catch (_) {
+    return 0;
+  }
+});
 
 /// The waits the person picks from, in days; the server takes any from 1 to 90.
 const kmEmergencyWaits = [1, 3, 7, 14, 30, 60, 90];

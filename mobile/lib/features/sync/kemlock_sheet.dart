@@ -11,6 +11,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../settings/offline_alert.dart';
+import 'account/account_emergency_access.dart';
 import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_api.dart';
@@ -116,6 +117,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final offline = ref.watch(offlineProvider);
     final problem = status?.problem;
     final away = ref.watch(kemlockAwayProvider);
+    final waiting = ref.watch(emergencyWaitingProvider).value ?? 0;
     // Stopped because the server gave back less than this phone saw, the vault's own entries or a space's
     final older = [
       for (final MapEntry(:key, :value) in sync.status.entries)
@@ -180,6 +182,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               label: Text(context.t('kemlock.devices.open')),
             ),
           ),
+          if (waiting > 0)
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.emergency.waitingNotice', {'count': waiting}))),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
