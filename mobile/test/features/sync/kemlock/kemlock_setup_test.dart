@@ -692,8 +692,14 @@ void main() {
     expect(find.text(t('kemlock.deviceKey.software')), findsNothing);
   });
 
-  testWidgets('"Trust this phone" is on by default, and explains what it keeps', (tester) async {
+  testWidgets('"Trust this phone" is not offered to a phone with no hardware key', (tester) async {
     await _open(tester, await _opaqueServer());
+    await _connect(tester);
+    expect(find.text(t('kemlock.ways.trust')), findsNothing);
+  });
+
+  testWidgets('"Trust this phone" is on by default, and explains what it keeps', (tester) async {
+    await _open(tester, await _opaqueServer(), hardware: true);
     await _connect(tester);
     expect(find.text(t('kemlock.ways.trust')), findsOneWidget);
     expect(find.text(t('kemlock.ways.trustHint')), findsOneWidget);

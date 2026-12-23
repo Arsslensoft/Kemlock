@@ -845,13 +845,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             ),
           ),
         ],
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          value: _trust,
-          onChanged: _busy ? null : (on) => setState(() => _trust = on),
-          title: Text(context.t('kemlock.ways.trust')),
-          subtitle: Text(context.t('kemlock.ways.trustHint')),
-        ),
+        // Trust keeps a key in the phone's hardware, so it isn't offered to a phone that has just said it has none
+        if (!flow.softwareKey)
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _trust,
+            onChanged: _busy ? null : (on) => setState(() => _trust = on),
+            title: Text(context.t('kemlock.ways.trust')),
+            subtitle: Text(context.t('kemlock.ways.trustHint')),
+          ),
         Text(
           context.t(ref.read(pushTokensProvider).choosesDistributor ? 'kemlock.push.unifiedpush.hint' : 'kemlock.push.hint'),
           style: AppType.caption.copyWith(color: context.palette.textSecondary),
