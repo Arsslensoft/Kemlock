@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kemlock_core/features/contacts/contact_key_info.dart' show contactKeyInfo;
 import 'package:kemlock_core/features/import/import_merge.dart' show addingImported;
 import 'package:kemlock_core/models/item_history.dart' show ItemVersion, restoreVersion, versionsOf, withVersions, withoutHistory;
 import 'package:kemlock_core/models/item_link.dart';
@@ -21,6 +22,7 @@ import '../features/backup/backup_codes.dart';
 import '../features/contacts/contact_keys.dart' show withCheckedAddresses;
 import '../features/duplicates/dedup_store.dart' show DedupStore;
 import '../features/duplicates/duplicate_merge.dart';
+import '../features/duplicates/duplicate_rules.dart' show contactTagInput;
 import '../features/keys/key_bridge.dart' show combinedPgpKey, grownPgpKey, keyIdentity;
 import '../features/keys/key_reminders.dart';
 import '../features/links/link_account.dart';
@@ -157,7 +159,7 @@ class VaultState {
   /// Every code account, those in the Trash too.
   final List<OtpAccount> allAccounts;
 
-  /// Every service with backup codes, those in the Trash too (the web vault can trash them; this version's Trash page does not list them).
+  /// Every service with backup codes, those in the Trash too.
   final List<BackupService> allBackupServices;
 
   /// Every note, those in the Trash too.
@@ -238,8 +240,11 @@ class VaultState {
     keyAccounts: allKeyAccounts,
   );
 
-  /// How many items are in the Trash.
-  int get trashCount => trash.count;
+  /// How many items are in the Trash, the lists of backup codes and contacts the Trash page lists beside core's included.
+  int get trashCount {
+    final codes = allBackupServices.where((service) => service.isTrashed).length;
+    return trash.count + codes + allContacts.where((contact) => contact.isTrashed).length;
+  }
 
   /// The account's report settings (docs/security-reports.md, section 7): none until the person changes one.
   final List<ReportSettings> reportSettings;
@@ -2143,8 +2148,7 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// The entries of [ids] among the lists of [lists] (the eight the Trash page lists, then the services with backup codes, contacts and
-  /// key accounts the web vault can trash), in the order the lists give them.
+  /// The entries of [ids] among the lists of [lists] (every kind that can be in the Trash), in the order the lists give them.
   List<VaultEntry<Object?>> _trashable(TrashLists lists, Set<String> ids) => [
     for (final entry in <VaultEntry<Object?>>[
       ...lists.logins,
@@ -2171,16 +2175,41 @@ class VaultController extends Notifier<VaultState> {
     if (change.isEmpty) return true;
     // An item of a space the person may not change stays in the Trash, and is not counted as restored
     final restored = _trashable(change.lists, change.changed).where(_mayWrite).toList();
-    if (restored.isEmpty) return true;
+    // A contact whose person was saved again since stays in the Trash, so there is one contact for them
+    final people = [...state.contacts];
+    Contact? twin;
+    restored.removeWhere((entry) {
+      if (entry is! Contact) return false;
+      final held = people.firstWhereOrNull((other) => _samePerson(other, entry));
+      if (held == null) {
+        people.add(entry);
+        return false;
+      }
+      twin = held;
+      return true;
+    });
+    if (twin case final held?) _toast('trash.snack.contactHeld', {'name': held.name}, ToastSeverity.info);
+    if (restored.isEmpty) return twin == null;
     _bump();
     try {
       await _applyEntries(session, put: restored);
-      if (!quiet) _toast('trash.snack.restored', {'count': restored.length});
+      if (!quiet && twin == null) _toast('trash.snack.restored', {'count': restored.length});
       return true;
     } catch (_) {
       _toast('trash.snack.restoreFailed', const {}, ToastSeverity.error);
       return false;
     }
+  }
+
+  /// Whether [a] and [b] are one person's contact: one key, by its fingerprint, as an import and the review of a key match them,
+  /// or, where either has no key, one email and phone, as the duplicate check does.
+  bool _samePerson(Contact a, Contact b) {
+    if (a.hasKey && b.hasKey) {
+      final fingerprint = contactKeyInfo(a)?.primary.fingerprintHex;
+      return fingerprint != null && fingerprint == contactKeyInfo(b)?.primary.fingerprintHex;
+    }
+    final person = contactTagInput(a);
+    return person != null && person == contactTagInput(b);
   }
 
   /// Deletes the items of [ids] that are in the Trash for good, and takes them out of the `links` of the entries that name them.
