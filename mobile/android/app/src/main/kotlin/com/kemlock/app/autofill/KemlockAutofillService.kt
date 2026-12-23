@@ -231,8 +231,10 @@ class KemlockAutofillService : AutofillService() {
             response.addDataset(loginDataset(request, login, target, site, claimed, linked, null, position++, another = shown.isNotEmpty()))
         }
         if (suggests && !suggestFirst) response.addDataset(suggestDataset(request, login, target, position))
-        if (saving != null && target != null) {
-            response.setSaveInfo(saveInfo(login, target, saving, store, linked))
+        // A save prompt Android refuses costs saving only, never the suggestions beside it
+        val prompt = if (saving != null && target != null) optionalPart { saveInfo(login, target, saving, store, linked) } else null
+        if (prompt != null) {
+            response.setSaveInfo(prompt)
             response.setClientState(
                 Bundle().apply {
                     putString(STATE_TARGET, target.toString())
@@ -244,7 +246,7 @@ class KemlockAutofillService : AutofillService() {
                 },
             )
         }
-        return response.build()
+        return if (!signsIn && !suggests && prompt == null) null else response.build()
     }
 
     /**
@@ -261,12 +263,14 @@ class KemlockAutofillService : AutofillService() {
         val vaultName = SavingVaults.name(this, vault)
         val builder = SaveInfo.Builder(type, arrayOf(required))
             .setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
-            .setDescription(getString(R.string.password_save_description, where, vaultName))
         if (optional.isNotEmpty()) builder.setOptionalIds(optional.toTypedArray())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val (_, picks) = store.suggestions()
             val known = SaveDecision.knownUsernames(target, vault, store.indexLogins(), picks, linked)
             builder.setCustomDescription(saveDescription(login.username, where, vaultName, known))
+        } else {
+            // Android takes one description or the other: with both, build() throws
+            builder.setDescription(getString(R.string.password_save_description, where, vaultName))
         }
         return builder.build()
     }
@@ -424,7 +428,7 @@ class KemlockAutofillService : AutofillService() {
         val vault = SavingVaults.forms(this).firstOrNull()
         var saves = false
         if (vault != null) {
-            val saved = formSaveInfo(cardForm, identityForm, vault)
+            val saved = optionalPart { formSaveInfo(cardForm, identityForm, vault) }
             if (saved != null) {
                 response.setSaveInfo(saved.first)
                 response.setClientState(saved.second)
