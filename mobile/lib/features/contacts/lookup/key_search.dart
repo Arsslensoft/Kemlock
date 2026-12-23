@@ -69,7 +69,10 @@ final class SearchDomainHasNone extends SearchOf {
 
 /// keys.openpgp.org is being asked, as the person accepted.
 final class SearchAskingServer extends SearchOf {
-  const SearchAskingServer(super.address);
+  const SearchAskingServer(super.address, {this.domainUnreached = false});
+
+  /// Whether the domain could not be reached, rather than answered with no key.
+  final bool domainUnreached;
 }
 
 /// Neither the domain nor the key server has a key for the address.
@@ -118,7 +121,7 @@ final keyLookupReaderProvider = Provider<KeyLookupReader>(
 );
 
 /// One search sheet's search: [search] asks the domain of an address, and
-/// [askKeyServer], once the domain gave no key, asks keys.openpgp.org.
+/// [askKeyServer], once the domain gave no key or couldn't be reached, asks keys.openpgp.org.
 /// [value] is where it stands. Once disposed, a request under way is
 /// dropped and its answer never read.
 class KeySearch extends ValueNotifier<KeySearchState> {
@@ -136,11 +139,12 @@ class KeySearch extends ValueNotifier<KeySearchState> {
   /// Whether a step is under way.
   bool get busy => value is SearchAskingDomain || value is SearchAskingServer;
 
-  /// Whether [askKeyServer] would ask now: the domain gave no key, or the
-  /// key server could not be asked, asked to slow down, or was paused.
+  /// Whether [askKeyServer] would ask now: the domain gave no key or couldn't
+  /// be reached (a mail-only domain has no web address), or the key server
+  /// could not be asked, asked to slow down, or was paused.
   bool get canAskKeyServer => switch (value) {
     SearchDomainHasNone() || SearchSlowDown() => true,
-    SearchCouldNotAsk(step: KeySearchStep.server) || SearchPaused(step: KeySearchStep.server) => true,
+    SearchCouldNotAsk() || SearchPaused(step: KeySearchStep.server) => true,
     _ => false,
   };
 
@@ -161,7 +165,7 @@ class KeySearch extends ValueNotifier<KeySearchState> {
     if (!canAskKeyServer || _closed || state is! SearchOf) return;
     final address = state.address;
     if (_gate.offline) return _set(SearchPaused(address, KeySearchStep.server));
-    _set(SearchAskingServer(address));
+    _set(SearchAskingServer(address, domainUnreached: state is SearchCouldNotAsk && state.step == KeySearchStep.domain));
     final outcome = await searchVks(address, client: _client, abandon: _abandon.future);
     await _judge(address, outcome, KeySearchStep.server);
   }

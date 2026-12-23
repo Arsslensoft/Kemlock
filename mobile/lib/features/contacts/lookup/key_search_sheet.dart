@@ -149,6 +149,22 @@ class _KeySearchSheetState extends ConsumerState<KeySearchSheet> {
       alignment: AlignmentDirectional.centerStart,
       child: TextButton(onPressed: offline ? null : () => unawaited(_search.retry()), child: Text(context.t('contacts.lookup.retry'))),
     );
+    // The key server is asked only on a tap, which says first what it sends
+    List<Widget> askServer() => [
+      const SizedBox(height: 16),
+      OutlinedButton(
+        style: largeButtonStyle,
+        onPressed: offline ? null : () => unawaited(_search.askKeyServer()),
+        child: Text(context.t('contacts.lookup.askServer')),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        context.t('contacts.lookup.askServer.caption'),
+        key: const ValueKey('lookup-server-caption'),
+        textAlign: TextAlign.center,
+        style: AppType.caption.copyWith(color: p.textSecondary),
+      ),
+    ];
     final canSearch = address != null && !offline && !busy;
 
     return Column(
@@ -206,29 +222,21 @@ class _KeySearchSheetState extends ConsumerState<KeySearchSheet> {
                     ),
                   ],
                   SearchAskingDomain(:final address) => [asking(address.domain)],
+                  SearchAskingServer(:final address, domainUnreached: true) => [
+                    alert(
+                      AlertSeverity.error,
+                      context.t('contacts.lookup.unreachable', {'host': address.domain}),
+                      key: 'lookup-unreachable',
+                    ),
+                    asking(vksHost),
+                  ],
                   SearchDomainHasNone(:final address) || SearchAskingServer(:final address) => [
                     alert(
                       AlertSeverity.info,
                       context.t('contacts.lookup.domainHasNone', {'domain': address.domain}),
                       key: 'lookup-domain-has-none',
                     ),
-                    if (shown is SearchAskingServer)
-                      asking(vksHost)
-                    else ...[
-                      const SizedBox(height: 16),
-                      OutlinedButton(
-                        style: largeButtonStyle,
-                        onPressed: offline ? null : () => unawaited(_search.askKeyServer()),
-                        child: Text(context.t('contacts.lookup.askServer')),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        context.t('contacts.lookup.askServer.caption'),
-                        key: const ValueKey('lookup-server-caption'),
-                        textAlign: TextAlign.center,
-                        style: AppType.caption.copyWith(color: p.textSecondary),
-                      ),
-                    ],
+                    if (shown is SearchAskingServer) asking(vksHost) else ...askServer(),
                   ],
                   SearchNowhere() => [alert(AlertSeverity.info, context.t('contacts.lookup.nowhere'), key: 'lookup-nowhere')],
                   SearchCouldNotAsk(:final address, :final step) => [
@@ -238,6 +246,8 @@ class _KeySearchSheetState extends ConsumerState<KeySearchSheet> {
                       key: 'lookup-unreachable',
                     ),
                     retry(),
+                    // A domain that only takes mail has no web address to ask, and the key server may have its key
+                    if (step == KeySearchStep.domain) ...askServer(),
                   ],
                   SearchSlowDown() => [alert(AlertSeverity.error, context.t('contacts.lookup.slowDown'), key: 'lookup-slow-down'), retry()],
                   SearchFound() || SearchPaused() => const <Widget>[],
