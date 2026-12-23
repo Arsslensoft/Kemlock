@@ -114,7 +114,7 @@ class KemlockAutofillService : AutofillService() {
         )
         // Every screen of the form, oldest first, so the values typed last count
         val roots = request.fillContexts.flatMap { context ->
-            (0 until context.structure.windowNodeCount).map { ViewNodeField(context.structure.getWindowNodeAt(it).rootViewNode) }
+            (0 until context.structure.windowNodeCount).map { ViewNodeField(context.structure.getWindowNodeAt(it).rootViewNode, context.structure.activityComponent.packageName) }
         }
         val store = AutofillStore(this)
         val (_, picks) = store.suggestions()
@@ -151,7 +151,7 @@ class KemlockAutofillService : AutofillService() {
         // Cards and identities: to fill, or to save from a form that is sent
         val forms = store.fillsCards() || store.fillsIdentities() || SavingVaults.forms(this).isNotEmpty()
         if (!codes && !logins && !forms) return null
-        val roots = (0 until structure.windowNodeCount).map { ViewNodeField(structure.getWindowNodeAt(it).rootViewNode) }
+        val roots = (0 until structure.windowNodeCount).map { ViewNodeField(structure.getWindowNodeAt(it).rootViewNode, packageName) }
         // Asked for from a field's menu: that field is filled even when nothing says it wants a code
         val manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0
         val compat = request.flags and COMPAT_FLAG != 0
@@ -508,7 +508,7 @@ class KemlockAutofillService : AutofillService() {
         val kinds = state.getStringArray(STATE_FORM_KINDS) ?: return
         val fields = ids.zip(kinds).mapNotNull { (id, name) -> FormKind.entries.firstOrNull { it.name == name }?.let { id to it } }
         val roots = request.fillContexts.flatMap { context ->
-            (0 until context.structure.windowNodeCount).map { ViewNodeField(context.structure.getWindowNodeAt(it).rootViewNode) }
+            (0 until context.structure.windowNodeCount).map { ViewNodeField(context.structure.getWindowNodeAt(it).rootViewNode, context.structure.activityComponent.packageName) }
         }
         val now = System.currentTimeMillis()
         val record = when (group) {
@@ -660,7 +660,7 @@ class KemlockAutofillService : AutofillService() {
 
 /** A view of the structure being filled, as [FieldFinder] reads it. */
 @RequiresApi(Build.VERSION_CODES.O)
-private class ViewNodeField(private val node: AssistStructure.ViewNode) : FieldNode<AutofillId> {
+private class ViewNodeField(private val node: AssistStructure.ViewNode, private val app: String) : FieldNode<AutofillId> {
     override val id: AutofillId? get() = node.autofillId
     override val autofillHints: List<String> get() = node.autofillHints?.toList().orEmpty()
     override val htmlTag: String? get() = node.htmlInfo?.tag
@@ -676,7 +676,9 @@ private class ViewNodeField(private val node: AssistStructure.ViewNode) : FieldN
     override val focused: Boolean get() = node.isFocused
     override val webDomain: String? get() = node.webDomain
     override val webScheme: String? get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) node.webScheme else null
-    override val children: List<FieldNode<AutofillId>> get() = (0 until node.childCount).map { ViewNodeField(node.getChildAt(it)) }
+    override val children: List<FieldNode<AutofillId>> get() = (0 until node.childCount).map { ViewNodeField(node.getChildAt(it), app) }
+    override val ownView: Boolean get() = node.idPackage == app
+    override val isWebContent: Boolean get() = node.className == "android.webkit.WebView"
     override val value: String?
         get() = node.autofillValue?.let { v ->
             when {
