@@ -70,9 +70,11 @@ class FakeFiles implements FileService {
   }
 
   @override
-  Future<PickedFile?> pickFile({List<String>? extensions}) async {
+  Future<PickedFile?> pickFile({List<String>? extensions, int? maxBytes}) async {
     opened.add('file ${extensions?.join(',') ?? '*'}');
-    return _takePick();
+    final pick = _takePick();
+    if (pick == null || maxBytes == null || pick.bytes.length <= maxBytes + 1) return pick;
+    return PickedFile(name: pick.name, bytes: pick.bytes.sublist(0, maxBytes + 1), mimeType: pick.mimeType);
   }
 
   @override

@@ -61,10 +61,13 @@ String duplicateName(Object item) => switch (item) {
   _ => '',
 };
 
+/// The fields a choice doesn't show the value of.
+const _secretFields = {'password', 'code', 'pin', 'managementKey'};
+
 /// The text a field of [item] is shown as in the merge sheet: a password is hidden, the rest as it is.
 String duplicateFieldText(String fieldId, String? value) {
   if (value == null || value.isEmpty) {
     return '';
   }
-  return fieldId == 'password' ? '•' * 8 : value;
+  return _secretFields.contains(fieldId) ? '•' * 8 : value;
 }

@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/now.dart';
@@ -24,6 +25,7 @@ import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
+import '../links/link_account.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
@@ -69,7 +71,8 @@ class LoginSheet extends ConsumerStatefulWidget {
 
 class _LoginSheetState extends ConsumerState<LoginSheet> {
   var _shown = false;
-  final _shownPrevious = <int>{};
+  /// The previous passwords shown, by value and time: a sync puts new ones in front, moving their places.
+  final _shownPrevious = <PreviousPassword>{};
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
@@ -123,9 +126,9 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     if (mounted) setState(() => _shown = !_shown);
   }
 
-  Future<void> _togglePrevious(int i) async {
-    if (!_shownPrevious.contains(i) && !await _mayReveal()) return;
-    if (mounted) setState(() => _shownPrevious.contains(i) ? _shownPrevious.remove(i) : _shownPrevious.add(i));
+  Future<void> _togglePrevious(PreviousPassword old) async {
+    if (!_shownPrevious.contains(old) && !await _mayReveal()) return;
+    if (mounted) setState(() => _shownPrevious.contains(old) ? _shownPrevious.remove(old) : _shownPrevious.add(old));
   }
 
   Future<void> _deletePrevious(Login login, PreviousPassword previous) async {
@@ -164,7 +167,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
   Future<void> _link(Login login) async {
     final picked = await showCodePicker(context);
     if (picked == null || picked.isEmpty) return;
-    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: picked));
+    // The picker was open a while: only the link goes over the login as it is now
+    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: picked), from: login);
   }
 
   @override
@@ -178,7 +182,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
         child: Text(context.t('logins.missing'), style: AppType.body1.copyWith(color: p.textSecondary)),
       );
     }
-    final account = ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((a) => a.id == login.accountId)));
+    final owner = ref.watch(linkAccountProvider);
+    final account = ref.watch(vaultControllerProvider.select((state) => codeOfLogin(login, state.accounts, account: owner)));
     final locale = Localizations.localeOf(context).toLanguageTag();
     String date(int ms) => DateFormat.MMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(ms));
     final password = login.password;
@@ -425,15 +430,15 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                           key: ValueKey('previous:$i'),
                           first: i == 0,
                           primary: context.t('logins.previous.until', {'date': date(old.until)}),
-                          secondary: _shownPrevious.contains(i) && !hidden ? old.password : _dots,
+                          secondary: _shownPrevious.contains(old) && !hidden ? old.password : _dots,
                           secondaryStyle: mono,
-                          secondarySemanticsLabel: _shownPrevious.contains(i) && !hidden ? null : context.t('logins.hidden'),
+                          secondarySemanticsLabel: _shownPrevious.contains(old) && !hidden ? null : context.t('logins.hidden'),
                           control: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (!hidden) ...[
-                                RevealPasswordButton(shown: _shownPrevious.contains(i), onPressed: () => unawaited(_togglePrevious(i))),
-                                copyPasswordButton(old.password, shown: _shownPrevious.contains(i)),
+                                RevealPasswordButton(shown: _shownPrevious.contains(old), onPressed: () => unawaited(_togglePrevious(old))),
+                                copyPasswordButton(old.password, shown: _shownPrevious.contains(old)),
                               ],
                               IconButton(
                                 tooltip: context.t('logins.previous.delete'),

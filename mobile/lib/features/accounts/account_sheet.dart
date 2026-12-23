@@ -14,17 +14,20 @@ import '../../models/json.dart' show unset;
 import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/edit_rebase.dart';
 import '../../vault/vault_controller.dart';
 import '../backup/coverage.dart';
 import '../breaches/breach_widgets.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../logins/account_login.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'account_websites.dart';
@@ -111,6 +114,31 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
   }
 
   void _toggle(_Panel panel) => setState(() => _panel = _panel == panel ? _Panel.details : panel);
+
+  /// The edit form in a sheet of its own, following the account in the vault as this sheet does.
+  void _editApart(OtpAccount account) => unawaited(
+    showAppBottomSheet<void>(
+      context,
+      label: context.t('accountSheet.edit'),
+      enableDrag: false,
+      builder: (context) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Consumer(
+          builder: (context, ref, _) => _EditPanel(
+            account:
+                ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == account.id))) ??
+                account,
+            allTags: widget.allTags,
+            onCancel: () => Navigator.of(context).pop(),
+            onSave: (changed) {
+              widget.onUpdate(changed);
+              Navigator.of(context).pop();
+            },
+          ),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +376,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     label: context.t('accountSheet.edit'),
                     active: _panel == _Panel.edit,
                     expanded: _panel == _Panel.edit,
-                    onTap: () => _toggle(_Panel.edit),
+                    // Another item would take this one's place in the detail pane, so there the form opens over everything
+                    onTap: () => InDetailPane.of(context) ? _editApart(account) : _toggle(_Panel.edit),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -977,6 +1006,10 @@ class _EditPanel extends ConsumerStatefulWidget {
 }
 
 class _EditPanelState extends ConsumerState<_EditPanel> {
+  /// The account the form opened on, and what the form gave of it then. [widget.account] follows the vault's: only what the
+  /// person changes is saved over it.
+  late final OtpAccount _original;
+  late final OtpAccount _opened;
   late final _name = TextEditingController(text: widget.account.name ?? '');
   late final _issuer = TextEditingController(text: widget.account.issuer);
   late final _label = TextEditingController(text: widget.account.label);
@@ -986,6 +1019,13 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
   late var _noCodes = widget.account.noBackupCodes ?? false;
   late var _customFields = <CustomField>[...widget.account.fields];
   final _tagInput = GlobalKey<TagInputState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _original = widget.account;
+    _opened = _draft(_original, _tags);
+  }
 
   @override
   void dispose() {
@@ -1002,23 +1042,29 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     if (!_valid) return;
     // A tag still in the field counts, as leaving the field would have added it
     final tags = _tagInput.currentState?.commitDraft() ?? _tags;
+    widget.onSave(rebasedEdit(original: _original, opened: _opened, edited: _draft(_original, tags), current: widget.account));
+  }
+
+  OtpAccount _draft(OtpAccount base, List<String> tags) {
     final note = _note.text.trim();
-    widget.onSave(
-      widget.account.copyWith(
-        name: _name.text.trim().isNotEmpty ? _name.text.trim() : unset,
-        issuer: _issuer.text.trim(),
-        label: _label.text.trim(),
-        note: note.isNotEmpty ? note : unset,
-        tags: tags.isNotEmpty ? tags : unset,
-        spaceId: _spaceId ?? unset,
-        noBackupCodes: _noCodes ? true : unset,
-        fields: _customFields,
-      ),
+    return base.copyWith(
+      name: _name.text.trim().isNotEmpty ? _name.text.trim() : unset,
+      issuer: _issuer.text.trim(),
+      label: _label.text.trim(),
+      note: note.isNotEmpty ? note : unset,
+      tags: tags.isNotEmpty ? tags : unset,
+      spaceId: _spaceId ?? unset,
+      noBackupCodes: _noCodes ? true : unset,
+      fields: _customFields,
     );
   }
 
+  bool _unsaved() => canonical(_draft(_original, _tags).toJson()) != canonical(_opened.toJson());
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     // The space picker takes no room when there is no space to pick and the account is in none
     final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));

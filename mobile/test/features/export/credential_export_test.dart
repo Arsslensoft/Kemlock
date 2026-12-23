@@ -20,6 +20,7 @@ import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_entry.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
@@ -807,6 +808,23 @@ void main() {
   });
 
   group('the plan', () {
+    test('counts the notes whose attached files stay behind', () {
+      const file = NoteAttachment(id: 'f1', name: 'scan.pdf', size: 1, key: 'AA==', addedAt: 0);
+      final plan = planCredentialExport(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          notes: [
+            SecureNote(id: 'n1', title: 'Passport', text: '', attachments: [file, file], addedAt: 0),
+            SecureNote(id: 'n2', title: 'Plain', text: '', addedAt: 0),
+          ],
+          vault: VaultInfo(id: 'test'),
+        ),
+        inServerSpace: (_) => false,
+      );
+
+      expect(plan.notCarried[ExportNotCarried.attachments], 1);
+    });
+
     test('counts a passkey of another algorithm as left out, and not as something to send', () {
       const es256 = Passkey(
         id: 'p1',

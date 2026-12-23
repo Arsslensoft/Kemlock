@@ -63,7 +63,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('encrypts the codes with the export password and records the backup', (tester) async {
+  testWidgets('encrypts the codes with the export password, which makes no backup until one is kept', (tester) async {
     final container = await _open(tester);
     await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
     await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough password');
@@ -77,7 +77,8 @@ void main() {
     expect(find.text(t('qrExport.chunkLabel', {'index': 1, 'total': 1})), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
     expect(find.text(t('qrExport.next')), findsNothing);
-    expect(container.read(prefsProvider).lastBackupAt, testNow.millisecondsSinceEpoch);
+    // Codes on the screen are no copy kept anywhere
+    expect(container.read(prefsProvider).lastBackupAt, isNull);
   });
 
   testWidgets('asks for matching passwords of at least 8 characters', (tester) async {

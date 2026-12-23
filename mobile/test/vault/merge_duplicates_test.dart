@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
@@ -6,18 +8,21 @@ import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/features/duplicates/dedup_store.dart';
 import 'package:kemlock/features/duplicates/dedup_tagger.dart';
 import 'package:kemlock/features/duplicates/duplicate_merge.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/biometrics.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
+import '../fakes/fake_attachments.dart';
 import '../fakes/fake_unlock_keys.dart';
 import 'fast_kdf.dart';
 
@@ -40,6 +45,11 @@ class _FlakyStore extends VaultStore {
       failSaves ? Future.error(Exception('disk full')) : super.saveLogins(logins, session);
 }
 
+class _Access extends HiddenPasswordsNotifier {
+  @override
+  HiddenPasswords build() => const HiddenPasswords({}, {'team'});
+}
+
 Login _login(String id, {String name = 'Proton', String password = 'one', String? accountId, String? spaceId}) => Login(
   id: id,
   name: name,
@@ -58,6 +68,7 @@ void main() {
   late VaultRegistry vaults;
   late _FlakyStore vaultStore;
   late ProviderContainer container;
+  late FakeAttachmentStore files;
   var now = DateTime.utc(2026, 11, 21, 12);
 
   setUpAll(() async {
@@ -69,6 +80,7 @@ void main() {
     store = KeyValueStore.memory();
     vaults = VaultRegistry(store);
     vaultStore = _FlakyStore(store, vaults);
+    files = FakeAttachmentStore();
     now = DateTime.utc(2026, 11, 21, 12);
     container = ProviderContainer(
       overrides: [
@@ -77,8 +89,11 @@ void main() {
         vaultRegistryProvider.overrideWithValue(vaults),
         vaultStoreProvider.overrideWithValue(vaultStore),
         biometricsProvider.overrideWithValue(_NoBiometrics()),
+        attachmentStoreProvider.overrideWithValue(files),
         FakeUnlockKeys(available: false).asOverride,
         clockProvider.overrideWithValue(() => now),
+        // 'team' is a space this account may change (a WebDAV space has no roles); 'viewed' is one whose access it can't tell
+        hiddenPasswordsProvider.overrideWith(_Access.new),
       ],
     );
     addTearDown(container.dispose);
@@ -159,6 +174,18 @@ void main() {
       expect((login.id, login.spaceId, login.name), ('b', 'team', 'Proton newest'));
     });
 
+    test('removes no copy from a space this account only views', () async {
+      await openNew();
+      await twoLogins(spaceOfSecond: 'viewed');
+      final before = state().logins;
+      final choices = loginChoices().withKept('a');
+
+      expect(await controller().mergeDuplicates(choices), isFalse);
+
+      expect(state().logins, before);
+      expect(await records(), isEmpty);
+    });
+
     test('merges each kind of item into one', () async {
       await openNew();
       await controller().addNote(const SecureNote(id: 'n1', title: 'Old', text: 'same', addedAt: 0));
@@ -228,6 +255,64 @@ void main() {
       expect(state().accounts, accounts);
       expect(state().logins, logins);
       expect(await records(), isEmpty);
+    });
+  });
+
+  group('what a merge keeps', () {
+    test('the copy that goes is moved to the Trash, not deleted', () async {
+      await openNew();
+      await twoLogins();
+
+      await controller().mergeDuplicates(loginChoices());
+
+      expect(state().allLogins.firstWhere((login) => login.id == 'a').isTrashed, isTrue);
+    });
+
+    test('a card keeps the security code and PIN only the older copy holds', () async {
+      await openNew();
+      await controller().addCard(
+        const PaymentCard(id: 'k1', name: 'Visa', number: '4111111111111111', expMonth: 12, expYear: 2030, code: '123', pin: '0000', addedAt: 0),
+      );
+      later(const Duration(minutes: 1));
+      await controller().addCard(
+        const PaymentCard(id: 'k2', name: 'Visa', number: '4111111111111111', expMonth: 12, expYear: 2030, addedAt: 0),
+      );
+
+      await controller().mergeDuplicates(MergeChoices(dedupItems(cards: state().cards)));
+
+      final card = state().cards.single;
+      expect((card.id, card.code, card.pin), ('k2', '123', '0000'));
+    });
+
+    /// Two notes of one text, the older with a file the server holds.
+    Future<void> twoNotesOneFile() async {
+      const file = NoteAttachment(id: 'f1', name: 'scan.pdf', size: 4, key: 'a2V5', addedAt: 0, extra: {'kemlockFile': 'file-1'});
+      await controller().addNote(const SecureNote(id: 'n1', title: 'Passport', text: 'same', addedAt: 0, attachments: [file]));
+      later(const Duration(minutes: 1));
+      await controller().addNote(const SecureNote(id: 'n2', title: 'Passport', text: 'same', addedAt: 0));
+    }
+
+    test('nothing is removed while a file of the copy that goes is not on this phone', () async {
+      await openNew();
+      await twoNotesOneFile();
+      final before = state().allNotes;
+
+      expect(await controller().mergeDuplicates(MergeChoices(dedupItems(notes: state().notes))), isFalse);
+
+      expect(state().allNotes, before);
+      expect(await records(), isEmpty);
+      expect(toast()?.message, t('vault.snack.mergeNeedsFiles'));
+    });
+
+    test('a file of the copy that goes is kept, to be sent again from this phone', () async {
+      await openNew();
+      await twoNotesOneFile();
+      await files.writeSealed(state().vault.id, 'f1', Uint8List.fromList([1, 2, 3, 4]));
+
+      expect(await controller().mergeDuplicates(MergeChoices(dedupItems(notes: state().notes))), isTrue);
+
+      final kept = state().notes.single.files.single;
+      expect((state().notes.single.id, kept.id, kept.extra['kemlockFile']), ('n2', 'f1', null));
     });
   });
 

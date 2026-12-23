@@ -12,6 +12,7 @@ import '../../i18n/messages.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../links/link_account.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/remembered_export_policies.dart';
 import '../vault/owner_check.dart';
@@ -106,7 +107,7 @@ class _PlainExportSheetState extends ConsumerState<PlainExportSheet> {
       final String text;
       switch (_format) {
         case PlainExportFormat.csv:
-          text = exportLoginsCsv(logins, exportable.accounts, notes: exportable.notes);
+          text = exportLoginsCsv(logins, exportable.accounts, notes: exportable.notes, owner: ref.read(linkAccountProvider));
         case PlainExportFormat.links:
           text = exportCodeLinks(exportable.accounts).text;
         case PlainExportFormat.bitwarden:
@@ -117,6 +118,7 @@ class _PlainExportSheetState extends ConsumerState<PlainExportSheet> {
             identities: exportable.identities,
             notes: exportable.notes,
             keys: exportable.keys,
+            owner: ref.read(linkAccountProvider),
           )).text;
       }
       final result = await ref

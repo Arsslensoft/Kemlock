@@ -29,8 +29,13 @@ import 'import_widgets.dart';
 import 'qr_transfer_ids.dart';
 
 /// Imports a vault shown as QR codes on another phone, `QRImportDialog.tsx`.
-Future<void> showQrImportSheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('qrImport.title'), builder: (_) => const QrImportSheet());
+Future<void> showQrImportSheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('qrImport.title'),
+  // A drag would close it without asking: the codes scanned so far, or an import being saved
+  enableDrag: false,
+  builder: (_) => const QrImportSheet(),
+);
 
 enum _Step { scan, decrypt, preview }
 
@@ -69,6 +74,9 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
   String? _error;
   QrTransfer? _preview;
   ImportMode _mode = ImportMode.merge;
+
+  /// The import is being saved: the sheet stays open until it is.
+  bool _importing = false;
 
   @override
   void dispose() {
@@ -209,8 +217,31 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
 
   Future<void> _import() async {
     final scanned = _preview;
-    if (scanned == null) return;
-    final vault = ref.read(vaultControllerProvider);
+    if (scanned == null || _importing) return;
+    final before = ref.read(vaultControllerProvider);
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final reader = ref.read(publicKeyReaderProvider);
+    final navigator = Navigator.of(context);
+    setState(() => _importing = true);
+    try {
+      // Another person's key is outside input: it is read and checked again, and comes in not checked
+      final checked = [for (final contact in await soundContacts(scanned.contacts, reader)) contact.unchecked()];
+      // Worked out from the vault as it is now, and saved with no wait in between: it may have changed, locked, or be another one
+      final vault = mounted ? ref.read(vaultControllerProvider) : null;
+      if (vault == null || !vault.isUnlocked || !identical(vault.session, before.session) || vault.vault.id != before.vault.id) {
+        controller.importStopped();
+      } else {
+        await _save(scanned, vault, controller, checked);
+      }
+      if (mounted) navigator.pop();
+    } catch (_) {
+      controller.importFailed();
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Future<void> _save(QrTransfer scanned, VaultState vault, VaultController controller, List<Contact> checked) async {
     // A transfer keeps the ids it was made with: a code the vault holds under that id for another code, or a code it holds already
     // under another id, must not end up twice under one id (replace brings the lists in whole)
     final preview = _mode == ImportMode.merge ? withIdsFor(scanned, accounts: vault.accounts, services: vault.backupServices) : scanned;
@@ -219,14 +250,16 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       accounts: vault.allAccounts,
       services: vault.allBackupServices,
       mode: _mode,
+      // A transfer with no list of backup codes may have been made without that kind: the vault's stay
+      keepServices: scanned.backupServices.isEmpty,
     );
     // Two codes of one secret in the transfer are one in the vault, which is what names either
     final added = _newItems(vault, preview, merged.accountIds);
-    final controller = ref.read(vaultControllerProvider.notifier);
-    final reader = ref.read(publicKeyReaderProvider);
-    Navigator.of(context).pop();
-    // Another person's key is outside input: it is read and checked again, and comes in not checked
-    final contacts = [for (final contact in await soundContacts(added.contacts, reader)) contact.unchecked()];
+    final stillNew = {for (final contact in added.contacts) contact.id};
+    final contacts = [
+      for (final contact in movedLinks(checked, merged.accountIds))
+        if (stillNew.contains(contact.id)) contact,
+    ];
     await controller.imported(
       merged.accounts,
       merged.backupServices,
@@ -255,24 +288,32 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     final merge = _mode == ImportMode.merge;
     final added = preview == null ? null : _newItems(vault, preview);
     final importCount = (merge ? counts?.newAccounts ?? 0 : preview?.accounts.length ?? 0) + (added?.count ?? 0);
+    // Replacing with nothing would wipe the vault's codes, as for an import file
+    final refused =
+        preview != null &&
+        (merge
+            ? importCount == 0
+            : replacesWithNothing(ImportPreview(accounts: preview.accounts, backupServices: preview.backupServices), vault.allAccounts));
 
-    return TransferSheet(
+    final sheet = TransferSheet(
       icon: Icons.qr_code_2_rounded,
       title: context.t('qrImport.title'),
       actions: [
         SheetCloseButton(label: context.t('export.cancel')),
         if (_step == _Step.preview)
           FilledButton(
-            onPressed: merge && importCount == 0 ? null : _import,
+            onPressed: refused || _importing ? null : _import,
             child: Text(context.t('import.confirm', {'count': importCount})),
           ),
       ],
       children: switch (_step) {
         _Step.scan => _scanStep(context),
         _Step.decrypt => _decryptStep(context),
-        _Step.preview => _previewStep(context, preview!, vault.accounts, counts!.newAccounts, counts.duplicates, added!),
+        _Step.preview => _previewStep(context, preview!, vault, counts!.newAccounts, counts.duplicates, added!),
       },
     );
+    // Back and a tap outside wait for the import to be saved
+    return PopScope(canPop: !_importing, child: sheet);
   }
 
   List<Widget> _scanStep(BuildContext context) {
@@ -355,7 +396,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
   List<Widget> _previewStep(
     BuildContext context,
     QrTransfer preview,
-    List<OtpAccount> current,
+    VaultState vault,
     int newCount,
     int duplicates,
     _NewItems added,
@@ -378,11 +419,30 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     ],
     const SizedBox(height: 16),
     ImportModeControl(value: _mode, onChanged: (mode) => setState(() => _mode = mode)),
+    if (_mode == ImportMode.replace) ..._replaceWarnings(context, preview, vault),
     const SizedBox(height: 16),
     Divider(height: 1, color: context.palette.divider),
     const SizedBox(height: 8),
-    _ScannedAccounts(accounts: preview.accounts, current: current),
+    _ScannedAccounts(accounts: preview.accounts, current: vault.accounts),
+    if (_importing) ...[const SizedBox(height: 10), const WorkingNote()],
   ];
+
+  /// What replacing takes away, as the file import's sheet says it. A shared space's codes stay.
+  List<Widget> _replaceWarnings(BuildContext context, QrTransfer preview, VaultState vault) {
+    final ownAccounts = vault.accounts.where((account) => (account.spaceId ?? '').isEmpty).length;
+    final ownServices = vault.backupServices.where((service) => (service.spaceId ?? '').isEmpty).length;
+    return [
+      const SizedBox(height: 8),
+      AppAlert(
+        severity: AlertSeverity.warning,
+        child: Text(context.t('import.info.replace', {'existingCount': ownAccounts, 'importCount': preview.accounts.length})),
+      ),
+      if (ownAccounts < vault.accounts.length || ownServices < vault.backupServices.length) ...[
+        const SizedBox(height: 8),
+        AppAlert(severity: AlertSeverity.info, child: Text(context.t('import.info.replaceShared'))),
+      ],
+    ];
+  }
 }
 
 /// The items of a transfer the vault doesn't hold yet.

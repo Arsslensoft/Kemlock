@@ -13,10 +13,12 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'card_number.dart';
 
@@ -24,6 +26,8 @@ import 'card_number.dart';
 Future<void> showCardEditSheet(BuildContext context, {PaymentCard? card}) => showAppBottomSheet<void>(
   context,
   label: context.t(card == null ? 'cards.new.title' : 'cards.edit.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => CardEditSheet(card: card),
 );
 
@@ -72,6 +76,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   var _showPin = false;
   var _saving = false;
 
+  /// The card as the form gave it when it opened: only what the person changes from it is saved over the vault's card.
+  late final PaymentCard _opened;
+
   List<TextEditingController> get _fields => [_name, _holder, _number, _expiry, _validFrom, _code, _pin, _note];
 
   @override
@@ -80,6 +87,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     for (final field in _fields) {
       field.addListener(() => setState(() {}));
     }
+    _opened = _draft();
   }
 
   @override
@@ -137,7 +145,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   Future<void> _save(PaymentCard draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.card == null ? await controller.addCard(draft) : await controller.updateCard(draft);
+    final saved = widget.card == null
+        ? await controller.addCard(draft)
+        : await controller.updateCard(draft, from: widget.card, opened: _opened);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -165,7 +175,12 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving, child: _form(context));
+
+  // A new card's id is made anew by each draft
+  bool _unsaved() => canonical(_draft().toJson()..remove('id')) != canonical(_opened.toJson()..remove('id'));
+
+  Widget _form(BuildContext context) {
     final draft = _draft();
     final numberOk = _numberText && _numberLength;
     final datesOk = cardDateOk(_expiry.text) && cardDateOk(_validFrom.text);

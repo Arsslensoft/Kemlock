@@ -1,0 +1,72 @@
+/// What saving an edit form writes. A form holds a copy of the item from when it opened, and the vault's item may have changed
+/// since (another device's edit, taken in by a sync): writing the form's whole copy would take that change back. Only what the
+/// person changed is applied, over the item the vault holds now.
+library;
+
+import '../features/duplicates/duplicate_merge.dart' show mergeItemOf, mergeKindOf;
+import '../features/sync/sync_merge.dart' show canonical;
+import '../models/vault_entry.dart';
+
+/// [edited], what the form gives now, over [current], the vault's item: the members that differ from [opened], what the form gave
+/// as it opened on [original], are the person's changes, and every other member is [current]'s. While nothing else changed the
+/// item since the form opened, [edited] is saved whole.
+T rebasedEdit<T extends VaultEntry<T>>({required T original, required T opened, required T edited, required T current}) {
+  if (identical(current, original) || _same(current.toJson(), original.toJson())) return edited;
+  final merged = _rebaseMap(opened.toJson(), edited.toJson(), current.toJson());
+  return mergeItemOf(mergeKindOf(current), merged)! as T;
+}
+
+bool _same(Object? a, Object? b) => identical(a, b) || canonical(a) == canonical(b);
+
+/// [held] with the members that differ between [was] and [now] taken from [now].
+Map<String, Object?> _rebaseMap(Map<String, Object?> was, Map<String, Object?> now, Map<String, Object?> held) {
+  final out = {...held};
+  // The hosts and the addresses with their rules say the same websites: they are taken together
+  const websites = {'websites', 'uris'};
+  if (websites.any((key) => !_same(was[key], now[key]))) {
+    for (final key in websites) {
+      now.containsKey(key) ? out[key] = now[key] : out.remove(key);
+    }
+  }
+  for (final key in {...was.keys, ...now.keys}) {
+    if (websites.contains(key) || _same(was[key], now[key])) continue;
+    final value = _rebaseValue(key, was[key], now[key], held[key]);
+    value == null ? out.remove(key) : out[key] = value;
+  }
+  return out;
+}
+
+/// The value of [key], which the person changed from [was] to [now], over [held], what the vault's item has.
+Object? _rebaseValue(String key, Object? was, Object? now, Object? held) {
+  if (_same(was, held)) return now;
+  // An address's lines are edited one by one; documents, files and tags are added and removed one by one
+  if (key == 'address' && now is Map<String, Object?> && held is Map<String, Object?>) {
+    return _rebaseMap(was is Map<String, Object?> ? was : const {}, now, held);
+  }
+  if (key == 'tags' || key == 'documents' || key == 'attachments') {
+    return _rebaseList(_list(was), _list(now), _list(held));
+  }
+  return now;
+}
+
+List<Object?> _list(Object? value) => value is List<Object?> ? value : const [];
+
+/// An element of a list that is added and removed one by one: a document or a file by its id, a tag by itself.
+Object? _idOf(Object? element) => element is Map<String, Object?> ? element['id'] ?? canonical(element) : element;
+
+/// [held] with the elements the person removed gone, those they changed replaced and those they added at the end. Null when none
+/// is left, as an item's body leaves the member out.
+List<Object?>? _rebaseList(List<Object?> was, List<Object?> now, List<Object?> held) {
+  final before = {for (final element in was) _idOf(element): element};
+  final after = {for (final element in now) _idOf(element): element};
+  final there = {for (final element in held) _idOf(element)};
+  final out = <Object?>[
+    for (final element in held)
+      if (!before.containsKey(_idOf(element)) || after.containsKey(_idOf(element)))
+        if (before.containsKey(_idOf(element)) && !_same(before[_idOf(element)], after[_idOf(element)])) after[_idOf(element)] else element,
+    for (final element in now)
+      // Added by the person, or changed by them and removed elsewhere since
+      if (!there.contains(_idOf(element)) && (!before.containsKey(_idOf(element)) || !_same(before[_idOf(element)], element))) element,
+  ];
+  return out.isEmpty ? null : out;
+}

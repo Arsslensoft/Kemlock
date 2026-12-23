@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
@@ -182,6 +184,29 @@ void main() {
     expect(cards(app), isEmpty);
     await tapOn(tester, find.text(t('app.undo')));
     expect(cards(app).single.name, 'Travel Visa');
+  });
+
+  testWidgets('closing the form over typed input asks first', (tester) async {
+    await open(tester);
+    await tapOn(tester, addButton());
+    await tapOn(tester, find.text(t('vault.add.card')));
+    await typeInto(tester, inEdit(field(t('cards.field.name'))), 'Everyday Visa');
+    await tester.pump();
+
+    // Back, as a tap outside the sheet does
+    Future<void> back() async {
+      unawaited(Navigator.of(tester.element(find.byType(CardEditSheet))).maybePop());
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await back();
+    expect(find.text(t('app.unsaved.title')), findsOneWidget);
+    await tapOn(tester, find.text(t('app.unsaved.keep')));
+    expect(find.byType(CardEditSheet), findsOneWidget);
+
+    await back();
+    await tapOn(tester, find.text(t('app.unsaved.discard')));
+    expect(find.byType(CardEditSheet), findsNothing);
   });
 
   testWidgets('a number that fails the Luhn check warns and still saves, and one with letters can not be saved', (tester) async {

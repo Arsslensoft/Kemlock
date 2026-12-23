@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
+import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
@@ -30,9 +33,17 @@ class _FlakyStore extends VaultStore {
 
   bool failSaves = false;
 
+  /// Holds back the next save of logins until it completes.
+  Completer<void>? gate;
+
   @override
-  Future<void> saveLogins(List<Login> logins, VaultSession session) =>
-      failSaves ? Future.error(Exception('disk full')) : super.saveLogins(logins, session);
+  Future<void> saveLogins(List<Login> logins, VaultSession session) async {
+    final wait = gate;
+    gate = null;
+    if (wait != null) await wait.future;
+    if (failSaves) throw Exception('disk full');
+    await super.saveLogins(logins, session);
+  }
 }
 
 const _larkspur = Login(
@@ -129,6 +140,68 @@ void main() {
 
     expect(state().logins.single.previousPasswords, isNull);
     expect(state().logins.single.name, 'Larkspur');
+  });
+
+  test('an edit form saved after a sync keeps what the sync changed', () async {
+    await openNew();
+    await controller().addLogin(_larkspur);
+    final opened = state().logins.single;
+
+    // Another device changed the password while the form was open
+    now = now.add(const Duration(days: 1));
+    await controller().updateLogin(opened.copyWith(password: 'hunter2-elsewhere'));
+
+    expect(await controller().updateLogin(opened.copyWith(name: 'Larkspur'), from: opened), isTrue);
+
+    final saved = state().logins.single;
+    expect(saved.name, 'Larkspur');
+    expect(saved.password, 'hunter2-elsewhere');
+    expect(saved.previousPasswords!.single.password, 'hunter2-first');
+  });
+
+  test('saving an edit of a login that is gone says so, and can save it as a new one', () async {
+    await openNew();
+    await controller().addLogin(_larkspur);
+    final opened = state().logins.single;
+    await controller().deleteLogin(opened);
+    expect(await controller().deleteForever([opened.id]), isTrue);
+
+    expect(await controller().updateLogin(opened.copyWith(note: 'typed since'), from: opened), isFalse);
+
+    expect(state().logins, isEmpty);
+    expect(toast()?.message, t('vault.snack.itemRemoved'));
+    toast()!.onAction!();
+    await pumpEventQueue();
+    expect(state().logins.single.note, 'typed since');
+    expect(state().logins.single.id, isNot(opened.id));
+  });
+
+  test('a login shows and counts as a change before its save ends', () async {
+    await openNew();
+    final revision = state().revision;
+    final gate = vaultStore.gate = Completer<void>();
+
+    final added = controller().addLogin(_larkspur);
+
+    expect(state().logins.single.id, 'l1');
+    expect(state().revision, revision + 1);
+    gate.complete();
+    expect(await added, isTrue);
+  });
+
+  test('a login added while what sync merged is being saved stays', () async {
+    final session = await openNew();
+    await controller().addLogin(_larkspur);
+    final gate = vaultStore.gate = Completer<void>();
+
+    final applied = controller().applySynced(Lists(logins: [state().logins.single.copyWith(name: 'From elsewhere')]));
+    await pumpEventQueue();
+    await controller().addLogin(_larkspur.copyWith(id: 'l2', name: 'Added meanwhile'));
+    gate.complete();
+    await applied;
+
+    expect([for (final login in state().logins) login.name], ['From elsewhere', 'Added meanwhile']);
+    expect([for (final login in await vaultStore.loadLogins(session)) login.name], ['From elsewhere', 'Added meanwhile']);
   });
 
   test('deletes a previous password for good', () async {

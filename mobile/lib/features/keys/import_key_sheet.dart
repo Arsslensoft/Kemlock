@@ -93,7 +93,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
   }
 
   Future<void> _pick() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit);
     if (picked == null || !mounted) return;
     _start(picked.bytes, fileName: picked.name);
   }

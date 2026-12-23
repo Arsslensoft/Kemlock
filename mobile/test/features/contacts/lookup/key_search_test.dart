@@ -141,10 +141,12 @@ void main() {
     expect(search.value, isA<SearchFound>());
   });
 
-  test('a domain that could not be reached is asked again on retry, and only it', () async {
+  test('a domain that could not be reached offers the key server, and is asked again on retry, and only it', () async {
     await search.search(grace);
     expect(search.value, isA<SearchCouldNotAsk>().having((s) => s.step, 'step', KeySearchStep.domain));
-    expect(search.canAskKeyServer, isFalse);
+    // A mail-only domain has no web address: the key server may have its key, which only a second tap asks
+    expect(search.canAskKeyServer, isTrue);
+    expect(services.keyServerRequests, isEmpty);
 
     services.directory('grace@example.org', lookupAnswer(wkdGrace));
     await search.retry();

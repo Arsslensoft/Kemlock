@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
@@ -30,6 +31,7 @@ import '../breaches/hibp.dart';
 import '../cards/card_sheet.dart';
 import '../identities/identity_sheet.dart';
 import '../keys/key_sheet.dart';
+import '../links/link_account.dart';
 import '../lock/password_strength.dart';
 import '../logins/login_health.dart';
 import '../logins/login_listing.dart';
@@ -105,12 +107,20 @@ class SecurityPage extends ConsumerWidget {
     };
     final findings = result?.findings ?? const <Finding>[];
     final health = ref.watch(loginHealthProvider);
-    final accountIds = {for (final account in ref.watch(vaultControllerProvider.select((state) => state.accounts))) account.id};
+    final accounts = ref.watch(vaultControllerProvider.select((state) => state.accounts));
+    final owner = ref.watch(linkAccountProvider);
     final now = ref.watch(clockProvider)();
     final locale = Localizations.localeOf(context).toLanguageTag();
     final messages = context.messages;
     LoginListing listingOf(Login login) =>
-        loginListing(messages, login, now: now, accountIds: accountIds, locale: locale, warnings: health.of(login.id));
+        loginListing(
+          messages,
+          login,
+          now: now,
+          hasCode: codeOfLogin(login, accounts, account: owner) != null,
+          locale: locale,
+          warnings: health.of(login.id),
+        );
     final checking = answers.isLoading || result == null;
     final total = findings.length + alerts.length;
     final p = context.palette;

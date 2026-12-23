@@ -167,6 +167,9 @@ class _SignSheetState extends ConsumerState<SignSheet> {
   /// What is to be signed changed: a signature shown is no longer its.
   void _changed() => setState(() => _signed = null);
 
+  /// Everything a signature is made of, to tell whether it still is what was signed.
+  Object get _inputs => (_source, _text.text, _namespace.text, _purpose, _file);
+
   String get _chosenNamespace => NamespaceChoice.namespaceOf(_purpose, _namespace.text);
 
   bool get _ready =>
@@ -175,7 +178,7 @@ class _SignSheetState extends ConsumerState<SignSheet> {
       (_source == SignSource.file ? _file != null && !_tooLarge : _text.text.isNotEmpty);
 
   Future<void> _pick() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: maxSignedFileBytes);
     if (picked == null || !mounted) return;
     setState(() {
       _signed = null;
@@ -190,10 +193,14 @@ class _SignSheetState extends ConsumerState<SignSheet> {
     // Text is signed as its UTF-8 bytes, exactly as typed
     final message = fromFile ? file!.bytes : Uint8List.fromList(utf8.encode(_text.text));
     final namespace = _chosenNamespace;
+    // The fields can be edited while the key signs
+    final signing = _inputs;
     setState(() => _signing = true);
     try {
       final signature = await ref.read(sshSignerProvider)(unb64(key.privateKey), namespace, message);
-      if (mounted) setState(() => _signed = (text: signature, fileName: fromFile ? file!.name : null));
+      if (mounted && _inputs == signing) setState(() => _signed = (text: signature, fileName: fromFile ? file!.name : null));
+    } catch (_) {
+      if (mounted) _toast('keys.sign.failed');
     } finally {
       if (mounted) setState(() => _signing = false);
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/encrypted_bar.dart';
@@ -36,6 +37,7 @@ import '../keys/key_standing.dart';
 import '../keys/key_widgets.dart';
 import '../keys/ssh_fingerprint.dart';
 import '../keys/verify_sheet.dart';
+import '../links/link_account.dart';
 import '../logins/login_health.dart';
 import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
@@ -291,7 +293,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       );
     }
     // Each login's tag: a health warning, else New for a few days after AutoFill saved it, else Code when one is linked
-    final accountIds = {for (final account in state.accounts) account.id};
+    final accounts = state.accounts;
+    final owner = ref.read(linkAccountProvider);
     final health = ref.read(loginHealthProvider);
     // A login a space's manager asked to change is tagged for the members who can change it
     final hidden = ref.read(hiddenPasswordsProvider);
@@ -306,7 +309,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           messages,
           login,
           now: now,
-          accountIds: accountIds,
+          hasCode: codeOfLogin(login, accounts, account: owner) != null,
           locale: locale,
           warnings: health.of(login.id),
           changeRequested: requested.contains(login.id),

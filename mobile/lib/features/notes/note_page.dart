@@ -62,6 +62,9 @@ class _NotePageState extends ConsumerState<NotePage> {
   /// The note as it was saved; for a new note, an empty one with its id.
   late SecureNote _saved;
 
+  /// The page's draft of [_saved] as it opened or was saved: only what the person changes from it is saved over the vault's note.
+  late SecureNote _opened;
+
   /// The note isn't in the vault (deleted, or a link to another vault's).
   var _missing = false;
 
@@ -98,6 +101,7 @@ class _NotePageState extends ConsumerState<NotePage> {
     _spaceId = _saved.spaceId;
     _files = [..._saved.files];
     _customFields = [..._saved.fields];
+    _opened = _draft;
     unawaited(_lookForFiles());
     _title.addListener(_changed);
     _text.addListener(_changed);
@@ -146,11 +150,14 @@ class _NotePageState extends ConsumerState<NotePage> {
     final draft = _draft;
     final saved = _isNew && !ref.read(vaultControllerProvider).notes.any((note) => note.id == draft.id)
         ? await vault.addNote(draft)
-        : await vault.updateNote(draft);
+        : await vault.updateNote(draft, from: _saved, opened: _opened);
     if (!mounted) return saved;
     setState(() {
       _saving = false;
-      if (saved) _saved = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == draft.id) ?? draft;
+      if (saved) {
+        _saved = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == draft.id) ?? draft;
+        _opened = _draft;
+      }
     });
     return saved;
   }
@@ -164,11 +171,17 @@ class _NotePageState extends ConsumerState<NotePage> {
   Future<void> _attach(AttachSource source) async {
     if (_files.length >= attachmentsPerNote) return _error('notes.attach.full', {'count': attachmentsPerNote});
     final files = ref.read(fileServiceProvider);
-    final picked = await switch (source) {
-      AttachSource.file => files.pickFile(),
-      AttachSource.photo => files.pickImage(),
-      AttachSource.camera => files.takePhoto(),
-    };
+    final PickedFile? picked;
+    try {
+      picked = await switch (source) {
+        AttachSource.file => files.pickFile(maxBytes: attachmentSizeLimit),
+        AttachSource.photo => files.pickImage(),
+        AttachSource.camera => files.takePhoto(),
+      };
+    } catch (_) {
+      if (mounted) _error('notes.attach.failed');
+      return;
+    }
     if (picked == null || !mounted) return;
     if (picked.bytes.length > attachmentSizeLimit) return _error('notes.attach.tooLarge', {'size': attachmentSizeLimit ~/ (1024 * 1024)});
     final vaultId = ref.read(vaultControllerProvider).vault.id;
@@ -516,7 +529,8 @@ class _NotePageState extends ConsumerState<NotePage> {
                           preview: (file, size) => PictureThumb(image: _image(file), size: size),
                         ),
                         if (stored) LinkedItemsSection(entry: held),
-                        if (stored) ItemHistorySection(entry: held, onRestored: _close),
+                        // What was typed isn't dropped by a restore without asking
+                        if (stored) ItemHistorySection(entry: held, onRestored: () => unawaited(_leave())),
                         const SizedBox(height: 8),
                         const SizedBox(height: 8),
                         Group(

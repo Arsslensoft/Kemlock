@@ -99,6 +99,19 @@ void main() {
     expect(find.text('Mastodon'), findsNothing);
   });
 
+  testWidgets('shows the code that names the login, as the web vault ties them', (tester) async {
+    final app = await openLogins(tester, accounts: [_account]);
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    final account = app.container.read(vaultControllerProvider).accounts.single;
+    await controller.updateAccount(account.copyWith(linkedLoginId: logins(app).single.id));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.byType(CodeDigits)), findsOneWidget);
+    expect(inSheet(find.text(t('logins.linkCode'))), findsNothing);
+  });
+
   testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {
     final app = await openLogins(tester);
     // Passwords are asked for here, but the phone's own setting is off
@@ -316,6 +329,27 @@ void main() {
 
     expect(inEdit(find.text(t('websiteDialog.invalid'))), findsOneWidget);
     expect(tester.widget<FilledButton>(inEdit(find.widgetWithText(FilledButton, t('logins.save')))).onPressed, isNull);
+  });
+
+  testWidgets('a previous password that moved in place of a shown one stays hidden', (tester) async {
+    const old = 'Old-larkspur-2025';
+    final app = await openLogins(
+      tester,
+      logins: [
+        _larkspur.copyWith(previousPasswords: [const PreviousPassword(password: old, until: 0)]),
+      ],
+    );
+    await tapOn(tester, find.text('Larkspur Mail'));
+    await tapOn(tester, inSheet(find.byType(RevealPasswordButton)).last);
+    expect(inSheet(find.text(old)), findsOneWidget);
+
+    // As a sync brings another device's change: the password until now goes in front
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    await controller.updateLogin(logins(app).single.copyWith(password: 'New-larkspur-2026'));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(inSheet(find.text(old)), findsOneWidget);
+    expect(inSheet(find.text(_larkspur.password!)), findsNothing);
   });
 
   testWidgets('a changed password is listed under Previous passwords', (tester) async {

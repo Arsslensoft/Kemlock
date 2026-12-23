@@ -49,6 +49,22 @@ void main() {
       expect(items.total, 4);
     });
 
+    test('finds and orders names whatever their accents', () {
+      const state = VaultState(
+        phase: VaultPhase.unlocked,
+        notes: [
+          SecureNote(id: 'a', title: 'Zoom', text: '', addedAt: 1),
+          SecureNote(id: 'b', title: 'École', text: '', addedAt: 2),
+          SecureNote(id: 'c', title: 'Café', text: '', addedAt: 3),
+        ],
+        vault: VaultInfo(id: 'main'),
+      );
+
+      expect(_titles(vaultListItems(state).rest), ['Café', 'École', 'Zoom']);
+      expect(_titles(vaultListItems(state, query: 'cafe').rest), ['Café']);
+      expect(_titles(vaultListItems(state, query: 'éco').rest), ['École']);
+    });
+
     test("shows a note's first line under its title", () {
       final passport = vaultListItems(_state).rest.first;
 

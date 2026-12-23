@@ -4,6 +4,7 @@ library;
 
 import '../../models/vault_entry.dart';
 import '../../vault/vault_controller.dart';
+import '../accounts/service_names.dart' show fold;
 import '../settings/prefs.dart' show VaultSort;
 import 'vault_items.dart';
 
@@ -36,10 +37,10 @@ Map<String, VaultItemMeta> vaultItemMeta(VaultState state) {
   };
 }
 
-/// Every tag of the items, sorted without regard to case, each once.
+/// Every tag of the items, sorted without regard to case or accents, each once.
 List<String> vaultTags(Map<String, VaultItemMeta> meta) {
   final tags = {for (final item in meta.values) ...item.tags}.toList();
-  tags.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  tags.sort((a, b) => fold(a).compareTo(fold(b)));
   return tags;
 }
 

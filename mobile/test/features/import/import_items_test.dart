@@ -342,7 +342,12 @@ void main() {
     final checkedAt = DateTime.utc(2026, 11, 3, 9).millisecondsSinceEpoch;
 
     /// The vault holding [held], and the import sheet open on an encrypted export of [inFile].
-    Future<void> openExportOf(WidgetTester tester, List<Contact> inFile, {List<Contact> held = const []}) async {
+    Future<void> openExportOf(
+      WidgetTester tester,
+      List<Contact> inFile, {
+      List<Contact> held = const [],
+      void Function()? whileReading,
+    }) async {
       vault = RecordingVault(contacts: held);
       final json = (await tester.runAsync(() => exportVault(const [_account], const [], 'pw', contacts: inFile, deriveKey: fastKdf)))!;
       await openSheet(
@@ -352,7 +357,10 @@ void main() {
         files: files,
         overrides: [
           attachmentStoreProvider.overrideWithValue(attachments),
-          publicKeyReaderProvider.overrideWithValue(crypto.readPublicKeys),
+          publicKeyReaderProvider.overrideWithValue((input) async {
+            whileReading?.call();
+            return crypto.readPublicKeys(input);
+          }),
         ],
       );
       files.nextPick = PickedFile(name: 'kemlock-export.json', bytes: Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json');
@@ -368,6 +376,15 @@ void main() {
       });
       await tester.pumpAndSettle();
     }
+
+    testWidgets('nothing is imported when the vault locks while the file is taken in', (tester) async {
+      await openExportOf(tester, [contactOf(grace1)], whileReading: () => vault.lock());
+
+      await importIt(tester, 'import.button.merge', {'count': 1});
+
+      expect(vault.imports, isEmpty);
+      expect(vault.contactImports, isEmpty);
+    });
 
     testWidgets('the vault lacks are added, listed by name and fingerprint, and not checked', (tester) async {
       final inFile = [contactOf(grace1, checkedAt: checkedAt, note: 'Compared on a call'), contactOf(alan, id: 'c2', name: 'Alan Turing')];
