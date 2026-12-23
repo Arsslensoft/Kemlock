@@ -33,4 +33,7 @@ regexes = [
   '''^fixture-pass-\d+$''',
   '''^Xk9-news-generated$''',
   '''^SGVsbG8h3q2\+7w==$''',
+  '''^KRSXG5CTMVRXEZLU$''',
+  '''^Zm9vYmFyYmF6cXV4LV8wMTIzNDU2Nzg5$''',
+  '''^foobarbazqux-_0123456789$''',
 ]
