@@ -149,10 +149,21 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
   }
 
   Future<void> _turnOff() async {
-    final settings = ref.read(syncProvider).settings;
+    final personal = ref.read(syncProvider).settings?.personal;
     final session = ref.read(vaultControllerProvider).session;
-    if (settings == null || session == null) return;
+    if (personal == null || session == null) return;
+    final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(syncProvider.notifier);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('sync.off.title'),
+      body: Text(context.t('sync.off.davBody', {'host': davHost(personal.dav)})),
+      confirmLabel: context.t('sync.off.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    // Read again: the vault may have locked, or a space been joined, while the question was open
+    final settings = store.snapshot.settings;
+    if (!confirmed || !mounted || !controller.stillOpen(session) || settings == null) return;
     await store.saveSettings(settings.copyWith(personal: null), session);
     await store.forgetScope(personalScope, session);
   }

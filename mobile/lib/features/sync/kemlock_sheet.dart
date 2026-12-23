@@ -72,6 +72,15 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
     final controller = ref.read(vaultControllerProvider.notifier);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('sync.off.title'),
+      body: Text(context.t('sync.off.kemlockBody', {'host': kmHost(_target.home.url)})),
+      confirmLabel: context.t('sync.off.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    // Locked while the question was open: what is removed below would be whichever vault is open now
+    if (!confirmed || !mounted || !controller.stillOpen(session)) return;
     final vault = ref.read(vaultStoreProvider);
     final store = ref.read(syncProvider.notifier);
     final move = ref.read(kemlockMoveProvider.notifier);

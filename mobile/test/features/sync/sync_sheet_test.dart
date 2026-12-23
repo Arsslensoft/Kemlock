@@ -200,6 +200,7 @@ void main() {
     await _turnOn(tester, kit);
 
     await tapButton(tester, t('sync.off'));
+    await tapButton(tester, t('sync.off.confirm'));
 
     expect(kit.settings?.personal, isNull);
     expect(kit.settings?.spaces, isEmpty);
