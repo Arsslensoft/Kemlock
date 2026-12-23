@@ -900,9 +900,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     await _read();
   }
 
-  /// Writes go on although a restore brought back [members].
-  Future<void> _keepReturned(Set<String> members) async {
-    await widget.source.keepReturned(widget.entry.id, members);
+  /// Writes go on although a restore brought back [member].
+  Future<void> _keepReturned(String member) async {
+    await widget.source.keepReturned(widget.entry.id, {member});
     if (mounted) {
       ref.read(syncProvider.notifier).requestSync();
     }
@@ -1062,8 +1062,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       compared: _compared,
       returned: _returned,
       unchecked: _unchecked,
-      keepReturned: (member) => _keepReturned({member}),
-      keepUnchecked: _keepReturned,
+      keepReturned: _keepReturned,
       matchingSeen: _matchingSeen,
       markMatchingSeen: since == null || source.markNoticeSeen == null
           ? null
