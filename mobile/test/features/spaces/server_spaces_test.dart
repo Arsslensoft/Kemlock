@@ -186,7 +186,7 @@ void main() {
       }
     });
 
-    test('a member who is only invited, and one who was removed, hold nothing of the space', () async {
+    test('a member who is only invited gets nothing and loses nothing, and one who was removed holds nothing', () async {
       final chain = twoMembers()
         ..invite(alice, carol)
         ..remove(alice, bob, replace: [spaceRef, everyoneRef])
@@ -198,7 +198,8 @@ void main() {
       final invited = phone(server, carol, lists: Lists(logins: [login('mine')]));
       final result = await invited.run();
       expect(result.confirmed, isFalse);
-      expect(invited.lists.logins, isEmpty, reason: 'the space’s entries leave a device that is not a confirmed member');
+      expect(invited.lists.logins.map((login) => login.id), ['mine'], reason: 'nothing of the space came, and nothing of the device went');
+      expect(server.items.keys, isNot(contains(serverItemUuid('mine', space))));
 
       final removed = phone(server, bob, lists: Lists(logins: [login('l1')]));
       await removed.run();
