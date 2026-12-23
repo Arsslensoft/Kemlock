@@ -52,4 +52,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(host.asked, 1);
   });
+
+  testWidgets('signing in again opens a new socket at once', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => const KemlockLiveHost(child: SizedBox()),
+      ),
+    );
+    await kit.save(const SyncSettings(kemlock: _target));
+    final host = _Host();
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+    await kit.open(tester);
+    expect(host.asked, 1);
+
+    await kit.save(SyncSettings(kemlock: _target.copyWith(deviceId: '00000000-0000-4000-8000-0000000000d2')));
+    await tester.pumpAndSettle();
+
+    expect(host.asked, 2);
+  });
 }
