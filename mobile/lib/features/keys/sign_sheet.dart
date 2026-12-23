@@ -140,10 +140,7 @@ class SignSheet extends ConsumerStatefulWidget {
 }
 
 class _SignSheetState extends ConsumerState<SignSheet> {
-  /// The item's id now: one that changes owner may be given a new one.
-  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
-
-  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  /// The id the item was last found under. Once followed to a new name, it isn't taken back by another item under the old one.
   late String _at = widget.keyId;
 
   final _text = TextEditingController();
@@ -239,7 +236,9 @@ class _SignSheetState extends ConsumerState<SignSheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     if (key == null || key.kind != KeyKind.ssh) {
       return Padding(
         padding: const EdgeInsets.all(24),

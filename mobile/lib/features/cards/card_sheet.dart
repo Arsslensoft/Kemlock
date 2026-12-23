@@ -98,7 +98,9 @@ class _CardSheetState extends ConsumerState<CardSheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final card = ref.watch(vaultControllerProvider.select((state) => state.cards.firstWhereOrNull((c) => c.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final card = ref.watch(vaultControllerProvider.select((state) => state.cards.firstWhereOrNull((c) => c.id == id)));
     if (card == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

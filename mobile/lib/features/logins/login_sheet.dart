@@ -201,7 +201,9 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     ref.watch(newIdsProvider);
     final p = context.palette;
     final b = context.bmc;
-    final login = ref.watch(vaultControllerProvider.select((state) => state.logins.firstWhereOrNull((l) => l.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final login = ref.watch(vaultControllerProvider.select((state) => state.logins.firstWhereOrNull((l) => l.id == id)));
     if (login == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

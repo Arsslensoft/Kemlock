@@ -81,10 +81,7 @@ class KeyRevokeSheet extends ConsumerStatefulWidget {
 }
 
 class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
-  /// The item's id now: one that changes owner may be given a new one.
-  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
-
-  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  /// The id the item was last found under. Once followed to a new name, it isn't taken back by another item under the old one.
   late String _at = widget.keyId;
 
   var _reason = crypto.PgpRevocationReason.none;
@@ -201,7 +198,9 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final certificate = _certificate;
     return Column(
       mainAxisSize: MainAxisSize.min,

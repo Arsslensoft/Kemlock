@@ -75,8 +75,7 @@ List<LeftVault> vaultsLeft(KeyValueStore store) {
     if (list is! List) return const [];
     return [
       for (final entry in list)
-        if (entry case {'id': final String id, 'key': final String key})
-          (id: id, publicKey: key, account: entry['account'] as String?),
+        if (entry case {'id': final String id, 'key': final String key}) (id: id, publicKey: key, account: entry['account'] as String?),
     ];
   } on FormatException {
     return const [];

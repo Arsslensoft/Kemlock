@@ -31,7 +31,7 @@ void main() {
     final chain = ChainBuilder(space)
       ..create(alice, collection: everyone)
       ..invite(alice, bob, grants: {everyone: CollectionPermission.view})
-      ..collection(alice, finance, grants: {bob.id: CollectionPermission.edit});
+      ..collection(alice, finance, grants: {'user:${bob.id}': CollectionPermission.edit});
     return SpaceHold(chain: chain.state, account: bob.id);
   }
 
@@ -187,8 +187,8 @@ void main() {
     final chain = ChainBuilder(space)
       ..create(alice, collection: everyone)
       ..invite(alice, bob, grants: {everyone: CollectionPermission.view})
-      ..collection(alice, finance, grants: {bob.id: CollectionPermission.edit})
-      ..collection(alice, other, grants: {bob.id: CollectionPermission.edit});
+      ..collection(alice, finance, grants: {'user:${bob.id}': CollectionPermission.edit})
+      ..collection(alice, other, grants: {'user:${bob.id}': CollectionPermission.edit});
     app.container
         .read(hiddenPasswordsProvider.notifier)
         .remember(space, SpaceHold(chain: chain.state, account: bob.id, collections: {'c1': finance}));
