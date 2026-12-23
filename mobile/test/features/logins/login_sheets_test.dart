@@ -99,6 +99,19 @@ void main() {
     expect(find.text('Mastodon'), findsNothing);
   });
 
+  testWidgets('shows the code that names the login, as the web vault ties them', (tester) async {
+    final app = await openLogins(tester, accounts: [_account]);
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    final account = app.container.read(vaultControllerProvider).accounts.single;
+    await controller.updateAccount(account.copyWith(linkedLoginId: logins(app).single.id));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.byType(CodeDigits)), findsOneWidget);
+    expect(inSheet(find.text(t('logins.linkCode'))), findsNothing);
+  });
+
   testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {
     final app = await openLogins(tester);
     // Passwords are asked for here, but the phone's own setting is off

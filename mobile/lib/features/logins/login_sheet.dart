@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/now.dart';
@@ -24,6 +25,7 @@ import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
+import '../links/link_account.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
@@ -180,7 +182,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
         child: Text(context.t('logins.missing'), style: AppType.body1.copyWith(color: p.textSecondary)),
       );
     }
-    final account = ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((a) => a.id == login.accountId)));
+    final owner = ref.watch(linkAccountProvider);
+    final account = ref.watch(vaultControllerProvider.select((state) => codeOfLogin(login, state.accounts, account: owner)));
     final locale = Localizations.localeOf(context).toLanguageTag();
     String date(int ms) => DateFormat.MMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(ms));
     final password = login.password;

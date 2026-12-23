@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import '../core/ids.dart';
 import '../core/public_suffixes.dart';
 import '../core/toasts.dart';
@@ -13,6 +14,7 @@ import '../crypto/p256.dart';
 import '../features/autofill/autofill_copy.dart';
 import '../features/autofill/form_inbox.dart';
 import '../features/backup/two_factor_directory.dart';
+import '../features/links/link_account.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/passkeys/passkey_inbox.dart';
@@ -249,8 +251,11 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final current = ref.read(prefsProvider);
     // A login's domains count for the account linked to it, so its code is offered on the page after the password
     final linkedDomains = <String, List<String>>{};
+    // The code that goes with each login, however the two are linked
+    final owner = ref.read(linkAccountProvider);
+    final codes = {for (final login in now.logins) login.id: codeOfLogin(login, now.accounts, account: owner)};
     for (final login in now.logins) {
-      if (login.accountId case final accountId?) {
+      if (codes[login.id]?.id case final accountId?) {
         linkedDomains[accountId] = [...?linkedDomains[accountId], ...loginDomains(login, suffixes: suffixes)];
       }
     }
@@ -274,9 +279,8 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
         if (passkey.spaceId case final id? when id.isNotEmpty) id: spaceName(settings, id) ?? policies.nameOf(id) ?? shortSpaceId(id),
     };
     // The account a login is linked to, whose code the phone copies after filling it, while that is on
-    final accounts = {for (final account in now.accounts) account.id: account};
     AutofillEntry? linkedCode(Login login) {
-      final account = login.accountId == null || !current.copyLinkedCode ? null : accounts[login.accountId];
+      final account = current.copyLinkedCode ? codes[login.id] : null;
       return account == null ? null : autofillEntry(account);
     }
 
