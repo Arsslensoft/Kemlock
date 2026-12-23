@@ -6,6 +6,7 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/storage/preferences_interface.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
+import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
@@ -16,6 +17,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import '../fakes/fake_credential_exchange.dart';
 import '../fakes/fake_device_keys.dart';
 import '../fakes/fake_push_tokens.dart';
+import '../fakes/fake_shared_items.dart';
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
 import 'fast_kdf.dart';
@@ -136,6 +138,7 @@ void main() {
         deviceKeysProvider.overrideWithValue(keys),
         pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
         FakeCredentialExport().asOverride,
+        ...nothingShared(),
       ],
     );
     keys.failNext = DeviceKeyProblem.failed;
@@ -154,6 +157,36 @@ void main() {
 
     expect(keys.calls, contains('deleteAll'));
     expect(app.store.getItem(keyErasingBeside), isNull);
+  });
+
+  testWidgets('an erase and a deletion on an iPhone, which has no export list, leave no mark', (tester) async {
+    final export = FakeCredentialExport()..clearProblem = CredentialExportProblem.unavailable;
+    final app = TestApp();
+    await tester.runAsync(() => app.createVault('pw'));
+    await app.pump(
+      tester,
+      overrides: [
+        deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
+        pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+        export.asOverride,
+        ...nothingShared(),
+      ],
+    );
+
+    app.vaultStore.wipeVault();
+    app.controller.wiped();
+    await tester.pumpAndSettle();
+
+    expect(export.cleared, isPositive);
+    expect(app.store.getItem(keyErasingBeside), isNull);
+
+    await tester.runAsync(() => app.createVault('pw'));
+    final before = export.cleared;
+    app.controller.deleteVault();
+    await tester.pumpAndSettle();
+
+    expect(export.cleared, greaterThan(before));
+    expect(app.store.getItem(keyDeletingVault), isNull);
   });
 
   test('the launch finishes an erase left unfinished', () {

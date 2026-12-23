@@ -1,8 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:kemlock/platform/shared_items.dart';
+
+/// A phone with nothing shared to it, for a test of an erase or a deletion: a channel nothing answers never ends in a
+/// widget test's fake time, so neither would the removal.
+List<Override> nothingShared() => [
+  FakeSharedItems().asOverride,
+  shareTempRootProvider.overrideWithValue(() async => Directory('${Directory.systemTemp.path}/kemlock-nothing-shared')),
+];
 
 /// Stands in for what other apps share to Kemlock: the item it was opened
 /// with, those [send] delivers while it runs, and how often the app asked
