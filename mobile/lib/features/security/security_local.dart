@@ -211,12 +211,18 @@ class LocalHealthIgnoreNotifier extends Notifier<LocalHealthIgnore> {
   Future<void> _change(LocalHealthIgnore Function(LocalHealthIgnore current) change) async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
-    final next = change(await current());
+    final held = await current();
+    // Locked while they were read: the storage is now another vault's, or about to be
+    if (!_open(session)) return;
+    final next = change(held);
     await _write(next, session);
+    if (!_open(session)) return;
     _loading = Future.value(next);
     _loadedFor = session;
-    if (ref.mounted) state = next;
+    state = next;
   }
+
+  bool _open(VaultSession session) => ref.mounted && identical(ref.read(vaultControllerProvider).session, session);
 
   /// Dismisses a finding of [kind] on the item [itemId] on this device only.
   Future<void> dismiss(String itemId, String kind, HealthIgnoreEntry entry) => _change(
