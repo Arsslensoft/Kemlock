@@ -3126,6 +3126,7 @@
   "kemlock.acct.problem.proofExpired": "La vérification du mot de passe a expiré ou a déjà servi. Réessayez.",
   "kemlock.acct.problem.addPasskeyFirst": "Ajoutez d’abord une clé d’accès : ce compte n’a ni mot de passe, ni seconde étape, ni clé d’accès pour prouver que c’est vous.",
   "kemlock.acct.problem.signInAgain": "Reconnectez-vous pour ajouter votre première clé d’accès : cette session est trop ancienne pour cela.",
+  "kemlock.acct.problem.codeWrong": "Ce code n’est pas le bon. Vérifiez l’heure de ce téléphone et essayez le code le plus récent.",
   "kemlock.acct.problem.notAccepted": "Ce code ou ce mot de passe n’a pas été accepté. Vérifiez-le et réessayez.",
   "kemlock.acct.problem.refused": "Le serveur a refusé. Vérifiez ce que vous avez saisi et réessayez.",
   "kemlock.acct.problem.ssoManaged": "Ce compte se connecte par votre fournisseur d’identité, qui gère cela. Modifiez-le là-bas.",

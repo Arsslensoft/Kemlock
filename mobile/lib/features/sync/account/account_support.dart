@@ -57,6 +57,8 @@ const _refusalSlugs = {
   // An account with nothing to prove it with (no password, no step, no passkey), and a session too old to add its first passkey
   'add-passkey-first': 'addPasskeyFirst',
   'sign-in-again': 'signInAgain',
+  // A code typed while setting up a second step
+  'code-wrong': 'codeWrong',
 };
 
 /// The server's own words for a fresh proof it refused, as its 400 `detail` says them, and the end of the `kemlock.acct.problem.*`

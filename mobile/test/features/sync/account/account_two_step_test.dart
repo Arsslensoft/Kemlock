@@ -125,6 +125,30 @@ void main() {
     expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
   });
 
+  testWidgets('a server that answers code-wrong has the code called wrong', (tester) async {
+    final routes = _routes()
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on(
+        'POST /account/two-factor/totp/confirm',
+        http.Response(
+          jsonEncode({'type': 'urn:kemlock:problem:code-wrong', 'title': 'The code is wrong or has expired', 'status': 400}),
+          400,
+          headers: {'content-type': 'application/problem+json'},
+        ),
+      );
+    await answerPasswordProof(routes);
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+
+    await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('twostep-code')), '000000');
+    await _enterPassword(tester);
+    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+
+    expect(find.text(t('kemlock.acct.problem.codeWrong')), findsOneWidget);
+    expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
+  });
+
   testWidgets('a proof the server refuses is said in plain words', (tester) async {
     final routes = _routes()
       ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})

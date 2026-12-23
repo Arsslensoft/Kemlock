@@ -3126,6 +3126,7 @@
   "kemlock.acct.problem.proofExpired": "The password check ran out or was used already. Try again.",
   "kemlock.acct.problem.addPasskeyFirst": "Add a passkey first: this account has no password, second step or passkey to prove it is you with.",
   "kemlock.acct.problem.signInAgain": "Sign in again to add your first passkey: this session is too old for it.",
+  "kemlock.acct.problem.codeWrong": "That code isn’t right. Check the time on this phone and try the newest code.",
   "kemlock.acct.problem.notAccepted": "That code or password wasn’t accepted. Check it and try again.",
   "kemlock.acct.problem.refused": "The server refused this. Check what you entered and try again.",
   "kemlock.acct.problem.ssoManaged": "This account signs in through your identity provider, which manages this. Change it there.",
