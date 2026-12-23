@@ -128,6 +128,9 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   var _saving = false;
   var _countryReady = false;
 
+  /// The identity as the form gave it when it opened: only what the person changes from it is saved over the vault's identity.
+  Identity? _opened;
+
   TextEditingController _f(String key) => _fields[key]!;
 
   @override
@@ -162,6 +165,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _showCountries(Localizations.localeOf(context).languageCode);
+    if (widget.identity != null) _opened ??= _draft();
   }
 
   /// Shows the stored country codes as the countries' names, once the language is known.
@@ -223,7 +227,9 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   Future<void> _save(Identity draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.identity == null ? await controller.addIdentity(draft) : await controller.updateIdentity(draft);
+    final saved = widget.identity == null
+        ? await controller.addIdentity(draft)
+        : await controller.updateIdentity(draft, from: widget.identity, opened: _opened);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();

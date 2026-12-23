@@ -55,11 +55,15 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   /// Why the passkey can't be saved as it is, when it can't.
   String? _error;
 
+  /// The passkey as the form gave it when it opened: only what the person changes from it is saved over the vault's.
+  Passkey? _opened;
+
   @override
   void initState() {
     super.initState();
     _label.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
+    if (_initial case final initial?) _opened = _edited(initial);
   }
 
   @override
@@ -124,7 +128,8 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
       );
       if (!confirmed || !mounted) return;
     }
-    if (await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey)) && mounted) Navigator.of(context).pop();
+    final saved = await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey), from: _initial, opened: _opened);
+    if (saved && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete(Passkey passkey) async {

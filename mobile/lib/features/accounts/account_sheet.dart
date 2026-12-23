@@ -14,6 +14,7 @@ import '../../models/json.dart' show unset;
 import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/edit_rebase.dart';
 import '../../vault/vault_controller.dart';
 import '../backup/coverage.dart';
 import '../breaches/breach_widgets.dart';
@@ -977,6 +978,10 @@ class _EditPanel extends ConsumerStatefulWidget {
 }
 
 class _EditPanelState extends ConsumerState<_EditPanel> {
+  /// The account the form opened on, and what the form gave of it then. [widget.account] follows the vault's: only what the
+  /// person changes is saved over it.
+  late final OtpAccount _original;
+  late final OtpAccount _opened;
   late final _name = TextEditingController(text: widget.account.name ?? '');
   late final _issuer = TextEditingController(text: widget.account.issuer);
   late final _label = TextEditingController(text: widget.account.label);
@@ -986,6 +991,13 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
   late var _noCodes = widget.account.noBackupCodes ?? false;
   late var _customFields = <CustomField>[...widget.account.fields];
   final _tagInput = GlobalKey<TagInputState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _original = widget.account;
+    _opened = _draft(_original, _tags);
+  }
 
   @override
   void dispose() {
@@ -1002,18 +1014,20 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     if (!_valid) return;
     // A tag still in the field counts, as leaving the field would have added it
     final tags = _tagInput.currentState?.commitDraft() ?? _tags;
+    widget.onSave(rebasedEdit(original: _original, opened: _opened, edited: _draft(_original, tags), current: widget.account));
+  }
+
+  OtpAccount _draft(OtpAccount base, List<String> tags) {
     final note = _note.text.trim();
-    widget.onSave(
-      widget.account.copyWith(
-        name: _name.text.trim().isNotEmpty ? _name.text.trim() : unset,
-        issuer: _issuer.text.trim(),
-        label: _label.text.trim(),
-        note: note.isNotEmpty ? note : unset,
-        tags: tags.isNotEmpty ? tags : unset,
-        spaceId: _spaceId ?? unset,
-        noBackupCodes: _noCodes ? true : unset,
-        fields: _customFields,
-      ),
+    return base.copyWith(
+      name: _name.text.trim().isNotEmpty ? _name.text.trim() : unset,
+      issuer: _issuer.text.trim(),
+      label: _label.text.trim(),
+      note: note.isNotEmpty ? note : unset,
+      tags: tags.isNotEmpty ? tags : unset,
+      spaceId: _spaceId ?? unset,
+      noBackupCodes: _noCodes ? true : unset,
+      fields: _customFields,
     );
   }
 

@@ -67,12 +67,16 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?_initial?.fields];
 
+  /// The person as the form gave them when it opened: only what is changed from it is saved over the vault's.
+  Contact? _opened;
+
   @override
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
     _person.addListener(() => setState(() {}));
+    if (_initial case final initial?) _opened = _edited(initial);
   }
 
   @override
@@ -106,7 +110,8 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   }
 
   Future<void> _save(Contact contact) async {
-    if (await ref.read(vaultControllerProvider.notifier).updateContact(_edited(contact)) && mounted) Navigator.of(context).pop();
+    final saved = await ref.read(vaultControllerProvider.notifier).updateContact(_edited(contact), from: _initial, opened: _opened);
+    if (saved && mounted) Navigator.of(context).pop();
   }
 
   /// Takes the key off the person, who stays with their details; the check goes with the key. Asks first.

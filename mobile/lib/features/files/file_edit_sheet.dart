@@ -41,11 +41,15 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
   var _busy = false;
   var _saving = false;
 
+  /// The item as the form gave it when it opened: only what the person changes from it is saved over the vault's item.
+  late final VaultFile _opened;
+
   @override
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
     _notes.addListener(() => setState(() {}));
+    _opened = _draft;
   }
 
   @override
@@ -88,7 +92,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final saved = await ref.read(vaultControllerProvider.notifier).updateFile(_draft);
+    final saved = await ref.read(vaultControllerProvider.notifier).updateFile(_draft, from: widget.file, opened: _opened);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();

@@ -131,6 +131,40 @@ void main() {
     expect(state().logins.single.name, 'Larkspur');
   });
 
+  test('an edit form saved after a sync keeps what the sync changed', () async {
+    await openNew();
+    await controller().addLogin(_larkspur);
+    final opened = state().logins.single;
+
+    // Another device changed the password while the form was open
+    now = now.add(const Duration(days: 1));
+    await controller().updateLogin(opened.copyWith(password: 'hunter2-elsewhere'));
+
+    expect(await controller().updateLogin(opened.copyWith(name: 'Larkspur'), from: opened), isTrue);
+
+    final saved = state().logins.single;
+    expect(saved.name, 'Larkspur');
+    expect(saved.password, 'hunter2-elsewhere');
+    expect(saved.previousPasswords!.single.password, 'hunter2-first');
+  });
+
+  test('saving an edit of a login that is gone says so, and can save it as a new one', () async {
+    await openNew();
+    await controller().addLogin(_larkspur);
+    final opened = state().logins.single;
+    await controller().deleteLogin(opened);
+    expect(await controller().deleteForever([opened.id]), isTrue);
+
+    expect(await controller().updateLogin(opened.copyWith(note: 'typed since'), from: opened), isFalse);
+
+    expect(state().logins, isEmpty);
+    expect(toast()?.message, t('vault.snack.itemRemoved'));
+    toast()!.onAction!();
+    await pumpEventQueue();
+    expect(state().logins.single.note, 'typed since');
+    expect(state().logins.single.id, isNot(opened.id));
+  });
+
   test('deletes a previous password for good', () async {
     await openNew();
     await controller().addLogin(_larkspur);

@@ -96,12 +96,16 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   crypto.PgpEditRefusal? _refusal;
   var _unreadable = false;
 
+  /// The key as the form gave it when it opened: only what the person changes from it is saved over the vault's.
+  VaultKey? _opened;
+
   @override
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
     _expiresOn.addListener(() => setState(() {}));
+    if (_initial case final initial?) _opened = _edited(initial);
   }
 
   @override
@@ -318,7 +322,8 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   }
 
   Future<void> _save(VaultKey key) async {
-    if (await ref.read(vaultControllerProvider.notifier).updateKey(_edited(key)) && mounted) Navigator.of(context).pop();
+    final saved = await ref.read(vaultControllerProvider.notifier).updateKey(_edited(key), from: _initial, opened: _opened);
+    if (saved && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _delete(VaultKey key) async {

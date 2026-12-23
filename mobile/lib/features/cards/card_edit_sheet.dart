@@ -72,6 +72,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   var _showPin = false;
   var _saving = false;
 
+  /// The card as the form gave it when it opened: only what the person changes from it is saved over the vault's card.
+  PaymentCard? _opened;
+
   List<TextEditingController> get _fields => [_name, _holder, _number, _expiry, _validFrom, _code, _pin, _note];
 
   @override
@@ -80,6 +83,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     for (final field in _fields) {
       field.addListener(() => setState(() {}));
     }
+    if (widget.card != null) _opened = _draft();
   }
 
   @override
@@ -137,7 +141,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   Future<void> _save(PaymentCard draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.card == null ? await controller.addCard(draft) : await controller.updateCard(draft);
+    final saved = widget.card == null
+        ? await controller.addCard(draft)
+        : await controller.updateCard(draft, from: widget.card, opened: _opened);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();

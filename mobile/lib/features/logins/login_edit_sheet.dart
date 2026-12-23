@@ -98,6 +98,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   late var _show = !_hidden && widget.password != null;
   var _saving = false;
 
+  /// The login as the form gave it when it opened: only what the person changes from it is saved over the vault's login.
+  Login? _opened;
+
   /// Whether the password field may still hold the saved password, or some
   /// of it: until the field is emptied or the generator fills it.
   late var _holdsSaved = !_hidden && widget.password == null && widget.login?.password != null;
@@ -124,6 +127,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     _password.addListener(() {
       if (_password.text.isEmpty) _holdsSaved = false;
     });
+    if (widget.login != null) _opened = _draft(null);
   }
 
   @override
@@ -225,7 +229,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   Future<void> _save(Login draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.login == null ? await controller.addLogin(draft) : await controller.updateLogin(draft);
+    final saved = widget.login == null
+        ? await controller.addLogin(draft)
+        : await controller.updateLogin(draft, from: widget.login, opened: _opened);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop(true);

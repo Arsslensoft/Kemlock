@@ -164,7 +164,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
   Future<void> _link(Login login) async {
     final picked = await showCodePicker(context);
     if (picked == null || picked.isEmpty) return;
-    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: picked));
+    // The picker was open a while: only the link goes over the login as it is now
+    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: picked), from: login);
   }
 
   @override

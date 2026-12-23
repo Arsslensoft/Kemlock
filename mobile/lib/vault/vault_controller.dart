@@ -58,6 +58,7 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
+import 'edit_rebase.dart';
 import 'pending_deletions.dart';
 import 'report_settings_store.dart';
 import 'vault_providers.dart';
@@ -1089,7 +1090,7 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> addNote(SecureNote note) => _addItem(_notes, note.copyWith(addedAt: _now, updatedAt: unset));
 
   /// Saves an edited note; on failure the list goes back as it was, and false.
-  Future<bool> updateNote(SecureNote note) => _updateItem(_notes, note);
+  Future<bool> updateNote(SecureNote note, {SecureNote? from, SecureNote? opened}) => _updateItem(_notes, note, from: from, opened: opened);
 
   /// Moves a note to the Trash, with Undo in the toast for a few seconds.
   Future<void> deleteNote(SecureNote note) => _trashItem(_notes, note);
@@ -1116,12 +1117,18 @@ class VaultController extends Notifier<VaultState> {
 
   /// Saves an edited login. A changed password keeps the one it replaces
   /// among the previous passwords; on failure the list goes back as it was,
-  /// and false.
-  Future<bool> updateLogin(Login edited) {
+  /// and false. With [from], the copy the form opened on, only what the person
+  /// changed is applied over the login as the vault holds it now ([rebasedEdit];
+  /// [opened] is what the form gave as it opened).
+  Future<bool> updateLogin(Login edited, {Login? from, Login? opened}) {
     final current = state.allLogins.firstWhereOrNull((login) => login.id == edited.id);
-    final next = current == null || current.password == edited.password
-        ? edited
-        : edited.copyWith(password: current.password ?? unset).withPassword(edited.password, _now);
+    var next = edited;
+    if (current != null && from != null) {
+      next = rebasedEdit(original: from, opened: opened ?? from, edited: edited, current: current);
+    }
+    if (current != null && current.password != next.password) {
+      next = next.copyWith(password: current.password ?? unset).withPassword(next.password, _now);
+    }
     return _updateItem(_logins, next);
   }
 
@@ -1147,8 +1154,10 @@ class VaultController extends Notifier<VaultState> {
 
   /// Deletes one of a login's previous passwords for good.
   Future<bool> deletePreviousPassword(Login login, PreviousPassword previous) {
-    final rest = [...?login.previousPasswords]..remove(previous);
-    return _updateItem(_logins, login.copyWith(previousPasswords: rest.isEmpty ? unset : rest));
+    // The login as the vault holds it now: the sheet's copy may be older than a sync
+    final held = state.allLogins.firstWhereOrNull((other) => other.id == login.id) ?? login;
+    final rest = [...?held.previousPasswords]..remove(previous);
+    return _updateItem(_logins, held.copyWith(previousPasswords: rest.isEmpty ? unset : rest));
   }
 
   /// Moves a login to the Trash, with Undo in the toast for a few seconds. Its account stays.
@@ -1172,7 +1181,7 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> addCard(PaymentCard card) => _addItem(_cards, card.copyWith(addedAt: _now, updatedAt: unset));
 
   /// Saves an edited card; on failure the list goes back as it was, and false.
-  Future<bool> updateCard(PaymentCard card) => _updateItem(_cards, card);
+  Future<bool> updateCard(PaymentCard card, {PaymentCard? from, PaymentCard? opened}) => _updateItem(_cards, card, from: from, opened: opened);
 
   /// Removes a card, with Undo in the toast for a few seconds.
   Future<void> deleteCard(PaymentCard card) => _trashItem(_cards, card);
@@ -1195,7 +1204,7 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> addIdentity(Identity identity) => _addItem(_identities, identity.copyWith(addedAt: _now, updatedAt: unset));
 
   /// Saves an edited identity; on failure the list goes back as it was, and false.
-  Future<bool> updateIdentity(Identity identity) => _updateItem(_identities, identity);
+  Future<bool> updateIdentity(Identity identity, {Identity? from, Identity? opened}) => _updateItem(_identities, identity, from: from, opened: opened);
 
   /// Removes an identity, with Undo in the toast for a few seconds.
   Future<void> deleteIdentity(Identity identity) => _trashItem(_identities, identity);
@@ -1263,7 +1272,7 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> addFile(VaultFile file) => _addItem(_files, file);
 
   /// Saves an edited File item; on failure the list goes back as it was, and false.
-  Future<bool> updateFile(VaultFile file) => _updateItem(_files, file);
+  Future<bool> updateFile(VaultFile file, {VaultFile? from, VaultFile? opened}) => _updateItem(_files, file, from: from, opened: opened);
 
   /// Removes a File item, with Undo in the toast for a few seconds. Its stored file stays until the sweep at unlock finds that no
   /// item names it, as the file of a removed note attachment does, so Undo still has it.
@@ -1410,7 +1419,7 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves a key's new name, note or tags; on failure the list goes back as it was, and false.
-  Future<bool> updateKey(VaultKey key) => _updateItem(_keys, key);
+  Future<bool> updateKey(VaultKey key, {VaultKey? from, VaultKey? opened}) => _updateItem(_keys, key, from: from, opened: opened);
 
   /// Saves the PGP key [key] with the new halves [private] and [public] of a
   /// change to it or of a merge with another copy (openspec:
@@ -1453,7 +1462,7 @@ class VaultController extends Notifier<VaultState> {
 
   /// Saves a changed contact: its name, its note, its check or its key. On
   /// failure the list goes back as it was, and false.
-  Future<bool> updateContact(Contact contact) => _updateItem(_contacts, contact);
+  Future<bool> updateContact(Contact contact, {Contact? from, Contact? opened}) => _updateItem(_contacts, contact, from: from, opened: opened);
 
   /// Removes a contact, with Undo in the toast for a few seconds.
   Future<void> deleteContact(Contact contact) => _deleteItem(_contacts, contact);
@@ -1506,7 +1515,7 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves an edited passkey; on failure the list goes back as it was, and false.
-  Future<bool> updatePasskey(Passkey passkey) => _updateItem(_passkeys, passkey);
+  Future<bool> updatePasskey(Passkey passkey, {Passkey? from, Passkey? opened}) => _updateItem(_passkeys, passkey, from: from, opened: opened);
 
   /// Moves a passkey to the Trash, with Undo in the toast for a few seconds.
   Future<void> deletePasskey(Passkey passkey) => _trashItem(_passkeys, passkey);
@@ -1741,12 +1750,19 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves [updated] in place of the item with its id. Its earlier versions are the vault's own ([_keepingHistory]), whatever the copy
-  /// held, unless it is [restore]: a restored version sets the history itself.
-  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated, {bool restore = false}) async {
+  /// held, unless it is [restore]: a restored version sets the history itself. With [from], the copy a form opened on, only what
+  /// the person changed since it gave [opened] goes over the vault's item ([rebasedEdit]). False, with a toast, when the vault no
+  /// longer holds the item, so the form keeps what was typed.
+  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated, {bool restore = false, T? from, T? opened}) async {
     final session = state.session;
     if (session == null) return false;
     final previous = kind.read(state);
     final before = previous.firstWhereOrNull((item) => item.id == updated.id);
+    if (before == null) {
+      _itemRemoved(kind, updated, session, offerCopy: !restore);
+      return false;
+    }
+    if (from != null) updated = rebasedEdit(original: from, opened: opened ?? from, edited: updated, current: before);
     final next = stampChanged(
       [for (final item in previous) item.id == updated.id ? _keepingHistory(_keepingLinks(updated, item), item, restore) : item],
       previous,
@@ -1763,6 +1779,34 @@ class VaultController extends Notifier<VaultState> {
       _toast(kind.messages.updateFailed, const {}, ToastSeverity.error);
       return false;
     }
+  }
+
+  /// Says that the vault no longer holds [item], whose change can't be saved: deleted on another device, or its space closed to
+  /// this account. The person's own item can be saved again as a new one; a space's is not copied into the vault.
+  void _itemRemoved<T extends VaultEntry<T>>(_ItemList<T> kind, T item, VaultSession session, {required bool offerCopy}) {
+    final copy = offerCopy && (item.spaceId ?? '').isEmpty;
+    ref
+        .read(toastsProvider.notifier)
+        .show(
+          _t('vault.snack.itemRemoved'),
+          severity: ToastSeverity.error,
+          actionLabel: copy ? _t('vault.snack.saveAsNew') : null,
+          onAction: copy
+              ? () {
+                  if (identical(state.session, session)) unawaited(_addItem(kind, _asNew(item)));
+                }
+              : null,
+        );
+  }
+
+  /// [item] as a new one: a new id, added now.
+  T _asNew<T extends VaultEntry<T>>(T item) {
+    final json = item.toJson()
+      ..remove('updatedAt')
+      ..remove('trashedAt')
+      ..['id'] = newUuid()
+      ..['addedAt'] = _now;
+    return mergeItemOf(mergeKindOf(item), json)! as T;
   }
 
   /// Makes version [index] (newest first) of the history of [entry] the item again (kemlock-core `restoreVersion`): what the item

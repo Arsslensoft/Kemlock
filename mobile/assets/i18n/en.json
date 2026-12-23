@@ -642,6 +642,8 @@
   "vault.snack.noteAddFailed": "Couldn’t save the note.",
   "vault.snack.noteUpdateFailed": "Couldn’t save the change to the note.",
   "vault.snack.noteRemoved": "\"{name}\" moved to the Trash.",
+  "vault.snack.itemRemoved": "This item was deleted or is no longer shared with you, so the change was not saved.",
+  "vault.snack.saveAsNew": "Save as a new item",
   "vault.snack.noteRemoveFailed": "Couldn’t delete the note.",
   "vault.snack.loginAdded": "\"{name}\" saved.",
   "vault.snack.loginAddFailed": "Couldn’t save the login.",
