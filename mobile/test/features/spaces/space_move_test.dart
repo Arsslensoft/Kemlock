@@ -3,6 +3,7 @@
 // under its own id or its legacy-id UUID and keeps its own id inside, the manifest is signed, and the space is read back and
 // compared before it counts as moved. A difference keeps the space on WebDAV.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/features/spaces/space_bridge.dart';
 import 'package:kemlock/features/spaces/space_chain.dart';
 import 'package:kemlock/features/spaces/space_move.dart';
@@ -10,9 +11,8 @@ import 'package:kemlock/features/spaces/space_scope.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
-import 'package:kemlock/features/sync/sync.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
+import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/vault/item_links.dart' show withNewIds;
 
