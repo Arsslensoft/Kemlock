@@ -56,7 +56,11 @@ class _SyncHostState extends ConsumerState<SyncHost> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onShow: () => _scheduler?.setVisible(true), onHide: () => _scheduler?.setVisible(false));
-    ref.listenManual(vaultControllerProvider.select((s) => s.session), (_, session) => _restart(session), fireImmediately: true);
+    ref.listenManual(vaultControllerProvider.select((s) => s.session), (previous, session) {
+      // A lock or another vault: the files still to fetch go, with the folder's password and their keys
+      if (previous != null) ref.read(attachmentDownloadsProvider.notifier).clear();
+      _restart(session);
+    }, fireImmediately: true);
     ref.listenManual(vaultControllerProvider.select((s) => s.revision), (previous, revision) {
       if (revision > (previous ?? 0)) _scheduler?.userChanged();
     });
