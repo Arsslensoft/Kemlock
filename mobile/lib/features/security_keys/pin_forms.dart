@@ -11,12 +11,18 @@ import '../../security_key/fido/client_pin.dart';
 import '../../security_key/fido/get_info.dart';
 import '../../ui/ui.dart';
 import 'key_widgets.dart';
+import 'reset_flow.dart' show resetMayGoTo;
 import 'security_key_controller.dart';
 
 /// The key presented is not the one the PIN was typed for: its PIN is
 /// asked for afresh, and the other key's is never tried on it.
 class _OtherKey implements Exception {
   const _OtherKey();
+}
+
+/// The key met has a PIN where the form sets a first one, or none where it changes one.
+class _PinStateChanged implements Exception {
+  const _PinStateChanged();
 }
 
 /// Shows [error] in a toast, unless it is a cancellation.
@@ -304,9 +310,13 @@ class _KeyPinFormState extends State<KeyPinForm> {
   PinWrong? _wrong;
   bool _sending = false;
 
+  /// The key the form was opened for: what is typed goes to no other.
+  late final KeyDetails? _shown;
+
   @override
   void initState() {
     super.initState();
+    _shown = widget.controller.key;
     for (final field in [_current, _next, _again]) {
       field.addListener(() => setState(() {}));
     }
@@ -352,7 +362,12 @@ class _KeyPinFormState extends State<KeyPinForm> {
         route,
         controller,
         (open) => controller.run((session) async {
-          if (session.info.pin == KeyPinState.set) {
+          // A PIN set on a try that never answered makes this a key with a PIN: a second try would
+          // send an empty current PIN, and cost one of its tries
+          if ((session.info.pin == KeyPinState.set) != widget.change) throw const _PinStateChanged();
+          final shown = _shown;
+          if (shown == null || !resetMayGoTo(shown, session)) throw const _OtherKey();
+          if (widget.change) {
             await session.clientPin.changePin(current, next);
           } else {
             await session.clientPin.setPin(next);
@@ -364,6 +379,10 @@ class _KeyPinFormState extends State<KeyPinForm> {
       if (!mounted) return;
       showToast(context, context.t(widget.change ? 'securityKeys.pin.done.changed' : 'securityKeys.pin.done.set'));
       Navigator.of(context).pop(true);
+    } on _PinStateChanged {
+      if (mounted) setState(() => _error = context.t(widget.change ? 'securityKeys.pin.gone' : 'securityKeys.pin.already'));
+    } on _OtherKey {
+      if (mounted) setState(() => _error = context.t('securityKeys.pin.otherKey'));
     } on PinWrong catch (error) {
       controller.notePinError(error);
       if (mounted) setState(() => _wrong = error);

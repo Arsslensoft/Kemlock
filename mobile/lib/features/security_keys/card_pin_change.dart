@@ -96,12 +96,16 @@ class _CardPinChangeFormState extends State<CardPinChangeForm> {
   final _next = TextEditingController();
   final _again = TextEditingController();
   late bool _withResetCode = widget.change == CardPinChange.unblock && (widget.card.snapshot?.pinStatus.resetCodeTries ?? 0) > 0;
+
+  /// The card the form was opened for: what is typed goes to no other.
+  late final CardSnapshot? _shown;
   String? _error;
   bool _sending = false;
 
   @override
   void initState() {
     super.initState();
+    _shown = widget.card.snapshot;
     for (final field in [_proof, _next, _again]) {
       field.addListener(() => setState(() {}));
     }
@@ -185,7 +189,7 @@ class _CardPinChangeFormState extends State<CardPinChangeForm> {
               session.holdPin(CardPin.admin, proof);
               await session.setResetCode(next);
           }
-        }, wanted: open),
+        }, only: _shown, wanted: open),
       );
       if (!mounted) return;
       showToast(context, messages.t('securityKeys.openpgp.done.${widget.change.name}'));
