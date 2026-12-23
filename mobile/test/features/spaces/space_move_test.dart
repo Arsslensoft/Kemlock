@@ -14,6 +14,7 @@ import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
 import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/item_links.dart' show withNewIds;
 
 import 'chain_kit.dart';
@@ -231,6 +232,45 @@ void main() {
       expect(moved.onServer!.state, SpaceCopy.bridged, reason: 'the read-back compared the merged copy, not the entries that went in');
       expect(taken!.accounts.firstWhere((a) => a.id == 'acc-3').issuer, 'Edited on the server', reason: 'the phone takes the merge');
       expect(idsOf(taken!), idsOf(local));
+    }, timeout: timeout);
+
+    test('a second round deletes what was deleted here between the two, and leaves what only the server holds', () async {
+      final server = newServer();
+      final local = familyLists();
+      await sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds);
+      // Another phone of the account adds an entry on the server, which the file never held
+      final theirs = Login(id: uuid(0x2000), name: 'Theirs', username: 'me', password: 'pw', spaceId: familyUuid, addedAt: 9000, updatedAt: 9000);
+      final onServer = rescopedTo(local, familyUuid);
+      await (await anchoredSourceOn(server, sam, {})).syncSpace(
+        familyUuid,
+        Lists(accounts: onServer.accounts, logins: [...onServer.logins, theirs]),
+        ScopeState(known: [...local.ids]),
+        now: 9001,
+      );
+
+      // The move runs again with an entry added here since, under an id another owner holds, so it takes a second round
+      final mine = Login(id: uuid(0x3000), name: 'Mine', username: 'me', password: 'pw', spaceId: familyId, addedAt: 9500, updatedAt: 9500);
+      var vault = Lists(accounts: local.accounts, logins: [...local.logins, mine]);
+      server.heldElsewhere = (id) => id == mine.id;
+      Lists? taken;
+      await moveWebDavSpace(
+        space: familySpace(newFileKey()),
+        mover: await anchoredSourceOn(server, sam, {}),
+        currentLists: () => vault,
+        applyNewIds: (newIds) async {
+          final renamed = withNewIds(vault, newIds);
+          // Deleted here while the first round ran
+          vault = Lists(accounts: [...renamed.accounts.where((account) => account.id != 'acc-5')], logins: renamed.logins);
+        },
+        save: (space) async {},
+        now: () => 10000,
+        applyMerged: (doc) async => taken = doc,
+      );
+
+      expect(server.items[serverItemUuid('acc-5', familyUuid)]!.ciphertext, isNull, reason: 'deleted in the space too');
+      expect(taken!.ids, isNot(contains('acc-5')), reason: 'and the merge does not bring it back');
+      expect(server.items[theirs.id]!.ciphertext, isNotNull, reason: 'what this move never sent was not deleted here');
+      expect(taken!.ids, contains(theirs.id));
     }, timeout: timeout);
 
     test('a space whose server copy is someone else’s is not filled by a move', () async {
