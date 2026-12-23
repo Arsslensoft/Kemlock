@@ -58,6 +58,24 @@ void main() {
     expect(updates, isEmpty);
   });
 
+  testWidgets('takes a home server with a two-letter name, and no public suffix', (tester) async {
+    final updates = await pump(tester, nextcloud);
+    await tester.tap(find.text(t('accountWebsites.add')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'http://de');
+    await tester.pump();
+    expect(find.text(t('websiteDialog.invalid')), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'http://hq');
+    await tester.pump();
+    expect(find.text(t('websiteDialog.invalid')), findsNothing);
+    await tester.tap(find.text(t('websiteDialog.add')));
+    await tester.pumpAndSettle();
+
+    expect([for (final rule in updates.single.rules) rule.uri], ['http://hq']);
+  });
+
   testWidgets('removes a website the person added, and the key with the last one', (tester) async {
     final updates = await pump(tester, nextcloud.copyWith(websites: ['cloud.example.org']));
     expect(find.text('cloud.example.org'), findsOneWidget);
