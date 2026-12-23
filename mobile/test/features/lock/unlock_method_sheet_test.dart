@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' show CheckedState;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,12 +8,14 @@ import 'package:kemlock/features/security_keys/security_key_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/vault/key_unlock.dart';
+import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_security_keys.dart';
 import '../../helpers/test_app.dart';
+import '../../vault/fast_kdf.dart';
 import '../../vault/rotation_helpers.dart' show newKit;
 import 'key_phone.dart';
 import 'lock_phone.dart';
@@ -195,6 +199,56 @@ void main() {
       expect(store(rig).unlockMode(), UnlockMode.key);
       expect(store(rig).enrolledKeys(), hasLength(2));
       expect(blue.assertRequests, hasLength(blueReads));
+    });
+
+    testWidgets('a lock while the new way is written keeps the vault’s key and the security key’s secret', (tester) async {
+      Completer<void>? gate;
+      final rig = KeyPhone(
+        vaultStore: (storage, vaults) => LockSafeVaultStore(
+          storage,
+          vaults,
+          deriveKey: (password, salt) async {
+            await gate?.future;
+            return fastKdf(password, salt);
+          },
+        ),
+      );
+      final blue = SoftKey(pin: '123456');
+      final session = await open(tester, rig, keys: [blue], mode: UnlockMode.key);
+      final key = Uint8List.fromList(session.secretKey);
+
+      await tapOn(tester, mode(UnlockMode.both));
+      await tapOn(tester, continueButton());
+      await giveKey(tester, rig, blue);
+      await typeInto(tester, t('changePw.field.new'), 'a new password');
+      await typeInto(tester, t('changePw.field.confirm'), 'a new password');
+      final derived = gate = Completer<void>();
+      await tapOn(tester, buttonLabelled(t('unlockMethod.continue')));
+      // The vault locks, which takes the sheet down, while the key is still being derived
+      tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((route) => route.isFirst);
+      await tester.pumpAndSettle();
+      rig.phone.controller.lock();
+      derived.complete();
+      await tester.pumpAndSettle();
+
+      expect(store(rig).unlockMode(), UnlockMode.both);
+      rig.hold(blue);
+      await tester.runAsync(() async {
+        final challenge = store(rig).keyChallenge();
+        final output = await rig.reader.read(
+          pin: pinBytes('123456'),
+          salt: challenge.salt,
+          allow: challenge.credentials,
+          prompts: testKeyPrompts,
+        );
+        final step = await store(rig).beginUnlock('a new password', mainVault) as UnlockNeedsKey;
+        final opened = await store(rig).unlockWithSecurityKey(
+          mainVault,
+          (credential: output.credential, output: output.output),
+          pending: step.pending,
+        );
+        expect(opened.secretKey, key);
+      });
     });
 
     testWidgets('both to password asks for the password and a key', (tester) async {

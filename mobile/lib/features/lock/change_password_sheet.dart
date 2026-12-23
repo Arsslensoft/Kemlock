@@ -11,6 +11,7 @@ import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../breaches/leak_check.dart';
 import '../security/report_settings.dart';
+import '../settings/auto_lock.dart';
 import '../spaces/space_policies_provider.dart';
 import 'gate_widgets.dart';
 import 'key_pin_sheet.dart';
@@ -106,6 +107,7 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
     final store = ref.read(vaultStoreProvider);
     final controller = ref.read(vaultControllerProvider.notifier);
     final incorrect = context.t('changePw.error.incorrect');
+    final holds = ref.read(autoLockHoldsProvider);
     final navigator = Navigator.of(context);
     setState(() => _error = null);
     if (!await passesLeakCheck(next, skip: unchecked)) return;
@@ -129,7 +131,8 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
       }
       final VaultSession changed;
       try {
-        changed = await store.changePassword(session, next, proof: proof);
+        // Auto-lock waits until the change is written
+        changed = await holds.withHeld(() => store.changePassword(session, next, proof: proof));
       } finally {
         proof.wipe();
       }

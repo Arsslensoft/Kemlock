@@ -58,6 +58,7 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
+import 'lock_safe_vault_store.dart';
 import 'pending_deletions.dart';
 import 'report_settings_store.dart';
 import 'vault_providers.dart';
@@ -679,12 +680,22 @@ class VaultController extends Notifier<VaultState> {
 
   void passwordChanged(VaultSession session) {
     final previous = state.session;
-    state = state.copyWith(session: session);
-    if (previous != null && !identical(previous.secretKey, session.secretKey)) {
-      _wipeSession(previous);
+    // The vault locked, or another one opened, while the new key was derived: the password is
+    // changed, and the screen keeps what it has
+    if (previous == null || !listEquals(previous.publicKey, session.publicKey)) {
+      if (!identical(previous, session)) _wipeSession(session);
+    } else if (!identical(previous, session)) {
+      state = state.copyWith(session: session);
+      if (!identical(previous.secretKey, session.secretKey)) _wipeSession(previous);
     }
     _toast('app.snack.passwordChanged');
   }
+
+  /// Whether [session] is still the open one. What waits for a server, a
+  /// prompt or a key derivation asks before it writes anything with the
+  /// session it took before the wait: the vault may have locked meanwhile, or
+  /// another one opened.
+  bool stillOpen(VaultSession session) => identical(state.session, session) && !sessionWiped(session);
 
   void _bump() => state = state.copyWith(revision: state.revision + 1);
 

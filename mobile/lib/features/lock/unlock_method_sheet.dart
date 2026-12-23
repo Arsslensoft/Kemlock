@@ -20,6 +20,7 @@ import '../recovery/recovery_kit_sheet.dart';
 import '../security/report_settings.dart';
 import '../security_keys/key_widgets.dart';
 import '../security_keys/security_key_sheet.dart';
+import '../settings/auto_lock.dart';
 import '../settings/prefs.dart';
 import '../spaces/space_policies_provider.dart';
 import 'gate_widgets.dart';
@@ -90,10 +91,25 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
   /// Every key was removed that way: a new key pair is offered.
   var _offerPair = false;
 
+  /// The store's uses of [_proof] under way. A lock closes the sheet while
+  /// one runs, and it still needs the secrets: they are cleared when it ends.
+  var _using = 0;
+
   @override
   void dispose() {
-    _proof?.wipe();
+    if (_using == 0) _proof?.wipe();
     super.dispose();
+  }
+
+  /// Runs [task], which reads [_proof] after a wait, and clears the proof at
+  /// its end if the sheet closed meanwhile.
+  Future<T> _withProof<T>(Future<T> Function() task) async {
+    _using++;
+    try {
+      return await task();
+    } finally {
+      if (--_using == 0 && !mounted) _proof?.wipe();
+    }
   }
 
   VaultSession? get _session => ref.read(vaultControllerProvider).session;
@@ -134,7 +150,8 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
       final next = await _store.proveOwner(password: password, key: key);
       _proof?.wipe();
       _proof = next;
-      return true;
+      if (!mounted) next.wipe();
+      return mounted;
     } on IncorrectPasswordError {
       _say('changePw.error.incorrect');
     } on KeyNotEnrolledError {
@@ -180,18 +197,22 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
     );
     if (enrolment == null || !mounted) return false;
     try {
-      final next = await _store.enrolKey(
-        session,
-        proof,
-        salt: challenge.salt,
-        credential: enrolment.credential,
-        output: enrolment.output,
-        name: _freeName(enrolment.productName ?? context.t('securityKeys.model.unknown')),
-        pinBound: enrolment.pinBound,
+      final name = _freeName(enrolment.productName ?? context.t('securityKeys.model.unknown'));
+      final next = await _withProof(
+        () => _store.enrolKey(
+          session,
+          proof,
+          salt: challenge.salt,
+          credential: enrolment.credential,
+          output: enrolment.output,
+          name: name,
+          pinBound: enrolment.pinBound,
+        ),
       );
       proof.wipe();
       _proof = next;
-      return true;
+      if (!mounted) next.wipe();
+      return mounted;
     } on KeyAlreadyEnrolledError {
       _say('unlockMethod.key.already');
     } finally {
@@ -279,9 +300,12 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
       final proof = _proof!;
       Future<OwnerProof> change() => _store.setUnlockMode(session, proof, target, newPassword: newPassword);
       // A new password is checked against every vault's first: that check is counted, as a try on the lock screen is
-      final next = await (newPassword == null ? change() : countedPasswordCheck(ref, change));
+      // Auto-lock waits until the change is written
+      final holds = ref.read(autoLockHoldsProvider);
+      final next = await _withProof(() => holds.withHeld(() => newPassword == null ? change() : countedPasswordCheck(ref, change)));
       _proof?.wipe();
       _proof = next;
+      if (!mounted) next.wipe();
     } on PasswordInUseError {
       return _say('vaults.error.passwordInUse');
     }
@@ -324,7 +348,7 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
     if (!await _ensureProof(needSecret: false)) return;
     final session = _session;
     if (session == null) return;
-    await _store.renameKey(session, _proof!, key.id, name);
+    await _withProof(() => _store.renameKey(session, _proof!, key.id, name));
   });
 
   Future<void> _remove(EnrolledKey key) => _run(() async {
@@ -350,7 +374,7 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
     if (!await _ensureProof(needSecret: false)) return;
     final session = _session;
     if (session == null) return;
-    await _store.removeKey(session, _proof!, key.id);
+    await _withProof(() => _store.removeKey(session, _proof!, key.id));
     if (_store.enrolledKeys().isEmpty) {
       // The key secret went with the last key: a key added later gets a new one
       _say('unlockMethod.removed', args: {'name': key.name}, severity: AlertSeverity.success);
@@ -386,16 +410,23 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
         if (newPassword == null || !mounted) return;
       }
       try {
-        final next = await _store.setUnlockMode(session, _proof!, UnlockMode.password, newPassword: newPassword);
+        Future<OwnerProof> change() => _store.setUnlockMode(session, _proof!, UnlockMode.password, newPassword: newPassword);
+        final next = await _withProof(change);
         _proof?.wipe();
         _proof = next;
+        if (!mounted) {
+          next.wipe();
+          return;
+        }
       } on PasswordInUseError {
         return _say('vaults.error.passwordInUse');
       }
     }
-    for (final key in _store.enrolledKeys()) {
-      await _store.removeKey(session, _proof!, key.id);
-    }
+    await _withProof(() async {
+      for (final key in _store.enrolledKeys()) {
+        await _store.removeKey(session, _proof!, key.id);
+      }
+    });
     if (!mounted) return;
     _say(before.needsKey ? 'unlockMethod.restart.done.mode' : 'unlockMethod.restart.done', severity: AlertSeverity.success);
     setState(() {

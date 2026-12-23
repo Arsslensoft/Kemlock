@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/providers.dart';
 import '../platform/unlock_keys.dart';
 import 'biometrics.dart';
+import 'lock_safe_vault_store.dart';
 import 'vault_registry.dart';
 import 'vault_store.dart';
 
@@ -28,7 +29,7 @@ VaultRegistry watchActiveVault(Ref ref) {
 /// The vault's store, on the app's storage and registry and the phone's
 /// hardware keys. Tests override it with one that derives keys cheaply.
 final vaultStoreProvider = Provider<VaultStore>(
-  (ref) => VaultStore(
+  (ref) => LockSafeVaultStore(
     ref.watch(keyValueStoreProvider),
     ref.watch(vaultRegistryProvider),
     unlockKeys: ref.watch(unlockKeysProvider),
