@@ -2662,10 +2662,11 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// The last change of ids asked for: each waits for the one before, so only one is written down as unfinished.
-  Future<void> _renamings = Future.value();
+  Future<void>? _renamings;
 
   Future<bool> _renamingInTurn(Future<bool> Function() run) {
-    final done = _renamings.then((_) => run());
+    final before = _renamings;
+    final done = before == null ? run() : before.then((_) => run());
     _renamings = done.then<void>((_) {}, onError: (Object _) {});
     return done;
   }
