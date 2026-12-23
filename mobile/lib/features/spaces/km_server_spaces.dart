@@ -42,6 +42,7 @@ import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../settings/auto_lock.dart' show autoLockHoldsProvider;
+import '../settings/prefs.dart' show prefsProvider;
 import '../sync/kemlock/km_account.dart';
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_backend.dart' show KmSyncResult;
@@ -54,6 +55,7 @@ import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
 import '../sync/sync_stopped.dart' show removeSpaceFromPhone;
 import '../sync/sync_store.dart' show syncProvider;
+import '../vault/owner_check.dart' show ownerCheckProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
 import 'restored_space_view.dart';
@@ -573,6 +575,10 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   Future<Set<String>> returnedMembers(String space, SpaceState chain) =>
       run((connection, account) => _sync(space, connection, account).returnedMembers(chain));
 
+  /// Those of [returnedMembers] nothing says were removed before: the restore could not be compared whole.
+  Future<Set<String>> uncheckedMembers(String space, SpaceState chain) =>
+      run((connection, account) => _sync(space, connection, account).uncheckedMembers(chain));
+
   /// Writes to [space] go on although a restore brought back [members].
   Future<void> keepReturned(String space, Set<String> members) =>
       run((connection, account) => _sync(space, connection, account).keepReturned(members));
@@ -736,8 +742,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   /// Whether the space was restored and waits for a comparison.
   var _restored = false;
 
-  /// The members a restore brought back.
+  /// The members a restore brought back, and those of them it could not be told of whether they had been removed.
   var _returned = const <String>{};
+  var _unchecked = const <String>{};
 
   /// Whether the chain records another key for this account than the one this phone holds, so it is not the space it seems.
   var _ownKeyMismatch = false;
@@ -790,11 +797,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       // Only an admin is told; for anyone else, or when the server can't say, nothing is offered
       var members = const SpaceMembers();
       var returned = const <String>{};
+      var unchecked = const <String>{};
       if (first == null) {
         try {
           returned = await source.returnedMembers(space, state);
+          unchecked = await source.uncheckedMembers(space, state);
         } catch (_) {
-          returned = const {};
+          // What was read stays held; one that couldn't be told apart reads as removed before
         }
         try {
           members = await source.readMembers(space, state);
@@ -826,6 +835,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _restore = null;
           _restored = restored;
           _returned = returned;
+          _unchecked = unchecked;
           _state = state;
           _own = own;
           _members = members;
@@ -1025,6 +1035,18 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       loadHeld: () => source.run((connection, account) => source._sync(space, connection, account).heldItems(now: source._millis)),
       keepHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis)),
       deleteHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).deleteHeld(id, now: source._millis)),
+      heldContent: (id) =>
+          source.run((connection, account) => source._sync(space, connection, account).heldContent(id, now: source._millis)),
+      keepSeen: (id, seen) => source.run(
+        (connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis, seen: seen),
+      ),
+      mayReveal: () async {
+        if (!ref.read(prefsProvider).askBeforeSecret) return true;
+        final reason = context.t('history.reveal.confirm');
+        return mounted && await ref.read(ownerCheckProvider)(context, ref, reason);
+      },
+      // A role changed, a member removed or a group changed: a run right away writes what that asks of the space
+      onChanged: (_) => ref.read(syncProvider.notifier).requestSync(),
       actions: source._actions(space),
       lookupAccount: (email) => source.run((connection, account) => source._invites(space, connection).lookup(email)),
       resendInvite: (member) => source.run((connection, account) => source._invites(space, connection).resend(member)),
@@ -1053,6 +1075,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       ownBundle: _own,
       compared: _compared,
       returned: _returned,
+      unchecked: _unchecked,
       keepReturned: _keepReturned,
       matchingSeen: _matchingSeen,
       markMatchingSeen: since == null || source.markNoticeSeen == null

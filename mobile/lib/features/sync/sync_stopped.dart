@@ -24,7 +24,9 @@ bool needsPerson(SyncProblem? problem) => switch (problem) {
 bool syncStopped(SyncSnapshot sync) => sync.status.values.any((status) => needsPerson(status.problem));
 
 /// Takes the entries of the server space [space] off this phone, and what was kept of syncing it: for a space the
-/// account left or was removed from. Everyone still in it keeps them.
+/// account left or was removed from. Everyone still in it keeps what reached it; an entry that never did becomes the
+/// person's own. What the scope knew is forgotten and stored before any entry goes, so a run that finds the space again
+/// reads none of them as deleted here.
 Future<void> removeSpaceFromPhone(WidgetRef ref, String space) async {
   final session = ref.read(vaultControllerProvider).session;
   if (session == null) return;
@@ -33,6 +35,19 @@ Future<void> removeSpaceFromPhone(WidgetRef ref, String space) async {
   // A sync under way still has the entries, so it is dropped: the change is marked first
   controller.markChanged();
   try {
+    final sent = await store.sentToSpace(space, session);
+    await store.restartScope(space, session);
+    if (!controller.stillOpen(session)) return;
+    if (sent != null) {
+      final ids = scopeLists(ref.read(vaultControllerProvider).lists, space).ids;
+      if (!await controller.keepAtHome(space, {
+        for (final id in ids)
+          if (!sent.contains(id)) id,
+      })) {
+        return;
+      }
+      if (!controller.stillOpen(session)) return;
+    }
     await controller.applyChange((lists) => applyScope(lists, space, const Lists()));
     if (!controller.stillOpen(session)) return;
     await store.forgetScope(space, session);
@@ -46,10 +61,20 @@ class LeftSpacesNotice extends ConsumerWidget {
   const LeftSpacesNotice({super.key});
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final sync = ref.read(syncProvider);
+    // Files that never went up go with their items: the only copy
+    final unsent = sync.leftSpaces.fold(0, (sum, space) => sum + (sync.status[space]?.unsent ?? 0));
     final confirmed = await showConfirmDialog(
       context,
       title: context.t('sync.leftSpace.title'),
-      body: Text(context.t('sync.leftSpace.body')),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.t('sync.leftSpace.body')),
+          if (unsent > 0) Text(context.t('sync.leftSpace.unsentFiles', {'count': unsent})),
+        ],
+      ),
       confirmLabel: context.t('sync.leftSpace.remove'),
       cancelLabel: context.t('changePw.cancel'),
     );

@@ -5,11 +5,13 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import 'package:kemlock/platform/device_keys.dart';
+import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_deletion.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 
 import '../fakes/fake_device_keys.dart';
 import '../helpers/app_harness.dart';
+import 'fast_kdf.dart';
 
 void main() {
   test('finishes at launch a deletion the app was killed in the middle of', () {
@@ -30,15 +32,51 @@ void main() {
     final store = KeyValueStore.memory({'backmycodes_data': 'first', 'backmycodes_data::0a0b0c0d0e0f': 'other'});
 
     removeVaultMarked(store, VaultRegistry(store), mainVault);
-    expect(store.getItem(keyDeletingVault), mainVault);
+    expect(store.getItem(keyDeletingVault), startsWith('$mainVault|'));
     // Another deletion's end leaves this one's mark
     endVaultDeletion(store, '0a0b0c0d0e0f');
-    expect(store.getItem(keyDeletingVault), mainVault);
+    expect(store.getItem(keyDeletingVault), startsWith('$mainVault|'));
     endVaultDeletion(store, mainVault);
 
     expect(store.getItem('backmycodes_data'), isNull);
     expect(store.getItem('backmycodes_data::0a0b0c0d0e0f'), 'other');
     expect(store.getItem(keyDeletingVault), isNull);
+  });
+
+  test('a vault made while the mark is still there is not removed at the next launch', () async {
+    final store = KeyValueStore.memory({'backmycodes_vault_config': '{"publicKey":"old"}'});
+    final vaults = VaultRegistry(store);
+    // The storage went, and the app was killed before what is beside it did: the mark stayed
+    removeVaultMarked(store, vaults, mainVault, accountId: 'acc');
+    expect(store.getItem(keyDeletingVault), '$mainVault|acc|old');
+
+    await LockSafeVaultStore(store, vaults, deriveKey: fastKdf).setupVault('pw');
+
+    expect(store.getItem(keyDeletingVault), isNull);
+    expect(finishCutShortDelete(store, vaults), isNull);
+    expect(store.getItem('backmycodes_vault_config'), isNotNull);
+  });
+
+  test('a mark removes only the vault it was made for, not a later one under the same id', () {
+    final store = KeyValueStore.memory({
+      keyDeletingVault: '$mainVault|acc|old',
+      'backmycodes_vault_config': '{"publicKey":"new"}',
+      'backmycodes_data': 'sealed',
+    });
+
+    expect(finishCutShortDelete(store, VaultRegistry(store)), isNull);
+
+    expect(store.getItem('backmycodes_data'), 'sealed');
+    expect(store.getItem('backmycodes_vault_config'), isNotNull);
+    expect(store.getItem(keyDeletingVault), isNull);
+  });
+
+  test('a vault still stored when the app was killed, the one marked, is removed', () {
+    final store = KeyValueStore.memory({keyDeletingVault: '$mainVault||old', 'backmycodes_vault_config': '{"publicKey":"old"}'});
+
+    expect(finishCutShortDelete(store, VaultRegistry(store)), (id: mainVault, accountId: null));
+
+    expect(store.getItem('backmycodes_vault_config'), isNull);
   });
 
   test('the launch finishes a deletion that was cut short', () {

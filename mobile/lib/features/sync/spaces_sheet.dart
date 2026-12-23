@@ -246,8 +246,9 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     // The space's entries of every kind go; the vault's own and other spaces' stay. A sync under way still has
     // them, so it is dropped: the change is marked first, with the settings already without the space
     controller.markChanged();
-    await controller.applyChange((lists) => applyScope(lists, space.id, const Lists()));
+    // What the scope knew goes first, so no entry can be read as deleted here
     await store.forgetScope(space.id, session);
+    await controller.applyChange((lists) => applyScope(lists, space.id, const Lists()));
   }
 
   // ─── A WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, design 7) ───

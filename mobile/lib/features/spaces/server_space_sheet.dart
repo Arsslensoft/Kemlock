@@ -20,7 +20,8 @@ import '../../ui/ui.dart';
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_view.dart';
-import 'server_spaces.dart' show HeldItemError, HeldItemProblem, HeldSpaceItem;
+import 'held_content_view.dart';
+import 'server_spaces.dart' show HeldItemError, HeldItemProblem, HeldSpaceContent, HeldSpaceItem;
 import 'space_actions.dart';
 import 'space_chain.dart';
 import 'space_invites.dart';
@@ -75,6 +76,9 @@ class ServerSpaceSheet extends StatefulWidget {
     this.loadHeld,
     this.keepHeld,
     this.deleteHeld,
+    this.heldContent,
+    this.keepSeen,
+    this.mayReveal,
     this.actions,
     this.data = const SpaceSheetData(),
     this.confirmMember,
@@ -98,6 +102,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.copyOpen = false,
     this.returned = const {},
     this.keepReturned,
+    this.unchecked = const {},
   });
 
   /// The verified chain's state, and the account whose app this is.
@@ -123,6 +128,12 @@ class ServerSpaceSheet extends StatefulWidget {
   final Future<List<HeldSpaceItem>> Function()? loadHeld;
   final Future<void> Function(String id)? keepHeld;
   final Future<void> Function(String id)? deleteHeld;
+
+  /// What a held item with no accepted copy holds ([KmSpaceSync.heldContent]), and the keep of the copy that was shown, by
+  /// its `seen`. [mayReveal] answers whether a secret of it may be shown; without it none is.
+  final Future<HeldSpaceContent?> Function(String id)? heldContent;
+  final Future<void> Function(String id, String seen)? keepSeen;
+  final Future<bool> Function()? mayReveal;
 
   /// What a member does here (`KmSpaceSync.actions`). Without it the sheet only shows the space.
   final SpaceActions? actions;
@@ -199,6 +210,9 @@ class ServerSpaceSheet extends StatefulWidget {
   final Set<String> returned;
   final Future<void> Function(String member)? keepReturned;
 
+  /// Those of [returned] the restore could not be told of whether they had been removed.
+  final Set<String> unchecked;
+
   @override
   State<ServerSpaceSheet> createState() => _ServerSpaceSheetState();
 }
@@ -216,6 +230,9 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _heldSendFailed = false;
   HeldItemProblem? _heldProblem;
   String? _heldBusy;
+
+  /// What was shown of the held items with no accepted copy, by id; null for one that could not be opened.
+  final _shown = <String, HeldSpaceContent?>{};
 
   /// The members brought back by a restore whom the person kept here.
   final _kept = <String>{};
@@ -310,6 +327,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     });
     try {
       await widget.approve(plan.change, await approvePending(plan, widget.sign));
+      widget.onChanged?.call(_state);
     } catch (_) {
       if (mounted) {
         setState(() => _sendFailed = true);
@@ -351,6 +369,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (mounted) {
         setState(() {
           _held = items;
+          // What the server serves may have changed: an item is looked at again before it is kept
+          _shown.clear();
           _heldLoaded = true;
           _heldFailed = false;
         });
@@ -365,9 +385,37 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
   }
 
-  /// Keeps or deletes a held item, then reads the list again: the server releases it, or the problem is shown.
+  /// Reads what the held item [item] holds, for the person to see before they keep it.
+  Future<void> _show(HeldSpaceItem item) async {
+    setState(() {
+      _heldBusy = item.id;
+      _heldProblem = null;
+      _heldSendFailed = false;
+    });
+    try {
+      final content = await widget.heldContent!(item.id);
+      _shown[item.id] = content;
+    } catch (_) {
+      _heldSendFailed = true;
+    }
+    if (mounted) {
+      setState(() => _heldBusy = null);
+    }
+  }
+
+  /// Keeps or deletes a held item, then reads the list again: the server releases it, or the problem is shown. An item with
+  /// no accepted copy is kept only as it was shown.
   Future<void> _release(HeldSpaceItem item, {required bool keep}) async {
-    final action = keep ? widget.keepHeld : widget.deleteHeld;
+    final seen = keep && !item.canKeep ? _shown[item.id]?.seen : null;
+    final keepSeen = widget.keepSeen;
+    final Future<void> Function(String id)? action;
+    if (!keep) {
+      action = widget.deleteHeld;
+    } else if (item.canKeep) {
+      action = widget.keepHeld;
+    } else {
+      action = seen == null || keepSeen == null ? null : (id) => keepSeen(id, seen);
+    }
     if (action == null) {
       return;
     }
@@ -832,7 +880,11 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(context.t('space.returned', {'name': widget.data.memberNames[id] ?? shortId(id)})),
+                Text(
+                  context.t(widget.unchecked.contains(id) ? 'space.unchecked' : 'space.returned', {
+                    'name': widget.data.memberNames[id] ?? shortId(id),
+                  }),
+                ),
                 TextButton(
                   key: ValueKey('space-returned-keep-$id'),
                   onPressed: widget.keepReturned == null || _keeping != null ? null : () => unawaited(_keep(id)),
@@ -949,6 +1001,16 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           _HeldTile(
             item: item,
             busy: _heldBusy != null,
+            looked: _shown.containsKey(item.id),
+            content: _shown[item.id],
+            writer: switch (_shown[item.id]?.writer) {
+              final String writer => widget.data.memberNames[writer] ?? shortId(writer),
+              null => null,
+            },
+            // Secrets stay hidden where the person's grant on the collection hides passwords, or nothing says it doesn't
+            hidden: item.collection == null || (_state.accessOf(widget.account, item.collection!)?.hidePasswords ?? true),
+            mayReveal: widget.mayReveal,
+            onShow: widget.heldContent == null || widget.keepSeen == null ? null : (held) => unawaited(_show(held)),
             onKeep: (held) => _release(held, keep: true),
             onDelete: (held) => _release(held, keep: false),
           ),
@@ -1254,11 +1316,33 @@ ValueKey<String> keepKey(String id) => ValueKey('held-keep-$id');
 /// The key of the Delete button of the held item with [id], for tests.
 ValueKey<String> deleteKey(String id) => ValueKey('held-delete-$id');
 
+/// The key of the button that shows what the held item with [id] holds, for tests.
+ValueKey<String> showHeldKey(String id) => ValueKey('held-show-$id');
+
 class _HeldTile extends StatelessWidget {
-  const _HeldTile({required this.item, required this.busy, required this.onKeep, required this.onDelete});
+  const _HeldTile({
+    required this.item,
+    required this.busy,
+    required this.onKeep,
+    required this.onDelete,
+    required this.looked,
+    required this.content,
+    required this.writer,
+    required this.hidden,
+    required this.mayReveal,
+    required this.onShow,
+  });
 
   final HeldSpaceItem item;
   final bool busy;
+
+  /// Whether the person asked what an item with no accepted copy holds, and the answer: null when it could not be opened.
+  final bool looked;
+  final HeldSpaceContent? content;
+  final String? writer;
+  final bool hidden;
+  final Future<bool> Function()? mayReveal;
+  final void Function(HeldSpaceItem item)? onShow;
   final void Function(HeldSpaceItem item) onKeep;
   final void Function(HeldSpaceItem item) onDelete;
 
@@ -1281,7 +1365,19 @@ class _HeldTile extends StatelessWidget {
               context.t('space.held.item', {'named': name == null ? 'no' : 'yes', 'name': name ?? ''}),
               style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
             ),
-            if (!item.canKeep) Text(context.t('space.held.cantKeep')),
+            if (!item.canKeep && content == null)
+              Text(context.t(onShow != null && !looked ? 'space.held.unseen' : 'space.held.cantKeep')),
+            if (content case final content?) HeldContentView(content: content, writer: writer, hidden: hidden, mayReveal: mayReveal),
+            if (!item.canKeep && !looked)
+              if (onShow case final onShow?)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    key: showHeldKey(item.id),
+                    onPressed: busy ? null : () => onShow(item),
+                    child: Text(context.t('space.held.show')),
+                  ),
+                ),
             OverflowBar(
               alignment: MainAxisAlignment.end,
               spacing: 8,
@@ -1294,7 +1390,7 @@ class _HeldTile extends StatelessWidget {
                 ),
                 FilledButton(
                   key: keepKey(item.id),
-                  onPressed: busy || !item.canKeep ? null : () => onKeep(item),
+                  onPressed: busy || !(item.canKeep || content != null) ? null : () => onKeep(item),
                   child: Text(context.t('space.held.keep')),
                 ),
               ],

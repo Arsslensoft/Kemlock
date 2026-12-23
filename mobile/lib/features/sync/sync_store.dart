@@ -20,14 +20,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
 import '../../platform/pinned_http.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
+import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart' show KmAway;
-import 'kemlock/km_files.dart' show kmUnsentFilesOf;
+import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
@@ -278,6 +282,83 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     await saveScopeStates(states, session);
     if (!ref.mounted) return;
     _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
+  }
+
+  /// Makes the next run of the server space [space] a first sync, for a space the server stopped listing and for one an
+  /// item was taken home from: what the scope held goes, and the cache of its items, so what is missing on this phone is
+  /// never written as a deletion to the other members when the space is listed again. The scope itself stays, which keeps
+  /// the offer to remove its entries from the phone, and so does what the cache records of deleted items, which refuses an
+  /// old copy of one served again. The ids the cache held are kept with the scope ([sentToSpace]). Returns the scope's
+  /// state as it is now, or null when it has none.
+  Future<ScopeState?> restartScope(String space, VaultSession session) async {
+    final uuid = serverSpaceUuidOrNull(space);
+    final (cache, readable) = await _spaceCache(uuid, session);
+    final states = await loadScopeStates(session);
+    var changed = false;
+    for (final key in {space, ?uuid}) {
+      final held = states[key];
+      if (held == null) continue;
+      final next = ScopeState(
+        known: const [],
+        extra: {
+          if (!readable || held.extra[_sentUnknown] == true) _sentUnknown: true,
+          if (readable) _sent: [...{..._recorded(held), ..._cached(cache)}],
+          // The files that never went up are still only here
+          if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
+        },
+      );
+      if (held == next) continue;
+      states[key] = next;
+      changed = true;
+    }
+    if (changed) await saveScopeStates(states, session);
+    final state = states[space] ?? (uuid == null ? null : states[uuid]);
+    if (uuid == null || (readable && cache.items.isEmpty && cache.staged.isEmpty && cache.cursor == null && cache.manifest == null)) {
+      return state;
+    }
+    // An id that was made again and is live is no deletion any more, which a later restore of the server would read it as
+    final live = [
+      for (final MapEntry(key: id, value: item) in cache.items.entries)
+        if (!item.deleted && item.heldSince == null) uuidBytes(id),
+    ];
+    await _vault.saveEncryptedValue(
+      kmSpaceCacheKey(uuid),
+      KmCache(deleted: cache.deleted.without(live), lost: cache.lost, extra: cache.extra).toJson(),
+      session,
+    );
+    return state;
+  }
+
+  /// The ids of the entries the server space [space] is known to have had, or null when that can't be told. An entry of the
+  /// space that isn't among them was never written there: this phone holds its only copy.
+  Future<Set<String>?> sentToSpace(String space, VaultSession session) async {
+    final uuid = serverSpaceUuidOrNull(space);
+    final (cache, readable) = await _spaceCache(uuid, session);
+    final states = await loadScopeStates(session);
+    final held = states[space] ?? (uuid == null ? null : states[uuid]);
+    if (!readable || held?.extra[_sentUnknown] == true) return null;
+    return {if (held != null) ..._recorded(held), ..._cached(cache)};
+  }
+
+  static const _sent = 'sentIds';
+  static const _sentUnknown = 'sentIdsUnknown';
+
+  static List<String> _recorded(ScopeState state) => [
+    if (state.extra[_sent] case final List<Object?> ids) ...ids.whereType<String>(),
+  ];
+
+  static Iterable<String> _cached(KmCache cache) => [for (final item in cache.items.values) ?item.entryId];
+
+  /// The cache of the space's items, and whether it opened: one that won't is read as empty.
+  Future<(KmCache, bool)> _spaceCache(String? uuid, VaultSession session) async {
+    if (uuid == null) return (KmCache.fromJson(null), true);
+    try {
+      return (KmCache.fromJson(await _vault.loadEncryptedValue(kmSpaceCacheKey(uuid), session)), true);
+    } on SessionWipedError {
+      rethrow;
+    } catch (_) {
+      return (KmCache.fromJson(null), false);
+    }
   }
 
   /// A scheduler may report after the tree is gone (it is stopped a moment after the screens), so nothing here touches the state of a

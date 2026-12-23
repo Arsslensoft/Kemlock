@@ -154,8 +154,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// closing from then on ends nothing.
   var _answered = false;
 
-  /// What was typed for each of the two asked groups.
-  final _groups = [TextEditingController(), TextEditingController()];
+  /// What was typed for each asked group, in the order the approval asks for them: at least as many as it asks.
+  final _groups = <TextEditingController>[];
 
   KmKeyStep? _keyStep;
   KmKeyStatus? _keyStatus;
@@ -495,6 +495,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         case KmApproved(:final compare):
           setState(() {
             _passwordText.clear();
+            while (_groups.length < compare.asked.length) {
+              _groups.add(TextEditingController()..addListener(() => setState(() {})));
+            }
             for (final group in _groups) {
               group.clear();
             }
@@ -537,7 +540,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     final flow = _flow;
     KmSignedIn? signed;
     try {
-      signed = await compare.confirm([for (final group in _groups) group.text]);
+      signed = await compare.confirm([for (final group in _groups.take(compare.asked.length)) group.text]);
       await _finish(signed.session, signed.account!);
     } catch (_) {
       if (signed != null) await flow?.abandon(signed.session, signed.account);
@@ -997,7 +1000,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   );
 
   /// The approval answered. Nothing in the answer says who sealed the keys it carries, so their fingerprint is
-  /// compared with the approving device’s, by typing two of its groups, before anything of the account is kept.
+  /// compared with the approving device’s, by typing some of its groups, before anything of the account is kept.
   Widget _compareStep(BuildContext context) {
     final asked = _compare?.asked ?? const <int>[];
     return _frame(
@@ -1006,14 +1009,16 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         _cancel(context),
         FilledButton(
           key: const ValueKey('kemlock-compare-confirm'),
-          onPressed: !_busy && _compare != null && _groups.every((group) => group.text.length == 5) ? _confirmFingerprint : null,
+          onPressed: !_busy && _compare != null && _groups.take(asked.length).every((group) => group.text.length == 5)
+              ? _confirmFingerprint
+              : null,
           child: Text(context.t('kemlock.continue')),
         ),
       ],
       children: [
         Text(context.t('kemlock.compare.title'), style: AppType.h6),
         if (_compare case final compare?) ...[
-          SheetText(context.t('kemlock.compare.body', {'first': asked.first, 'second': asked.last})),
+          SheetText(context.t('kemlock.compare.body', {'groups': listedNumbers(context, asked)})),
           _fingerprintGroups(context, compare),
         ],
         ?_alert,
@@ -1027,7 +1032,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
             autocorrect: false,
             enableSuggestions: false,
-            textInputAction: index == 0 ? TextInputAction.next : TextInputAction.done,
+            textInputAction: index < asked.length - 1 ? TextInputAction.next : TextInputAction.done,
             decoration: InputDecoration(labelText: context.t('kemlock.compare.group', {'number': number})),
           ),
         Align(
@@ -1043,8 +1048,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     );
   }
 
-  /// The twelve groups this phone was given, in rows of four, with the two it asks for hidden: they are typed from
-  /// the other device, and the rest can be read against it.
+  /// The twelve groups this phone was given, numbered, in rows of four, with those it asks for hidden: they are typed
+  /// from the other device, and the rest can be read against it.
   Widget _fingerprintGroups(BuildContext context, KmApprovalCompare compare) {
     final groups = compare.fingerprint.split(' ');
     final p = context.palette;
@@ -1056,15 +1061,23 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (var number = start + 1; number <= start + fingerprintGroupsPerRow; number++)
-                Text(
-                  compare.asked.contains(number) ? '•••••' : groups[number - 1],
-                  key: ValueKey('kemlock-compare-shown-$number'),
-                  semanticsLabel: compare.asked.contains(number) ? context.t('kemlock.compare.hidden', {'number': number}) : null,
-                  style: AppType.mono(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w500,
-                    color: compare.asked.contains(number) ? context.bmc.accentText : p.text,
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ExcludeSemantics(
+                      child: Text('$number', style: AppType.mono(fontSize: 11, color: p.textSecondary)),
+                    ),
+                    Text(
+                      compare.asked.contains(number) ? '•••••' : groups[number - 1],
+                      key: ValueKey('kemlock-compare-shown-$number'),
+                      semanticsLabel: compare.asked.contains(number) ? context.t('kemlock.compare.hidden', {'number': number}) : null,
+                      style: AppType.mono(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        color: compare.asked.contains(number) ? context.bmc.accentText : p.text,
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),
@@ -1072,3 +1085,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     );
   }
 }
+
+/// [numbers] as a sentence lists them, such as "2, 5, 9 and 11".
+String listedNumbers(BuildContext context, List<int> numbers) => numbers.length < 2
+    ? numbers.join()
+    : context.t('kemlock.compare.list', {'head': numbers.sublist(0, numbers.length - 1).join(', '), 'last': numbers.last});

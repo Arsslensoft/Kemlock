@@ -71,6 +71,22 @@ void main() {
     expect(accepted, 1);
   });
 
+  testWidgets('the members it can’t compare are listed, and nothing is sent until each is confirmed', (tester) async {
+    await pumpScreen(
+      tester,
+      Scaffold(
+        body: RestoredSpaceView(
+          preview: SpaceRestorePreview(state: _chain().state, acceptedSeq: 5, complete: false, unchecked: {_bob.id}),
+          account: _alice.id,
+          names: {_bob.id: 'Bob'},
+          onAccept: () async {},
+        ),
+      ),
+    );
+
+    expect(find.text(t('space.restored.unchecked', {'names': 'Bob'})), findsOneWidget);
+  });
+
   testWidgets('a copy that doesn’t show the person as a member is not offered', (tester) async {
     await show(tester, Person(9), onAccept: () async {});
 

@@ -105,7 +105,15 @@ class _RestoredSpaceViewState extends State<RestoredSpaceView> {
         if (widget.changed) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.restored.changed'))),
         SheetText(context.t('space.restored.body')),
         if (!member) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.restored.notMember'))),
-        if (!preview.complete) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.restored.incomplete'))),
+        if (!preview.complete)
+          AppAlert(
+            severity: AlertSeverity.warning,
+            child: Text(
+              preview.unchecked.isEmpty
+                  ? context.t('space.restored.incomplete')
+                  : context.t('space.restored.unchecked', {'names': _names(preview.unchecked)}),
+            ),
+          ),
         if (preview.returning.isNotEmpty)
           AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.restored.returning', {'names': _names(preview.returning)}))),
         if (preview.widened.isNotEmpty)

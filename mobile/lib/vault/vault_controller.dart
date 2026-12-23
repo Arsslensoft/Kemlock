@@ -2306,15 +2306,40 @@ class VaultController extends Notifier<VaultState> {
   /// is not gone or the save failed.
   Future<bool> moveToJustMe(VaultEntry<Object?> entry) async {
     final held = _held(entry);
-    if (!ref.read(hiddenPasswordsProvider).spaceGone(held.spaceId)) return false;
+    final space = held.spaceId;
+    final session = state.session;
+    if (space == null || session == null || !ref.read(hiddenPasswordsProvider).spaceGone(space)) return false;
     VaultEntry<Object?> home(VaultEntry<Object?> item) =>
         mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
-    if (!await _saveEdits([_Edit(held, home)])) {
+    // Before the item leaves: the space must not read it as deleted if it is listed again
+    var restarted = true;
+    try {
+      await ref.read(syncProvider.notifier).restartScope(space, session);
+    } catch (_) {
+      restarted = false;
+    }
+    if (!restarted || !await _saveEdits([_Edit(held, home)])) {
       _toast('space.item.moveHomeFailed', const {}, ToastSeverity.error);
       return false;
     }
     // Its item id may change with its owner: what names it follows
     await _relinkAfterMove(held, _held(held));
+    return true;
+  }
+
+  /// Makes the entries of [space] with an id in [ids] the person's own, before the space's entries are taken off this
+  /// phone: they never reached the space, so this is their only copy. False when the save failed.
+  Future<bool> keepAtHome(String space, Set<String> ids) async {
+    final held = [
+      for (final entry in entriesOf(state.lists))
+        if (entry.spaceId == space && ids.contains(entry.id)) entry,
+    ];
+    VaultEntry<Object?> home(VaultEntry<Object?> item) =>
+        mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
+    if (!await _saveEdits([for (final entry in held) _Edit(entry, home)])) return false;
+    for (final entry in held) {
+      await _relinkAfterMove(entry, _held(entry));
+    }
     return true;
   }
 

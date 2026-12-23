@@ -103,7 +103,10 @@ List<int> _asked(WidgetTester tester) => [
     if (tester.widget<Text>(find.byKey(ValueKey('kemlock-compare-shown-$number'))).data == '•••••') number,
 ];
 
-/// Types [groups] into the two asked inputs and continues.
+String _listed(List<int> numbers) =>
+    t('kemlock.compare.list', {'head': numbers.sublist(0, numbers.length - 1).join(', '), 'last': numbers.last});
+
+/// Types [groups] into the asked inputs, in order, and continues.
 Future<void> _typeGroups(WidgetTester tester, List<String> groups) async {
   for (final (index, group) in groups.indexed) {
     await tester.enterText(find.byKey(ValueKey('kemlock-compare-group-$index')), group);
@@ -169,9 +172,11 @@ void main() {
 
     final own = _account.bundle.fingerprintDigits.split(' ');
     final asked = _asked(tester);
-    expect(asked, hasLength(2));
-    expect(find.text(t('kemlock.compare.body', {'first': asked.first, 'second': asked.last})), findsOneWidget);
-    // The other ten are shown, and the asked two are not
+    expect(asked, hasLength(kmApprovalGroups));
+    expect(find.text(t('kemlock.compare.body', {'groups': _listed(asked)})), findsOneWidget);
+    // Every asked group has its own field, the other groups are shown and the asked ones are not
+    expect(find.byKey(ValueKey('kemlock-compare-group-${asked.length - 1}')), findsOneWidget);
+    expect(find.byKey(ValueKey('kemlock-compare-group-${asked.length}')), findsNothing);
     for (var number = 1; number <= 12; number++) {
       final shown = tester.widget<Text>(find.byKey(ValueKey('kemlock-compare-shown-$number'))).data;
       expect(shown, asked.contains(number) ? '•••••' : own[number - 1]);
@@ -223,7 +228,7 @@ void main() {
     final asked = _asked(tester);
     final wrong = own[asked.last - 1] == '00000' ? '00001' : '00000';
 
-    await _typeGroups(tester, [own[asked.first - 1], wrong]);
+    await _typeGroups(tester, [for (final number in asked.take(asked.length - 1)) own[number - 1], wrong]);
 
     expect(find.text(t('kemlock.approval.problem.fingerprintMismatch')), findsOneWidget);
     expect(server.signedOut, hasLength(1));
