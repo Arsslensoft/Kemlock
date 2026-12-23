@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../backup/backup_test_kit.dart' show realDirectory;
 import 'chain_kit.dart';
 
 void main() {
@@ -97,6 +98,16 @@ void main() {
     final app = await open(tester);
     final login = app.state.logins.single;
     await expectGated(tester, app, (context) => showLoginSheet(context, login), ['logins.edit', 'logins.delete', 'logins.linkCode']);
+  });
+
+  testWidgets('a login with no code offers to add one only where the space takes the link', (tester) async {
+    final app = await startApp(tester, TestApp(), overrides: [realDirectory]);
+    await createVault(tester);
+    final login = Login(id: 'l1', name: 'GitHub', password: 'kT9#vq2L', websites: const ['github.com'], spaceId: space, addedAt: 0);
+    await app.container.read(vaultControllerProvider.notifier).addLogin(login);
+    await tester.pump(const Duration(seconds: 10));
+
+    await expectGated(tester, app, (context) => showLoginSheet(context, app.state.logins.single), ['health.login.addCode']);
   });
 
   testWidgets('a code', (tester) async {

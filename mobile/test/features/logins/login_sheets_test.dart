@@ -134,6 +134,29 @@ void main() {
     expect(logins(app).single.accountId, accountId(app));
   });
 
+  testWidgets('does not link a code of the other kind when the one added from a login was already there', (tester) async {
+    final app = await openLogins(
+      tester,
+      logins: [
+        _larkspur.copyWith(name: 'GitHub', websites: ['github.com']),
+      ],
+      accounts: const [
+        OtpAccount(id: 'c1', issuer: 'GitHub', label: '', secret: 'JBSWY3DPEHPK3PXP', type: OtpType.hotp, counter: 0, addedAt: 0),
+      ],
+      overrides: [realDirectory],
+    );
+    await tapOn(tester, find.text('GitHub'));
+    await tapOn(tester, inSheet(find.text(t('health.login.addCode'))));
+    await tapOn(tester, find.text(t('addAccount.tab.manual')));
+    Finder field(String id) => find.widgetWithText(TextField, t(id)).last;
+    await tester.enterText(field('addAccount.field.issuer'), 'GitHub');
+    await tester.enterText(find.descendant(of: find.byType(AddAccountSheet), matching: find.byType(TextField)).at(3), 'JBSWY3DPEHPK3PXP');
+    await tester.pump();
+    await tapOn(tester, find.text(t('addAccount.add')));
+
+    expect(logins(app).single.accountId, isNull);
+  });
+
   testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {
     final app = await openLogins(tester);
     // Passwords are asked for here, but the phone's own setting is off
