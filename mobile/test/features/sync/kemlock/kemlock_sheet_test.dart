@@ -110,7 +110,7 @@ void main() {
     kit.sync.setScopeStatus(kemlockScope, ScopeStatus(lastSyncAt: testNow.millisecondsSinceEpoch, unsent: 2));
     await tester.pumpAndSettle();
 
-    expect(find.text(t('kemlock.on.unsent', {'count': 2})), findsOneWidget);
+    expect(find.text(t('sync.unsent', {'count': 2})), findsOneWidget);
   });
 
   testWidgets('says why a sync stopped, in words, and that the session ended', (tester) async {

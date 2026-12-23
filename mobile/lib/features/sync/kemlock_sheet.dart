@@ -171,7 +171,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),
           if (space != null && space != problem) AppAlert(severity: AlertSeverity.warning, child: Text(problemText(context, space))),
-          if (unsent > 0) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.on.unsent', {'count': unsent}))),
+          if (unsent > 0) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': unsent}))),
           if (older.isNotEmpty)
             Align(
               alignment: AlignmentDirectional.centerStart,

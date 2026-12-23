@@ -793,6 +793,8 @@ class _SpaceCard extends StatelessWidget {
                 style: AppType.caption.copyWith(color: p.textSecondary),
               ),
             Text(statusText(context, status), style: AppType.caption.copyWith(color: problem ? p.error : p.textSecondary)),
+            if ((status?.unsent ?? 0) > 0)
+              Text(context.t('sync.unsent', {'count': status!.unsent}), style: AppType.caption.copyWith(color: p.error)),
             if (status?.problem == SyncProblem.missing)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
