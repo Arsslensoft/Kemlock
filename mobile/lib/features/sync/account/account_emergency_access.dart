@@ -141,6 +141,7 @@ class _EmergencyRequestsNoticeState extends ConsumerState<EmergencyRequestsNotic
     final offline = ref.watch(offlineProvider);
     final now = ref.watch(clockProvider)();
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final KmEmergencyView(:grant) in requests)
