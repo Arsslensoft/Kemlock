@@ -21,7 +21,8 @@ object ApprovalRequestNotice {
     private const val CHANNEL = "approval_requests"
     private const val ID = 0x4B01
 
-    fun show(context: Context) {
+    /** Shows the notice for [standsFor] milliseconds, as long as the request stands. */
+    fun show(context: Context, standsFor: Long) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -31,8 +32,10 @@ object ApprovalRequestNotice {
         val texts = inTheAppsLanguage(context)
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val name = texts.getString(R.string.kemlock_approval_channel)
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_HIGH))
-            Notification.Builder(context, CHANNEL)
+            // As the app's plugin makes it: the first to make a channel sets it for good
+            val channel = NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) }
+            manager.createNotificationChannel(channel)
+            Notification.Builder(context, CHANNEL).setTimeoutAfter(standsFor)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context).setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL)
@@ -47,6 +50,8 @@ object ApprovalRequestNotice {
             .setStyle(Notification.BigTextStyle().bigText(body))
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
+            // A second request while the notice stands doesn't ring again
+            .setOnlyAlertOnce(true)
         context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { open ->
             val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             builder.setContentIntent(PendingIntent.getActivity(context, ID, open, flags))

@@ -6,6 +6,8 @@
 /// way this phone then forgets the sign-in, and the items stay in this phone's own vault.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +21,7 @@ import '../kemlock/km_api.dart';
 import '../kemlock/km_cache.dart' show kmSentKey;
 import '../kemlock/km_session.dart' show keyKemlockAccount, keyKemlockCache, keyKemlockSession;
 import '../kemlock_move.dart';
+import '../kemlock_push.dart' show stopPushOfLastAccount;
 import '../sync.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
@@ -117,6 +120,7 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     }
     keys.clearKeys();
     await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
+    unawaited(stopPushOfLastAccount(ref));
     // An unfinished move goes with the account, or the vault's own entries would wait for it for ever
     move.forget();
     await store.forgetScope(kemlockScope, session);

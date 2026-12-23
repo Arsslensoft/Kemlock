@@ -72,8 +72,8 @@ class _RestoredHost extends Fake implements KmHost {
 }
 
 /// A vault that syncs with Kemlock Server, its sheet open. [signedOut] records each sign-out the host is asked for.
-Future<SyncSheetKit> _open(WidgetTester tester, {List<KemlockTarget>? signedOut, bool unreachable = false}) async {
-  final push = FakePushTokens.apns();
+Future<SyncSheetKit> _open(WidgetTester tester, {List<KemlockTarget>? signedOut, bool unreachable = false, FakePushTokens? phone}) async {
+  final push = phone ?? FakePushTokens.apns();
   addTearDown(push.close);
   final kit = SyncSheetKit();
   await kit.pump(
@@ -228,6 +228,11 @@ void main() {
       const item = '00000000-0000-4000-8000-0000000000aa';
       final kit = await _open(tester);
       final host = _RestoredHost();
+      host.values.stored[kmSentKey(kmSpaceCacheKey(space))] = {
+        item: [
+          [4, ''],
+        ],
+      };
       host.values.stored[kmSpaceCacheKey(space)] = KmCache(
         cursor: '7',
         items: {item: const KmCachedItem(revision: 3, kind: 'otp', keyVersion: 1, hash: '', deletedAt: 1000)},
@@ -243,6 +248,7 @@ void main() {
       expect(kept.cursor, isNull);
       expect(kept.items, isEmpty);
       expect(kept.restoredDeletions, {item: 1000});
+      expect(host.values.stored[kmSentKey(kmSpaceCacheKey(space))], isNull, reason: 'what was sent before the restore');
       expect(host.values.removed, isEmpty);
       expect(host.accepted, isEmpty);
     });
@@ -319,7 +325,8 @@ void main() {
 
     testWidgets('goes on when the server can’t be reached: the phone signs out anyway', (tester) async {
       final signedOut = <KemlockTarget>[];
-      final kit = await _open(tester, signedOut: signedOut, unreachable: true);
+      final push = FakePushTokens.apns();
+      final kit = await _open(tester, signedOut: signedOut, unreachable: true, phone: push);
       await kit.vaultStore.saveEncryptedValue(keyKemlockSession, {'tokens': 'x'}, kit.session);
 
       await tapButton(tester, t('sync.off'));
@@ -328,6 +335,19 @@ void main() {
       expect(signedOut, hasLength(1));
       expect(kit.settings?.kemlock, isNull);
       expect(await kit.vaultStore.loadEncryptedValue(keyKemlockSession, kit.session), isNull);
+      expect(push.calls, contains('stop'), reason: 'the server that was not told would go on waking the phone');
+    });
+
+    testWidgets('leaves the push address to the phone’s other vaults', (tester) async {
+      final push = FakePushTokens.apns();
+      final kit = await _open(tester, phone: push);
+      kit.kv.setItem('backmycodes_vault_config::other', '{}');
+
+      await tapButton(tester, t('sync.off'));
+      await tapButton(tester, t('sync.off.confirm'));
+
+      expect(kit.settings?.kemlock, isNull);
+      expect(push.calls, isNot(contains('stop')));
     });
 
     testWidgets('asks first, and Cancel leaves sync and the session as they are', (tester) async {

@@ -1,20 +1,18 @@
 package com.kemlock.unified_push
 
-/** What a push message asks of the app: a sync, to say that a device asks to sign in, or nothing. */
-enum class Asked { SYNC, APPROVAL, NOTHING }
-
 private val APPROVAL = Regex(""""type"\s*:\s*"approval"""")
 private val EXPIRES = Regex(""""exp"\s*:\s*(\d{1,12})\b""")
 
 /**
- * Reads a message: `{"type":"sync"}` or `{"type":"approval","exp":<unix seconds>}`. Only one the connector
- * [decrypted] can be a sign-in request, since only the account's server holds the keys; anything else, empty or
- * unreadable, means "sync now". A request that is over by [now] (milliseconds) asks for nothing.
+ * Reads a message: `{"type":"sync"}` or `{"type":"approval","exp":<unix seconds>}`. The time in milliseconds until which
+ * a device's request to sign in stands, or null for a message that means "sync now": a sync, one that is empty or
+ * unreadable, one the connector did not [decrypted] (only the account's server holds the keys), and a request that is
+ * over by [now], since the server sends no sync beside a request.
  */
-fun readPush(content: ByteArray, decrypted: Boolean, now: Long): Asked {
-    if (!decrypted) return Asked.SYNC
+fun approvalUntil(content: ByteArray, decrypted: Boolean, now: Long): Long? {
+    if (!decrypted) return null
     val text = content.decodeToString()
-    if (!APPROVAL.containsMatchIn(text)) return Asked.SYNC
-    val expires = EXPIRES.find(text)?.groupValues?.get(1)?.toLong() ?: return Asked.SYNC
-    return if (expires * 1000 > now) Asked.APPROVAL else Asked.NOTHING
+    if (!APPROVAL.containsMatchIn(text)) return null
+    val expires = EXPIRES.find(text)?.groupValues?.get(1)?.toLong() ?: return null
+    return (expires * 1000).takeIf { it > now }
 }

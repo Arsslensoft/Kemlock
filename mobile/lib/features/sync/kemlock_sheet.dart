@@ -20,7 +20,7 @@ import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'certificate_trust.dart';
 import 'kemlock/km_api.dart';
-import 'kemlock/km_cache.dart' show KmCache, kmSentKey;
+import 'kemlock/km_cache.dart' show KmCache, KmCacheStore, kmSentKey;
 import 'kemlock/km_failover.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
@@ -29,6 +29,7 @@ import 'kemlock_held.dart';
 import 'kemlock_matching_section.dart';
 import 'kemlock_move.dart';
 import 'kemlock_move_section.dart';
+import 'kemlock_push.dart' show stopPushOfLastAccount;
 import 'kemlock_push_switch.dart';
 import 'kemlock_resume.dart';
 import 'kemlock_setup.dart';
@@ -95,6 +96,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
         vault.removeEncryptedValue(key);
       }
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
+      unawaited(stopPushOfLastAccount(ref));
       // An unfinished move goes with the sign-in, or the vault's own entries would wait for it for ever
       move.forget();
       await store.forgetScope(kemlockScope, session);
@@ -129,7 +131,11 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           final stored = await host.values.load(key);
           if (stored != null) {
             final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-            await host.values.save(key, spaceCacheForRestored(KmCache.fromJson(stored), now: now).toJson());
+            await KmCacheStore(
+              key,
+              load: host.values.load,
+              save: host.values.save,
+            ).write(spaceCacheForRestored(KmCache.fromJson(stored), now: now));
           }
         }
       }

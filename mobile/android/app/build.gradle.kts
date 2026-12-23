@@ -57,6 +57,14 @@ android {
         }
     }
 
+    // The language is chosen in the app, not the phone, and the notice Android raises without Flutter takes its words from the
+    // resources: Google Play would leave out those of a language the phone doesn't use
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildTypes {
         release {
             // Never the debug key by default: it sits in ~/.android/debug.keystore under the

@@ -10,6 +10,7 @@ import '../features/sync/sync_store.dart';
 import '../platform/push.dart';
 import '../platform/reminders.dart';
 import '../vault/vault_controller.dart';
+import 'app_closed_lock.dart' show appShownProvider;
 
 /// Root-level push-nudge and approval-notification bridge that stays alive across
 /// vault lock/unlock transitions (outside the unlocked `ShellRoute`), so an
@@ -25,6 +26,11 @@ class _KemlockPushBridge {
         unawaited(_clearNotice());
       }
     }, fireImmediately: true);
+    _front = AppLifecycleListener(
+      onResume: () {
+        if (!_disposed && _ref.read(vaultControllerProvider).session != null) unawaited(_clearNotice());
+      },
+    );
     final push = _ref.read(pushTokensProvider);
     _nudges = push.onMessage.listen(_nudged);
     _tokenChanges = push.onTokenChanged.listen((_) => unawaited(_tokenChanged()));
@@ -35,6 +41,9 @@ class _KemlockPushBridge {
   late final StreamSubscription<PushNudge> _nudges;
   late final StreamSubscription<void> _tokenChanges;
   late final StreamSubscription<void> _taps;
+
+  /// Kemlock coming back to the front with the vault open shows the request, so the notice goes.
+  late final AppLifecycleListener _front;
   var _disposed = false;
 
   /// The fixed-text notice was tapped while the app runs: the unlock comes first if the vault is locked, and the
@@ -69,7 +78,8 @@ class _KemlockPushBridge {
   /// What another device's nudge asks for, which carries only its type. Nothing is fetched while the vault is
   /// locked or Kemlock Server sync is off, or the person turned the push switch off: the nudge is dropped, and
   /// the next open syncs anyway. A locked vault's `approval` nudge raises the fixed-text notification, which names
-  /// no one: tapping it opens the unlock, and the request shows once the vault is open.
+  /// no one: tapping it opens the unlock, and the request shows once the vault is open. So does one that finds the vault
+  /// open with Kemlock behind another app or the phone's lock screen, where nobody sees the request it reads.
   void _nudged(PushNudge nudge) {
     if (_disposed) {
       return;
@@ -89,6 +99,9 @@ class _KemlockPushBridge {
       case PushNudge.sync:
         _ref.read(syncProvider.notifier).requestSync();
       case PushNudge.approval:
+        if (!_ref.read(appShownProvider)()) unawaited(_raiseNotice());
+        // The server sends no sync beside it
+        _ref.read(syncProvider.notifier).requestSync();
         unawaited(_ref.read(kemlockApprovalsProvider.notifier).refresh());
     }
   }
@@ -123,6 +136,7 @@ class _KemlockPushBridge {
 
   void dispose() {
     _disposed = true;
+    _front.dispose();
     unawaited(_nudges.cancel());
     unawaited(_tokenChanges.cancel());
     unawaited(_taps.cancel());
