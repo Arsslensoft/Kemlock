@@ -369,13 +369,16 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// Says of the new ids in [renamed] what the scopes' states say of the old ones ([withNewIdsIn]).
   Future<void> renameInScopes(Map<String, String> renamed, VaultSession session) async {
     renamedIds.addAll(renamed);
-    // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded
-    for (final ids in placedIds.values) {
+    final stored = await loadScopeStates(session);
+    // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded. Where the
+    // new id is in a collection already (the two entries are joined), it stays there
+    for (final MapEntry(key: scope, value: ids) in placedIds.entries) {
+      final there = spaceCollectionsOf(stored[scope]?.extra ?? const {});
       for (final MapEntry(:key, :value) in renamed.entries) {
-        if (ids[key] case final collection?) ids[value] = collection;
+        if (ids[key] case final collection? when !there.containsKey(value)) ids.putIfAbsent(value, () => collection);
       }
     }
-    final states = withPlaced(await loadScopeStates(session));
+    final states = withPlaced(stored);
     var changed = placedIds.isNotEmpty;
     for (final MapEntry(:key, value: held) in states.entries.toList()) {
       final next = withNewIdsIn(held, renamed);

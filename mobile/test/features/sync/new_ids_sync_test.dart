@@ -20,6 +20,7 @@ import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_scheduler.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
+import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
@@ -285,6 +286,29 @@ void main() {
     expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
 
     expect([for (final held in cards()) held.id], [there]);
+  });
+
+  test('two entries joined under a new id keep what is kept for the new one', () async {
+    final there = kmMovedId(card, Owner.space(space));
+    final sync = container.read(syncProvider.notifier);
+    final held = container.read(vaultControllerProvider).session!;
+    await sync.placeInScope(space, {card: uuid(0xe0), there: uuid(0xe1)}, held);
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
+    await vault().addCard(PaymentCard(id: there, name: 'Visa', spaceId: space, addedAt: 0));
+    final used = container.read(lastUsedProvider.notifier);
+    used.record(there);
+    await used.idle;
+    final kept = container.read(lastUsedProvider)[there];
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    used.record(card);
+    await used.idle;
+
+    expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
+    await used.follow();
+
+    final states = await sync.loadScopeStates(held);
+    expect(spaceCollectionsOf(states[space]!.extra)[there], uuid(0xe1));
+    expect(container.read(lastUsedProvider), {there: kept});
   });
 
   test('an item given a new id keeps its collection, not the space’s first', () async {

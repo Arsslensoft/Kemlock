@@ -263,7 +263,8 @@ class HiddenPasswordsNotifier extends Notifier<HiddenPasswords> {
     for (final MapEntry(key: space, value: hold) in state.spaces.entries.toList()) {
       final ids = <String, String>{
         for (final MapEntry(key: old, value: next) in renamed.entries)
-          next: ?hold.collections[old],
+          // Where the new id is in a collection already (the two entries are joined), it stays there
+          if (!hold.collections.containsKey(next)) next: ?hold.collections[old],
       };
       if (ids.isNotEmpty) place(space, ids);
     }
