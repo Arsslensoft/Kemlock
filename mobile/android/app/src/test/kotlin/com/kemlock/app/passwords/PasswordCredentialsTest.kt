@@ -53,6 +53,11 @@ class PasswordCredentialsTest {
     }
 
     @Test
+    fun readsNoAppFromABrowserItDoesNotKnow() {
+        assertNull(PasswordCredentials.target(app, browsers, browser = true))
+    }
+
+    @Test
     fun readsNoSiteFromATrustedBrowsersOwnScreens() {
         assertNull(PasswordCredentials.target(chrome(null, forWebsite = false), browsers))
     }

@@ -42,6 +42,15 @@ private val nothing = emptyList<CodeField<String>>()
 
 class FieldFinderTest {
     @Test
+    fun saysWhetherAFieldIsOnAWebPage() {
+        assertEquals(false, Matching.onPage(screen(Node("user"), Node("pass")), listOf("user", "pass")))
+        assertEquals(true, Matching.onPage(screen(Node("pass", htmlTag = "input")), listOf("pass")))
+        assertEquals(true, Matching.onPage(screen(Node("pass"), webDomain = "bank.example"), listOf("pass")))
+        // A web view beside a native field says nothing of that field
+        assertEquals(false, Matching.onPage(screen(Node(isText = false, webDomain = "ads.example"), Node("pass")), listOf("pass")))
+    }
+
+    @Test
     fun findsAFieldByTheOtpHintsAppsSet() {
         for (hint in listOf("2faAppOTPCode", "smsOTPCode", "emailOTPCode", "one-time-code")) {
             val found = find(Node("user", autofillHints = listOf("username")), Node("code", autofillHints = listOf(hint)))

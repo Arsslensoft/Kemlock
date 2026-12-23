@@ -24,16 +24,17 @@ object PasswordCredentials {
      * The site or app a Credential Manager request is for. A website only from a trusted browser
      * that names its origin, and only over https, as [Matching.target] reads an autofill request;
      * an app by its original certificate; null for a browser with no origin of its own to name
-     * (its own screens, an untrusted browser's page) and for anything that can't be read.
+     * (its own screens, an untrusted browser's page, any app that is a [browser]) and for anything
+     * that can't be read.
      */
-    fun target(caller: Caller, browsers: TrustedBrowsers): Target? {
+    fun target(caller: Caller, browsers: TrustedBrowsers, browser: Boolean = false): Target? {
         if (caller.forWebsite) {
             val host = caller.origin?.let(CallerCheck::hostOf) ?: return null
             // hostOf lets http through for localhost, which is no site for a login
             if (caller.origin?.startsWith("https:", ignoreCase = true) != true) return null
             return Matching.target(host, "https", caller, browsers)
         }
-        return Matching.target(null, null, caller, browsers)
+        return Matching.target(null, null, caller, browsers, page = browser)
     }
 
     /**

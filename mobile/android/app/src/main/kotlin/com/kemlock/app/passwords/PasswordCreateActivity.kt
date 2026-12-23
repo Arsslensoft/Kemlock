@@ -43,7 +43,7 @@ class PasswordCreateActivity : PasskeyActivity() {
         if (store.inboxKey(vault) == null || !autofill.takesLogins(vault)) return showMessage(getString(R.string.passwords_cm_off))
         val (browsers, _) = CallingApps.check(this)
         val caller = CallingApps.caller(provider.callingAppInfo, browsers)
-        val target = (if (caller.packageName == packageName) null else PasswordCredentials.target(caller, browsers))
+        val target = (if (caller.packageName == packageName) null else PasswordCredentials.target(caller, browsers, KemlockAutofillService.isBrowser(this, caller.packageName)))
             ?: return fail(CreateCredentialUnknownException("Kemlock can't name this site or app"))
 
         background({

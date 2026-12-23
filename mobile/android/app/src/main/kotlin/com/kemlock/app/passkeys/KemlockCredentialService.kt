@@ -28,6 +28,7 @@ import androidx.credentials.provider.PublicKeyCredentialEntry
 import com.kemlock.app.R
 import com.kemlock.app.autofill.AppLinks
 import com.kemlock.app.autofill.AutofillStore
+import com.kemlock.app.autofill.KemlockAutofillService
 import com.kemlock.app.autofill.Matching
 import com.kemlock.app.autofill.Target
 import com.kemlock.app.passwords.PasswordCreateActivity
@@ -154,7 +155,7 @@ class KemlockCredentialService : CredentialProviderService() {
         val (browsers, _) = CallingApps.check(this)
         val caller = CallingApps.caller(info, browsers)
         if (caller.packageName == packageName) return false
-        val target = PasswordCredentials.target(caller, browsers) ?: return false
+        val target = PasswordCredentials.target(caller, browsers, KemlockAutofillService.isBrowser(this, caller.packageName)) ?: return false
         val linked = if (target is Target.App) {
             val hosts = AppLinks.candidates(caller.packageName, logins.flatMap { it.domains })
             // From the answers kept; the rest is asked in the background, never waited for
@@ -192,7 +193,8 @@ class KemlockCredentialService : CredentialProviderService() {
         if (vaults.isEmpty()) return none
         val (browsers, _) = CallingApps.check(this)
         val caller = CallingApps.caller(info, browsers)
-        if (caller.packageName == packageName || PasswordCredentials.target(caller, browsers) == null) return none
+        if (caller.packageName == packageName) return none
+        if (PasswordCredentials.target(caller, browsers, KemlockAutofillService.isBrowser(this, caller.packageName)) == null) return none
         val autofill = AutofillStore(this)
         val counts = autofill.indexLogins().groupingBy { it.vault }.eachCount()
         val response = BeginCreateCredentialResponse.Builder()
