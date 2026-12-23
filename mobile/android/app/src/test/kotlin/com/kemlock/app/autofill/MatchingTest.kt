@@ -218,4 +218,37 @@ class MatchingLinkedTest {
         // Compatibility mode doesn't make an http page a known site
         assertEquals(null, Matching.target("github.com", "http", chrome, trusting, compat = true))
     }
+
+    @Test
+    fun matchesAnIpv6AddressHoweverItIsWritten() {
+        for (host in listOf("[fd00::1]", "fd00::1", "[FD00::1]", "fd00:0:0:0:0:0:0:1", "FD00:0000::0000:0001")) {
+            assertTrue(host, Matching.hostMatches(host, "=[fd00::1]"))
+        }
+        assertFalse(Matching.hostMatches("[fd00::2]", "=[fd00::1]"))
+        assertFalse(Matching.hostMatches("fd00::1:0", "=[fd00::1]"))
+    }
+
+    @Test
+    fun writesZeroRunsAndMappedAddressesAsTheAppDoes() {
+        assertEquals("[::]", Matching.canonicalIPv6("0:0:0:0:0:0:0:0"))
+        assertEquals("[::1]", Matching.canonicalIPv6("::0001"))
+        // The first of two runs as long, and never a run of one
+        assertEquals("[2001::1:0:0:1]", Matching.canonicalIPv6("2001:0:0:0:1:0:0:1"))
+        assertEquals("[2001:db8::1:0:0:1]", Matching.canonicalIPv6("2001:db8:0:0:1:0:0:1"))
+        assertEquals("[2001:db8:0:1:1:1:1:1]", Matching.canonicalIPv6("2001:db8:0:1:1:1:1:1"))
+        assertEquals("[::ffff:c0a8:1]", Matching.canonicalIPv6("::FFFF:192.168.0.1"))
+        assertTrue(Matching.hostMatches("[::ffff:192.168.0.1]", "=[::ffff:c0a8:1]"))
+        // IPv4 itself is another host than its mapped form
+        assertFalse(Matching.hostMatches("192.168.0.1", "=[::ffff:c0a8:1]"))
+    }
+
+    @Test
+    fun neverMatchesAZoneIdOrWhatIsNoAddress() {
+        for (host in listOf("fe80::1%eth0", "[fe80::1%25eth0]", "[fe80::1", "fe80:::1", "1::2::3", "nas:5000", "[::1]:80")) {
+            assertFalse(host, Matching.hostMatches(host, "=[fe80::1]"))
+        }
+        assertNull(Matching.canonicalIPv6("example.com"))
+        assertNull(Matching.canonicalIPv6("1:2:3:4:5:6:7:8:9"))
+        assertNull(Matching.canonicalIPv6("::1.2.3.04"))
+    }
 }
