@@ -298,20 +298,37 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     // The scheduler leaves the space alone while its entries are being copied (`SyncNotifier.isMoving`); held before the first await,
     // since the sheet may be gone when the move ends
     final store = _store..setMoving(space.id, moving: true);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final session = ref.read(vaultControllerProvider).session;
     try {
-      // Marked moving first and bridged once the server's copy read back the same: see [moveWebDavSpace]
-      await moveWebDavSpace(
-        space: space,
-        mover: mover,
-        lists: ref.read(vaultControllerProvider).lists,
-        save: _saveSpace,
-        now: () => _now,
-        // The merge of the file with what the space already held, which the read-back checked: this phone takes it
-        applyMerged: (merged) async {
-          final current = ref.read(vaultControllerProvider).lists;
-          await ref.read(vaultControllerProvider.notifier).applySynced(applyScope(current, space.id, merged));
-        },
-      );
+      for (var attempt = 1; ; attempt++) {
+        // A vault locked meanwhile holds nothing: the move would take that for what the space holds
+        if (session == null || !controller.stillOpen(session)) throw StateError('the vault the move started in is not open');
+        final lists = container.read(vaultControllerProvider).lists;
+        try {
+          // Marked moving first and bridged once the server's copy read back the same: see [moveWebDavSpace]
+          await moveWebDavSpace(
+            space: space,
+            mover: mover,
+            lists: lists,
+            save: _saveSpace,
+            now: () => _now,
+            // The merge of the file with what the space already held, which the read-back checked: this phone takes it
+            applyMerged: (merged) async {
+              final current = container.read(vaultControllerProvider).lists;
+              // What was added or changed while the move ran isn't in the merge
+              if (!sameLists(scopeLists(current, space.id), scopeLists(lists, space.id))) throw const _SpaceEdited();
+              // A sync under way read the lists as they were before this, so it is dropped
+              controller.markChanged();
+              if (!await controller.applySynced(applyScope(current, space.id, merged), current)) throw const _SpaceEdited();
+            },
+          );
+          break;
+        } on _SpaceEdited {
+          if (attempt >= 3) rethrow;
+        }
+      }
       if (mounted) {
         showToast(context, context.t('spaces.move.done', {'name': space.name}));
       }
@@ -872,4 +889,9 @@ class _SpaceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A space's entries changed while its move ran: the move runs again with them.
+class _SpaceEdited implements Exception {
+  const _SpaceEdited();
 }
