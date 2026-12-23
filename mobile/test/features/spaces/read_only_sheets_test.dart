@@ -32,7 +32,13 @@ void main() {
     final chain = ChainBuilder(space)
       ..create(alice, collection: everyone)
       ..invite(alice, bob, grants: {everyone: permission});
-    return SpaceHold(chain: chain.state, account: bob.id, collections: {for (final id in ['c1', 'i1', 'l1', 'n1', 'a1']) id: everyone});
+    return SpaceHold(
+      chain: chain.state,
+      account: bob.id,
+      collections: {
+        for (final id in ['c1', 'i1', 'l1', 'n1', 'a1']) id: everyone,
+      },
+    );
   }
 
   Future<TestApp> open(WidgetTester tester) async {
@@ -94,12 +100,12 @@ void main() {
   testWidgets('a code', (tester) async {
     final app = await open(tester);
     final account = app.state.accounts.single;
-    await expectGated(
-      tester,
-      app,
-      (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_) {}),
-      ['accountSheet.edit', 'accountSheet.pin', 'accountCard.tooltip.remove', 'accountWebsites.add'],
-    );
+    await expectGated(tester, app, (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_) {}), [
+      'accountSheet.edit',
+      'accountSheet.pin',
+      'accountCard.tooltip.remove',
+      'accountWebsites.add',
+    ]);
   });
 
   testWidgets('a card of a space that is gone says so, and can be taken home', (tester) async {

@@ -15,11 +15,8 @@ class SpaceReadOnlyNotice extends StatelessWidget {
   const SpaceReadOnlyNotice({super.key});
 
   @override
-  Widget build(BuildContext context) => AppAlert(
-    key: const ValueKey('space-read-only'),
-    severity: AlertSeverity.info,
-    child: Text(context.t('space.item.readOnly')),
-  );
+  Widget build(BuildContext context) =>
+      AppAlert(key: const ValueKey('space-read-only'), severity: AlertSeverity.info, child: Text(context.t('space.item.readOnly')));
 }
 
 /// Says that the space [entry] is in is gone (`HiddenPasswords.spaceGone`), and takes the item back to the person's own.

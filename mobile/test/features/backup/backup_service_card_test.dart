@@ -285,7 +285,6 @@ void main() {
     expect(calls.updates.single.spaceId, isNull);
     expect(calls.updates.single.toJson().containsKey('spaceId'), isFalse);
   });
-}
 
   testWidgets('a list of a space the account may not write offers only the use of its codes', (tester) async {
     final calls = await setup(tester, service: github.copyWith(spaceId: 'gone'));
