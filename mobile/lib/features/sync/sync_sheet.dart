@@ -111,9 +111,23 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
       );
       if (mounted) _passphrase.clear();
     } catch (e) {
-      if (mounted) setState(() => _error = problemText(context, problemOf(e)));
+      final problem = problemOf(e);
+      // "Couldn't reach the server" would send the person after their network when it is the certificate
+      final untrusted = problem == SyncProblem.network && await _certificateRefused(dav.url);
+      if (mounted) setState(() => _error = untrusted ? context.t('sync.problem.certificate') : problemText(context, problem));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Whether the server at [url] answers with a certificate this phone doesn't trust; false when that can't be told.
+  Future<bool> _certificateRefused(String url) async {
+    final server = Uri.tryParse(url.trim());
+    if (server == null || server.scheme != 'https' || server.host.isEmpty) return false;
+    try {
+      return await ref.read(kemlockCertificateProbeProvider)(server) != null;
+    } catch (_) {
+      return false;
     }
   }
 

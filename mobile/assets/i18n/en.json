@@ -2857,6 +2857,7 @@
   "sync.problem.auth": "The server didn’t accept the username or app password.",
   "sync.problem.folder": "That folder doesn’t exist on the server. Create it first, then try again.",
   "sync.problem.conflict": "Another device kept changing the file. Kemlock will try again shortly.",
+  "sync.problem.certificate": "The server’s certificate isn’t one this phone trusts: it is self-signed, expired or for another name. Give the server a certificate the phone trusts, then try again.",
   "sync.problem.network": "Couldn’t reach the server. Check the address and your connection.",
   "sync.problem.networkWeb": "Couldn’t reach the server. In a browser, the server must also allow this site (CORS); the iOS and Android apps don’t need that.",
   "sync.problem.server": "The server reported an error. Try again later.",

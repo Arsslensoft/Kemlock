@@ -84,6 +84,7 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
   KmSignInError(:final issue, :final detail) => context.t('kemlock.signin.${issue.name}', {'host': host, 'methods': detail ?? ''}),
   KmApprovalError(:final issue) => context.t('kemlock.approval.problem.${issue.name}'),
   KmError(problem: KmProblem.auth) => context.t('kemlock.signin.wrongPassword'),
+  KmError(problem: KmProblem.network, handshakeFailed: true) => context.t('sync.problem.certificate'),
   KmError(problem: KmProblem.rateLimited) => context.t('kemlock.problem.rateLimited'),
   KmPlatformPasskeyError(code: 'noCredential') => context.t('kemlock.passkey.noCredential'),
   KmPlatformPasskeyError(:final code, :final message) => context.t('kemlock.passkey.failed', {'reason': message ?? code}),

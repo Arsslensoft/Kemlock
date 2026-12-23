@@ -14,7 +14,7 @@ void main() {
 
   test('a linked code is named, and one that is gone is said so', () {
     final change = namedLink(
-      VersionChange(key: 'accountId', kind: ChangeKind.changed, before: 'deadbeef', after: 'a1', secret: false),
+      const VersionChange(key: 'accountId', kind: ChangeKind.changed, before: 'deadbeef', after: 'a1', secret: false),
       vault,
       gone: 'gone',
     );
@@ -23,7 +23,7 @@ void main() {
   });
 
   test('any other field is as it was', () {
-    final change = VersionChange(key: 'username', kind: ChangeKind.changed, before: 'a1', after: 'b', secret: false);
+    const change = VersionChange(key: 'username', kind: ChangeKind.changed, before: 'a1', after: 'b', secret: false);
 
     expect(namedLink(change, vault, gone: 'gone'), same(change));
   });

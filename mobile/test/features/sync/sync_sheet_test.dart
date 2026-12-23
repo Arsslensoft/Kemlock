@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -128,6 +129,19 @@ void main() {
     // Null keeps it out of autofill, which the empty default doesn't
     expect(passphrase.autofillHints, isNull);
     expect(passphrase.enableIMEPersonalizedLearning, isFalse);
+  });
+
+  testWidgets('a certificate the phone refuses is not called an unreachable server', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    kit.server.respond = (request) async => throw http.ClientException('CERTIFICATE_VERIFY_FAILED');
+    await kit.open(tester);
+
+    await _turnOn(tester, kit);
+
+    expect(find.text(t('sync.problem.certificate')), findsOneWidget);
+    expect(find.text(t('sync.problem.network')), findsNothing);
+    expect(kit.settings?.personal, isNull);
   });
 
   testWidgets('joins an existing sync only with its passphrase', (tester) async {
