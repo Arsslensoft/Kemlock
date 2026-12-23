@@ -598,6 +598,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
               pin: _flow?.pinFor(_server.text),
               email: _email.text,
               onBack: () => setState(() => _step = _Step.address),
+              // Only when none was typed: an invitation link gave it
+              onServer: (server) {
+                if (_server.text.trim().isEmpty) _server.text = server;
+              },
               onDone: (email) => setState(() {
                 _email.text = email;
                 _step = _Step.address;
@@ -684,7 +688,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         alignment: AlignmentDirectional.centerStart,
         child: TextButton(
           key: const ValueKey('kemlock-create-account'),
-          onPressed: !_busy && _server.text.trim().isNotEmpty ? () => setState(() => _step = _Step.signup) : null,
+          // Without an address too: an invitation link names the server
+          onPressed: _busy ? null : () => setState(() => _step = _Step.signup),
           child: Text(context.t('kemlock.acct.register.entry')),
         ),
       ),

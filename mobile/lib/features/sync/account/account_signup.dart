@@ -3,9 +3,11 @@
 /// password, OPAQUE's registration, a new root key wrapped under the password, the account's key pairs. The password goes
 /// nowhere but into the key derivation.
 ///
-/// The server decides who may register. With sign-ups closed, the sheet asks for the token of the invitation link; a server
-/// that verifies new addresses holds the account back until its mailed link is opened, and the sheet offers to mail it again.
-/// Afterwards the person is returned to the sign-in with the address filled in.
+/// The server decides who may register. With sign-ups closed, the sheet asks for the invitation: the link the server mails,
+/// or its token alone. A link also names the server, which is used only when the person typed no address; it is never sent
+/// to another server than the one it names. A server that verifies new addresses holds the account back until its mailed
+/// link is opened, and the sheet offers to mail it again. Afterwards the person is returned to the sign-in with the address
+/// filled in.
 ///
 /// One network call each: `GET /config` (are sign-ups open) when the sheet opens, then the two registration requests, then,
 /// when asked, a new confirmation mail. None of them carries the password.
@@ -28,11 +30,54 @@ import '../sync_store.dart';
 import 'account_credentials.dart' show looksLikeEmail, passwordProblem;
 import 'account_support.dart';
 
-class KemlockSignUp extends ConsumerStatefulWidget {
-  const KemlockSignUp({super.key, required this.server, required this.email, required this.onBack, required this.onDone, this.pin});
+/// What the invitation field holds: a bare token, or the link the server mails, `https://host/invite?token=…`, with
+/// [server] the address it is for. Null for a link with no usable token.
+({String token, Uri? server})? parseKmInvitation(String text) {
+  final trimmed = text.trim();
+  // A token is base64url, which has none of these
+  if (!trimmed.contains('/') && !trimmed.contains('?')) return (token: trimmed, server: null);
+  final url = Uri.tryParse(trimmed);
+  if (url == null || url.scheme != 'https' || url.host.isEmpty || url.userInfo.isNotEmpty || url.hasFragment) return null;
+  final path = [
+    for (final segment in url.pathSegments)
+      if (segment.isNotEmpty) segment,
+  ];
+  if (path.isEmpty || path.removeLast() != 'invite') return null;
+  // Matched on the query as written: decoding a malformed one throws
+  final token = RegExp(r'(?:^|&)token=([A-Za-z0-9_-]+)(?:&|$)').firstMatch(url.query)?.group(1);
+  if (token == null) return null;
+  return (
+    token: token,
+    server: Uri(scheme: 'https', host: url.host, port: url.hasPort ? url.port : null, pathSegments: path),
+  );
+}
 
-  /// The server's address as typed.
+/// Whether the address [typed] is the server a link names. An address that can't be read is left to say so itself.
+bool _sameServer(String typed, Uri link) {
+  try {
+    final url = kmServerUrl(typed);
+    return url.host == link.host && url.port == link.port && url.path == link.path;
+  } on KmError {
+    return true;
+  }
+}
+
+class KemlockSignUp extends ConsumerStatefulWidget {
+  const KemlockSignUp({
+    super.key,
+    required this.server,
+    required this.email,
+    required this.onBack,
+    required this.onDone,
+    this.onServer,
+    this.pin,
+  });
+
+  /// The server's address as typed; empty when an invitation link is to give it.
   final String server;
+
+  /// Told the server of the account that was made, when an invitation link gave it.
+  final ValueChanged<String>? onServer;
 
   /// The certificate the person trusted for the server, when the system doesn't: the sign-up goes over it as the sign-in does.
   final String? pin;
@@ -69,12 +114,34 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   KmRegistered? _made;
   var _madeFor = '';
 
+  /// The server last asked whether sign-ups are open.
+  var _asked = '';
+
+  ({String token, Uri? server})? get _invitation => parseKmInvitation(_token.text);
+
+  /// The address typed on the first step, or else the one the invitation link names; empty while there is neither.
+  String get _server => widget.server.trim().isNotEmpty ? widget.server : _invitation?.server?.toString() ?? '';
+
+  /// The link's server when it is not the one typed: its token is not sent to another.
+  Uri? get _otherServer {
+    final link = _invitation?.server;
+    return link == null || widget.server.trim().isEmpty || _sameServer(widget.server, link) ? null : link;
+  }
+
   @override
   void initState() {
     super.initState();
     for (final controller in [_email, _name, _password, _again, _token]) {
       controller.addListener(() => setState(() {}));
     }
+    _token.addListener(_askIfNewServer);
+    if (_server.isNotEmpty) unawaited(_ask());
+  }
+
+  void _askIfNewServer() {
+    final server = _server;
+    if (server.isEmpty || server == _asked) return;
+    _open = null;
     unawaited(_ask());
   }
 
@@ -95,7 +162,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
     });
     final http.Client client = ref.read(kemlockClientFactoryProvider)(widget.pin);
     try {
-      final server = kmServerUrl(widget.server);
+      final server = kmServerUrl(_server);
       return await action(KmApi(client, clock: ref.read(clockProvider)), server);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -112,17 +179,28 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
   }
 
   Future<void> _ask() async {
+    final server = _asked = _server;
     final open = await _run(kmSignupsOpen);
-    if (open != null && mounted) setState(() => _open = open);
+    // A link pasted meanwhile may name another server, whose own answer counts
+    if (open != null && mounted && server == _server) setState(() => _open = open);
   }
 
   String get _passwordProblem => passwordProblem('', _password.text, _again.text) ?? '';
 
-  bool get _ready => !_busy && looksLikeEmail(_email.text) && _passwordProblem.isEmpty && (_open != false || _token.text.trim().isNotEmpty);
+  bool get _ready =>
+      !_busy &&
+      looksLikeEmail(_email.text) &&
+      _passwordProblem.isEmpty &&
+      _server.isNotEmpty &&
+      _invitation != null &&
+      _otherServer == null &&
+      (_open != false || _invitation!.token.isNotEmpty);
 
   Future<void> _register() async {
     final parts = ref.read(kemlockSetupPartsProvider);
     final email = _email.text.trim();
+    final token = _invitation!.token;
+    final address = _server;
     final made = await _run((api, server) async {
       setState(() => _deriving = true);
       return registerKmAccount(
@@ -131,12 +209,13 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
         email: email,
         name: _name.text,
         password: _password.text,
-        inviteToken: _token.text.trim().isEmpty ? null : _token.text.trim(),
+        inviteToken: token.isEmpty ? null : token,
         opaque: parts.opaque,
         argon2: parts.argon2,
       );
     });
     if (made != null && mounted) {
+      if (widget.server.trim().isEmpty) widget.onServer?.call(address);
       setState(() {
         _made = made;
         _madeFor = email;
@@ -181,16 +260,30 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
           ),
         ],
         children: [
-          SheetText(context.t('kemlock.acct.register.body', {'host': kmHost(widget.server)})),
+          SheetText(
+            _server.isEmpty
+                ? context.t('kemlock.acct.register.bodyByLink')
+                : context.t('kemlock.acct.register.body', {'host': kmHost(_server)}),
+          ),
           ?_alert,
           if (_open == false) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.register.closed'))),
-          if (_open == false)
+          // Also with no address typed, which the link gives
+          if (_open == false || widget.server.trim().isEmpty)
             accountField(
               context,
               controller: _token,
               label: context.t('kemlock.acct.register.invite'),
               enabled: !_busy,
+              keyboard: TextInputType.url,
               fieldKey: const ValueKey('signup-invite'),
+            ),
+          if (_invitation == null) AppAlert(severity: AlertSeverity.error, child: Text(context.t('kemlock.acct.register.inviteBad'))),
+          if (_otherServer case final link?)
+            AppAlert(
+              severity: AlertSeverity.warning,
+              child: Text(
+                context.t('kemlock.acct.register.inviteOtherServer', {'link': kmHost(link.toString()), 'server': kmHost(widget.server)}),
+              ),
             ),
           accountField(
             context,
