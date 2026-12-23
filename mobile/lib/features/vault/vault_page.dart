@@ -666,11 +666,13 @@ class _RemindersOffer extends StatelessWidget {
                     child: Text(context.t('keys.reminders.offer.body'), style: AppType.body2.copyWith(color: p.textSecondary)),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // One under the other when the text is too large for both on a line
+                  OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: 4,
                     children: [
                       TextButton(onPressed: () => onAnswer(false), child: Text(context.t('keys.reminders.offer.dismiss'))),
-                      const SizedBox(width: 4),
                       TextButton(onPressed: () => onAnswer(true), child: Text(context.t('keys.reminders.offer.accept'))),
                     ],
                   ),
