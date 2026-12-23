@@ -2931,6 +2931,7 @@
   "sync.problem.spaceCantBeChecked": "Un espace partagé sur Kemlock Server ne peut pas être vérifié : sa chaîne de changements recule, se divise ou n’est pas signée par qui il faut. Rien de cet espace n’a été synchronisé, le reste de votre coffre l’a été. Kemlock réessaiera.",
   "sync.problem.spaceKeysPending": "Un espace partagé sur Kemlock Server attend que ses clés soient remplacées : rien de cet espace n’a encore été synchronisé, le reste de votre coffre l’a été. Kemlock réessaiera une fois que le propriétaire ou un administrateur les aura remplacées.",
   "kemlock.on.body": "Vos entrées se synchronisent avec Kemlock Server sur {host}, connecté en tant que {email}.",
+  "kemlock.on.unsent": "{count, plural, one {# fichier joint n’a pas pu être envoyé au serveur. Il reste sur ce téléphone, et la synchronisation réessaiera.} other {# fichiers joints n’ont pas pu être envoyés au serveur. Ils restent sur ce téléphone, et la synchronisation réessaiera.}}",
   "kemlock.on.left": "Entrées laissées telles quelles pour l’instant : {count}. Elles sont d’un type que cette version ne lit pas, ou aucune liste signée ne les nomme encore.",
   "kemlock.on.hint": "Désactiver la synchro déconnecte ce téléphone et supprime sa session ici. Vos entrées restent. Si vous avez fait confiance à ce téléphone, sa clé matérielle reste jusqu’à ce que vous retiriez cette confiance.",
   "kemlock.push": "Réveiller ce téléphone pour les changements et les approbations",

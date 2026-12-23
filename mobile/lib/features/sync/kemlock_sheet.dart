@@ -118,6 +118,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final problem = status?.problem;
     final away = ref.watch(kemlockAwayProvider);
     final waiting = ref.watch(emergencyWaitingProvider).value ?? 0;
+    final unsent = sync.status.values.fold(0, (sum, status) => sum + status.unsent);
     // Stopped because the server gave back less than this phone saw, the vault's own entries or a space's
     final older = [
       for (final MapEntry(:key, :value) in sync.status.entries)
@@ -162,6 +163,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),
           if (space != null && space != problem) AppAlert(severity: AlertSeverity.warning, child: Text(problemText(context, space))),
+          if (unsent > 0) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.on.unsent', {'count': unsent}))),
           if (older.isNotEmpty)
             Align(
               alignment: AlignmentDirectional.centerStart,

@@ -2931,6 +2931,7 @@
   "sync.problem.spaceCantBeChecked": "A shared space on Kemlock Server can’t be checked: its chain of changes goes back, forks or isn’t signed by who it should be. Nothing of it was synced, and the rest of your vault was. Kemlock will try again.",
   "sync.problem.spaceKeysPending": "A shared space on Kemlock Server is waiting for its keys to be replaced, so nothing of it was synced yet, and the rest of your vault was. Kemlock will try again after an Owner or Admin has replaced them.",
   "kemlock.on.body": "Your entries sync with Kemlock Server at {host}, signed in as {email}.",
+  "kemlock.on.unsent": "{count, plural, one {# attached file couldn’t be sent to the server. It stays on this phone, and sync tries again.} other {# attached files couldn’t be sent to the server. They stay on this phone, and sync tries again.}}",
   "kemlock.on.left": "Entries left as they are for now: {count}. They are of a kind this version doesn’t read, or no signed list names them yet.",
   "kemlock.on.hint": "Turning sync off signs this phone out and deletes its session here. Your entries stay. If you trusted this phone, its hardware key stays until you remove trust.",
   "kemlock.push": "Wake this phone for changes and approvals",

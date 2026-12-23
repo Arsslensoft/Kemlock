@@ -33,6 +33,7 @@ import '../spaces/space_head_store.dart';
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
 import 'kemlock/km_backend.dart';
+import 'kemlock/km_files.dart' show kmUnsentFilesOf;
 import 'kemlock/km_models.dart';
 import 'kemlock/km_sync.dart' show KmSyncError;
 import 'space_bridge_run.dart';
@@ -272,7 +273,15 @@ class SyncScheduler {
           states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
-          statuses.add((key, ScopeStatus(lastSyncAt: at, problem: failure == null ? null : problemOf(failure), count: result.count)));
+          statuses.add((
+            key,
+            ScopeStatus(
+              lastSyncAt: at,
+              problem: failure == null ? null : problemOf(failure),
+              count: result.count,
+              unsent: kmUnsentFilesOf(result.state).length,
+            ),
+          ));
           if (key == kemlockScope) {
             choiceUsed = true;
           }

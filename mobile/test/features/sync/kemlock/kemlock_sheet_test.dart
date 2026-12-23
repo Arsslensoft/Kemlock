@@ -77,6 +77,15 @@ void main() {
     expect(find.text(t('kemlock.on.left', {'count': 3})), findsOneWidget);
   });
 
+  testWidgets('says that attached files the server refused are still only on this phone', (tester) async {
+    final kit = await _open(tester);
+
+    kit.sync.setScopeStatus(kemlockScope, ScopeStatus(lastSyncAt: testNow.millisecondsSinceEpoch, unsent: 2));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('kemlock.on.unsent', {'count': 2})), findsOneWidget);
+  });
+
   testWidgets('says why a sync stopped, in words, and that the session ended', (tester) async {
     final kit = await _open(tester);
 
