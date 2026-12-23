@@ -473,7 +473,8 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
   }
 
   Future<void> _copyInvite(String text) async {
-    final ok = await ref.read(secretClipboardProvider).copy(text);
+    // It is pasted into a mail or a message, which takes longer than the delay codes are given
+    final ok = await ref.read(secretClipboardProvider).copy(text, atLeast: const Duration(minutes: 2));
     if (!mounted) return;
     showToast(
       context,

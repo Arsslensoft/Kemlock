@@ -316,6 +316,7 @@ void main() {
       none.app.container.read(offlineProvider.notifier).set(true);
       await tester.pumpAndSettle();
       expect(find.text(t('sends.offline')), findsOneWidget);
+      expect(_onPressed(tester, t('sends.open')), isNull, reason: 'opening one reads it from its server');
     });
 
     testWidgets('an ended session and a home that is away are said', (tester) async {

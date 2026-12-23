@@ -88,9 +88,27 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
     }
   }
 
-  Future<void> _signOut(KmDevice device) => _run((connection, auth) => _end(connection, auth, device.id));
+  Future<bool> _confirm(String title, String body) => showConfirmDialog(
+    context,
+    title: title,
+    body: Text(body),
+    confirmLabel: context.t('kemlock.devices.confirm'),
+    cancelLabel: context.t('changePw.cancel'),
+  );
 
-  Future<void> _signOutOthers() => _run((connection, auth) async {
+  Future<void> _signOut(KmDevice device) async {
+    final sure = await _confirm(context.t('kemlock.devices.confirm.one', {'name': device.name}), context.t('kemlock.devices.confirm.oneBody'));
+    if (!sure || !mounted) return;
+    await _run((connection, auth) => _end(connection, auth, device.id));
+  }
+
+  Future<void> _signOutOthers() async {
+    final sure = await _confirm(context.t('kemlock.devices.confirm.others'), context.t('kemlock.devices.confirm.othersBody'));
+    if (!sure || !mounted) return;
+    await _endOthers();
+  }
+
+  Future<void> _endOthers() => _run((connection, auth) async {
     // The list as it is now: a device that signed in since the sheet opened goes too
     final devices = await connection.call((token) => auth.devices(connection.server, token));
     Object? failed;
