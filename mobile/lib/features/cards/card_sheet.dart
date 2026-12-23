@@ -53,7 +53,10 @@ enum _Secret { number, code, pin }
 
 class _CardSheetState extends ConsumerState<CardSheet> {
   /// The item's id now: one that changes owner may be given a new one.
-  String get _id => ref.read(newIdsProvider.notifier).current(widget.cardId);
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.cardId;
 
   final _shown = <_Secret>{};
 

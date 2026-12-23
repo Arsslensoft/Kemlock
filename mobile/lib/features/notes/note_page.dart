@@ -148,12 +148,12 @@ class _NotePageState extends ConsumerState<NotePage> {
   int get _over => _text.text.length - noteTextLimit;
 
   /// The note's id now: one that changes owner may be given a new one.
-  String get _id => ref.read(newIdsProvider.notifier).current(_saved.id);
+  String get _id => ref.read(newIdsProvider.notifier).currentOf(_saved);
 
   /// Takes the vault's copy of a note given a new id: its files may name no server file any more, and saved as the page has
   /// them they would name the old note's.
-  void _followNewId(Map<String, String> renamed) {
-    final id = currentIdIn(renamed, _saved.id);
+  void _followNewId() {
+    final id = _id;
     if (id == _saved.id) return;
     final note = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == id);
     if (note == null) return;
@@ -185,7 +185,7 @@ class _NotePageState extends ConsumerState<NotePage> {
       if (saved) {
         // Recorded: a later save must not put the note back there over a move made since
         _collection = null;
-        final id = ref.read(newIdsProvider.notifier).current(draft.id);
+        final id = ref.read(newIdsProvider.notifier).currentOf(draft);
         _saved = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == id) ?? draft;
         _opened = _draft;
       }
@@ -457,7 +457,7 @@ class _NotePageState extends ConsumerState<NotePage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(newIdsProvider, (_, renamed) => _followNewId(renamed));
+    ref.listen(newIdsProvider, (_, _) => _followNewId());
     final p = context.palette;
     final padding = ShellPage.padding(context);
     final allTags = {for (final note in ref.watch(vaultControllerProvider.select((state) => state.notes))) ...?note.tags}.toList()..sort();

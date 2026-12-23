@@ -121,40 +121,46 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
   void _toggle(_Panel panel) => setState(() => _panel = _panel == panel ? _Panel.details : panel);
 
+  /// The id the account shown goes by. Once followed to a new name, it isn't taken back by another one under the old id.
+  late var _at = widget.account.id;
+
   /// The edit form in a sheet of its own, following the account in the vault as this sheet does.
-  void _editApart(OtpAccount account) => unawaited(
-    showAppBottomSheet<void>(
-      context,
-      label: context.t('accountSheet.edit'),
-      enableDrag: false,
-      builder: (context) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        child: Consumer(
-          builder: (context, ref, _) {
-            final id = followedId(ref, account.id);
-            return _EditPanel(
-              account:
-                  ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ??
-                  account,
-              allTags: widget.allTags,
-              onCancel: () => Navigator.of(context).pop(),
-              onSave: (changed, {collection}) {
-                widget.onUpdate(changed, collection: collection);
-                Navigator.of(context).pop();
-              },
-            );
-          },
+  void _editApart(OtpAccount account) {
+    var at = account.id;
+    unawaited(
+      showAppBottomSheet<void>(
+        context,
+        label: context.t('accountSheet.edit'),
+        enableDrag: false,
+        builder: (context) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final id = at = followedId(ref, at);
+              return _EditPanel(
+                account:
+                    ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ??
+                    account,
+                allTags: widget.allTags,
+                onCancel: () => Navigator.of(context).pop(),
+                onSave: (changed, {collection}) {
+                  widget.onUpdate(changed, collection: collection);
+                  Navigator.of(context).pop();
+                },
+              );
+            },
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
     // The vault's copy, so a pin or an edit shows at once; the one given when the vault doesn't have it
-    final id = followedId(ref, widget.account.id);
+    final id = _at = followedId(ref, _at);
     final account = ref.watch(vaultControllerProvider.select((s) => s.accounts.firstWhereOrNull((a) => a.id == id))) ?? widget.account;
     final nowSec = ref.watch(nowSecondsProvider);
     final name = accountTitle(context, account);

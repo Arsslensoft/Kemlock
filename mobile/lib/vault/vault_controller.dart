@@ -942,6 +942,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> deleteAccount(OtpAccount removed, {bool forever = false}) async {
     if (!forever) return _trashItem(_accounts, removed);
     final session = state.session;
+    removed = _followed(removed);
     if (session == null || _refusesWrite(_held(removed))) return;
     final index = state.allAccounts.indexWhere((a) => a.id == removed.id);
     _bump();
@@ -1309,7 +1310,7 @@ class VaultController extends Notifier<VaultState> {
   /// [opened] is what the form gave as it opened).
   Future<bool> updateLogin(Login edited, {Login? from, Login? opened, CollectionPick? collection}) {
     // Before it is looked up: a form's copy may have the id the login had when it opened, and the pick goes by this one
-    edited = _followed(edited);
+    edited = _followed(edited, from: from);
     final current = state.allLogins.firstWhereOrNull((login) => login.id == edited.id);
     var next = edited;
     if (current != null && from != null) {
@@ -1326,7 +1327,7 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> replaceLogins(Iterable<Login> changed) async {
     final session = state.session;
     if (session == null) return false;
-    final replacements = {for (final login in changed) login.id: login};
+    final replacements = {for (final login in changed.map(_followed<Login>)) login.id: login};
     final previous = state.allLogins;
     // Nothing is written into or out of a space the person may not change
     final closed = [
@@ -1355,7 +1356,7 @@ class VaultController extends Notifier<VaultState> {
   /// Deletes one of a login's previous passwords for good.
   Future<bool> deletePreviousPassword(Login login, PreviousPassword previous) {
     // The login as the vault holds it now: the sheet's copy may be older than a sync
-    final held = state.allLogins.firstWhereOrNull((other) => other.id == login.id) ?? login;
+    final held = _held(login) as Login;
     final rest = [...?held.previousPasswords]..remove(previous);
     return _updateItem(_logins, held.copyWith(previousPasswords: rest.isEmpty ? unset : rest));
   }
@@ -1661,6 +1662,7 @@ class VaultController extends Notifier<VaultState> {
   /// saved; false, the vault as it was, when a check fails, the key is gone
   /// or the save failed.
   Future<bool> replaceKeyHalves(VaultKey key, Uint8List private, Uint8List public) async {
+    key = _followed(key);
     var held = state.allKeys.where((other) => other.id == key.id).firstOrNull;
     // A copy in the Trash is taken out first, or the update would go where no list shows it
     if (held?.trashedAt != null) {
@@ -2076,7 +2078,7 @@ class VaultController extends Notifier<VaultState> {
   }) async {
     final session = state.session;
     if (session == null) return false;
-    updated = _followed(updated);
+    updated = _followed(updated, from: from);
     // A move: the server files go with the old item, and the new one is sent from this phone's copies
     final was = kind.read(state).firstWhereOrNull((item) => item.id == updated.id);
     if (was != null && (was.spaceId ?? '') != (updated.spaceId ?? '') && (from == null || from.spaceId != updated.spaceId)) {
@@ -2217,6 +2219,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> _deleteItem<T extends VaultEntry<T>>(_ItemList<T> kind, T removed) async {
     final session = state.session;
     if (session == null) return;
+    removed = _followed(removed);
     final index = kind.read(state).indexWhere((item) => item.id == removed.id);
     _bump();
     try {
@@ -2268,7 +2271,8 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return;
     final previous = kind.read(state);
-    final held = previous.firstWhereOrNull((other) => other.id == item.id);
+    final id = _held(item).id;
+    final held = previous.firstWhereOrNull((other) => other.id == id);
     if (held == null || held.isTrashed || _refusesWrite(held)) return;
     final trashed = held.movedToTrash(_now);
     final next = _stamp([for (final other in previous) other.id == held.id ? trashed : other], previous);
@@ -2631,9 +2635,11 @@ class VaultController extends Notifier<VaultState> {
     );
   }
 
-  /// [item] under the id it goes by now: a sheet may save a copy it took before the item got a new one.
-  T _followed<T extends VaultEntry<T>>(T item) {
-    final id = ref.read(newIdsProvider.notifier).current(item.id);
+  /// [item] under the id it goes by now: a sheet may save a copy it took before the item got a new one. [from] is the copy a
+  /// form opened on, whose space tells which item it is when the old id is an entry again.
+  T _followed<T extends VaultEntry<T>>(T item, {T? from}) {
+    final newIds = ref.read(newIdsProvider.notifier);
+    final id = from != null && from.id == item.id ? newIds.currentOf(from) : newIds.currentOf(item);
     if (id == item.id) return item;
     return mergeItemOf(mergeKindOf(item), {...item.toJson(), 'id': id})! as T;
   }
@@ -2671,7 +2677,7 @@ class VaultController extends Notifier<VaultState> {
 
   /// The entry the vault holds as [entry] now, of its kind and id; [entry] itself when the vault does not hold it.
   VaultEntry<Object?> _held(VaultEntry<Object?> entry) {
-    final id = ref.read(newIdsProvider.notifier).current(entry.id);
+    final id = ref.read(newIdsProvider.notifier).currentOf(entry);
     return entriesOf(state.lists).firstWhereOrNull((other) => other.runtimeType == entry.runtimeType && other.id == id) ?? entry;
   }
 

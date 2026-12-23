@@ -316,6 +316,29 @@ void main() {
     expect(cards().single.id, held);
   });
 
+  test('an old id that is an item again is not followed, and a copy taken before the rename still finds its own', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Mine', addedAt: 0));
+    final mine = cards().single;
+    expect(await vault().giveNewIds([card]), isTrue);
+    final renamed = cards().single.id;
+    // The space that holds the old id brings its own copy in beside the renamed one
+    final theirs = PaymentCard(id: card, name: 'Theirs', spaceId: space, addedAt: 0);
+    expect(await vault().applySynced(Lists(cards: [...cards(), theirs])), isTrue);
+
+    final ids = container.read(newIdsProvider.notifier);
+    expect(ids.current(card), card);
+    expect(ids.currentOf(mine), renamed);
+    expect(ids.currentOf(theirs), card);
+
+    // A form opened before the rename saves into its own item
+    expect(await vault().updateCard(mine.copyWith(name: 'Mine, edited'), from: mine), isTrue);
+    expect({for (final held in cards()) held.id: held.name}, {renamed: 'Mine, edited', card: 'Theirs'});
+    // And the space's item, asked for by its id, is the one changed and deleted
+    expect(await vault().updateCard(theirs.copyWith(name: 'Theirs, edited'), from: theirs), isTrue);
+    await vault().deleteCard(cards().firstWhere((held) => held.id == card));
+    expect({for (final held in cards()) held.id: held.name}, {renamed: 'Mine, edited'});
+  });
+
   test('an id that is not a UUID stays: its item id is made for each owner', () async {
     await vault().addCard(const PaymentCard(id: 'c1', name: 'Visa', addedAt: 0));
     expect(await vault().updateCard(cards().single.copyWith(spaceId: space)), isTrue);
