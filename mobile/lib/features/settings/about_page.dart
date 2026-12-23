@@ -78,12 +78,13 @@ class AboutPage extends ConsumerWidget {
           const SizedBox(height: 12),
           Center(
             child: Container(
-              height: 26,
+              constraints: const BoxConstraints(minHeight: 26),
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(color: b.accentSoft, borderRadius: BorderRadius.circular(13)),
               // As wide as the text: a Container with an alignment would fill the line
               child: Center(
                 widthFactor: 1,
+                heightFactor: 1,
                 child: Text(context.t('settings.version', {'version': version}), style: AppType.mono(fontSize: 11.5, color: b.accentText)),
               ),
             ),

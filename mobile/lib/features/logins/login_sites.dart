@@ -48,7 +48,7 @@ List<String> loginDomains(Login login, {PublicSuffixList? suffixes}) {
   }
   final domains = <String>[];
   for (final website in login.websites ?? const <String>[]) {
-    final exact = _ipv4.hasMatch(website) || sharedHosts.any((shared) => website == shared || website.endsWith('.$shared'));
+    final exact = isLoneHost(website) || _ipv4.hasMatch(website) || sharedHosts.any((s) => website == s || website.endsWith('.$s'));
     // Null for a suffix anyone can open a site under
     final base = exact ? null : fillingDomain(website, suffixes: suffixes);
     for (final domain in base != null ? [base] : ['=$website', if (!exact) '=www.$website']) {

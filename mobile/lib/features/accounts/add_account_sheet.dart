@@ -8,10 +8,10 @@ import '../../i18n/messages.dart';
 import '../../models/otp_account.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../fields/unsaved_guard.dart';
 import '../import/importers.dart';
 import '../scan/qr_viewfinder.dart';
 import '../security_keys/key_account_transfer.dart';
-import '../fields/unsaved_guard.dart';
 import 'add_account/keep_it.dart';
 import 'add_account/manual_entry.dart';
 import 'add_account/manual_form.dart';
@@ -331,8 +331,8 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return SizedBox(
-      height: 40,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
       child: Row(
         children: [
           SizedBox.square(

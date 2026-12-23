@@ -84,11 +84,10 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     // A WebDAV space moved to the server keeps its id on this phone; it is offered by its collections
     final moved = {
       for (final space in spaces)
-        if (serverSpaceUuidOrNull(space.id) case final uuid?) uuid: space,
+        ?serverSpaceUuidOrNull(space.id): space,
     };
     final served = {for (final choice in writable) moved[choice.space]?.id ?? choice.space};
-    String nameOf(String id) =>
-        spaces.firstWhereOrNull((space) => space.id == id)?.name ?? names?.spaces[id] ?? shortId(id);
+    String nameOf(String id) => spaces.firstWhereOrNull((space) => space.id == id)?.name ?? names?.spaces[id] ?? shortId(id);
 
     final options = <String, String>{
       for (final space in spaces)

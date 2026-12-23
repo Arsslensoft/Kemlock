@@ -476,12 +476,16 @@ class SyncScheduler {
       // A scope started over while this run went (an item taken home) stays so, not as the run read it before
       states.addAll(store.restartedScopes);
       // And ids given anew while it went keep their collections
-      final placed = [for (final MapEntry(:key, :value) in store.placedIds.entries) (space: key, ids: [...value.keys])];
+      final placed = [
+        for (final MapEntry(:key, :value) in store.placedIds.entries) (space: key, ids: [...value.keys]),
+      ];
       await store.saveScopeStates({
         for (final MapEntry(:key, :value) in store.withPlaced(states).entries) key: SyncNotifier.withNewIdsIn(value, store.renamedIds),
       }, session);
       for (final (:space, :ids) in placed) {
-        ids.forEach((id) => store.placedIds[space]?.remove(id));
+        for (final id in ids) {
+          store.placedIds[space]?.remove(id);
+        }
       }
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
@@ -560,7 +564,7 @@ class SyncScheduler {
     if (readOnly) {
       // A bridged space whose server can't be asked: the file is read and never written, since the copy may be closed
       final read = await readWebDavOnce(webDav, target, local, state, now);
-      return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null, refused: const []);
+      return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null, refused: const <String>[]);
     }
     final store = carriesAnchors ? anchors : null;
     final held = store == null ? null : await _heldAnchors(store);
@@ -580,7 +584,7 @@ class SyncScheduler {
     if (store != null && held != null) {
       await _keepAnchors(store, held, run.doc.extra[syncAnchorsKey]);
     }
-    return (doc: run.doc, known: run.known, state: run.state, count: 0, failure: null, refused: const []);
+    return (doc: run.doc, known: run.known, state: run.state, count: 0, failure: null, refused: const <String>[]);
   };
 
   /// The anchors [store] holds, or null when they can't be read: a run then carries none and saves none, so it
@@ -718,10 +722,11 @@ class SyncScheduler {
 /// last sync, to the merged document, the ids it holds, the state to keep
 /// for next time, a count to show (the items left alone), the failure of one side of a moved space that synced on
 /// the other (null otherwise), and the ids the server refused as another owner's.
-typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure, List<String> refused})?> Function(
-  Lists local,
-  ScopeState state,
-  int now,
-);
+typedef _RunScope =
+    Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure, List<String> refused})?> Function(
+      Lists local,
+      ScopeState state,
+      int now,
+    );
 
 bool _formerSigner(Object? error) => error is SpaceSyncError && error.manifest == SpaceManifestProblem.formerSigner;

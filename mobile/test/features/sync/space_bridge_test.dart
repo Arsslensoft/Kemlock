@@ -232,8 +232,13 @@ void main() {
 
       final run = await family.mover.run(
         now: 6000,
-        server: (entries, kept) async =>
-            (doc: const SyncDoc(), known: const <String>[], state: withBridgeSignal(kept.extra, BridgeSignal.gone), skipped: 0, takenIds: const <String>[]),
+        server: (entries, kept) async => (
+          doc: const SyncDoc(),
+          known: const <String>[],
+          state: withBridgeSignal(kept.extra, BridgeSignal.gone),
+          skipped: 0,
+          takenIds: const <String>[],
+        ),
       );
 
       expect(run.signal, BridgeSignal.gone);

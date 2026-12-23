@@ -185,7 +185,10 @@ class _ShortSheetScrollState extends State<_ShortSheetScroll> {
       if (constraints.maxHeight >= _formMinHeight) return child;
       return SingleChildScrollView(
         primary: false,
-        child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: _formMinHeight), child: child),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: _formMinHeight),
+          child: child,
+        ),
       );
     },
   );

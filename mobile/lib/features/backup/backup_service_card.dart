@@ -221,13 +221,16 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                     duration: const Duration(milliseconds: 400),
                     curve: Ease.css,
                     child: Container(
-                      height: 24,
+                      constraints: const BoxConstraints(minHeight: 24),
                       padding: const EdgeInsets.symmetric(horizontal: 9),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(color: b.warnSoft, borderRadius: BorderRadius.circular(12)),
-                      child: Text(
-                        context.t('backupCard.low'),
-                        style: TextStyle(fontFamily: fontSans, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1, color: p.warning),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          context.t('backupCard.low'),
+                          style: TextStyle(fontFamily: fontSans, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1, color: p.warning),
+                        ),
                       ),
                     ),
                   ),

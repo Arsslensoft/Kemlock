@@ -14,14 +14,13 @@ import 'key_bridge.dart';
 import 'key_widgets.dart';
 
 /// Makes a new key pair on the phone and puts it in the vault.
-Future<void> showGenerateKeySheet(BuildContext context) =>
-    showAppBottomSheet<void>(
-      context,
-      label: context.t('keys.generate.title'),
-      // A drag would close it without asking about what was typed
-      enableDrag: false,
-      builder: (_) => const GenerateKeySheet(),
-    );
+Future<void> showGenerateKeySheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('keys.generate.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
+  builder: (_) => const GenerateKeySheet(),
+);
 
 /// Starts a key's generation; tests replace it with one that needs no isolate.
 final keyGeneratorProvider = Provider<crypto.KeyGeneration Function(crypto.KeyRequest request)>((ref) => crypto.generateKey);

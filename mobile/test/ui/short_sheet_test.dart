@@ -4,9 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../helpers/app_harness.dart';
-import '../helpers/test_app.dart';
 import '../flows/flow_kit.dart';
+import '../helpers/app_harness.dart';
 
 void main() {
   testWidgets('a form keeps its field on a phone held sideways with the keyboard open', (tester) async {

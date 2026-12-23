@@ -9,6 +9,7 @@ import '../../models/contact.dart';
 import '../../platform/files.dart';
 import '../../platform/network.dart';
 import '../../ui/ui.dart';
+import '../fields/unsaved_guard.dart';
 import '../keys/import_key_sheet.dart';
 import '../scan/qr_viewfinder.dart';
 import 'contact_keys.dart';
@@ -22,6 +23,8 @@ import 'lookup/key_search_sheet.dart';
 Future<void> showAddContactSheet(BuildContext context, {String? replacingId, String? title}) => showAppBottomSheet<void>(
   context,
   label: title ?? context.t('contacts.add.title'),
+  // A drag would close it without asking about what was pasted
+  enableDrag: false,
   builder: (_) => AddContactSheet(replacingId: replacingId, title: title),
 );
 
@@ -126,8 +129,12 @@ class _AddContactSheetState extends ConsumerState<AddContactSheet> {
     unawaited(showKeySearchSheet(root, replacingId: widget.replacingId));
   }
 
+  bool _typed() => _paste.text.trim().isNotEmpty;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final error = _error;
     return Column(

@@ -1,7 +1,10 @@
 package com.kemlock.app
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import com.kemlock.app.autofill.AutofillChannel
 import com.kemlock.app.browserauth.BrowserAuthChannel
@@ -13,6 +16,7 @@ import com.kemlock.app.unlock.UnlockKeyChannel
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 // A FlutterFragmentActivity, which local_auth and biometric unlock's channel need to show the biometric prompt.
 class MainActivity : FlutterFragmentActivity() {
@@ -55,6 +59,19 @@ class MainActivity : FlutterFragmentActivity() {
         browserAuth = BrowserAuthChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         PlatformPasskeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         SecurityKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // This app's page in the phone's settings, and nothing else: the call takes no argument
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kemlock/app_settings").setMethodCallHandler { call, result ->
+            if (call.method != "open") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                result.success(true)
+            } catch (_: ActivityNotFoundException) {
+                result.success(false)
+            }
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {

@@ -37,7 +37,13 @@ class _Backend implements KemlockBackend {
   @override
   Future<KmSyncResult> sync(KemlockTarget target, Lists local, ScopeState state, {required int now, RemovalChoice? choice}) async {
     calls++;
-    return (doc: SyncDoc(accounts: local.accounts), known: local.ids.toList(), state: const <String, Object?>{}, skipped: 0, takenIds: const <String>[]);
+    return (
+      doc: SyncDoc(accounts: local.accounts),
+      known: local.ids.toList(),
+      state: const <String, Object?>{},
+      skipped: 0,
+      takenIds: const <String>[],
+    );
   }
 
   @override
