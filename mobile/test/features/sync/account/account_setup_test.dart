@@ -153,11 +153,14 @@ void main() {
 
     test('the invitation is a token or the mailed link', () {
       expect(parseKmInvitation(' $token '), (token: token, server: null));
-      expect(parseKmInvitation('https://kem.example.com/invite?token=$token'), (token: token, server: Uri.parse('https://kem.example.com')));
-      expect(
-        parseKmInvitation('https://kem.example.com:8443/vault/invite?token=$token&utm_source=mail'),
-        (token: token, server: Uri.parse('https://kem.example.com:8443/vault')),
-      );
+      expect(parseKmInvitation('https://kem.example.com/invite?token=$token'), (
+        token: token,
+        server: Uri.parse('https://kem.example.com'),
+      ));
+      expect(parseKmInvitation('https://kem.example.com:8443/vault/invite?token=$token&utm_source=mail'), (
+        token: token,
+        server: Uri.parse('https://kem.example.com:8443/vault'),
+      ));
       for (final link in [
         'https://kem.example.com/invite?token=',
         'https://kem.example.com/invite',

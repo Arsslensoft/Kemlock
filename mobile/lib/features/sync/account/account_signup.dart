@@ -46,10 +46,7 @@ import 'account_support.dart';
   // Matched on the query as written: decoding a malformed one throws
   final token = RegExp(r'(?:^|&)token=([A-Za-z0-9_-]+)(?:&|$)').firstMatch(url.query)?.group(1);
   if (token == null) return null;
-  return (
-    token: token,
-    server: Uri(scheme: 'https', host: url.host, port: url.hasPort ? url.port : null, pathSegments: path),
-  );
+  return (token: token, server: Uri(scheme: 'https', host: url.host, port: url.hasPort ? url.port : null, pathSegments: path));
 }
 
 /// Whether the address [typed] is the server a link names. An address that can't be read is left to say so itself.
