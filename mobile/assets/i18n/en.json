@@ -94,6 +94,8 @@
   "setup.field.match": "Passwords match",
   "setup.footnote": "Your password never leaves this device.",
   "setup.error.failed": "Couldn’t create the vault. Please try again.",
+  "setup.leftBehind": "Something of the removed vaults couldn’t be taken off this phone, such as a copy kept for autofill. Kemlock tries again when you make your vault and when it next opens.",
+  "erase.leftBehind": "Part of the deleted vault couldn’t be taken off this phone. Kemlock tries again when it next opens.",
   "setup.forging.title": "Sealing your vault…",
   "setup.forging.body": "This takes a moment on purpose — slow key derivation is what makes guessing expensive.",
   "setup.ready.title": "Your vault is ready",

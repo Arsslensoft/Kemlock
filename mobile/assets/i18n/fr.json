@@ -94,6 +94,8 @@
   "setup.field.match": "Les mots de passe correspondent",
   "setup.footnote": "Votre mot de passe ne quitte jamais cet appareil.",
   "setup.error.failed": "Impossible de créer le coffre. Veuillez réessayer.",
+  "setup.leftBehind": "Une partie des coffres supprimés n’a pas pu être retirée de ce téléphone, par exemple une copie conservée pour le remplissage automatique. Kemlock réessaie à la création de votre coffre et à sa prochaine ouverture.",
+  "erase.leftBehind": "Une partie du coffre supprimé n’a pas pu être retirée de ce téléphone. Kemlock réessaiera à sa prochaine ouverture.",
   "setup.forging.title": "Scellement de votre coffre…",
   "setup.forging.body": "Cela prend un instant, volontairement : une dérivation de clé lente rend les tentatives de devinette coûteuses.",
   "setup.ready.title": "Votre coffre est prêt",

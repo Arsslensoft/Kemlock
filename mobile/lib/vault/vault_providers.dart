@@ -42,3 +42,13 @@ final biometricsProvider = Provider<Biometrics>((ref) => LocalAuthBiometrics());
 
 /// What a lock calls before it wipes the open vault's key, for work already out that has to seal its answer with it.
 final beforeLockProvider = Provider<Set<void Function()>>((ref) => {});
+
+/// Whether an erase or a deletion left something of a vault on the phone, which is tried again: the setup screen says so.
+final removalFailedProvider = NotifierProvider<RemovalFailed, bool>(RemovalFailed.new);
+
+class RemovalFailed extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void report(bool failed) => state = failed;
+}

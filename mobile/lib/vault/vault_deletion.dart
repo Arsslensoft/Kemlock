@@ -51,14 +51,78 @@ void endVaultDeletion(KeyValueStore store, String id) {
   return (id: id, accountId: mark.length > 1 && mark[1].isNotEmpty ? mark[1] : null);
 }
 
-/// Stands while what an erase of every vault removes beside the storage (hardware keys, autofill copies, stored files) is
-/// not all gone, so that a launch finishes it. The storage itself is erased under core's own mark. The `::` keeps it
-/// out of the first vault's keys, as [keyDeletingVault].
+/// A vault an erase or a deletion removed, whose things beside the storage (autofill copy, attached files, hardware keys,
+/// reminders) may still be on the phone: its id, the public key its config held and the Kemlock Server account it synced
+/// with, when known.
+typedef LeftVault = ({String id, String publicKey, String? account});
+
+/// The vault whose deletion is marked, or null for none.
+LeftVault? deletionUnderWay(KeyValueStore store) {
+  final mark = store.getItem(keyDeletingVault)?.split('|');
+  if (mark == null) return null;
+  return (id: mark.first, publicKey: mark.length > 2 ? mark[2] : '', account: mark.length > 1 && mark[1].isNotEmpty ? mark[1] : null);
+}
+
+/// Stands while what an erase of every vault removes beside the storage is not all gone, so that a launch finishes it,
+/// and names the vaults it removed; so does what is left of a deletion another one took the mark from. The storage itself
+/// is erased under core's own mark. The `::` keeps it out of the first vault's keys, as [keyDeletingVault].
 const keyErasingBeside = 'backmycodes_erasing::beside';
 
-void markVaultErase(KeyValueStore store) => store.setItem(keyErasingBeside, '1');
+/// The vaults the mark names.
+List<LeftVault> vaultsLeft(KeyValueStore store) {
+  try {
+    final list = jsonDecode(store.getItem(keyErasingBeside) ?? '');
+    if (list is! List) return const [];
+    return [
+      for (final entry in list)
+        if (entry case {'id': final String id, 'key': final String key})
+          (id: id, publicKey: key, account: (entry as Map)['account'] as String?),
+    ];
+  } on FormatException {
+    return const [];
+  }
+}
 
-/// The erase is over, or a vault is made, which nothing of the erase may then touch.
+/// Puts the mark up, naming [left] beside those it already names.
+void markVaultErase(KeyValueStore store, [Iterable<LeftVault> left = const []]) {
+  final all = {...vaultsLeft(store), ...left};
+  store.setItem(
+    keyErasingBeside,
+    jsonEncode([
+      for (final vault in all) {'id': vault.id, 'key': vault.publicKey, 'account': ?vault.account},
+    ]),
+  );
+}
+
+/// Nothing of what the mark names is left.
 void endVaultErase(KeyValueStore store) => store.removeItem(keyErasingBeside);
 
 bool vaultEraseUnfinished(KeyValueStore store) => store.getItem(keyErasingBeside) != null;
+
+/// Runs [erase], which removes every vault from [store], with the mark in place before the erase takes its own away, so a
+/// kill at any point leaves one of the two. The erase removes every key, this mark among them, so it is written again as
+/// each vault's config goes.
+void eraseVaultsMarked(KeyValueStore store, VaultRegistry vaults, void Function() erase) {
+  final left = <LeftVault>[
+    ...vaultsLeft(store),
+    ?deletionUnderWay(store),
+    for (final id in vaults.allVaultIds()) (id: id, publicKey: _publicKeyOf(store, vaults, id), account: null),
+  ];
+  store.removeItem(keyErasingBeside);
+  void mark() => markVaultErase(store, left);
+  final stops = [for (final vault in left) store.listen(vaults.vaultKey(keyConfig, vault.id), mark)];
+  try {
+    erase();
+  } finally {
+    for (final stop in stops) {
+      stop();
+    }
+    mark();
+  }
+}
+
+/// The vaults the mark names that the storage still holds, under the same key: their removal never reached it.
+List<String> vaultsStillStored(KeyValueStore store, VaultRegistry vaults) => [
+  for (final vault in vaultsLeft(store))
+    if (vault.publicKey.isNotEmpty && _publicKeyOf(store, vaults, vault.id) == vault.publicKey) vault.id,
+];
