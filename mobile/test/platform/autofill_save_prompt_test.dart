@@ -11,8 +11,14 @@ void main() {
     final body = service.substring(start, service.indexOf('return builder.build()', start));
 
     expect(body, contains('builder.setCustomDescription('));
-    // The plain one only where there is no custom one (below Android 9)
-    expect(body.indexOf('.setDescription('), greaterThan(body.indexOf('} else {')));
+    // The plain one only where there is no custom one (below Android 9): once, in the other branch of the version check
+    final version = body.indexOf('Build.VERSION_CODES.P');
+    final otherwise = body.indexOf('} else {');
+    final plain = body.indexOf('.setDescription(');
+    expect(version, isNonNegative);
+    expect(otherwise, greaterThan(version));
+    expect(plain, greaterThan(otherwise));
+    expect(body.lastIndexOf('.setDescription('), plain);
   });
 
   test('a save prompt Android refuses does not cost the suggestions', () {
