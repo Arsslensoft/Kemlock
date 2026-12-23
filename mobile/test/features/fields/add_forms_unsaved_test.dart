@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
+import 'package:kemlock/features/contacts/add_contact_sheet.dart';
 import 'package:kemlock/features/contacts/add_person_sheet.dart';
 import 'package:kemlock/features/keys/generate_key_sheet.dart';
+import 'package:kemlock/features/sends/new_send_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
@@ -32,6 +34,7 @@ void main() {
     (AddBackupServiceSheet, showAddBackupServiceSheet),
     (AddPersonSheet, showAddPersonSheet),
     (GenerateKeySheet, showGenerateKeySheet),
+    (NewSendSheet, showNewSendSheet),
   ]) {
     testWidgets('$sheet asks before it drops what was typed, and not when nothing was', (tester) async {
       await open(tester, show);
@@ -49,6 +52,17 @@ void main() {
       expect(find.byType(sheet), findsNothing);
     });
   }
+
+  testWidgets('a pasted key asks before it is dropped', (tester) async {
+    await open(tester, showAddContactSheet);
+    await tapOn(tester, find.text(t('contacts.add.paste')));
+    await tester.enterText(find.descendant(of: find.byType(AddContactSheet), matching: find.byType(TextField)), 'Larkspur');
+    await tester.pump();
+
+    await back(tester, AddContactSheet);
+
+    expect(find.text(t('app.unsaved.title')), findsOneWidget);
+  });
 
   testWidgets('adding a code by hand asks before it drops what was typed', (tester) async {
     await open(tester, showAddAccountSheet);
