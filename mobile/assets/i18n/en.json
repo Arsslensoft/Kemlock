@@ -3659,6 +3659,7 @@
   "space.keys.aside.confirm": "Set aside and replace the keys",
   "space.keys.held": "Some items are held back: see Held items.",
   "space.keys.reportStale": "The report settings are still under the old key. Open the security report to reset them.",
+  "space.item.readOnly": "You can’t change this item: its space gives you view access only, or hasn’t been checked since you unlocked.",
   "space.keys.unreadable": "Some items of this space can’t be opened, so the keys weren’t replaced. Run it again to set them aside.",
   "space.keys.notAllowed": "You can’t replace these keys. An owner or an admin of the space, or someone who can edit the collection, can.",
   "space.leave": "Leave this space",

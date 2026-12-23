@@ -1727,6 +1727,8 @@ class VaultController extends Notifier<VaultState> {
     if (session == null) return false;
     final previous = kind.read(state);
     final before = previous.firstWhereOrNull((item) => item.id == updated.id);
+    // Both ends of a move between spaces: leaving one and entering another are each a write
+    if (_refusesWrite(updated) || (before != null && _refusesWrite(before))) return false;
     final next = stampChanged(
       [for (final item in previous) item.id == updated.id ? _keepingHistory(_keepingLinks(updated, item), item, restore) : item],
       previous,
@@ -1823,7 +1825,7 @@ class VaultController extends Notifier<VaultState> {
     if (session == null) return;
     final previous = kind.read(state);
     final held = previous.firstWhereOrNull((other) => other.id == item.id);
-    if (held == null || held.isTrashed) return;
+    if (held == null || held.isTrashed || _refusesWrite(held)) return;
     final trashed = held.movedToTrash(_now);
     final next = stampChanged([for (final other in previous) other.id == held.id ? trashed : other], previous, now: _now);
     state = kind.write(state, next);
@@ -1975,6 +1977,15 @@ class VaultController extends Notifier<VaultState> {
 
   /// Whether the person may change [entry]: always for the vault's own, by the verified chain for an entry of a space.
   bool _mayWrite(VaultEntry<Object?> entry) => ref.read(hiddenPasswordsProvider).canEdit(entry);
+
+  /// Whether a change to [entry] would stay on this phone alone, its space not letting the account write it, and says so
+  /// if it would. Nothing is known while the sync settings aren't read, and nothing is refused then.
+  bool _refusesWrite(VaultEntry<Object?> entry) {
+    final access = ref.read(hiddenPasswordsProvider);
+    if (access.webDavSpaces == null || access.canEdit(entry)) return false;
+    _toast('space.item.readOnly', const {}, ToastSeverity.error);
+    return true;
+  }
 
   /// The entry the vault holds as [entry] now, of its kind and id; [entry] itself when the vault does not hold it.
   VaultEntry<Object?> _held(VaultEntry<Object?> entry) =>
