@@ -397,6 +397,13 @@ vulnerability, don't open an issue: use a
 [security policy](.github/SECURITY.md) says. For help, see [SUPPORT.md](SUPPORT.md); for how decisions are
 made, [GOVERNANCE.md](GOVERNANCE.md). The changes of each release are in [CHANGELOG.md](CHANGELOG.md).
 
+## Support
+
+Kemlock is free, and every feature is free for everyone. You can support it by reporting what goes
+wrong, suggesting what is missing, sending a fix or a translation ([CONTRIBUTING.md](CONTRIBUTING.md)),
+and rebuilding a release to check it against its source ([reproducible builds](docs/reproducible-builds.md)).
+For help with the app, see [SUPPORT.md](SUPPORT.md).
+
 ## Licence
 
 Kemlock is free software under the [GNU Affero General Public License v3.0 only](LICENSE). The
