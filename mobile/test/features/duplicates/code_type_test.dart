@@ -15,7 +15,12 @@ void main() {
   DuplicateGroup group(List<DedupItem> items) => DuplicateGroup(reason: DuplicateReason.values.first, items: items);
 
   test('a timed code and a counter code with one secret are not one item', () {
-    expect(byCodeType([group([_code('a'), _code('b', OtpType.hotp)])]), isEmpty);
+    expect(
+      byCodeType([
+        group([_code('a'), _code('b', OtpType.hotp)]),
+      ]),
+      isEmpty,
+    );
   });
 
   test('keeps the codes of one type together, a missing type being timed', () {

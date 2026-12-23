@@ -377,10 +377,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                           Wrap(
                             spacing: 4,
                             children: [
-                              TextButton(
-                                onPressed: () => unawaited(_addCode()),
-                                child: Text(context.t('health.login.addCode')),
-                              ),
+                              TextButton(onPressed: () => unawaited(_addCode()), child: Text(context.t('health.login.addCode'))),
                               if (!readOnly)
                                 TextButton(
                                   onPressed: () => unawaited(_stopCodeWarning(login)),

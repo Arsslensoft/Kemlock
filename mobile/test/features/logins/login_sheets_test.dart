@@ -117,7 +117,9 @@ void main() {
   testWidgets('links a code added from a login to that login', (tester) async {
     final app = await openLogins(
       tester,
-      logins: [_larkspur.copyWith(name: 'GitHub', websites: ['github.com'])],
+      logins: [
+        _larkspur.copyWith(name: 'GitHub', websites: ['github.com']),
+      ],
       overrides: [realDirectory],
     );
     await tapOn(tester, find.text('GitHub'));

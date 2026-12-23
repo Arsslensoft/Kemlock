@@ -98,9 +98,7 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final identity = ref.watch(
-      vaultControllerProvider.select((state) => state.identities.firstWhereOrNull((i) => i.id == _id)),
-    );
+    final identity = ref.watch(vaultControllerProvider.select((state) => state.identities.firstWhereOrNull((i) => i.id == _id)));
     if (identity == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

@@ -2,11 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/vault/vault_filters.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
-import 'package:material_ui/material_ui.dart';
 
-import '../../helpers/app_harness.dart';
-import '../../helpers/test_app.dart';
 import '../../flows/flow_kit.dart';
+import '../../helpers/app_harness.dart';
 
 void main() {
   testWidgets('the sort button is a node of its own, no wider than itself', (tester) async {

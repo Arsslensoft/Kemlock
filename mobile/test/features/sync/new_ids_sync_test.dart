@@ -9,7 +9,6 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
 import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
-import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmFileKey;
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
@@ -24,7 +23,6 @@ import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/secure_note.dart';
-import 'package:kemlock/models/vault_entry.dart';
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/new_ids.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -36,6 +34,7 @@ import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_unlock_keys.dart';
 import '../../vault/fast_kdf.dart';
 import '../spaces/chain_kit.dart';
+import 'fake_webdav.dart';
 
 const _target = KemlockTarget(
   accountId: '00000000-0000-4000-8000-000000000001',
@@ -188,7 +187,7 @@ void main() {
     var clock = 10000;
     scheduler = SyncScheduler(
       store: sync,
-      webDav: WebDav.io(),
+      webDav: WebDav(FakeWebDav().client),
       session: session,
       getLists: lists,
       applySynced: vault().applySynced,
@@ -231,10 +230,7 @@ void main() {
     expect(server.live[space], {there});
 
     // A save of the copy a sheet took before the move lands on the item as it is now
-    expect(
-      await vault().updateCard(PaymentCard(id: card, name: 'Visa', spaceId: null, addedAt: 0)),
-      isTrue,
-    );
+    expect(await vault().updateCard(PaymentCard(id: card, name: 'Visa', spaceId: null, addedAt: 0)), isTrue);
     final back = cards().single.id;
     expect({card, there}, isNot(contains(back)));
     expect(cards().single.spaceId, isNull);
@@ -300,7 +296,9 @@ void main() {
       addedAt: 0,
       extra: {kmFileKey: uuid(0xf1)},
     );
-    await vault().saveEntries([SecureNote(id: uuid(0xb1), title: 'Papers', attachments: [file], addedAt: 0)]);
+    await vault().saveEntries([
+      SecureNote(id: uuid(0xb1), title: 'Papers', attachments: [file], addedAt: 0),
+    ]);
     final note = container.read(vaultControllerProvider).notes.single;
 
     expect(await vault().updateNote(note.copyWith(spaceId: space)), isFalse);

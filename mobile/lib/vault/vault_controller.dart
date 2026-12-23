@@ -40,6 +40,7 @@ import '../features/sync/kemlock/km_session.dart' show keyKemlockCache;
 import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/kemlock_host_factory.dart' show VaultKmFiles;
+import '../features/sync/sync.dart' show Space;
 import '../features/sync/sync_merge.dart';
 import '../features/sync/sync_store.dart';
 import '../features/vault/last_used.dart' show lastUsedProvider;
@@ -69,9 +70,9 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
-import 'new_ids.dart';
 import 'edit_rebase.dart';
 import 'lock_safe_vault_store.dart';
+import 'new_ids.dart';
 import 'pending_deletions.dart';
 import 'report_settings_store.dart';
 import 'vault_deletion.dart';
@@ -2421,7 +2422,7 @@ class VaultController extends Notifier<VaultState> {
     final target = serverSpaceUuidOrNull(space);
     for (final key in [
       keyKemlockCache,
-      for (final other in ref.read(syncProvider).settings?.spaces ?? const [])
+      for (final other in ref.read(syncProvider).settings?.spaces ?? const <Space>[])
         if (serverSpaceUuidOrNull(other.id) case final uuid? when uuid != target) kmSpaceCacheKey(uuid),
     ]) {
       try {

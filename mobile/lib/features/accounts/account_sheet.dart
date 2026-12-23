@@ -129,14 +129,15 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
           builder: (context, ref, _) {
             final id = followedId(ref, account.id);
             return _EditPanel(
-            account:
-                ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ?? account,
-            allTags: widget.allTags,
-            onCancel: () => Navigator.of(context).pop(),
-            onSave: (changed) {
-              widget.onUpdate(changed);
-              Navigator.of(context).pop();
-            },
+              account:
+                  ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ??
+                  account,
+              allTags: widget.allTags,
+              onCancel: () => Navigator.of(context).pop(),
+              onSave: (changed) {
+                widget.onUpdate(changed);
+                Navigator.of(context).pop();
+              },
             );
           },
         ),

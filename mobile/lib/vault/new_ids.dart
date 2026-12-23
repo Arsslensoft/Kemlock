@@ -21,7 +21,10 @@ class NewIds extends Notifier<Map<String, String>> {
 /// [id] followed through [renamed] to the id it goes by now.
 String currentIdIn(Map<String, String> renamed, String id) {
   var now = id;
-  while (renamed[now] case final next?) {
+  // Never more steps than there are names, so a circle ends too
+  for (var step = 0; step < renamed.length; step++) {
+    final next = renamed[now];
+    if (next == null) break;
     now = next;
   }
   return now;
