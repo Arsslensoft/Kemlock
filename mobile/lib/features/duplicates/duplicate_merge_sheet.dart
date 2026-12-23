@@ -12,6 +12,7 @@ import '../../models/vault_entry.dart';
 import '../../models/website_rule.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../links/link_account.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/sync_store.dart';
 import 'dedup_tagger.dart';
@@ -87,6 +88,9 @@ class _DuplicateMergeSheetState extends ConsumerState<DuplicateMergeSheet> {
     final cantRemove = choices.removed.any((item) => !access.canEdit(item.item as VaultEntry<Object?>));
     final settings = ref.watch(syncProvider.select((sync) => sync.settings));
     final logins = ref.watch(vaultControllerProvider.select((state) => state.logins));
+    // What the kept item won't take from the copies that go: it depends on which stays and on the picks
+    final codes = ref.watch(vaultControllerProvider.select((state) => state.accounts));
+    final leftOut = choices.leftOut(codes: codes, account: ref.watch(linkAccountProvider));
     final locale = Localizations.localeOf(context).toLanguageTag();
 
     String place(DedupItem item) => spaceName(settings, item.spaceId) ?? context.t('duplicates.place.vault');
@@ -172,6 +176,19 @@ class _DuplicateMergeSheetState extends ConsumerState<DuplicateMergeSheet> {
                   }),
                   style: AppType.body2.copyWith(color: p.text, fontWeight: FontWeight.w600),
                 ),
+                if (!leftOut.isEmpty)
+                  AppAlert(
+                    key: const ValueKey('merge-left-out'),
+                    severity: AlertSeverity.warning,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.t('duplicates.leftOut.title')),
+                        for (final MapEntry(:key, :value) in leftOut.counts.entries)
+                          Text(context.t('duplicates.leftOut.${key.name}', {'count': value})),
+                      ],
+                    ),
+                  ),
                 if (cantRemove) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('duplicates.merge.cantRemove'))),
                 FilledButton(
                   onPressed: _busy || cantRemove ? null : () => unawaited(_merge()),

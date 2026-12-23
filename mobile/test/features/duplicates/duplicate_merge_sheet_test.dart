@@ -121,6 +121,18 @@ void main() {
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, t('duplicates.merge.confirm'))).onPressed, isNull);
   });
 
+  testWidgets('says what only the copy that goes holds, as the kept item and the picks are now', (tester) async {
+    await _openSheet(tester, spaceOfFirst: 'viewed', firstPassword: 'old', secondPassword: 'new');
+
+    // The view-only copy stays and takes nothing: the other one's password goes to the Trash with it
+    expect(find.text(t('duplicates.leftOut.passwords', {'count': 1})), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('keep-b')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('duplicates.leftOut.passwords', {'count': 1})), findsNothing);
+  });
+
   testWidgets('another item can be kept instead', (tester) async {
     await _openSheet(tester);
 
