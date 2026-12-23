@@ -2359,6 +2359,7 @@
   "securityKeys.openpgp.move.done": "{name} is now on the security key.",
   "securityKeys.openpgp.move.copied": "{name} is on the security key, and still in this vault.",
   "securityKeys.openpgp.move.partsStay": "This security key takes only some parts of this key. The others would be lost without a copy, so the whole key stays in this vault.",
+  "securityKeys.openpgp.move.replace.body": "These keys on this security key will be destroyed, and whatever only they open stays closed:\n{keys}",
   "accounts.section.inVault": "In this vault",
   "accounts.section.onKey": "On your {key}",
   "accounts.section.onKeyUnnamed": "On your security key",

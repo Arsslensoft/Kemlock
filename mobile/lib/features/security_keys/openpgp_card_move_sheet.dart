@@ -69,6 +69,13 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     }
   }
 
+  /// The places of [plan] that hold another key on the card of [snapshot]:
+  /// those keys are destroyed by the move.
+  List<CardPlace> _overwritten(CardSnapshot snapshot, CardMovePlan plan) => [
+    for (final MapEntry(key: place, value: (packet, _)) in plan.parts.entries)
+      if (snapshot.data.holdsKey(place) && snapshot.fingerprintHex(place) != cardHex(packet.fingerprint)) place,
+  ];
+
   CardMovePlan? _plan(VaultKey key) {
     final snapshot = widget.card.snapshot;
     if (snapshot == null) return null;
@@ -88,6 +95,26 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     final secretKey = unb64(key.privateKey);
     // Never dropped: a part no place takes keeps the whole key in the vault
     final keep = _keep || _leavesBehind(key, plan);
+    // A place in use loses its key: said, and confirmed, before anything is sent
+    final overwritten = _overwritten(shown, plan);
+    if (overwritten.isNotEmpty) {
+      final lost = [
+        for (final place in overwritten)
+          [
+            messages.t('securityKeys.openpgp.place.${place.name}'),
+            if (shown.fingerprintHex(place) case final fingerprint?) shortCardFingerprint(fingerprint),
+          ].join(' · '),
+      ].join('\n');
+      final sure = await showConfirmDialog(
+        context,
+        icon: const Icon(Icons.warning_amber_rounded),
+        title: messages.t('securityKeys.openpgp.generate.replace.title'),
+        body: Text(messages.t('securityKeys.openpgp.move.replace.body', {'keys': lost})),
+        confirmLabel: messages.t('securityKeys.openpgp.generate.replace.confirm'),
+        cancelLabel: messages.t('export.cancel'),
+      );
+      if (!sure || !mounted) return;
+    }
     // A key that keeps its own passphrase is opened first: a wrong one sends nothing to the card
     CardMoveSecrets? secrets;
     String? passphraseError;

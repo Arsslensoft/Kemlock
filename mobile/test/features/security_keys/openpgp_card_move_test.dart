@@ -4,6 +4,7 @@
 // was; a card that does not show the key afterwards, or a wrong
 // passphrase, leaves it as it was.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
@@ -167,6 +168,27 @@ void main() {
 
     expect(vault.keys.single.isOnCard, isTrue);
     expect(vault.keys.single.id, before.id);
+  });
+
+  testWidgets('a place that holds another key is named and asked about before anything is sent', (tester) async {
+    final card = FakeOpenPgpCard();
+    final other = (await tester.runAsync(() => FakeCardKey.generate(fake25519(CardPlace.decryption))))!;
+    card.load(CardPlace.decryption, other, fingerprint: Uint8List.fromList(List.filled(20, 0xab)));
+    final before = _vaultKey();
+    final (rig, vault) = await openWithCard(tester, card: card, vault: CardVault([before]));
+    await openMove(tester, rig);
+    card.log.clear();
+    await tapMove(tester);
+
+    final lost = '${tr('securityKeys.openpgp.place.decryption')} · ABAB ABAB ABAB ABAB';
+    expect(find.text(tr('securityKeys.openpgp.generate.replace.title')), findsOneWidget);
+    expect(find.text(tr('securityKeys.openpgp.move.replace.body', {'keys': lost})), findsOneWidget);
+    await tester.tap(find.text(tr('export.cancel')).last);
+    await settleReal(tester);
+
+    expect(card.log.where((entry) => entry.startsWith('import')), isEmpty);
+    expect(card.pinsSent, isEmpty);
+    expect(vault.keys.single.toJson(), before.toJson());
   });
 
   testWidgets('a key with a part no place takes is only ever copied, and says why', (tester) async {
