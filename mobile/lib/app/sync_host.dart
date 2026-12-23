@@ -141,6 +141,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Kemlock Server
     final anchors = ref.read(spaceAnchorStoreProvider);
     final registry = ref.read(vaultRegistryProvider);
+    final pushToken = ref.read(kemlockPushTokenProvider);
     final kemlock = makeKmHost(
       vault: ref.read(vaultStoreProvider),
       session: session,
@@ -152,7 +153,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
       anchors: kmAnchorsOf(anchors, session),
       clock: ref.read(clockProvider),
-      pushToken: ref.read(kemlockPushTokenProvider),
+      // A run that ends after push or sync was turned off still has the settings it began with: the phone isn't registered again
+      pushToken: () async => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false) ? await pushToken() : null,
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it
         final settings = ref.read(syncProvider).settings;

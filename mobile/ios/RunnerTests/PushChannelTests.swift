@@ -48,15 +48,37 @@ final class PushChannelTests: XCTestCase {
       registerRemote: { registerCalls += 1 },
       unregisterRemote: { unregisterCalls += 1 }
     )
+    channel.requestToken { _ in }
     channel.registered(Data([0xab, 0xcd]))
     channel.stop()
     XCTAssertEqual(unregisterCalls, 1)
+    // An answer that was still on its way is not kept
+    channel.registered(Data([0xab, 0xcd]))
 
     var got: Any?
     channel.requestToken { got = $0 }
-    XCTAssertEqual(registerCalls, 1)
+    XCTAssertEqual(registerCalls, 2)
     XCTAssertNil(got)
     channel.registered(Data([0x01]))
     XCTAssertEqual(got as? String, "01")
+  }
+
+  func testStopDuringAuthorizationRegistersNothing() {
+    var finishAuth: ((Bool) -> Void)?
+    var registerCalls = 0
+    let channel = PushChannel(
+      authorize: { done in finishAuth = done },
+      registerRemote: { registerCalls += 1 },
+      unregisterRemote: {}
+    )
+    var answered = false
+    channel.requestToken { got in
+      answered = true
+      XCTAssertNil(got)
+    }
+    channel.stop()
+    finishAuth?(true)
+    XCTAssertTrue(answered)
+    XCTAssertEqual(registerCalls, 0)
   }
 }

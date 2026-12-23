@@ -39,6 +39,8 @@ final class PushChannel {
   private var channel: FlutterMethodChannel?
   private var token: String?
   private var waiting: [FlutterResult] = []
+  /// Whether a token was asked for since the last `stop`: an answer that comes after it is not kept.
+  private var wanted = false
 
   init(
     authorize: @escaping (@escaping (Bool) -> Void) -> Void = { done in
@@ -67,11 +69,12 @@ final class PushChannel {
   }
 
   func requestToken(_ result: @escaping FlutterResult) {
+    wanted = true
     if let token = token { return result(token) }
     authorize { [weak self] granted in
       let finish = {
         guard let self else { return result(nil) }
-        guard granted else { return result(nil) }
+        guard granted, self.wanted else { return result(nil) }
         // Re-check token in case APNs delivered it while requestAuthorization was awaiting.
         if let token = self.token { return result(token) }
         self.waiting.append(result)
@@ -84,6 +87,7 @@ final class PushChannel {
   /// Ends the registration with APNs and forgets the token; the next `requestToken` registers again. Whoever waits for a
   /// token gets none.
   func stop() {
+    wanted = false
     token = nil
     registrationFailed()
     unregisterRemote()
@@ -91,6 +95,7 @@ final class PushChannel {
 
   /// APNs gave this phone [data] as its token.
   func registered(_ data: Data) {
+    guard wanted else { return }
     let text = PushPayload.hex(data)
     token = text
     let answers = waiting
