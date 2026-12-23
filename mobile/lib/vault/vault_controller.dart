@@ -972,11 +972,12 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Saves an edited account; on failure the list goes back as it was.
-  Future<void> updateAccount(OtpAccount updated, {CollectionPick? collection}) async {
+  /// Saves an edited account; on failure the list goes back as it was. [from] is the copy a form opened on, for a save that may
+  /// move the account: it tells which account is meant where the old id is an entry again.
+  Future<void> updateAccount(OtpAccount updated, {CollectionPick? collection, OtpAccount? from}) async {
     final session = state.session;
     if (session == null) return;
-    updated = _followed(updated);
+    updated = _followed(updated, from: from);
     final held = state.allAccounts.firstWhereOrNull((a) => a.id == updated.id);
     if (!await _placeEdit(updated, held, collection, failed: 'app.snack.accountUpdateFailed')) return;
     final previous = state.allAccounts;
@@ -1190,11 +1191,11 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Saves an edited service; on failure the list goes back as it was.
-  Future<void> updateBackupService(BackupService updated, {CollectionPick? collection}) async {
+  /// Saves an edited service; on failure the list goes back as it was. [from] is as for [updateAccount].
+  Future<void> updateBackupService(BackupService updated, {CollectionPick? collection, BackupService? from}) async {
     final session = state.session;
     if (session == null) return;
-    updated = _followed(updated);
+    updated = _followed(updated, from: from);
     final held = state.allBackupServices.firstWhereOrNull((s) => s.id == updated.id);
     if (!await _placeEdit(updated, held, collection, failed: 'app.snack.backupUpdateFailed')) return;
     final previous = state.allBackupServices;
@@ -1405,7 +1406,8 @@ class VaultController extends Notifier<VaultState> {
     if (current != null && current.password != next.password) {
       next = next.copyWith(password: current.password ?? unset).withPassword(next.password, _now);
     }
-    return _updateItem(_logins, next, collection: collection);
+    // Not followed again: it may be on its way to another space, where the old id leads to the other item
+    return _updateItem(_logins, next, collection: collection, followed: true);
   }
 
   /// Saves [changed], logins already in the vault, in one save of the list: a security finding's dismissal on every login of a reuse
@@ -2162,18 +2164,19 @@ class VaultController extends Notifier<VaultState> {
   /// Saves [updated] in place of the item with its id. Its earlier versions are the vault's own ([_keepingHistory]), whatever the copy
   /// held, unless it is [restore]: a restored version sets the history itself. With [from], the copy a form opened on, only what
   /// the person changed since it gave [opened] goes over the vault's item ([rebasedEdit]). False, with a toast, when the vault no
-  /// longer holds the item, so the form keeps what was typed.
+  /// longer holds the item, so the form keeps what was typed. [followed] says [updated] has the id the item goes by already.
   Future<bool> _updateItem<T extends VaultEntry<T>>(
     _ItemList<T> kind,
     T updated, {
     bool restore = false,
+    bool followed = false,
     T? from,
     T? opened,
     CollectionPick? collection,
   }) async {
     final session = state.session;
     if (session == null) return false;
-    updated = _followed(updated, from: from);
+    if (!followed) updated = _followed(updated, from: from);
     // A move: the server files go with the old item, and the new one is sent from this phone's copies
     final was = kind.read(state).firstWhereOrNull((item) => item.id == updated.id);
     if (was != null && (was.spaceId ?? '') != (updated.spaceId ?? '') && (from == null || from.spaceId != updated.spaceId)) {
@@ -2573,7 +2576,7 @@ class VaultController extends Notifier<VaultState> {
       _toast('space.item.moveHomeFailed', const {}, ToastSeverity.error);
       return false;
     }
-    await _afterMove(held, _held(held));
+    await _afterMove(held, _moved(held));
     return true;
   }
 
@@ -2834,7 +2837,7 @@ class VaultController extends Notifier<VaultState> {
         if (needsNewIdToMove(entry.id)) entry.id,
     ]);
     for (final entry in held) {
-      if (!needsNewIdToMove(entry.id)) await _afterMove(entry, _held(entry));
+      if (!needsNewIdToMove(entry.id)) await _afterMove(entry, _moved(entry));
     }
     return true;
   }
@@ -2850,10 +2853,14 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// The entry the vault holds as [entry] now, of its kind and id; [entry] itself when the vault does not hold it.
-  VaultEntry<Object?> _held(VaultEntry<Object?> entry) {
-    final id = ref.read(newIdsProvider.notifier).currentOf(entry);
-    return entriesOf(state.lists).firstWhereOrNull((other) => other.runtimeType == entry.runtimeType && other.id == id) ?? entry;
-  }
+  VaultEntry<Object?> _held(VaultEntry<Object?> entry) => _entryAt(entry, ref.read(newIdsProvider.notifier).currentOf(entry));
+
+  /// [entry] as the vault holds it after a move saved under its own id. The copy from before the move says nothing of which
+  /// item is meant, so no old id is followed.
+  VaultEntry<Object?> _moved(VaultEntry<Object?> entry) => _entryAt(entry, entry.id);
+
+  VaultEntry<Object?> _entryAt(VaultEntry<Object?> entry, String id) =>
+      entriesOf(state.lists).firstWhereOrNull((other) => other.runtimeType == entry.runtimeType && other.id == id) ?? entry;
 
   /// The entries of [put] by their kind, each list in order.
   Map<Type, List<Object>> _byKind(Iterable<VaultEntry<Object?>> entries) {
