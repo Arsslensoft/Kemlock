@@ -107,15 +107,9 @@ class _RestoredSpaceViewState extends State<RestoredSpaceView> {
         if (!member) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.restored.notMember'))),
         if (!preview.complete) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.restored.incomplete'))),
         if (preview.returning.isNotEmpty)
-          AppAlert(
-            severity: AlertSeverity.error,
-            child: Text(context.t('space.restored.returning', {'names': _names(preview.returning)})),
-          ),
+          AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.restored.returning', {'names': _names(preview.returning)}))),
         if (preview.widened.isNotEmpty)
-          AppAlert(
-            severity: AlertSeverity.warning,
-            child: Text(context.t('space.restored.widened', {'names': _names(preview.widened)})),
-          ),
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.restored.widened', {'names': _names(preview.widened)}))),
         if (preview.missing.isNotEmpty) SheetText(context.t('space.restored.missing', {'names': _names(preview.missing)})),
         if (preview.keysRolledBack) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.restored.keys'))),
         if (_busy) const LinearProgressIndicator(),

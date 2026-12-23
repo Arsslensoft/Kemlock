@@ -210,10 +210,7 @@ void main() {
 
     await tester.tap(find.byKey(openSheetKey));
     await frames();
-    expect(
-      tester.widget<Text>(find.byKey(ValueKey('server-space-status-$_space'))).data,
-      t('spaces.server.row', {'status': 'rolledBack'}),
-    );
+    expect(tester.widget<Text>(find.byKey(ValueKey('server-space-status-$_space'))).data, t('spaces.server.row', {'status': 'rolledBack'}));
 
     await tester.ensureVisible(find.byKey(ValueKey('server-space-open-$_space')));
     await tester.tap(find.byKey(ValueKey('server-space-open-$_space')));

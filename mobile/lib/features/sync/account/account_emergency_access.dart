@@ -244,10 +244,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
 
   Future<void> _load({String? done}) async {
     final read = await run(
-      (connection, account) async => (
-        overview: await KmEmergencyAccess(connection: connection, account: account).overview(),
-        mail: await _mailConfigured(connection),
-      ),
+      (connection, account) async =>
+          (overview: await KmEmergencyAccess(connection: connection, account: account).overview(), mail: await _mailConfigured(connection)),
       done: done,
     );
     if (read == null || !mounted) return;
