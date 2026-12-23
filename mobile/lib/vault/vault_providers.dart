@@ -39,3 +39,6 @@ final vaultStoreProvider = Provider<VaultStore>(
 
 /// The system's biometric prompt. Tests override it with a fake.
 final biometricsProvider = Provider<Biometrics>((ref) => LocalAuthBiometrics());
+
+/// What a lock calls before it wipes the open vault's key, for work already out that has to seal its answer with it.
+final beforeLockProvider = Provider<Set<void Function()>>((ref) => {});

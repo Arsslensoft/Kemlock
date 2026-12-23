@@ -615,6 +615,9 @@ class VaultController extends Notifier<VaultState> {
   /// Locks the vault and forgets its keys and contents, clearing any active
   /// secret this app copied to the clipboard unless [clearClipboard] is false.
   void lock({bool clearClipboard = true}) {
+    for (final hook in [...ref.read(beforeLockProvider)]) {
+      hook();
+    }
     _wipeSession(state.session);
     _forgetSuccessors();
     if (clearClipboard) unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));

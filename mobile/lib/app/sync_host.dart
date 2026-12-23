@@ -48,6 +48,9 @@ class SyncHost extends ConsumerStatefulWidget {
 class _SyncHostState extends ConsumerState<SyncHost> {
   SyncScheduler? _scheduler;
 
+  /// Takes back what [_restart] last asked a lock to call.
+  VoidCallback? _unhook;
+
   /// Whether the sync settings are loaded with no scheduler, because offline mode is on.
   bool _paused = false;
   late final AppLifecycleListener _lifecycle;
@@ -119,9 +122,13 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     final vaultId = ref.read(vaultControllerProvider).vault.id;
     // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Kemlock Server
     final anchors = ref.read(spaceAnchorStoreProvider);
+    final registry = ref.read(vaultRegistryProvider);
     final kemlock = makeKmHost(
       vault: ref.read(vaultStoreProvider),
       session: session,
+      // A renewal of the server's token that is out when the vault locks still saves what it gets
+      sameVault: () => registry.active == vaultId,
+      flush: ref.read(keyValueStoreProvider).flush,
       clientFor: ref.read(kemlockClientFactoryProvider),
       deviceKeys: ref.read(deviceKeysProvider),
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
@@ -157,6 +164,14 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: current.copyWith(matching: false)), session));
       },
     );
+    _unhook?.call();
+    final hooks = ref.read(beforeLockProvider);
+    void keep() {
+      if (kemlock.values case final VaultKmValues values) values.keepForRenewal(kemlock.settle());
+    }
+
+    hooks.add(keep);
+    _unhook = () => hooks.remove(keep);
     // The providers are set after this build, as they may not be changed while the tree builds
     scheduleMicrotask(() {
       if (mounted && _scheduler != null) ref.read(kemlockHostProvider.notifier).set(kemlock);
@@ -215,6 +230,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // security report the list-hit tracker listens to), and none may ask a rebuild while the tree is being taken down
     final scheduler = _scheduler;
     if (scheduler != null) scheduleMicrotask(scheduler.dispose);
+    _unhook?.call();
     _lifecycle.dispose();
     super.dispose();
   }
