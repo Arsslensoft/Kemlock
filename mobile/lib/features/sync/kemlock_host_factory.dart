@@ -10,17 +10,16 @@ import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/vault_store.dart';
 import '../duplicates/duplicate_normalise.dart' show SiteResolver;
 import '../spaces/space_head_store.dart';
-import 'kemlock_nonces.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_auth_api.dart' show KmPushToken;
 import 'kemlock/km_dedup_api.dart' show KmHints;
-import 'kemlock/km_dpop.dart';
 import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart';
 import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
 import 'kemlock/km_session.dart';
 import 'kemlock/km_sync.dart' show KmAnchors;
+import 'kemlock_nonces.dart';
 import 'one_renewal_client.dart';
 
 /// The open vault's sealed values, as [KmHost] reads and writes them: the session, the account and the cache.

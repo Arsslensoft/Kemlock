@@ -16,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../flows/flow_kit.dart';
 import '../helpers/app_harness.dart';
-import '../helpers/test_app.dart';
 
 /// A small phone at twice the usual text size: every main page and sheet is laid out with nothing run over.
 void main() {

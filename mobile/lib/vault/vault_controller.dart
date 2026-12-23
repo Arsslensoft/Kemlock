@@ -14,8 +14,8 @@ import 'package:kemlock_core/vault/trash.dart';
 
 import '../core/ids.dart';
 import '../core/providers.dart';
-import '../core/storage/key_value_store.dart';
 import '../core/public_suffixes.dart';
+import '../core/storage/key_value_store.dart';
 import '../core/toasts.dart';
 import '../crypto/account/encoding.dart' show Owner, uuidBytes;
 import '../crypto/p256.dart';
@@ -24,6 +24,7 @@ import '../features/contacts/contact_keys.dart' show withCheckedAddresses;
 import '../features/duplicates/dedup_store.dart' show DedupStore;
 import '../features/duplicates/duplicate_merge.dart';
 import '../features/duplicates/duplicate_rules.dart' show contactTagInput;
+import '../features/duplicates/follow_ids.dart';
 import '../features/keys/key_bridge.dart' show combinedPgpKey, grownPgpKey, keyIdentity;
 import '../features/keys/key_reminders.dart';
 import '../features/links/link_account.dart';
@@ -34,7 +35,6 @@ import '../features/security/security_local.dart' show localHealthIgnoreProvider
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
-import '../features/duplicates/follow_ids.dart';
 import '../features/sync/kemlock/km_cache.dart';
 import '../features/sync/kemlock/km_files.dart' show KmFiles, kmServerFileId, kmUnnamedFile;
 import '../features/sync/kemlock/km_kinds.dart' show kmItemId;
