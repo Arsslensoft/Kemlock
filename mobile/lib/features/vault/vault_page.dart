@@ -452,6 +452,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
             const EncryptedBar(),
             PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
             const SyncStoppedNotice(),
+            const LeftSpacesNotice(),
             if (items.total == 0) ...[
               const VaultStart(key: ValueKey('vault-start'), whole: true),
               // Codes alone leave the vault at its start, and are still to back up

@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
 import '../../ui/ui.dart';
+import '../../vault/lock_safe_vault_store.dart';
+import '../../vault/vault_controller.dart';
 import 'sync.dart';
+import 'sync_merge.dart';
 import 'sync_sheet.dart' show showSyncSheet;
 import 'sync_store.dart';
 
@@ -19,6 +22,65 @@ bool needsPerson(SyncProblem? problem) => switch (problem) {
 
 /// Whether something that syncs has stopped on such a problem.
 bool syncStopped(SyncSnapshot sync) => sync.status.values.any((status) => needsPerson(status.problem));
+
+/// Takes the entries of the server space [space] off this phone, and what was kept of syncing it: for a space the
+/// account left or was removed from. Everyone still in it keeps them.
+Future<void> removeSpaceFromPhone(WidgetRef ref, String space) async {
+  final session = ref.read(vaultControllerProvider).session;
+  if (session == null) return;
+  final controller = ref.read(vaultControllerProvider.notifier);
+  final store = ref.read(syncProvider.notifier);
+  final lists = ref.read(vaultControllerProvider).lists;
+  // A sync under way still has the entries, so it is dropped: the change is marked first
+  controller.markChanged();
+  try {
+    await controller.applySynced(applyScope(lists, space, const Lists()));
+    if (!controller.stillOpen(session)) return;
+    await store.forgetScope(space, session);
+  } on SessionWipedError {
+    // The vault locked meanwhile: the next sync finds the space again
+  }
+}
+
+/// Says that a space the account is no longer in left items on this phone, and removes them when asked, or nothing.
+class LeftSpacesNotice extends ConsumerWidget {
+  const LeftSpacesNotice({super.key});
+
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('sync.leftSpace.title'),
+      body: Text(context.t('sync.leftSpace.body')),
+      confirmLabel: context.t('sync.leftSpace.remove'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    if (!confirmed || !context.mounted) return;
+    for (final space in ref.read(syncProvider).leftSpaces) {
+      await removeSpaceFromPhone(ref, space);
+      if (!context.mounted) return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(syncProvider.select((sync) => sync.leftSpaces.isEmpty))) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: AppAlert(
+        severity: AlertSeverity.warning,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.t('sync.leftSpace')),
+            TextButton(onPressed: () => unawaited(_remove(context, ref)), child: Text(context.t('sync.leftSpace.remove'))),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Says on a page outside the Sync sheet that sync has stopped, or nothing. New entries stay on this phone meanwhile,
 /// and nothing else would show it.

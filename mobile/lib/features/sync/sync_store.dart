@@ -74,7 +74,7 @@ class ScopeStatus {
 /// Sync as the screens see it.
 @immutable
 class SyncSnapshot {
-  const SyncSnapshot({this.settings, this.status = const {}, this.running = false});
+  const SyncSnapshot({this.settings, this.status = const {}, this.running = false, this.leftSpaces = const {}});
 
   /// null while the vault is locked or the settings are loading.
   final SyncSettings? settings;
@@ -85,10 +85,14 @@ class SyncSnapshot {
   /// True while a sync runs.
   final bool running;
 
-  SyncSnapshot _with({Object? settings = _same, Map<String, ScopeStatus>? status, bool? running}) => SyncSnapshot(
+  /// The server spaces this phone still holds items of though the server no longer lists the account in them.
+  final Set<String> leftSpaces;
+
+  SyncSnapshot _with({Object? settings = _same, Map<String, ScopeStatus>? status, bool? running, Set<String>? leftSpaces}) => SyncSnapshot(
     settings: identical(settings, _same) ? this.settings : settings as SyncSettings?,
     status: status ?? this.status,
     running: running ?? this.running,
+    leftSpaces: leftSpaces ?? this.leftSpaces,
   );
 
   @override
@@ -234,13 +238,17 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       ..remove(scope);
     await saveScopeStates(states, session);
     if (!ref.mounted) return;
-    _update(state._with(status: {...state.status}..remove(scope)));
+    _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
   }
 
   /// A scheduler may report after the tree is gone (it is stopped a moment after the screens), so nothing here touches the state of a
   /// notifier that was disposed.
   void setScopeStatus(String scope, ScopeStatus status) {
     if (ref.mounted) _update(state._with(status: {...state.status, scope: status}));
+  }
+
+  void setLeftSpaces(Set<String> spaces) {
+    if (ref.mounted) _update(state._with(leftSpaces: spaces));
   }
 
   void setRunning(bool running) {

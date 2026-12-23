@@ -52,6 +52,7 @@ import '../sync/kemlock/km_move_plan.dart' show kmEntryHash;
 import '../sync/removal_guard.dart' show RemovalChoice;
 import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
+import '../sync/sync_stopped.dart' show removeSpaceFromPhone;
 import '../sync/sync_store.dart' show syncProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
@@ -865,7 +866,12 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       markMatchingSeen: since == null || source.markNoticeSeen == null
           ? null
           : () => source.markNoticeSeen!(matchingSeenKey(space), since + 1),
-      onLeft: () => Navigator.of(context).maybePop(),
+      onLeft: () {
+        // The person chose to leave: its items go now, as the run that would take them off never comes, the server no
+        // longer listing the space
+        unawaited(removeSpaceFromPhone(ref, space));
+        unawaited(Navigator.of(context).maybePop());
+      },
       // A manager's report of the space is a page of its own: the sheet closes, and the page opens
       openReport: offersSpaceReport(state, source.accountId, compared: _compared) ? () => _openReport(context, space) : null,
     );

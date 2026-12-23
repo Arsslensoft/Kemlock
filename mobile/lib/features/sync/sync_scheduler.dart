@@ -412,6 +412,14 @@ class SyncScheduler {
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
       }
+      if (confirmed != null) {
+        // A server space synced before and no longer listed: the account was removed from it, or it was deleted. The
+        // server's word alone takes nothing off the phone, so the person is asked
+        store.setLeftSpaces({
+          for (final key in states.keys)
+            if (isServerSpaceId(key) && !taken.contains(key) && scopeLists(lists, key).ids.isNotEmpty) key,
+        });
+      }
       if (noted.isNotEmpty) {
         // What the moved spaces learned of their WebDAV copy: offered, joined or closed. Kept last, so a phone that stops before
         // this learns it again at its next run, which does no harm. A change is applied only to the note the run started from: one
