@@ -94,7 +94,9 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
   @override
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final held = key != null && _held(key);
     return Column(
       mainAxisSize: MainAxisSize.min,

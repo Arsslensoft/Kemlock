@@ -174,7 +174,9 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   Widget _form(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final passkey = ref.watch(vaultControllerProvider.select((state) => state.passkeys.firstWhereOrNull((p) => p.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final passkey = ref.watch(vaultControllerProvider.select((state) => state.passkeys.firstWhereOrNull((p) => p.id == id)));
     if (passkey == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

@@ -166,7 +166,9 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   Widget _form(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final contact = ref.watch(vaultControllerProvider.select((state) => state.contacts.firstWhereOrNull((c) => c.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final contact = ref.watch(vaultControllerProvider.select((state) => state.contacts.firstWhereOrNull((c) => c.id == id)));
     if (contact == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

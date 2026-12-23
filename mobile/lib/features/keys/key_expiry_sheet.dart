@@ -175,7 +175,9 @@ class _KeyExpirySheetState extends ConsumerState<KeyExpirySheet> {
   @override
   Widget build(BuildContext context) {
     ref.watch(newIdsProvider);
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final now = ref.watch(clockProvider)();
     final expires = expiryOf(_choice, now, picked: _picked);
     final notFuture = _choice == ExpiryChoice.onDate && expires != null && !expires.isAfter(now);

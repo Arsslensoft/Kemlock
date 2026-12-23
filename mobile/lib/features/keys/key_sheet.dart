@@ -366,7 +366,9 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   Widget _form(BuildContext context) {
     ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     if (key == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
