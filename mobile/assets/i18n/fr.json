@@ -3041,6 +3041,7 @@
   "kemlock.acct.problem.unsupported": "Ce compte utilise un protocole de connexion que cette version de Kemlock ne connaît pas, ou le serveur n’a pas ce que ce changement demande. Mettez à jour Kemlock et le serveur, puis réessayez.",
   "kemlock.acct.problem.downgrade": "Ce n’est pas le serveur sur lequel ce compte a été créé, ou il a été ramené en arrière. Le serveur a répondu avec un protocole de connexion plus bas que celui du compte, ou avec une clé de serveur que son identité ne garantit pas. Kemlock s’est arrêté et n’a rien envoyé qui dérive de votre mot de passe.",
   "kemlock.acct.problem.proofNeeded": "Ce changement demande une preuve récente que c’est vous : votre mot de passe principal, ou un code. Donnez-en une et réessayez. Un compte qui n’a que des clés d’accès ne peut pas encore en donner depuis cette application.",
+  "kemlock.acct.problem.unconfirmed": "La réponse n’est pas arrivée : votre mot de passe a peut-être déjà changé. Essayez d’abord le nouveau mot de passe. Ce téléphone vous demandera peut-être de vous reconnecter.",
   "kemlock.acct.problem.proofNotPassword": "Avec une seconde étape activée, prouvez-le avec un code de cette étape ou un code reçu par e-mail, pas avec votre mot de passe principal.",
   "kemlock.acct.problem.proofWrong": "Ce code est incorrect ou a expiré. Demandez-en un autre et réessayez.",
   "kemlock.acct.problem.proofExpired": "La vérification du mot de passe a expiré ou a déjà servi. Réessayez.",

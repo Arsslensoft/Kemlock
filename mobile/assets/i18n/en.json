@@ -3041,6 +3041,7 @@
   "kemlock.acct.problem.unsupported": "This account uses a sign-in protocol this version of Kemlock doesn’t know, or the server lacks what this change needs. Update Kemlock and the server, then try again.",
   "kemlock.acct.problem.downgrade": "This isn’t the server this account was made on, or it was rolled back. The server answered with a lower sign-in protocol than the account uses, or with a server key its identity doesn’t vouch for. Kemlock stopped and sent nothing derived from your password.",
   "kemlock.acct.problem.proofNeeded": "This change asks for a fresh proof that it is you: your master password, or a code. Give one and try again. An account that only has passkeys can’t give one from this app yet.",
+  "kemlock.acct.problem.unconfirmed": "The answer didn’t arrive, so your password may already have changed. Try the new password first. This phone may ask you to sign in again.",
   "kemlock.acct.problem.proofNotPassword": "With a second step on, prove it with a code of that step or a mailed code, not your master password.",
   "kemlock.acct.problem.proofWrong": "That code is wrong or has run out. Ask for another and try again.",
   "kemlock.acct.problem.proofExpired": "The password check ran out or was used already. Try again.",
