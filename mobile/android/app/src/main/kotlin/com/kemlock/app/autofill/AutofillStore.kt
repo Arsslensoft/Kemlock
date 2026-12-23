@@ -39,8 +39,8 @@ internal fun removedAll(vararg files: File): Boolean {
  * are on, its logins, with their passwords in the copy alone.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class AutofillStore(context: Context) {
-    private val dir = File(context.noBackupFilesDir, "autofill")
+class AutofillStore internal constructor(private val dir: File) {
+    constructor(context: Context) : this(File(context.noBackupFilesDir, "autofill"))
 
     private fun file(vault: String, suffix: String): File {
         require(validVault.matches(vault)) { "Not a vault id: $vault" }
@@ -139,17 +139,21 @@ class AutofillStore(context: Context) {
 
     /**
      * Items of [vault] were given new ids, old to new. The sealed picks can't be rewritten without the key, so the ids
-     * are kept, in the clear as they name nothing but themselves, and read over each pick.
+     * are kept, in the clear as they name nothing but themselves, until the picks are next opened and say the new ones
+     * ([openWith]).
      */
     fun renameIds(vault: String, ids: Map<String, String>) {
         dir.mkdirs()
-        val all = renames(vault).mapValues { ids[it.value] ?: it.value } + ids
-        writeAtomically(file(vault, RENAMES), JSONObject(all).toString())
+        if (file(vault, PICKS).exists()) {
+            // A pick not rewritten yet names its item by the oldest id, so what is kept for that one stands
+            val all = ids + renames(vault).mapValues { ids[it.value] ?: it.value }
+            writeAtomically(file(vault, RENAMES), JSONObject(all).toString())
+        }
         val plain = file(vault, PLAIN_PICKS)
         if (!plain.exists()) return
         runCatching {
             val picks = CopyFormat.parsePlainPicks(vault, plain.readText())
-            writeAtomically(plain, CopyFormat.plainPicks(picks.map { it.copy(account = all[it.account] ?: it.account) }))
+            writeAtomically(plain, CopyFormat.plainPicks(picks.map { it.copy(account = ids[it.account] ?: it.account) }))
         }
     }
 
@@ -195,7 +199,10 @@ class AutofillStore(context: Context) {
     /** Every vault's copy and picks, opened using a `CryptoObject`-authorized [cipher] off the main thread. */
     fun open(cipher: Cipher): Opened = unlockDek(cipher).use { dek -> openWith(dek) }
 
-    /** Every vault's copy and picks, opened with [dek], compacting any duplicate or oversized `.picks` files. */
+    /**
+     * Every vault's copy and picks, opened with [dek], compacting any duplicate or oversized `.picks` files, and saying in
+     * them the new ids of items given one.
+     */
     fun openWith(dek: AutofillDek): Opened {
         val accounts = mutableListOf<CopyAccount>()
         val logins = mutableListOf<LoginEntry>()
@@ -218,16 +225,19 @@ class AutofillStore(context: Context) {
                         null
                     }
                 }
-                val compacted = compactPicks(decoded)
                 val renamed = renames(vault)
-                picks += compacted.map { it.copy(account = renamed[it.account] ?: it.account) }
-                if (compacted.size < rawLines.size) {
+                val compacted = compactPicks(decoded.map { it.copy(account = renamed[it.account] ?: it.account) })
+                picks += compacted
+                if (renamed.isNotEmpty() || compacted.size < rawLines.size) {
                     runCatching {
                         if (compacted.isEmpty()) {
                             sealed.delete()
                         } else {
                             writeAtomically(sealed, compacted.joinToString("\n", postfix = "\n") { dek.seal(it.toJson().toByteArray()) })
                         }
+                        // The picks say the new ids now. Kept, the ids would send a pick made later for an old one, which
+                        // may be an item again, to the other item
+                        if (renames(vault) == renamed) file(vault, RENAMES).delete()
                     }
                 }
             }
