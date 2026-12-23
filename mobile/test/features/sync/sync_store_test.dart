@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf;
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -185,6 +186,22 @@ void main() {
     expect(kv.getItem('backmycodes_sync_state::v2'), isNotNull);
     expect(kv.getItem('backmycodes_sync'), isNull);
     expect(kv.getItem('backmycodes_sync_state'), isNull);
+  });
+
+  test('keeps the collection of an item put in a space whose first run has not ended', () async {
+    const space = '00000000-0000-4000-8000-00000000005a';
+    const item = '00000000-0000-4000-8000-0000000000c1';
+    const collection = '00000000-0000-4000-8000-0000000000e1';
+    await store().placeInScope(space, {item: collection}, session);
+
+    final held = (await store().loadScopeStates(session))[space]!;
+    expect(held.known, isEmpty);
+    expect(spaceCollectionsOf(held.extra), {item: collection});
+    // A run that read the states before it saves them with it still
+    expect(spaceCollectionsOf(store().withPlaced(const {})[space]!.extra), {item: collection});
+    // And what was recorded for one vault is not carried into another
+    store().unload();
+    expect(store().withPlaced(const {}), isEmpty);
   });
 
   test('reads stored state that is not what it expects as none', () async {
