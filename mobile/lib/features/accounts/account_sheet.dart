@@ -26,6 +26,7 @@ import '../links/linked_items_section.dart';
 import '../logins/account_login.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_choices.dart';
 import '../spaces/read_only_notice.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
@@ -1125,7 +1126,7 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
   Widget _form(BuildContext context) {
     final p = context.palette;
     // The space picker takes no room when there is no space to pick and the account is in none
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
     return _PanelBox(
       padding: const EdgeInsets.all(16),
       child: ListenableBuilder(
@@ -1181,7 +1182,7 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
             TagInput(key: _tagInput, value: _tags, onChanged: (next) => setState(() => _tags = next), suggestions: widget.allTags),
             if (hasSpaces || _spaceId != null) ...[
               const SizedBox(height: 14),
-              SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+              SpacePicker(entryId: widget.account.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
             ],
             const SizedBox(height: 6),
             MergeSemantics(

@@ -31,6 +31,7 @@ import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../sends/new_send_sheet.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_choices.dart';
 import '../spaces/read_only_notice.dart';
 import '../sync/attachment_downloads.dart';
 import '../sync/kemlock/km_kinds.dart';
@@ -455,7 +456,7 @@ class _NotePageState extends ConsumerState<NotePage> {
     final p = context.palette;
     final padding = ShellPage.padding(context);
     final allTags = {for (final note in ref.watch(vaultControllerProvider.select((state) => state.notes))) ...?note.tags}.toList()..sort();
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
     final id = followedId(ref, _saved.id);
     final stored = !_isNew || ref.watch(vaultControllerProvider.select((state) => state.notes.any((note) => note.id == id)));
     // The vault's copy of the note, which holds the links made since this page opened
@@ -562,7 +563,7 @@ class _NotePageState extends ConsumerState<NotePage> {
                         // Shared with a space's members, files and all, as an account is
                         if (!readOnly && (hasSpaces || _spaceId != null)) ...[
                           const SizedBox(height: 14),
-                          SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                          SpacePicker(entryId: _id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                         ],
                         NoteFiles(
                           files: _files,

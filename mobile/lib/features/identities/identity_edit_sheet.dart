@@ -465,7 +465,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
                   hideSecrets: hidesSecretsOf(ref, widget.identity),
                 ),
                 // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
-                if (!hidesSecretsOf(ref, widget.identity)) SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                if (!hidesSecretsOf(ref, widget.identity)) SpacePicker(entryId: widget.identity?.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

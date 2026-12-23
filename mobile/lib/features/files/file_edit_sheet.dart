@@ -162,7 +162,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
                     ),
                   ],
                 ),
-                SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                SpacePicker(entryId: widget.file.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 if (!named) Text(context.t('files.error.name'), style: AppType.caption.copyWith(color: p.textSecondary)),
                 FilledButton(
                   style: largeButtonStyle,

@@ -424,7 +424,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                   hideSecrets: hidden,
                 ),
                 // Not offered for a password that is hidden from them: moved out of the space it would be theirs to read
-                if (!hidden) SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                if (!hidden) SpacePicker(entryId: widget.login?.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 // The sweep marks the main button of the new-login form, once there is something to save
                 Sheen(
