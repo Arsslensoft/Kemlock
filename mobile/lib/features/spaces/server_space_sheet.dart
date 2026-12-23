@@ -666,7 +666,11 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         }
       });
     } on KeyReplacementError catch (e) {
-      problem = e.problem == KeyReplacementProblem.notAllowed ? 'keysNotAllowed' : 'keys';
+      problem = switch (e.problem) {
+        KeyReplacementProblem.notAllowed => 'keysNotAllowed',
+        KeyReplacementProblem.unreadable => 'keysUnreadable',
+        _ => 'keys',
+      };
     } catch (_) {
       problem = 'keys';
     }
@@ -746,6 +750,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           child: Text(switch (_problem) {
             'keys' => context.t('space.keys.failed'),
             'keysNotAllowed' => context.t('space.keys.notAllowed'),
+            'keysUnreadable' => context.t('space.keys.unreadable'),
             _ => context.t('space.error', {'problem': _problem!}),
           }),
         ),

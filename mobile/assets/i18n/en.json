@@ -3644,6 +3644,7 @@
   "space.keys.replacedSome": "The keys you may replace were replaced. The rest wait for a member who may replace them.",
   "space.keys.held": "Some items are held back: see Held items.",
   "space.keys.reportStale": "The report settings are still under the old key. Open the security report to reset them.",
+  "space.keys.unreadable": "An item of this space can’t be opened, so the keys weren’t replaced: replacing them would lose it. Ask whoever wrote it to save it again, then try again.",
   "space.keys.notAllowed": "You can’t replace these keys. An owner or an admin of the space, or someone who can edit the collection, can.",
   "space.leave": "Leave this space",
   "space.leave.title": "Leave this space?",
