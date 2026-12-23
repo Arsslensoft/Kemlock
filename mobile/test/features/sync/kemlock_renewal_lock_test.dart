@@ -46,4 +46,24 @@ void main() {
 
     expect(live, isTrue);
   });
+
+  testWidgets('a host that replaces another reads the session once the other’s renewal is saved', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    await tester.runAsync(() async {
+      final renewal = Completer<void>();
+      final old = VaultKmValues(kit.vaultStore, kit.session);
+      final next = VaultKmValues(kit.vaultStore, kit.session, earlier: () => renewal.future);
+      await old.save(keyKemlockSession, {'token': 'used'});
+
+      Object? read;
+      final reading = next.load(keyKemlockSession).then((value) => read = value);
+      await Future<void>.delayed(Duration.zero);
+      expect(read, isNull);
+      await old.save(keyKemlockSession, {'token': 'next'});
+      renewal.complete();
+      await reading;
+      expect(read, {'token': 'next'});
+    });
+  });
 }
