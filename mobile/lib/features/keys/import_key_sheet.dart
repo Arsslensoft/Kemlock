@@ -165,7 +165,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
         .replaceKeyHalves(held, unb64(combined.privateKey), unb64(combined.publicKey!));
     if (!updated || !mounted) return;
     ref.read(toastsProvider.notifier).show(context.t('keys.change.import.updated', {'name': held.name}));
-    Navigator.of(context).pop();
+    closeSaved(context);
   }
 
   /// What [combined] holds that [held] does not, one line each.
@@ -229,7 +229,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
     final kept = _asSsh ? parsed.withKind(crypto.KeyKind.ssh) : parsed;
     final key = vaultKeyOf(kept, id: newUuid(), name: _name.text.trim(), origin: KeyOrigin.imported);
     final added = await ref.read(vaultControllerProvider.notifier).addKey(key);
-    if (added && mounted) Navigator.of(context).pop();
+    if (added && mounted) closeSaved(context);
   }
 
   /// Whether anything was typed: a file picked was not.

@@ -339,7 +339,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
 
   Future<void> _save(VaultKey key) async {
     final saved = await ref.read(vaultControllerProvider.notifier).updateKey(_edited(key), from: _initial, opened: _opened);
-    if (saved && mounted) Navigator.of(context).pop();
+    if (saved && mounted) closeSaved(context);
   }
 
   Future<void> _delete(VaultKey key) async {

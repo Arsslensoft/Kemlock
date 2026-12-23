@@ -124,7 +124,7 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
     if (result is! crypto.KeyGenerated || ref.read(vaultControllerProvider).session != session || session == null) return;
     final key = vaultKeyOf(result.key, id: newUuid(), name: _pgp ? '$name <$email>' : name, origin: KeyOrigin.generated);
     final added = await ref.read(vaultControllerProvider.notifier).addKey(key);
-    if (added && mounted) Navigator.of(context).pop();
+    if (added && mounted) closeSaved(context);
   }
 
   void _cancel() {
