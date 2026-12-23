@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../platform/platform_passkeys.dart';
 import '../../../vault/vault_controller.dart';
-import '../kemlock/km_account.dart';
+import '../kemlock/km_account_changes.dart' show KmAccountError;
 import '../kemlock/km_api.dart';
 import '../kemlock/km_webauthn_create.dart';
 
@@ -54,7 +54,7 @@ Future<Object> afterRefusedPasskey(WidgetRef ref, RecordingPasskeyCreator creato
   final made = creator.made;
   final refused = switch (error) {
     KmAccountError() => true,
-    KmError(:final status?) => status >= 400 && status < 500 && status != 408 && status != 409,
+    KmError(:final status) => status >= 400 && status < 500 && status != 408 && status != 409,
     _ => false,
   };
   if (made == null || !refused) return error;
