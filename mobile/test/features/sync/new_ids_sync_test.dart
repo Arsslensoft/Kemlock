@@ -1,6 +1,7 @@
 // An item that changes owner gets a new id when its own is a UUID: the server holds an id as the owner's that first wrote it,
 // after the item is deleted too. Through the vault controller and the scheduler, over a server that keeps owners that way.
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +178,8 @@ void main() {
     catalog = await MessageCatalog.load();
   });
 
+  // As `KmHost.copyKey`: its own bytes each time, since they are zeroed once used
+  Future<Uint8List?> copyKey() async => Uint8List(32);
   VaultController vault() => container.read(vaultControllerProvider.notifier);
   Lists lists() => container.read(vaultControllerProvider).lists;
   List<PaymentCard> cards() => container.read(vaultControllerProvider).cards;
@@ -221,7 +224,7 @@ void main() {
       kemlock: server,
       serverSpaces: server,
       renewIds: (refused) async {
-        final done = await vault().renewRefused(refused);
+        final done = await vault().renewRefused(refused, copyKey);
         renewals.add(done);
         // As the sync host does when the revision rises, which a try that fails raises too
         if (!done) scheduler.userChanged();
@@ -322,7 +325,7 @@ void main() {
     expect(
       await vault().renewRefused({
         Owner.space(space): {card},
-      }),
+      }, copyKey),
       isTrue,
     );
 
@@ -366,7 +369,7 @@ void main() {
     expect(
       await vault().renewRefused({
         Owner.space(space): {card},
-      }),
+      }, copyKey),
       isTrue,
     );
     await used.follow();
@@ -446,6 +449,27 @@ void main() {
     expect(held, isNot(card));
     await sync();
     expect(cards().single.id, held);
+  });
+
+  test('without the key for the ids of copies kept apart a refusal is left for later, with nothing changed', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    final revision = container.read(vaultControllerProvider).revision;
+
+    expect(await vault().renewRefused({Owner.space(space): {card}}, () async => null), isFalse);
+
+    expect(cards().single.id, card);
+    // Nothing counted as a change, so nothing starts another run
+    expect(container.read(vaultControllerProvider).revision, revision);
+  });
+
+  test('the key for the ids of copies kept apart is zeroed once they are made', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    final key = Uint8List(32)..fillRange(0, 32, 7);
+
+    expect(await vault().renewRefused({Owner.space(space): {card}}, () async => key), isTrue);
+
+    expect(cards().single.id, isNot(card));
+    expect(key, everyElement(0));
   });
 
   test('new ids that can’t be saved are tried again by the periodic sync, not by each change the try counts', () async {

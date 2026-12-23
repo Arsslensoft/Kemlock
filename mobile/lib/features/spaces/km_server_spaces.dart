@@ -407,7 +407,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     required String appSpaceId,
     required String name,
     required Lists local,
-    required Future<Lists> Function(Map<String, String> newIds) applyNewIds,
+    required Future<Lists> Function(Map<String, String> newIds, Uint8List copyKey) applyNewIds,
     void Function(SpaceMoveStep step, int done, int total)? onProgress,
   }) => _mover.moveSpace(appSpaceId: appSpaceId, name: name, local: local, applyNewIds: applyNewIds, onProgress: onProgress);
 
