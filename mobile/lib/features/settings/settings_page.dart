@@ -42,6 +42,8 @@ import '../security/security_page.dart';
 import '../security_keys/security_key_sheet.dart';
 import '../security_keys/spike_page.dart';
 import '../spaces/account_security_sheet.dart';
+import '../spaces/space_policies_provider.dart';
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/spaces_sheet.dart';
 import '../sync/sync_sheet.dart';
 import '../sync/sync_stopped.dart';
@@ -70,6 +72,14 @@ final biometricUnlockAvailableProvider = FutureProvider.autoDispose<bool>((ref) 
 /// The Settings tab, `routes/settings.tsx` as the phone app showed it: the
 /// vault's health, then security, sync and sharing, data, the look
 /// and the language, About and Terms, the lock button and the version.
+/// How many shared spaces the vault is in: those it keeps itself ([kept], WebDAV), and the server's, which only a sync
+/// ([synced], the scopes with a status) and a verified chain ([member]) name. One moved to the server counts once.
+int sharedSpaceCount({Iterable<String> kept = const [], Iterable<String> synced = const [], Iterable<String> member = const []}) => {
+  for (final id in kept) serverSpaceUuidOrNull(id) ?? id,
+  for (final scope in synced) ?serverSpaceUuidOrNull(scope),
+  for (final id in member) serverSpaceUuidOrNull(id) ?? id,
+}.length;
+
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -96,7 +106,14 @@ class SettingsPage extends ConsumerWidget {
     final vaultLabel = state.vault.name ?? context.t('vaults.defaultName');
     final syncOn = sync?.syncsOwnEntries ?? false;
     final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
-    final spaceCount = sync?.spaces.length ?? 0;
+    final spaceCount = sharedSpaceCount(
+      kept: [for (final space in sync?.spaces ?? const []) space.id],
+      synced: ref.watch(syncProvider.select((sync) => sync.status.keys.join('\n'))).split('\n'),
+      member: [
+        for (final MapEntry(:key, :value) in ref.watch(spacePoliciesProvider).spaces.entries)
+          if (value.applies) key,
+      ],
+    );
 
     final lastBackupAt = prefs.lastBackupAt;
     final unbacked = entriesSince(addedTimes(state), lastBackupAt);
