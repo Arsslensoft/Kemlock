@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart' show VaultKmValues;
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
@@ -56,5 +57,16 @@ void main() {
     final opened = await store.unlockVault('first password');
     expect(await store.loadEncryptedValue(held, opened), 'kept');
     expect(store.hasBiometricUnlock(), isFalse);
+  });
+
+  test('a sync value is not removed once its session was wiped', () async {
+    final session = await store.setupVault('first password');
+    await store.saveEncryptedValue(held, 'kept', session);
+    final values = VaultKmValues(store, session);
+    session.wipe();
+
+    values.remove(held);
+
+    expect(await store.loadEncryptedValue(held, await store.unlockVault('first password')), 'kept');
   });
 }

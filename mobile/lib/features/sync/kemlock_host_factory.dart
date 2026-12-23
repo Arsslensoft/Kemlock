@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../platform/device_keys.dart';
 import '../../vault/attachment_store.dart';
+import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/vault_store.dart';
 import '../duplicates/duplicate_normalise.dart' show SiteResolver;
 import '../spaces/space_head_store.dart';
@@ -31,8 +32,12 @@ class VaultKmValues implements KmVaultValues {
   @override
   Future<void> save(String key, Object? value) => vault.saveEncryptedValue(key, value, session);
 
+  /// Removes nothing once [session] was wiped: the lock that did it may have been followed by another vault, and it
+  /// is the open one that the storage removes from.
   @override
-  void remove(String key) => vault.removeEncryptedValue(key);
+  void remove(String key) {
+    if (!sessionWiped(session)) vault.removeEncryptedValue(key);
+  }
 }
 
 /// The proofs a session's device key signs, found again by its reference (a hardware key's tag, or the software key

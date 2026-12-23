@@ -35,6 +35,7 @@ import '../../security_key/fido/ctap.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
+import '../../vault/vault_store.dart' show VaultSession;
 import '../generator/word_list.dart';
 import '../security_keys/key_widgets.dart';
 import '../security_keys/pin_forms.dart';
@@ -113,6 +114,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   String? _notice;
 
   KmSetupFlow? _flow;
+
+  /// The session [_flow] seals what it keeps with: a sign-in that ends in another one is not saved.
+  VaultSession? _flowSession;
   KmMethods? _methods;
   String? _untrusted;
   var _trust = true;
@@ -215,7 +219,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   Future<KmSetupFlow> _newFlow() async {
-    final session = ref.read(vaultControllerProvider).session!;
+    final session = _flowSession = ref.read(vaultControllerProvider).session!;
     return KmSetupFlow(
       vaultId: ref.read(vaultControllerProvider).vault.id,
       values: VaultKmValues(ref.read(vaultStoreProvider), session),
@@ -429,7 +433,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone}) async {
     final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust);
     final vaultSession = ref.read(vaultControllerProvider).session;
-    if (vaultSession == null || !mounted) return;
+    // Locked meanwhile: the vault that is open now may be another one, which this sign-in was not for
+    if (vaultSession == null || !identical(vaultSession, _flowSession) || !mounted) return;
     final store = ref.read(syncProvider.notifier);
     await store.forgetScope(kemlockScope, vaultSession);
     final settings = store.snapshot.settings ?? noSync;
