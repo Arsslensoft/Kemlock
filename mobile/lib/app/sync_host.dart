@@ -10,6 +10,7 @@ import '../features/security/change_password_requests.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStoreProvider;
 import '../features/spaces/space_policies_provider.dart';
+import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
 import '../features/sync/kemlock_host_factory.dart';
@@ -73,6 +74,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         unawaited(ref.read(kemlockMatchingNoticesProvider.notifier).refresh());
         // And the editors of a login are shown the requests to change its password that managers made since
         unawaited(ref.read(changePasswordRequestsProvider.notifier).refreshAll());
+        // And the person is shown a contact's request for emergency access, which the server's nudge only hints at
+        unawaited(ref.read(emergencyRequestsProvider.notifier).refresh());
       }
     });
     // A move that stopped resumes when the vault opens, once its sync settings are loaded
