@@ -2676,15 +2676,22 @@ class VaultController extends Notifier<VaultState> {
     return _rename((ids: ids, spaces: renaming.spaces, closed: renaming.closed), session);
   }
 
-  /// Gives the entries their new ids, as [renaming] says. The lists are saved one after another, so [keyPendingRenames] holds
-  /// it until every one is.
+  /// Gives the entries their new ids, as [renaming] says, but for those the lists can't take (`renamesMade`): such an entry
+  /// keeps its old id, and nothing kept by id follows it. The lists are saved one after another, so [keyPendingRenames] holds
+  /// the change until every one is.
   Future<bool> _rename(_Renaming renaming, VaultSession session) async {
-    final renamed = renaming.ids;
     // A sync under way read the old ids, so it is dropped
     markChanged();
+    var renamed = const <String, String>{};
     var saved = false;
     try {
-      final here = await _serverFilesHere(renamed.keys.toSet());
+      final here = await _serverFilesHere(renaming.ids.keys.toSet());
+      // Judged over the lists as the change is to be applied to them, their files unnamed
+      renamed = renamesMade(_unnamingFiles(state.lists, renaming.ids.keys.toSet(), here), renaming.ids);
+      if (renamed.isEmpty) {
+        _store.removeEncryptedValue(keyPendingRenames);
+        return true;
+      }
       await _store.saveEncryptedValue(keyPendingRenames, {
         'ids': renamed,
         'spaces': renaming.spaces,
@@ -2693,14 +2700,12 @@ class VaultController extends Notifier<VaultState> {
       // Before the items change their ids, so no run finds a new one without its collection and puts it in the space's first
       await ref.read(syncProvider.notifier).renameInScopes(renamed, session);
       ref.read(hiddenPasswordsProvider.notifier).follow(renamed);
-      saved = await applyChange(
-        (lists) => withNewIds(
-          _unnamingFiles(lists, renamed.keys.toSet(), here),
-          renamed,
-          now: _now,
-          mayWrite: (entry) => !renaming.closed.contains(entry.id),
-        ),
-      );
+      saved = await applyChange((lists) {
+        final unnamed = _unnamingFiles(lists, renamed.keys.toSet(), here);
+        // What is kept by id below follows what these lists took
+        renamed = renamesMade(unnamed, renamed);
+        return withNewIds(unnamed, renamed, mayWrite: (entry) => !renaming.closed.contains(entry.id));
+      });
     } catch (_) {
       // Answered below
     }

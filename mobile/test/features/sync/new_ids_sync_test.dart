@@ -36,6 +36,7 @@ import 'package:kemlock/vault/vault_store.dart';
 import 'package:kemlock_core/models/item_link.dart';
 
 import '../../fakes/fake_attachments.dart';
+import '../../fakes/fake_autofill.dart';
 import '../../fakes/fake_unlock_keys.dart';
 import '../../vault/fast_kdf.dart';
 import '../spaces/chain_kit.dart';
@@ -165,6 +166,7 @@ void main() {
   late _Server server;
   late SyncScheduler scheduler;
   late _Store vaultStore;
+  late FakeAutofill autofill;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -179,6 +181,7 @@ void main() {
     final store = KeyValueStore.memory();
     final vaults = VaultRegistry(store);
     vaultStore = _Store(store, vaults);
+    autofill = FakeAutofill();
     container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(store),
@@ -187,6 +190,7 @@ void main() {
         vaultStoreProvider.overrideWithValue(vaultStore),
         FakeUnlockKeys(available: false).asOverride,
         attachmentStoreProvider.overrideWithValue(FakeAttachmentStore()),
+        autofill.asOverride,
       ],
     );
     final session = await vaultStore.setupVault('pw');
@@ -352,6 +356,36 @@ void main() {
     final states = await sync.loadScopeStates(held);
     expect(spaceCollectionsOf(states[space]!.extra)[there], uuid(0xe1));
     expect(container.read(lastUsedProvider), {there: kept});
+  });
+
+  test('a rename the lists can’t take leaves that item, and what is kept by its id', () async {
+    final other = uuid(0xc2);
+    final fresh = uuid(0xc9);
+    final sync = container.read(syncProvider.notifier);
+    final session = container.read(vaultControllerProvider).session!;
+    await sync.placeInScope(space, {card: uuid(0xe0), other: uuid(0xe1), login: uuid(0xe0)}, session);
+    await vault().saveEntries([
+      PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0),
+      PaymentCard(id: other, name: 'Amex', spaceId: space, addedAt: 0),
+      Login(id: login, name: 'Bank', spaceId: space, addedAt: 0),
+    ]);
+    final used = container.read(lastUsedProvider.notifier);
+    used.record(other);
+    await used.idle;
+
+    // The second card can't have the id a login holds
+    expect(await vault().renameIds({card: fresh, other: login}), isTrue);
+    await used.follow();
+
+    expect({for (final held in cards()) held.id}, {fresh, other});
+    expect(lists().logins.single.id, login);
+    final ids = container.read(newIdsProvider.notifier);
+    expect((ids.current(card), ids.current(other)), (fresh, other));
+    final collections = spaceCollectionsOf((await sync.loadScopeStates(session))[space]!.extra);
+    expect((collections[fresh], collections[login], collections[other]), (uuid(0xe0), uuid(0xe0), uuid(0xe1)));
+    expect(autofill.renamed, {card: fresh});
+    expect(container.read(lastUsedProvider).keys, [other]);
+    expect(await vaultStore.loadEncryptedValue(keyPendingRenames, session), isNull);
   });
 
   test('an item given a new id keeps its collection, not the space’s first', () async {
