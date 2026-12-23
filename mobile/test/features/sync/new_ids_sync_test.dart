@@ -455,7 +455,12 @@ void main() {
     await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
     final revision = container.read(vaultControllerProvider).revision;
 
-    expect(await vault().renewRefused({Owner.space(space): {card}}, () async => null), isFalse);
+    expect(
+      await vault().renewRefused({
+        Owner.space(space): {card},
+      }, () async => null),
+      isFalse,
+    );
 
     expect(cards().single.id, card);
     // Nothing counted as a change, so nothing starts another run
@@ -466,7 +471,12 @@ void main() {
     await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
     final key = Uint8List(32)..fillRange(0, 32, 7);
 
-    expect(await vault().renewRefused({Owner.space(space): {card}}, () async => key), isTrue);
+    expect(
+      await vault().renewRefused({
+        Owner.space(space): {card},
+      }, () async => key),
+      isTrue,
+    );
 
     expect(cards().single.id, isNot(card));
     expect(key, everyElement(0));

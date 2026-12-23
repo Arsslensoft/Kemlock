@@ -13,12 +13,18 @@ import 'package:kemlock/features/security/security_page.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/vault/vault_page.dart';
+import 'package:kemlock/platform/device_keys.dart';
+import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/router.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fakes/fake_credential_exchange.dart';
+import '../fakes/fake_device_keys.dart';
+import '../fakes/fake_push_tokens.dart';
+import '../fakes/fake_shared_items.dart';
 import '../flows/flow_kit.dart' show createVault, location, useTallPhone;
 import '../helpers/app_harness.dart';
 import '../helpers/test_app.dart';
@@ -177,7 +183,16 @@ void main() {
       useTallPhone(tester);
       final app = TestApp();
       await tester.runAsync(() => app.createVault('pw'));
-      await app.pump(tester);
+      // The deletion waits for these to answer, and in fake time their channels never do
+      await app.pump(
+        tester,
+        overrides: [
+          pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+          FakeCredentialExport().asOverride,
+          deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
+          ...nothingShared(),
+        ],
+      );
       await app.unlock(tester, 'pw');
       await tester.tap(find.text(t('nav.codes')));
       await tester.pumpAndSettle();

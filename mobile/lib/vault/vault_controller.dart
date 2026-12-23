@@ -2645,7 +2645,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       // Locked, or another vault, while the key was read
       if (session == null || !identical(state.session, session)) return false;
-      return renameIds({
+      return await renameIds({
         for (final MapEntry(key: owner, value: ids) in refused.entries) ...kmRefusedIds(state.lists, ids, owner, copyKey: secret),
       });
     } finally {
