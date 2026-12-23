@@ -77,6 +77,7 @@ void main() {
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
       push.onStart = () => kit.vault.lock();
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -92,6 +93,7 @@ void main() {
       expect(_on(tester), isFalse);
       expect(find.text(t('kemlock.push.unifiedpush.hint')), findsOneWidget);
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -111,6 +113,7 @@ void main() {
       final stop = kit.sync.onSyncRequest(() => requests++);
       addTearDown(stop);
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -122,6 +125,7 @@ void main() {
       final push = FakePushTokens.unifiedPush(installed: [_ntfy, _nextPush])..startAnswer = false;
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -163,6 +167,7 @@ void main() {
       final push = FakePushTokens.unifiedPush(installed: [_ntfy], inUse: _ntfy);
       final kit = await _open(tester, push, taken: taken);
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
