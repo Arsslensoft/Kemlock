@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
+import '../../models/secure_note.dart' show attachmentSizeLimit;
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import 'code_import.dart';
@@ -64,6 +65,7 @@ class _CodeImportButtonState extends ConsumerState<CodeImportButton> {
         CodeSource.photos => files.pickImage(),
         CodeSource.camera => files.takePhoto(),
         CodeSource.file => files.pickFile(
+          maxBytes: attachmentSizeLimit,
           extensions: [
             if (ref.read(readsPicturesProvider)) ...codeFileExtensions.where((ext) => ext != 'pdf' && !codeTextExtensions.contains(ext)),
             if (ref.read(readsPdfsProvider)) 'pdf',

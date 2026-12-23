@@ -632,6 +632,7 @@
   "app.unsaved.body": "What you typed hasn\u2019t been saved.",
   "app.unsaved.keep": "Keep editing",
   "app.unsaved.discard": "Discard",
+  "files.tooLarge": "This file is too large to read.",
 
   "nav.label": "Main",
   "app.detail.empty.title": "Nothing selected",

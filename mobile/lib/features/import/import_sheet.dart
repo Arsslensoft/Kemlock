@@ -257,8 +257,16 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   }
 
   Future<void> _browse() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: archiveTotalLimit);
     if (picked == null || !mounted) return;
+    if (picked.bytes.length > archiveTotalLimit) {
+      _clearFile();
+      setState(() {
+        _fileName = picked.name;
+        _error = context.t('files.tooLarge');
+      });
+      return;
+    }
     // A KeePass database isn't text: its own sheet opens it
     if (detectKeePass(picked.bytes) != null) {
       _openKeePass(picked);

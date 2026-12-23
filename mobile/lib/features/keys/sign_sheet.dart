@@ -175,7 +175,7 @@ class _SignSheetState extends ConsumerState<SignSheet> {
       (_source == SignSource.file ? _file != null && !_tooLarge : _text.text.isNotEmpty);
 
   Future<void> _pick() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: maxSignedFileBytes);
     if (picked == null || !mounted) return;
     setState(() {
       _signed = null;

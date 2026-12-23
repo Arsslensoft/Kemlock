@@ -72,8 +72,12 @@ class _AddContactSheetState extends ConsumerState<AddContactSheet> {
       _error = null;
       _privateKey = false;
     });
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit);
     if (picked == null || !mounted) return;
+    if (picked.bytes.length > keyFileLimit) {
+      setState(() => _error = (id: 'files.tooLarge', args: const {}));
+      return;
+    }
     await _read(picked.bytes, ContactSource.file);
   }
 

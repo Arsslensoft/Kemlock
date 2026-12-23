@@ -166,7 +166,7 @@ class _VerifySheetState extends ConsumerState<VerifySheet> {
 
   /// A picked file, or null when none was picked or it is over the limit.
   Future<PickedFile?> _pick() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: maxSignedFileBytes);
     if (picked == null || !mounted) return null;
     final tooLarge = picked.bytes.length > maxSignedFileBytes;
     setState(() {

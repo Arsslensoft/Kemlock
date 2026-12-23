@@ -112,7 +112,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
   Future<void> _pick() async {
     PickedFile? picked;
     try {
-      picked = await ref.read(fileServiceProvider).pickFile();
+      picked = await ref.read(fileServiceProvider).pickFile(maxBytes: sendFileLimit);
     } on Object {
       picked = null;
     }

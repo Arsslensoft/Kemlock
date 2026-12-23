@@ -140,7 +140,7 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
   }
 
   Future<void> _pick(VaultKey key) async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit);
     if (picked == null || !mounted) return;
     await _apply(key, picked.bytes);
   }

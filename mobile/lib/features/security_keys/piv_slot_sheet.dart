@@ -107,7 +107,7 @@ class _PivSlotSheetState extends ConsumerState<PivSlotSheet> {
     final Uint8List? bytes;
     switch (source) {
       case _ImportSource.file:
-        bytes = (await ref.read(fileServiceProvider).pickFile())?.bytes;
+        bytes = (await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit))?.bytes;
       case _ImportSource.text:
         final text = await showAppBottomSheet<String>(context, label: context.t('piv.import.paste'), builder: (_) => const _PasteSheet());
         bytes = text == null ? null : Uint8List.fromList(utf8.encode(text));

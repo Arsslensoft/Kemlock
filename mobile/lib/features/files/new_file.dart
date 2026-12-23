@@ -38,7 +38,7 @@ Future<NoteAttachment?> sealAndStoreFile(ProviderContainer container, PickedFile
 /// saved. A file that was stored and whose item then failed to save is left for the sweep at unlock.
 Future<bool> addFileItem(BuildContext context) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final picked = await container.read(fileServiceProvider).pickFile();
+  final picked = await container.read(fileServiceProvider).pickFile(maxBytes: attachmentSizeLimit);
   if (picked == null) return false;
   final entry = await sealAndStoreFile(container, picked);
   if (entry == null) return false;

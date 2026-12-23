@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../models/json.dart';
+import '../../models/secure_note.dart' show attachmentSizeLimit;
 import '../../models/vault_file.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
@@ -77,7 +78,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
 
   Future<void> _replace() async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: attachmentSizeLimit);
     if (picked == null || !mounted) return;
     setState(() => _busy = true);
     final entry = await sealAndStoreFile(container, picked);

@@ -171,11 +171,17 @@ class _NotePageState extends ConsumerState<NotePage> {
   Future<void> _attach(AttachSource source) async {
     if (_files.length >= attachmentsPerNote) return _error('notes.attach.full', {'count': attachmentsPerNote});
     final files = ref.read(fileServiceProvider);
-    final picked = await switch (source) {
-      AttachSource.file => files.pickFile(),
-      AttachSource.photo => files.pickImage(),
-      AttachSource.camera => files.takePhoto(),
-    };
+    final PickedFile? picked;
+    try {
+      picked = await switch (source) {
+        AttachSource.file => files.pickFile(maxBytes: attachmentSizeLimit),
+        AttachSource.photo => files.pickImage(),
+        AttachSource.camera => files.takePhoto(),
+      };
+    } catch (_) {
+      if (mounted) _error('notes.attach.failed');
+      return;
+    }
     if (picked == null || !mounted) return;
     if (picked.bytes.length > attachmentSizeLimit) return _error('notes.attach.tooLarge', {'size': attachmentSizeLimit ~/ (1024 * 1024)});
     final vaultId = ref.read(vaultControllerProvider).vault.id;

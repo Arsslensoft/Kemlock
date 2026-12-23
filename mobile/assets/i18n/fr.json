@@ -632,6 +632,7 @@
   "app.unsaved.body": "Ce que vous avez saisi n\u2019est pas enregistr\u00e9.",
   "app.unsaved.keep": "Continuer",
   "app.unsaved.discard": "Abandonner",
+  "files.tooLarge": "Ce fichier est trop volumineux pour \u00eatre lu.",
 
   "nav.label": "Principal",
   "app.detail.empty.title": "Rien de sélectionné",

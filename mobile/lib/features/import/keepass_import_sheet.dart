@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';
+import '../../core/toasts.dart';
 import '../../crypto/bytes.dart';
 import '../../i18n/messages.dart';
 import '../../models/login.dart';
@@ -15,6 +16,7 @@ import '../../models/vault_file.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_store.dart';
+import '../../vault/export_archive.dart' show archiveTotalLimit;
 import '../../vault/vault_controller.dart';
 import '../duplicates/duplicate_normalise.dart' show SiteResolver;
 import '../duplicates/duplicate_sites.dart';
@@ -91,14 +93,24 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
     _preview = null;
   }
 
+  /// Picks a file, refusing one too large to read.
+  Future<PickedFile?> _pick() async {
+    final toasts = ref.read(toastsProvider.notifier);
+    final tooLarge = context.t('files.tooLarge');
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: archiveTotalLimit);
+    if (picked == null || picked.bytes.length <= archiveTotalLimit) return picked;
+    toasts.show(tooLarge, severity: ToastSeverity.error);
+    return null;
+  }
+
   Future<void> _browse() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await _pick();
     if (picked == null || !mounted) return;
     setState(() => _choose(picked));
   }
 
   Future<void> _browseKeyFile() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await _pick();
     if (picked == null || !mounted) return;
     setState(() {
       _keyFile = picked;
