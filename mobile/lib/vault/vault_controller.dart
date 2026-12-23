@@ -370,6 +370,23 @@ class VaultState {
 
 final vaultControllerProvider = NotifierProvider<VaultController, VaultState>(VaultController.new);
 
+/// The change of ids under way, sealed in the vault: the lists are saved one after another, so one stopped between two (the app
+/// killed, a write that failed) is finished from this, when the vault next opens or before the next change.
+const keyPendingRenames = 'backmycodes_pending_renames';
+
+/// What a change of ids does: the new id of each old one, the space each entry renamed was in ('' for none), and the entries
+/// that may not be written, whose links keep the old id.
+typedef _Renaming = ({Map<String, String> ids, Map<String, String> spaces, Set<String> closed});
+
+_Renaming? _renamingOf(Object? stored) => switch (stored) {
+  {'ids': final Map<String, Object?> ids, 'spaces': final Map<String, Object?> spaces, 'closed': final List<Object?> closed} => (
+    ids: ids.cast<String, String>(),
+    spaces: spaces.cast<String, String>(),
+    closed: closed.cast<String>().toSet(),
+  ),
+  _ => null,
+};
+
 /// Two entries are the same account when issuer and secret match.
 String _accountKey(OtpAccount a) => '${a.issuer}::${a.secret}';
 
@@ -447,6 +464,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> open(VaultSession session, {UnlockFailures failures = UnlockFailures.none, bool phoneSlot = false}) async {
     _vaults.rememberVault(_vaults.active);
     final vault = _describe();
+    final Object? unfinished;
     try {
       final accounts = await _store.loadAccounts(session);
       final services = await _store.loadBackupServices(session);
@@ -465,6 +483,10 @@ class VaultController extends Notifier<VaultState> {
       final cards = await _store.loadCards(session);
       final identities = await _store.loadIdentities(session);
       final files = await _store.loadFiles(session);
+      // A change of ids that was stopped before it reached every list, finished once the vault is open
+      unfinished = await _store
+          .loadEncryptedValue(keyPendingRenames, session)
+          .then<Object?>((value) => value, onError: (Object _) => null);
       // A vault written before the settings item has none: the defaults stand until a setting changes
       final reportSettings = await _store
           .loadSettings(session)
@@ -505,6 +527,7 @@ class VaultController extends Notifier<VaultState> {
       _toast('app.snack.unlockFailed', const {}, ToastSeverity.error);
       return;
     }
+    if (unfinished != null) await _renamingInTurn(() => _finishRenames(unfinished, session));
     unawaited(sweepAttachments());
     // The Trash is purged by the sync host after the first sync, or at once for a vault that syncs nowhere (see purgeTrash)
     if (failures.count > 0) {
@@ -2497,31 +2520,98 @@ class VaultController extends Notifier<VaultState> {
 
   /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault or of a space to the server picks them.
   /// The one place an item's id changes. An id the vault doesn't hold is left out.
-  Future<bool> renameIds(Map<String, String> newIds) async {
+  Future<bool> renameIds(Map<String, String> newIds) {
     final session = state.session;
-    if (session == null) return false;
+    if (session == null) return Future.value(false);
+    return _renamingInTurn(() => _renameIds(newIds, session));
+  }
+
+  /// The last change of ids asked for: each waits for the one before, so only one is written down as unfinished.
+  Future<void> _renamings = Future.value();
+
+  Future<bool> _renamingInTurn(Future<bool> Function() run) {
+    final done = _renamings.then((_) => run());
+    _renamings = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  Future<bool> _renameIds(Map<String, String> newIds, VaultSession session) async {
+    if (!identical(state.session, session)) return false;
+    // One that stopped halfway, on a write that failed, is finished first
+    final unfinished = await _store
+        .loadEncryptedValue(keyPendingRenames, session)
+        .then<Object?>((value) => value, onError: (Object _) => null);
+    if (!await _finishRenames(unfinished, session)) return false;
     final held = {for (final entry in entriesOf(state.lists)) entry.id};
     final renamed = {
       for (final MapEntry(:key, :value) in newIds.entries)
         if (held.contains(key)) key: value,
     };
     if (renamed.isEmpty) return true;
-    final here = await _serverFilesHere(renamed.keys.toSet());
+    return _rename((
+      ids: renamed,
+      spaces: {
+        for (final entry in entriesOf(state.lists))
+          if (renamed.containsKey(entry.id)) entry.id: entry.spaceId ?? '',
+      },
+      closed: {
+        for (final entry in entriesOf(state.lists))
+          if (!_mayWrite(entry)) entry.id,
+      },
+    ), session);
+  }
+
+  /// Finishes the change of ids [stored] holds under [keyPendingRenames], which did not reach every list. An old id that is
+  /// an entry of another space by now is that entry's, and is left to it.
+  Future<bool> _finishRenames(Object? stored, VaultSession session) async {
+    final renaming = _renamingOf(stored);
+    if (renaming == null) return true;
+    if (!identical(state.session, session)) return false;
+    final others = {
+      for (final entry in entriesOf(state.lists))
+        if (renaming.ids.containsKey(entry.id) && (entry.spaceId ?? '') != renaming.spaces[entry.id]) entry.id,
+    };
+    final ids = {
+      for (final MapEntry(:key, :value) in renaming.ids.entries)
+        if (!others.contains(key)) key: value,
+    };
+    if (ids.isEmpty) {
+      _store.removeEncryptedValue(keyPendingRenames);
+      return true;
+    }
+    return _rename((ids: ids, spaces: renaming.spaces, closed: renaming.closed), session);
+  }
+
+  /// Gives the entries their new ids, as [renaming] says. The lists are saved one after another, so [keyPendingRenames] holds
+  /// it until every one is.
+  Future<bool> _rename(_Renaming renaming, VaultSession session) async {
+    final renamed = renaming.ids;
     // A sync under way read the old ids, so it is dropped
     markChanged();
     var saved = false;
     try {
+      final here = await _serverFilesHere(renamed.keys.toSet());
+      await _store.saveEncryptedValue(keyPendingRenames, {
+        'ids': renamed,
+        'spaces': renaming.spaces,
+        'closed': [...renaming.closed],
+      }, session);
       // Before the items change their ids, so no run finds a new one without its collection and puts it in the space's first
       await ref.read(syncProvider.notifier).renameInScopes(renamed, session);
-      // What may be written is checked by the new ids, which are in the same collections
       ref.read(hiddenPasswordsProvider.notifier).follow(renamed);
       saved = await applyChange(
-        (lists) => withNewIds(_unnamingFiles(lists, renamed.keys.toSet(), here), renamed, now: _now, mayWrite: _mayWrite),
+        (lists) => withNewIds(
+          _unnamingFiles(lists, renamed.keys.toSet(), here),
+          renamed,
+          now: _now,
+          mayWrite: (entry) => !renaming.closed.contains(entry.id),
+        ),
       );
     } catch (_) {
       // Answered below
     }
     if (!saved) return false;
+    _store.removeEncryptedValue(keyPendingRenames);
     // Told before the screen is drawn again: what is open by an old id finds its item
     ref.read(newIdsProvider.notifier).add(renamed);
     unawaited(ref.read(lastUsedProvider.notifier).follow());

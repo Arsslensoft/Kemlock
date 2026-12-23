@@ -22,6 +22,7 @@ import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/item_link.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -142,6 +143,17 @@ class _Timer implements Timer {
   int get tick => 0;
 }
 
+/// A vault whose cards can't be written while [failCards].
+class _Store extends VaultStore {
+  _Store(super.store, super.vaults) : super(deriveKey: fastKdf);
+
+  bool failCards = false;
+
+  @override
+  Future<void> saveCards(List<PaymentCard> cards, VaultSession session) =>
+      failCards ? Future.error(Exception('disk full')) : super.saveCards(cards, session);
+}
+
 void main() {
   final space = uuid(0x5a);
   final card = uuid(0xc1);
@@ -151,6 +163,7 @@ void main() {
   late ProviderContainer container;
   late _Server server;
   late SyncScheduler scheduler;
+  late _Store vaultStore;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -164,7 +177,7 @@ void main() {
   setUp(() async {
     final store = KeyValueStore.memory();
     final vaults = VaultRegistry(store);
-    final vaultStore = VaultStore(store, vaults, deriveKey: fastKdf);
+    vaultStore = _Store(store, vaults);
     container = ProviderContainer(
       overrides: [
         keyValueStoreProvider.overrideWithValue(store),
@@ -286,6 +299,25 @@ void main() {
     expect(await vault().renewRefused({Owner.space(space): {card}}), isTrue);
 
     expect([for (final held in cards()) held.id], [there]);
+  });
+
+  test('a change of ids stopped between two lists is finished when the vault next opens', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    await vault().addLogin(Login(id: login, name: 'Bank', addedAt: 0, links: [ItemLink(card)]));
+
+    // The logins are saved, naming the new id, and the cards are not
+    vaultStore.failCards = true;
+    expect(await vault().giveNewIds([card]), isFalse);
+    vaultStore.failCards = false;
+    vault().lock();
+    await vault().open(await vaultStore.unlockVault('pw'));
+
+    final renamed = cards().single.id;
+    expect(renamed, isNot(card));
+    expect(lists().logins.single.links.ids, {renamed});
+    final session = container.read(vaultControllerProvider).session!;
+    expect(await vaultStore.loadEncryptedValue(keyPendingRenames, session), isNull);
+    expect((await vaultStore.loadCards(session)).single.id, renamed);
   });
 
   test('two entries joined under a new id keep what is kept for the new one', () async {
