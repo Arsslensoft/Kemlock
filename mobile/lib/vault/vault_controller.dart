@@ -1441,7 +1441,9 @@ class VaultController extends Notifier<VaultState> {
   /// primary fingerprint, whatever else differs; any other by its key pair.
   VaultKey? heldKey(VaultKey key) {
     final identity = keyIdentity(key);
-    return state.allKeys.where((other) => keyIdentity(other) == identity).firstOrNull;
+    final held = state.allKeys.where((other) => keyIdentity(other) == identity);
+    // A live copy first: a merge leaves the copies it took in the Trash
+    return held.firstWhereOrNull((other) => other.trashedAt == null) ?? held.firstOrNull;
   }
 
   /// Adds a key pair, unless the vault holds it already; true once it is saved.
@@ -1528,7 +1530,8 @@ class VaultController extends Notifier<VaultState> {
   /// Adds a passkey, unless one with its credential id is in the vault
   /// already; true once it is saved.
   Future<bool> addPasskey(Passkey passkey) async {
-    if (state.allPasskeys.firstWhereOrNull((other) => other.credentialId == passkey.credentialId) case final held?) {
+    final same = state.allPasskeys.where((other) => other.credentialId == passkey.credentialId);
+    if (same.firstWhereOrNull((other) => other.trashedAt == null) ?? same.firstOrNull case final held?) {
       if (held.trashedAt != null) {
         _offerRestore(held, 'vault.snack.passkeyInTrash', held.displayName);
       } else {
