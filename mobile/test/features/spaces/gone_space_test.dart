@@ -66,9 +66,11 @@ void main() {
     final session = await vaultStore.setupVault('pw');
     await controller.open(session);
     await sync.load(session);
-    await controller.addCard(card);
+    // An id the server holds as the space's: only a UUID is, any other has an item id of its own for each owner
+    final shared = card.copyWith(id: uuid(0xc1));
+    await controller.addCard(shared);
     Future<bool> rename(String name) => controller.updateCard(container.read(vaultControllerProvider).cards.single.copyWith(name: name));
-    bool refused() => container.read(hiddenPasswordsProvider).refusesWrite(card);
+    bool refused() => container.read(hiddenPasswordsProvider).refusesWrite(shared);
 
     expect(await rename('Never read'), isFalse);
 
@@ -93,16 +95,16 @@ void main() {
     expect(await rename('Mine again'), isTrue);
     expect(await controller.moveToJustMe(container.read(vaultControllerProvider).cards.single), isTrue);
     expect(container.read(vaultControllerProvider).cards.single.spaceId, isNull);
-    expect(container.read(vaultControllerProvider).cards.single.id, isNot('c1'), reason: 'the server holds the old id as the space’s');
+    expect(container.read(vaultControllerProvider).cards.single.id, isNot(shared.id), reason: 'the server holds the old id as the space’s');
 
     // What names the item taken home follows it
     await controller.saveEntries([
-      OtpAccount(id: 'o1', issuer: 'Shop', label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: space, addedAt: 0),
-      const Login(id: 'l1', name: 'Shop', accountId: 'o1', addedAt: 0),
+      OtpAccount(id: uuid(0xa1), issuer: 'Shop', label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: space, addedAt: 0),
+      Login(id: 'l1', name: 'Shop', accountId: uuid(0xa1), addedAt: 0),
     ]);
     expect(await controller.moveToJustMe(container.read(vaultControllerProvider).accounts.single), isTrue);
     final code = container.read(vaultControllerProvider).accounts.single;
-    expect((code.spaceId, code.id == 'o1'), (null, false));
+    expect((code.spaceId, code.id == uuid(0xa1)), (null, false));
     expect(container.read(vaultControllerProvider).logins.single.accountId, code.id);
   });
 
