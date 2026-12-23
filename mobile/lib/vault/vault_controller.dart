@@ -2501,10 +2501,12 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     // A lock while the lists are written stops the writing with a [SessionWipedError]; the next sync merges them again
     if (session == null) return;
+    // The same list needs no comparing: building both sides of a large one stalls the screen
     bool changed(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> now) =>
+        !identical(next, now) &&
         canonical([for (final entry in next) entry.toJson()]) != canonical([for (final entry in now) entry.toJson()]);
-    await _store.saveAccounts(lists.accounts, session);
-    await _store.saveBackupServices(lists.backupServices, session);
+    if (changed(lists.accounts, state.allAccounts)) await _store.saveAccounts(lists.accounts, session);
+    if (changed(lists.backupServices, state.allBackupServices)) await _store.saveBackupServices(lists.backupServices, session);
     if (changed(lists.keys, state.allKeys)) await _store.saveKeys(lists.keys, session);
     if (changed(lists.notes, state.allNotes)) await _store.saveNotes(lists.notes, session);
     if (changed(lists.passkeys, state.allPasskeys)) await _store.savePasskeys(lists.passkeys, session);
