@@ -372,8 +372,10 @@ void main() {
     await _tapOnCard(tester, 'Family', t('spaces.leave'));
     expect(find.text(t('spaces.leave.title', {'name': 'Family'})), findsOneWidget);
     expect(find.text(t('spaces.leave.body')), findsOneWidget);
+    final revision = kit.vaultState.revision;
     await tapButton(tester, t('spaces.leave.confirm'));
 
+    expect(kit.vaultState.revision, greaterThan(revision), reason: 'a sync that ran meanwhile is dropped by this');
     expect(kit.settings?.spaces, [team]);
     expect(kit.vaultState.accounts.map((a) => a.id), ['mine']);
     expect(kit.vaultState.backupServices, isEmpty);

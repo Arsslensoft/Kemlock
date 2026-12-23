@@ -230,11 +230,10 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     );
     final session = ref.read(vaultControllerProvider).session;
     if (!mounted || !confirmed || session == null || _store.snapshot.settings == null) return;
-    // The space's entries of every kind go; the vault's own and other spaces' stay
-    final lists = ref.read(vaultControllerProvider).lists;
-    await ref.read(vaultControllerProvider.notifier).applySynced(applyScope(lists, space.id, const Lists()));
-    final settings = _store.snapshot.settings ?? noSync;
-    await _store.saveSettings(
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final store = _store;
+    final settings = store.snapshot.settings ?? noSync;
+    await store.saveSettings(
       settings.copyWith(
         spaces: [
           for (final s in settings.spaces)
@@ -243,7 +242,13 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       ),
       session,
     );
-    await _store.forgetScope(space.id, session);
+    if (!controller.stillOpen(session)) return;
+    // The space's entries of every kind go; the vault's own and other spaces' stay. A sync under way still has
+    // them, so it is dropped: the change is marked first, with the settings already without the space
+    controller.markChanged();
+    final lists = ref.read(vaultControllerProvider).lists;
+    await controller.applySynced(applyScope(lists, space.id, const Lists()));
+    await store.forgetScope(space.id, session);
   }
 
   // ─── A WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, design 7) ───

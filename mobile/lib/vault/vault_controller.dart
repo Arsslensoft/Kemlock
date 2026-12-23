@@ -699,6 +699,10 @@ class VaultController extends Notifier<VaultState> {
 
   void _bump() => state = state.copyWith(revision: state.revision + 1);
 
+  /// Says the person changed what the vault holds, in a way [applySynced] doesn't count: a sync that runs now is
+  /// dropped and run again, rather than write its older lists back.
+  void markChanged() => _bump();
+
   /// Adds an account, unless one with the same issuer and secret is saved already.
   Future<void> addAccount(OtpAccount data) async {
     final session = state.session;

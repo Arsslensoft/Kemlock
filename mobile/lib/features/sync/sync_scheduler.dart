@@ -25,6 +25,7 @@ library;
 import 'dart:async';
 
 import '../../models/secure_note.dart';
+import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/pending_deletions.dart';
 import '../../vault/vault_store.dart';
 import '../spaces/space_bridge.dart';
@@ -440,6 +441,8 @@ class SyncScheduler {
         deletions?.settle(deletedAt.keys);
         await afterSync?.call();
       }
+    } on SessionWipedError {
+      // The vault locked while the result was written: the next unlock syncs again
     } finally {
       _running = false;
       // Once disposed, the store was unloaded and may belong to the next session's scheduler
