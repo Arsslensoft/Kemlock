@@ -13,6 +13,7 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
@@ -74,7 +75,12 @@ void main() {
 
   testWidgets('says the year a password was changed', (tester) async {
     final changed = DateTime(2023, 3, 14).millisecondsSinceEpoch;
-    await openLogins(tester, logins: [_larkspur.copyWith(passwordChangedAt: changed)]);
+    final app = await openLogins(tester);
+    // As a sync brings it: a login added here has its password's date set to now
+    await app.container
+        .read(vaultControllerProvider.notifier)
+        .applySynced(Lists(logins: [logins(app).single.copyWith(passwordChangedAt: changed)]));
+    await tester.pumpAndSettle();
 
     await tapOn(tester, find.text('Larkspur Mail'));
 
