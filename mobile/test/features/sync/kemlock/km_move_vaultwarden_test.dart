@@ -65,6 +65,7 @@ class _Phone {
     oldStore: const VaultwardenOldStore(),
     lists: () => lists,
     oldState: () async => vwState,
+    applyNewIds: (_) async {},
     applySynced: (synced) async {
       lists = synced.doc;
       vwState = ScopeState(known: synced.known, lastSyncAt: moveNow, extra: synced.state);

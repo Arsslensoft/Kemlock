@@ -76,13 +76,17 @@ class _KemlockAccountSheetState extends ConsumerState<KemlockAccountSheet> with 
           if (profile != null) ...[
             if (profile.pendingEmail != null)
               AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.acct.pendingEmail', {'email': profile.pendingEmail!}))),
-            if (!passwordless)
+            // Also offered where the account has none here: a server that took it over keeps no password record
+            if (!passwordless || profile.canSetFirstPassword)
               AccountTile(
                 key: const ValueKey('account-password'),
                 icon: Icons.password_rounded,
-                title: context.t('kemlock.acct.password.title'),
-                subtitle: context.t('kemlock.acct.password.hint'),
-                onTap: () => _open(context.t('kemlock.acct.password.title'), (_) => KemlockPasswordSheet(profile: profile)),
+                title: context.t(profile.canSetFirstPassword ? 'kemlock.acct.password.first.title' : 'kemlock.acct.password.title'),
+                subtitle: context.t(profile.canSetFirstPassword ? 'kemlock.acct.password.first.hint' : 'kemlock.acct.password.hint'),
+                onTap: () => _open(
+                  context.t(profile.canSetFirstPassword ? 'kemlock.acct.password.first.title' : 'kemlock.acct.password.title'),
+                  (_) => KemlockPasswordSheet(profile: profile),
+                ),
               ),
             if (!passwordless)
               AccountTile(

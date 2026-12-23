@@ -9,6 +9,7 @@ import '../../i18n/messages.dart';
 import '../../models/json.dart';
 import '../../models/passkey.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/unsaved_guard.dart';
@@ -50,7 +51,10 @@ class PasskeySheet extends ConsumerStatefulWidget {
 }
 
 class _PasskeySheetState extends ConsumerState<PasskeySheet> {
-  late final Passkey? _initial = ref.read(vaultControllerProvider).passkeys.firstWhereOrNull((p) => p.id == widget.passkeyId);
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.passkeyId);
+
+  late final Passkey? _initial = ref.read(vaultControllerProvider).passkeys.firstWhereOrNull((p) => p.id == _id);
   late final _label = TextEditingController(text: _initial?.label ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
   late var _tags = <String>[...?_initial?.tags];
@@ -160,8 +164,9 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   }
 
   Widget _form(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final passkey = ref.watch(vaultControllerProvider.select((state) => state.passkeys.firstWhereOrNull((p) => p.id == widget.passkeyId)));
+    final passkey = ref.watch(vaultControllerProvider.select((state) => state.passkeys.firstWhereOrNull((p) => p.id == _id)));
     if (passkey == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
@@ -253,7 +258,14 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 ),
                 const SizedBox(height: 14),
                 if (editable) TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
-                SpaceGoneNotice(entry: passkey),
+                // Taken home, the form must no longer name the space, or saving would put the item back there
+                SpaceGoneNotice(
+                  entry: passkey,
+                  moved: () => setState(() {
+                    _spaceId = null;
+                    _opened = _opened?.inSpace(null);
+                  }),
+                ),
                 // Anyone who may change the passkey may move it into a space, or take it back out, unless its key is one they may not be
                 // given: moving it would hand it to them
                 if (editable && access.canExportPasskeyKey(passkey)) ...[

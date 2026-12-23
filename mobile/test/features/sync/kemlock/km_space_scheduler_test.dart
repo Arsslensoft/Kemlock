@@ -59,7 +59,7 @@ class _Backend implements KemlockBackend {
       throw failure;
     }
     final doc = SyncDoc(accounts: local.accounts);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'own$calls'}, skipped: 0);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'own$calls'}, skipped: 0, takenIds: const <String>[]);
   }
 
   @override
@@ -125,7 +125,7 @@ class _Spaces implements KemlockSpacesBackend {
       throw failure;
     }
     final doc = SyncDoc(accounts: [...local.accounts, ...?added[space]]);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': '$space#${runs.length}'}, skipped: 1);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': '$space#${runs.length}'}, skipped: 1, takenIds: const <String>[]);
   }
 }
 

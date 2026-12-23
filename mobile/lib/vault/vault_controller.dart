@@ -16,7 +16,7 @@ import '../core/ids.dart';
 import '../core/providers.dart';
 import '../core/public_suffixes.dart';
 import '../core/toasts.dart';
-import '../crypto/account/encoding.dart' show Owner;
+import '../crypto/account/encoding.dart' show Owner, uuidBytes;
 import '../crypto/p256.dart';
 import '../features/backup/backup_codes.dart';
 import '../features/contacts/contact_keys.dart' show withCheckedAddresses;
@@ -29,12 +29,20 @@ import '../features/links/link_account.dart';
 import '../features/lock/unlock_attempts.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
+import '../features/security/security_local.dart' show localHealthIgnoreProvider;
 import '../features/spaces/hidden_passwords.dart';
-import '../features/sync/kemlock/km_files.dart' show kmServerFileId;
+import '../features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import '../features/sync/kemlock/km_cache.dart';
+import '../features/sync/kemlock/km_files.dart' show KmFiles, kmServerFileId, kmUnnamedFile;
+import '../features/sync/kemlock/km_kinds.dart' show kmItemId;
+import '../features/sync/kemlock/km_session.dart' show keyKemlockCache;
 import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
+import '../features/sync/kemlock_host_factory.dart' show VaultKmFiles;
 import '../features/sync/sync_merge.dart';
 import '../features/sync/sync_store.dart';
+import '../features/vault/last_used.dart' show lastUsedProvider;
 import '../i18n/messages.dart';
 import '../models/backup_service.dart';
 import '../models/contact.dart';
@@ -61,6 +69,7 @@ import '../platform/shared_items.dart';
 import '../platform/unlock_keys.dart';
 import '../security_key/oath/oath_name.dart';
 import 'attachment_store.dart';
+import 'new_ids.dart';
 import 'edit_rebase.dart';
 import 'lock_safe_vault_store.dart';
 import 'pending_deletions.dart';
@@ -843,6 +852,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> updateAccount(OtpAccount updated) async {
     final session = state.session;
     if (session == null) return;
+    updated = _followed(updated);
     final previous = state.allAccounts;
     final before = previous.firstWhereOrNull((a) => a.id == updated.id);
     // The next code of a counter is how the account is used, not a change to it: a member who may only view still takes it
@@ -856,7 +866,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.saveAccounts(next, session);
       if (back) _saidBroughtBack(_displayName(written));
-      await _relinkAfterMove(before, written);
+      await _afterMove(before, written);
     } catch (_) {
       if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountUpdateFailed', const {}, ToastSeverity.error);
@@ -952,6 +962,7 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return;
     final held = {for (final entry in entriesOf(state.lists)) entry.id};
+    final places = {for (final entry in entriesOf(state.lists)) entry.id: entry.spaceId ?? ''};
     try {
       final nextAccounts = _touchAccounts(accounts);
       final nextServices = _touchServices(services);
@@ -1003,6 +1014,11 @@ class VaultController extends Notifier<VaultState> {
         for (final item in files)
           if (heldFiles.add(item.id)) item,
       ], session);
+      // What the import put into another space than it was in changed owner
+      await giveNewIds([
+        for (final entry in entriesOf(state.lists))
+          if (places[entry.id] case final place? when place != (entry.spaceId ?? '') && needsNewIdToMove(entry.id)) entry.id,
+      ]);
       // What the import added, of every kind: the lists it was given hold what the vault had too
       _toast('app.snack.importedItems', {'count': entriesOf(state.lists).where((entry) => !held.contains(entry.id)).length});
     } catch (_) {
@@ -1051,6 +1067,7 @@ class VaultController extends Notifier<VaultState> {
   Future<void> updateBackupService(BackupService updated) async {
     final session = state.session;
     if (session == null) return;
+    updated = _followed(updated);
     final previous = state.allBackupServices;
     final before = previous.firstWhereOrNull((s) => s.id == updated.id);
     // Crossing a code off as used is how the list is used, not a change to it: a member who may only view still does
@@ -1067,7 +1084,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.saveBackupServices(next, session);
       if (back) _saidBroughtBack(written.serviceName);
-      await _relinkAfterMove(before, written);
+      await _afterMove(before, written);
     } catch (_) {
       if (identical(state.session, session)) state = state.copyWith(backupServices: previous);
       _toast('app.snack.backupUpdateFailed', const {}, ToastSeverity.error);
@@ -1443,11 +1460,13 @@ class VaultController extends Notifier<VaultState> {
       bool theirs(Login login) =>
           record.site != null && !login.isTrashed && sameSite(login, record.site!) && folded(login.username) == folded(record.username);
       // A login of a space the person may not change is not written: what they saved is kept as their own
-      var match = logins.indexWhere((login) => login.id == record.id && _mayWrite(login));
+      // A login given a new id since the phone saved this goes by that one
+      final recordId = ref.read(newIdsProvider.notifier).current(record.id!);
+      var match = logins.indexWhere((login) => login.id == recordId && _mayWrite(login));
       // A login in the Trash is not the one the person signs in with: a new one is saved beside it
       if (match < 0) match = logins.indexWhere((login) => _mayWrite(login) && theirs(login));
       if (match < 0) {
-        final shared = logins.firstWhereOrNull((login) => !_mayWrite(login) && (login.id == record.id || theirs(login)));
+        final shared = logins.firstWhereOrNull((login) => !_mayWrite(login) && (login.id == recordId || theirs(login)));
         // The shared login holds this password, or the copy kept from an earlier take of this record does
         final held =
             shared != null &&
@@ -1975,6 +1994,16 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated, {bool restore = false, T? from, T? opened}) async {
     final session = state.session;
     if (session == null) return false;
+    updated = _followed(updated);
+    // A move: the server files go with the old item, and the new one is sent from this phone's copies
+    final was = kind.read(state).firstWhereOrNull((item) => item.id == updated.id);
+    if (was != null && (was.spaceId ?? '') != (updated.spaceId ?? '') && (from == null || from.spaceId != updated.spaceId)) {
+      if (!await _bringFiles(was)) {
+        _toast('space.item.moveNeedsFiles', const {}, ToastSeverity.error);
+        return false;
+      }
+      if (state.session != session) return false;
+    }
     final previous = kind.read(state);
     final before = previous.firstWhereOrNull((item) => item.id == updated.id);
     if (before == null) {
@@ -1996,7 +2025,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await kind.save(next, session);
       if (back) _saidBroughtBack(kind.name(updated));
-      await _relinkAfterMove(before, updated);
+      await _afterMove(before, updated);
       return true;
     } catch (_) {
       if (identical(state.session, session)) state = kind.write(state, previous);
@@ -2280,11 +2309,17 @@ class VaultController extends Notifier<VaultState> {
     return withVersions(updated, versionsOf(held));
   }
 
-  /// After [updated] moved between the vault and a space (its `spaceId` is not what [before] had), the entries that named it by the
-  /// item id it had name it by the one it has now: an id that is not a UUID is made into an item id for its owner, the account or
-  /// the space, so it changes with the move. A save that fails leaves one-way links, which the item sheet offers to mend.
-  Future<void> _relinkAfterMove(VaultEntry<Object?>? before, VaultEntry<Object?> updated) async {
+  /// After [updated] moved between the vault and a space or between spaces (its `spaceId` is not what [before] had): an item
+  /// whose id the server would refuse from the new owner gets a new one ([giveNewIds]). For any other, the entries that named
+  /// it by the item id it had name it by the one it has now: an id that is not a UUID is made into an item id for its owner,
+  /// the account or the space, so it changes with the move. A save that fails leaves one-way links, which the item sheet
+  /// offers to mend.
+  Future<void> _afterMove(VaultEntry<Object?>? before, VaultEntry<Object?> updated) async {
     if (before == null || (before.spaceId ?? '') == (updated.spaceId ?? '')) return;
+    if (needsNewIdToMove(updated.id)) {
+      await giveNewIds([updated.id]);
+      return;
+    }
     final account = _linkAccount;
     final oldLinkId = linkIdOf(before, account: account);
     final newLinkId = linkIdOf(updated, account: account);
@@ -2311,6 +2346,11 @@ class VaultController extends Notifier<VaultState> {
     if (space == null || session == null || !ref.read(hiddenPasswordsProvider).spaceGone(space)) return false;
     VaultEntry<Object?> home(VaultEntry<Object?> item) =>
         mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
+    // Its files too, where they can still be had; the space keeps its own, so nothing is lost when they can't
+    await _bringFiles(held);
+    if (state.session != session) return false;
+    // A sync under way read the scope before it is started over, so it is dropped
+    markChanged();
     // Before the item leaves: the space must not read it as deleted if it is listed again
     var restarted = true;
     try {
@@ -2322,9 +2362,165 @@ class VaultController extends Notifier<VaultState> {
       _toast('space.item.moveHomeFailed', const {}, ToastSeverity.error);
       return false;
     }
-    // Its item id may change with its owner: what names it follows
-    await _relinkAfterMove(held, _held(held));
+    await _afterMove(held, _held(held));
     return true;
+  }
+
+  /// Gives the items with the ids [ids] a new one: the server holds the old id as another owner's, and would refuse it from
+  /// this one (a move gives only those [needsNewIdToMove]). The old id is deleted where it was, as any deletion; links,
+  /// codes, files, the collection a space has it in and what this device keeps by id follow. The one place an item's id
+  /// changes. False when the change could not be saved.
+  Future<bool> giveNewIds(Iterable<String> ids) => renameIds({for (final id in ids) id: newUuid()});
+
+  /// [giveNewIds] with the new ids already chosen, old to new: a move of the vault to the server picks and records them
+  /// first. An id the vault doesn't hold is left out.
+  Future<bool> renameIds(Map<String, String> newIds) async {
+    final session = state.session;
+    if (session == null) return false;
+    final held = {for (final entry in entriesOf(state.lists)) entry.id};
+    final renamed = {
+      for (final MapEntry(:key, :value) in newIds.entries)
+        if (held.contains(key)) key: value,
+    };
+    if (renamed.isEmpty) return true;
+    final here = await _serverFilesHere(renamed.keys.toSet());
+    // A sync under way read the old ids, so it is dropped
+    markChanged();
+    var saved = false;
+    try {
+      // Before the items change their ids, so no run finds a new one without its collection and puts it in the space's first
+      await ref.read(syncProvider.notifier).renameInScopes(renamed, session);
+      // What may be written is checked by the new ids, which are in the same collections
+      ref.read(hiddenPasswordsProvider.notifier).follow(renamed);
+      saved = await applyChange(
+        (lists) => withNewIds(_unnamingFiles(lists, renamed.keys.toSet(), here), renamed, now: _now, mayWrite: _mayWrite),
+      );
+    } catch (_) {
+      // Answered below
+    }
+    if (!saved) return false;
+    // Told before the screen is drawn again: what is open by an old id finds its item
+    ref.read(newIdsProvider.notifier).add(renamed);
+    unawaited(ref.read(lastUsedProvider.notifier).follow());
+    unawaited(ref.read(localHealthIgnoreProvider.notifier).follow());
+    return true;
+  }
+
+  /// Before the WebDAV space [space] moves to the server: an item of it that the server holds, or held, as another owner's (the
+  /// vault's own or another space's) would be refused from this space, so it gets a new id. False when the change could not be
+  /// saved.
+  Future<bool> renewForMove(String space) async {
+    final session = state.session;
+    if (session == null) return false;
+    final ids = {
+      for (final entry in entriesOf(state.lists))
+        if (entry.spaceId == space && needsNewIdToMove(entry.id)) entry.id,
+    };
+    if (ids.isEmpty) return true;
+    final held = <String>{};
+    final target = serverSpaceUuidOrNull(space);
+    for (final key in [
+      keyKemlockCache,
+      for (final other in ref.read(syncProvider).settings?.spaces ?? const [])
+        if (serverSpaceUuidOrNull(other.id) case final uuid? when uuid != target) kmSpaceCacheKey(uuid),
+    ]) {
+      try {
+        final cache = KmCache.fromJson(await _store.loadEncryptedValue(key, session));
+        held.addAll([
+          for (final id in ids)
+            if (cache.items[id]?.foreign == false || cache.deleted.revisionOf(uuidBytes(id)) != null) id,
+        ]);
+      } on SessionWipedError {
+        return false;
+      } catch (_) {
+        // A cache that won't open says nothing: the run after the move names what the server refuses
+      }
+    }
+    return giveNewIds(held);
+  }
+
+  /// Fetches the server files of [entry] this phone lacks, as the owner it has now keeps them: a new item can't name the old
+  /// item's. False when one can't be had.
+  Future<bool> _bringFiles(VaultEntry<Object?> entry) async {
+    final files = switch (entry) {
+      SecureNote() => entry.files,
+      VaultFile() => [entry.file],
+      _ => const <NoteAttachment>[],
+    };
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = state.vault.id;
+    Future<bool> here() async {
+      for (final file in files) {
+        if (kmServerFileId(file) != null && !await store.exists(vaultId, file.id)) return false;
+      }
+      return true;
+    }
+
+    if (await here()) return true;
+    final host = ref.read(kemlockHostProvider);
+    final target = ref.read(syncProvider).settings?.kemlock;
+    final space = serverSpaceUuidOrNull(entry.spaceId ?? '');
+    final owner = (entry.spaceId ?? '').isEmpty ? _linkAccount : (space == null ? null : Owner.space(space));
+    if (host == null || target == null || owner == null) return false;
+    try {
+      await host.withAccount(
+        target,
+        (connection, _) => KmFiles(store: VaultKmFiles(store, vaultId), connection: connection, server: connection.server).download(
+          SyncDoc(notes: [if (entry is SecureNote) entry], files: [if (entry is VaultFile) entry]),
+          itemIdOf: (id) => kmItemId(id, owner),
+        ),
+      );
+    } catch (_) {
+      return false;
+    }
+    return here();
+  }
+
+  /// The ids of the files of the items with an id in [ids] that name a server file and whose bytes this phone has. The server
+  /// file goes with the old item, so such a file is sent again from here; one never fetched keeps naming it.
+  Future<Set<String>> _serverFilesHere(Set<String> ids) async {
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = state.vault.id;
+    final named = [
+      for (final note in state.lists.notes)
+        if (ids.contains(note.id)) ...note.files,
+      for (final item in state.lists.files)
+        if (ids.contains(item.id)) item.file,
+    ];
+    return {
+      for (final file in named)
+        if (kmServerFileId(file) != null && await store.exists(vaultId, file.id)) file.id,
+    };
+  }
+
+  /// [lists] with the files in [here] of the items with an id in [ids] naming no server file.
+  Lists _unnamingFiles(Lists lists, Set<String> ids, Set<String> here) {
+    if (here.isEmpty) return lists;
+    NoteAttachment own(NoteAttachment file) => here.contains(file.id) ? kmUnnamedFile(file) : file;
+    return Lists(
+      accounts: lists.accounts,
+      backupServices: lists.backupServices,
+      keys: lists.keys,
+      notes: [
+        for (final note in lists.notes)
+          ids.contains(note.id) && note.files.isNotEmpty ? note.copyWith(attachments: [for (final file in note.files) own(file)]) : note,
+      ],
+      passkeys: lists.passkeys,
+      keyAccounts: lists.keyAccounts,
+      contacts: lists.contacts,
+      logins: lists.logins,
+      cards: lists.cards,
+      identities: lists.identities,
+      files: [for (final item in lists.files) ids.contains(item.id) ? item.copyWith(file: own(item.file)) : item],
+      settings: lists.settings,
+    );
+  }
+
+  /// [item] under the id it goes by now: a sheet may save a copy it took before the item got a new one.
+  T _followed<T extends VaultEntry<T>>(T item) {
+    final id = ref.read(newIdsProvider.notifier).current(item.id);
+    if (id == item.id) return item;
+    return mergeItemOf(mergeKindOf(item), {...item.toJson(), 'id': id})! as T;
   }
 
   /// Makes the entries of [space] with an id in [ids] the person's own, before the space's entries are taken off this
@@ -2337,8 +2533,13 @@ class VaultController extends Notifier<VaultState> {
     VaultEntry<Object?> home(VaultEntry<Object?> item) =>
         mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
     if (!await _saveEdits([for (final entry in held) _Edit(entry, home)])) return false;
+    // All the new ids in one save
+    await giveNewIds([
+      for (final entry in held)
+        if (needsNewIdToMove(entry.id)) entry.id,
+    ]);
     for (final entry in held) {
-      await _relinkAfterMove(entry, _held(entry));
+      if (!needsNewIdToMove(entry.id)) await _afterMove(entry, _held(entry));
     }
     return true;
   }
@@ -2354,8 +2555,10 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// The entry the vault holds as [entry] now, of its kind and id; [entry] itself when the vault does not hold it.
-  VaultEntry<Object?> _held(VaultEntry<Object?> entry) =>
-      entriesOf(state.lists).firstWhereOrNull((other) => other.runtimeType == entry.runtimeType && other.id == entry.id) ?? entry;
+  VaultEntry<Object?> _held(VaultEntry<Object?> entry) {
+    final id = ref.read(newIdsProvider.notifier).current(entry.id);
+    return entriesOf(state.lists).firstWhereOrNull((other) => other.runtimeType == entry.runtimeType && other.id == id) ?? entry;
+  }
 
   /// The entries of [put] by their kind, each list in order.
   Map<Type, List<Object>> _byKind(Iterable<VaultEntry<Object?>> entries) {

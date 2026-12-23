@@ -11,6 +11,7 @@ import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import 'key_edit_gate.dart';
 import 'key_expiry_sheet.dart';
@@ -42,6 +43,9 @@ class KeySubkeySheet extends ConsumerStatefulWidget {
 }
 
 class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.keyId);
+
   var _use = crypto.PgpSubkeyUse.encrypt;
   var _type = crypto.PgpKeyType.pqCat5;
   var _expiry = ExpiryChoice.never;
@@ -163,8 +167,9 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
     final working = _running != null;
     final now = ref.watch(clockProvider)();
     final expires = expiryOf(_expiry, now, picked: _picked);

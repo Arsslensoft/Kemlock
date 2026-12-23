@@ -11,6 +11,8 @@ import 'package:kemlock/features/sync/kemlock/km_cache.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
@@ -91,6 +93,17 @@ void main() {
     expect(await rename('Mine again'), isTrue);
     expect(await controller.moveToJustMe(container.read(vaultControllerProvider).cards.single), isTrue);
     expect(container.read(vaultControllerProvider).cards.single.spaceId, isNull);
+    expect(container.read(vaultControllerProvider).cards.single.id, isNot('c1'), reason: 'the server holds the old id as the space’s');
+
+    // What names the item taken home follows it
+    await controller.saveEntries([
+      OtpAccount(id: 'o1', issuer: 'Shop', label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: space, addedAt: 0),
+      const Login(id: 'l1', name: 'Shop', accountId: 'o1', addedAt: 0),
+    ]);
+    expect(await controller.moveToJustMe(container.read(vaultControllerProvider).accounts.single), isTrue);
+    final code = container.read(vaultControllerProvider).accounts.single;
+    expect((code.spaceId, code.id == 'o1'), (null, false));
+    expect(container.read(vaultControllerProvider).logins.single.accountId, code.id);
   });
 
   test('what never reached a space stays on the phone as the person’s own, also once its cache is dropped', () async {

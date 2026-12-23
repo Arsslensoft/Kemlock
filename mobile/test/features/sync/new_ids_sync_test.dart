@@ -1,0 +1,326 @@
+// An item that changes owner gets a new id when its own is a UUID: the server holds an id as the owner's that first wrote it,
+// after the item is deleted too. Through the vault controller and the scheduler, over a server that keeps owners that way.
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/core/providers.dart';
+import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
+import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf, withSpaceCollections;
+import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/sync/kemlock/km_backend.dart';
+import 'package:kemlock/features/sync/kemlock/km_files.dart' show kmFileKey;
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
+import 'package:kemlock/features/sync/sync.dart';
+import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/features/sync/sync_scheduler.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/features/sync/webdav.dart';
+import 'package:kemlock/i18n/messages.dart';
+import 'package:kemlock/models/login.dart';
+import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/secure_note.dart';
+import 'package:kemlock/models/vault_entry.dart';
+import 'package:kemlock/vault/attachment_store.dart';
+import 'package:kemlock/vault/new_ids.dart';
+import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock/vault/vault_providers.dart';
+import 'package:kemlock/vault/vault_registry.dart';
+import 'package:kemlock/vault/vault_store.dart';
+
+import '../../fakes/fake_attachments.dart';
+import '../../fakes/fake_unlock_keys.dart';
+import '../../vault/fast_kdf.dart';
+import '../spaces/chain_kit.dart';
+
+const _target = KemlockTarget(
+  accountId: '00000000-0000-4000-8000-000000000001',
+  email: 'me@example.com',
+  servers: [KemlockServer(url: 'https://kem.example.com')],
+  deviceId: '00000000-0000-4000-8000-0000000000d1',
+);
+
+/// The server's rule: an id belongs to the scope that first wrote it, deleted or not, and another scope's write is left out.
+class _Server implements KemlockBackend, KemlockSpacesBackend {
+  _Server(this.space);
+
+  final String space;
+  static const own = 'own';
+
+  final owners = <String, String>{};
+  final live = <String, Set<String>>{};
+
+  /// Every id a run had refused.
+  final refused = <String>[];
+
+  /// Refuses every id while set, as no honest server would.
+  var refuseAll = false;
+
+  /// The collection a space's run records an entry in, and what each run of a space was given.
+  final places = <String, String>{};
+  final given = <Map<String, Object?>>[];
+
+  KmSyncResult _run(String scope, Lists local, ScopeState state) {
+    final ids = local.ids.toList();
+    final taken = [
+      for (final id in ids)
+        if (refuseAll || owners.putIfAbsent(id, () => scope) != scope) id,
+    ];
+    refused.addAll(taken);
+    final held = live.putIfAbsent(scope, () => {});
+    held
+      ..removeAll([
+        for (final id in state.known)
+          if (!ids.contains(id)) id,
+      ])
+      ..addAll([
+        for (final id in ids)
+          if (!taken.contains(id)) id,
+      ]);
+    return (
+      doc: SyncDoc(accounts: local.accounts, logins: local.logins, cards: local.cards),
+      known: [
+        for (final id in ids)
+          if (!taken.contains(id)) id,
+      ],
+      state: const <String, Object?>{},
+      skipped: 0,
+      takenIds: taken,
+    );
+  }
+
+  @override
+  Future<KmSyncResult> sync(KemlockTarget target, Lists local, ScopeState state, {required int now, RemovalChoice? choice}) async =>
+      _run(own, local, state);
+
+  @override
+  Future<List<String>> confirmedSpaces(KemlockTarget target) async => [space];
+
+  @override
+  Future<KmSyncResult> syncSpace(
+    KemlockTarget target,
+    String space,
+    Lists local,
+    ScopeState state, {
+    required int now,
+    RemovalChoice? choice,
+    bool joining = false,
+    bool bridged = false,
+  }) async {
+    given.add(state.extra);
+    final run = _run(space, local, state);
+    return (
+      doc: run.doc,
+      known: run.known,
+      state: withSpaceCollections(state.extra, {...places, ...spaceCollectionsOf(state.extra)}),
+      skipped: run.skipped,
+      takenIds: run.takenIds,
+    );
+  }
+
+  @override
+  Future<JoinOffer?> joinOffer(KemlockTarget target, String space, {required int now}) async => null;
+
+  @override
+  void dispose() {}
+}
+
+class _Timer implements Timer {
+  @override
+  void cancel() {}
+
+  @override
+  bool get isActive => false;
+
+  @override
+  int get tick => 0;
+}
+
+void main() {
+  final space = uuid(0x5a);
+  final card = uuid(0xc1);
+  final code = uuid(0xa1);
+  final login = uuid(0x11);
+  late MessageCatalog catalog;
+  late ProviderContainer container;
+  late _Server server;
+  late SyncScheduler scheduler;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    catalog = await MessageCatalog.load();
+  });
+
+  VaultController vault() => container.read(vaultControllerProvider.notifier);
+  Lists lists() => container.read(vaultControllerProvider).lists;
+  List<PaymentCard> cards() => container.read(vaultControllerProvider).cards;
+
+  setUp(() async {
+    final store = KeyValueStore.memory();
+    final vaults = VaultRegistry(store);
+    final vaultStore = VaultStore(store, vaults, deriveKey: fastKdf);
+    container = ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(store),
+        messageCatalogProvider.overrideWithValue(catalog),
+        vaultRegistryProvider.overrideWithValue(vaults),
+        vaultStoreProvider.overrideWithValue(vaultStore),
+        FakeUnlockKeys(available: false).asOverride,
+        attachmentStoreProvider.overrideWithValue(FakeAttachmentStore()),
+      ],
+    );
+    final session = await vaultStore.setupVault('pw');
+    await vault().open(session);
+    await vaultStore.saveEncryptedValue('backmycodes_sync', const SyncSettings(kemlock: _target).toJson(), session);
+    final sync = container.read(syncProvider.notifier);
+    await sync.load(session);
+    // A member who may change what the space holds
+    await sync.keepListedSpaces([space], session);
+    final alice = Person(1);
+    final chain = ChainBuilder(space)..create(alice, collection: uuid(0xe0));
+    container.read(hiddenPasswordsProvider.notifier).report(space, alice.id, chain.state);
+
+    server = _Server(space);
+    var clock = 10000;
+    scheduler = SyncScheduler(
+      store: sync,
+      webDav: WebDav.io(),
+      session: session,
+      getLists: lists,
+      applySynced: vault().applySynced,
+      kemlock: server,
+      serverSpaces: server,
+      renewIds: vault().giveNewIds,
+      clock: () => DateTime.fromMillisecondsSinceEpoch(clock += 1000),
+      startTimer: (delay, callback) => _Timer(),
+      startPeriodicTimer: (period, callback) => _Timer(),
+    );
+    addTearDown(() {
+      scheduler.dispose();
+      container.dispose();
+    });
+  });
+
+  Future<void> sync() async {
+    container.read(syncProvider.notifier).requestSync();
+    await scheduler.idle;
+  }
+
+  Future<void> start() async {
+    await scheduler.start();
+    await scheduler.idle;
+  }
+
+  test('there and back: a new id each way, and both scopes sync after', () async {
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    await start();
+    expect(server.live[_Server.own], {card});
+
+    expect(await vault().updateCard(cards().single.copyWith(spaceId: space)), isTrue);
+    final there = cards().single.id;
+    expect(there, isNot(card));
+    // What was open by the old id finds it
+    expect(container.read(newIdsProvider.notifier).current(card), there);
+    await sync();
+    await sync();
+    expect(server.live[_Server.own], isEmpty);
+    expect(server.live[space], {there});
+
+    // A save of the copy a sheet took before the move lands on the item as it is now
+    expect(
+      await vault().updateCard(PaymentCard(id: card, name: 'Visa', spaceId: null, addedAt: 0)),
+      isTrue,
+    );
+    final back = cards().single.id;
+    expect({card, there}, isNot(contains(back)));
+    expect(cards().single.spaceId, isNull);
+    await sync();
+    await sync();
+    expect(server.live[space], isEmpty);
+    expect(server.live[_Server.own], {back});
+    expect(server.refused, isEmpty);
+    expect(container.read(syncProvider).status.values.map((status) => status.problem), everyElement(isNull));
+  });
+
+  test('several at once: each gets a new id, and what names them follows', () async {
+    await vault().saveEntries([
+      OtpAccount(id: code, issuer: 'Shop', label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: space, addedAt: 0),
+      Login(id: login, name: 'Shop', accountId: code, spaceId: space, addedAt: 0),
+    ]);
+    await start();
+
+    expect(await vault().keepAtHome(space, {code, login}), isTrue);
+    final account = lists().accounts.single;
+    final held = lists().logins.single;
+    expect((account.spaceId, held.spaceId), (null, null));
+    expect([account.id, held.id], isNot(anyOf(contains(code), contains(login))));
+    expect(held.accountId, account.id);
+    await sync();
+    await sync();
+    expect(server.live[_Server.own], {account.id, held.id});
+    expect(server.live[space], isEmpty);
+    expect(server.refused, isEmpty);
+  });
+
+  test('a vault stuck on an id another owner holds gives it a new one after the run, and syncs again', () async {
+    // As a version that moved items under their old ids left it
+    server.owners[card] = _Server.own;
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
+    await start();
+
+    final held = cards().single;
+    expect((held.id == card, held.spaceId), (false, space));
+    expect(server.refused, [card]);
+    expect(server.live[space], {held.id});
+  });
+
+  test('an item given a new id keeps its collection, not the space’s first', () async {
+    server.owners[card] = _Server.own;
+    server.places[card] = uuid(0xe1);
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', spaceId: space, addedAt: 0));
+    await start();
+
+    final held = cards().single.id;
+    expect(held, isNot(card));
+    // The run after the new id was given already knew where it goes
+    expect(spaceCollectionsOf(server.given.last)[held], uuid(0xe1));
+  });
+
+  test('a note whose files are not on this phone, and can’t be fetched, is not moved', () async {
+    final file = NoteAttachment(
+      id: 'f1',
+      name: 'scan.pdf',
+      size: 3,
+      type: 'application/pdf',
+      key: 'a2V5',
+      addedAt: 0,
+      extra: {kmFileKey: uuid(0xf1)},
+    );
+    await vault().saveEntries([SecureNote(id: uuid(0xb1), title: 'Papers', attachments: [file], addedAt: 0)]);
+    final note = container.read(vaultControllerProvider).notes.single;
+
+    expect(await vault().updateNote(note.copyWith(spaceId: space)), isFalse);
+    final held = container.read(vaultControllerProvider).notes.single;
+    expect((held.id, held.spaceId), (note.id, null));
+  });
+
+  test('a server that refuses every id has them renewed once, not for ever', () async {
+    server.refuseAll = true;
+    await vault().addCard(PaymentCard(id: card, name: 'Visa', addedAt: 0));
+    await start();
+    final held = cards().single.id;
+    expect(held, isNot(card));
+    await sync();
+    expect(cards().single.id, held);
+  });
+
+  test('an id that is not a UUID stays: its item id is made for each owner', () async {
+    await vault().addCard(const PaymentCard(id: 'c1', name: 'Visa', addedAt: 0));
+    expect(await vault().updateCard(cards().single.copyWith(spaceId: space)), isTrue);
+    expect(cards().single.id, 'c1');
+  });
+}

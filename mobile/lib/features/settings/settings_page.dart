@@ -42,6 +42,7 @@ import '../security/security_page.dart';
 import '../security_keys/security_key_sheet.dart';
 import '../security_keys/spike_page.dart';
 import '../spaces/account_security_sheet.dart';
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/spaces_sheet.dart';
 import '../sync/sync_sheet.dart';
 import '../sync/sync_stopped.dart';
@@ -96,7 +97,9 @@ class SettingsPage extends ConsumerWidget {
     final vaultLabel = state.vault.name ?? context.t('vaults.defaultName');
     final syncOn = sync?.syncsOwnEntries ?? false;
     final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
-    final spaceCount = sync?.spaces.length ?? 0;
+    // The WebDAV spaces and the server's, one that moved counted once
+    final listed = ref.watch(syncProvider.select((s) => s.listedSpaces));
+    final spaceCount = {for (final space in sync?.spaces ?? const []) serverSpaceUuidOrNull(space.id) ?? space.id, ...?listed}.length;
 
     final lastBackupAt = prefs.lastBackupAt;
     final unbacked = entriesSince(addedTimes(state), lastBackupAt);

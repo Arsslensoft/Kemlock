@@ -8,6 +8,7 @@ import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import 'key_bridge.dart';
 import 'key_edit_gate.dart';
@@ -35,6 +36,9 @@ class KeyUserIdSheet extends ConsumerStatefulWidget {
 }
 
 class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.keyId);
+
   final _name = TextEditingController();
   final _email = TextEditingController();
   var _makePrimary = false;
@@ -84,7 +88,8 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    ref.watch(newIdsProvider);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
     final held = key != null && _held(key);
     return Column(
       mainAxisSize: MainAxisSize.min,

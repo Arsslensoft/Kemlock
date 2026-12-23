@@ -91,7 +91,26 @@ Future<SyncSheetKit> _open(WidgetTester tester, {List<KemlockTarget>? signedOut,
   return kit;
 }
 
+/// Counts the sign-outs asked of the host that syncs.
+class _SignOutHost extends Fake implements KmHost {
+  final signedOut = <KemlockTarget>[];
+
+  @override
+  Future<void> signOut(KemlockTarget target) async => signedOut.add(target);
+}
+
 void main() {
+  testWidgets('signing out goes through the host that syncs, so that their renewals are one', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, (context) => Future<void>.value());
+    final host = _SignOutHost();
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+
+    await kit.container.read(kemlockSignOutProvider)(_target);
+
+    expect(host.signedOut, [_target]);
+  });
+
   testWidgets('says who is signed in and where, and that nothing has synced yet', (tester) async {
     await _open(tester);
 

@@ -18,6 +18,7 @@ import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'countries.dart';
@@ -126,6 +127,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   };
   late final _documents = [for (final document in widget.identity?.documents ?? const <IdentityDocument>[]) _DocumentDraft(document)];
   late var _tags = <String>[...?widget.identity?.tags];
+  late var _spaceId = widget.identity?.spaceId;
 
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?widget.identity?.fields];
@@ -202,6 +204,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
     final documents = [for (final draft in _documents) draft.toDocument()];
     return (base ?? Identity(id: newUuid(), name: '', addedAt: 0)).copyWith(
       name: _f('name').text.trim(),
+      spaceId: _spaceId ?? unset,
       title: text('title') ?? unset,
       givenName: text('given') ?? unset,
       middleName: text('middle') ?? unset,
@@ -461,6 +464,8 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
                   onChanged: (next) => setState(() => _customFields = next),
                   hideSecrets: hidesSecretsOf(ref, widget.identity),
                 ),
+                // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
+                if (!hidesSecretsOf(ref, widget.identity)) SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

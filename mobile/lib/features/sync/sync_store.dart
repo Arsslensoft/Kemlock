@@ -29,7 +29,8 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
-import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import '../spaces/space_scope.dart'
+    show serverSpaceUuidOrNull, spaceCollectionsOf, spaceExtraWithNewIds, spaceSeenCollectionsOf, withSpaceCollections;
 import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
@@ -174,12 +175,17 @@ final kemlockSignOutProvider = Provider<Future<void> Function(KemlockTarget targ
   (ref) => (target) async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
-    await makeKmHost(
-      vault: ref.read(vaultStoreProvider),
-      session: session,
-      clientFor: ref.read(kemlockClientFactoryProvider),
-      deviceKeys: ref.read(deviceKeysProvider),
-    ).signOut(target);
+    // The host that syncs, when there is one: a second would renew the same token beside it, which a server takes for
+    // a stolen session
+    final host =
+        ref.read(kemlockHostProvider) ??
+        makeKmHost(
+          vault: ref.read(vaultStoreProvider),
+          session: session,
+          clientFor: ref.read(kemlockClientFactoryProvider),
+          deviceKeys: ref.read(deviceKeysProvider),
+        );
+    await host.signOut(target);
   },
 );
 
@@ -285,6 +291,9 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
   }
 
+  /// The states [restartScope] set since the scheduler's run began, which that run must not write over.
+  final restartedScopes = <String, ScopeState>{};
+
   /// Makes the next run of the server space [space] a first sync, for a space the server stopped listing and for one an
   /// item was taken home from: what the scope held goes, and the cache of its items, so what is missing on this phone is
   /// never written as a deletion to the other members when the space is listed again. The scope itself stays, which keeps
@@ -311,6 +320,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
           if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
         },
       );
+      restartedScopes[key] = next;
       if (held == next) continue;
       states[key] = next;
       changed = true;
@@ -332,6 +342,72 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     );
     return state;
   }
+
+  /// The ids given anew since the run under way began, which it puts into the states it saves ([withNewIdsIn]).
+  final renamedIds = <String, String>{};
+
+  /// Says of the new ids in [renamed] what the scopes' states say of the old ones ([withNewIdsIn]).
+  Future<void> renameInScopes(Map<String, String> renamed, VaultSession session) async {
+    renamedIds.addAll(renamed);
+    // An item just put in a space may not be saved in its states yet: its collection follows from what was recorded
+    for (final ids in placedIds.values) {
+      for (final MapEntry(:key, :value) in renamed.entries) {
+        if (ids[key] case final collection?) ids[value] = collection;
+      }
+    }
+    final states = withPlaced(await loadScopeStates(session));
+    var changed = placedIds.isNotEmpty;
+    for (final MapEntry(:key, value: held) in states.entries.toList()) {
+      final next = withNewIdsIn(held, renamed);
+      if (identical(next, held)) continue;
+      states[key] = next;
+      changed = true;
+    }
+    if (changed) await saveScopeStates(states, session);
+  }
+
+  /// [held] with each new id of [renamed] in the collection its old id is in: a space puts an entry it has no collection for
+  /// in its first one, which more members may read. The old ids keep theirs, for a change that is not saved.
+  static ScopeState withNewIdsIn(ScopeState held, Map<String, String> renamed) {
+    final at = spaceCollectionsOf(held.extra);
+    if (!at.keys.any(renamed.containsKey)) return held;
+    final moved = spaceExtraWithNewIds(held.extra, renamed);
+    final seen = spaceSeenCollectionsOf(held.extra);
+    return ScopeState(
+      known: held.known,
+      lastSyncAt: held.lastSyncAt,
+      extra: withSpaceCollections(
+        held.extra,
+        {...at, ...spaceCollectionsOf(moved)},
+        seen: seen == null ? null : {...seen, ...?spaceSeenCollectionsOf(moved)},
+      ),
+      deletedAt: held.deletedAt,
+    );
+  }
+
+  /// The collection picked for items put in a server space, by space and item, until a run has saved it.
+  final placedIds = <String, Map<String, String>>{};
+
+  /// Records that the items [ids] (each with its collection) were put in the space [space].
+  Future<void> placeInScope(String space, Map<String, String> ids, VaultSession session) async {
+    (placedIds[space] ??= {}).addAll(ids);
+    final states = await loadScopeStates(session);
+    if (!states.containsKey(space)) return;
+    await saveScopeStates(withPlaced(states), session);
+  }
+
+  /// [states] with what [placedIds] says of each scope's items.
+  Map<String, ScopeState> withPlaced(Map<String, ScopeState> states) => {
+    for (final MapEntry(:key, value: held) in states.entries)
+      key: placedIds[key] == null
+          ? held
+          : ScopeState(
+              known: held.known,
+              lastSyncAt: held.lastSyncAt,
+              extra: withSpaceCollections(held.extra, {...spaceCollectionsOf(held.extra), ...placedIds[key]!}),
+              deletedAt: held.deletedAt,
+            ),
+  };
 
   /// The ids of the entries the server space [space] is known to have had, or null when that can't be told. An entry of the
   /// space that isn't among them was never written there: this phone holds its only copy.

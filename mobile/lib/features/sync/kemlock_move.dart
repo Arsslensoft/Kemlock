@@ -447,6 +447,12 @@ Future<KmMoveOutcome> runKmMove(
             states[scope] = ScopeState(known: synced.known, lastSyncAt: clock().millisecondsSinceEpoch, extra: synced.state);
             await sync.saveScopeStates(states, session);
           },
+          applyNewIds: (newIds) async {
+            moving.check();
+            stillWanted();
+            // Not saved: the step stops and runs again, with the same ids
+            if (!await ref.read(vaultControllerProvider.notifier).renameIds(newIds)) throw const KmMoveEdited();
+          },
           onOldStore: (result) async {
             moving.check();
             stillWanted();

@@ -18,6 +18,7 @@ import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'card_number.dart';
@@ -65,6 +66,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   late final _pin = TextEditingController(text: widget.card?.pin ?? '');
   late final _note = TextEditingController(text: widget.card?.note ?? '');
   late var _tags = <String>[...?widget.card?.tags];
+  late var _spaceId = widget.card?.spaceId;
 
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?widget.card?.fields];
@@ -113,6 +115,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     final base = widget.card ?? PaymentCard(id: newUuid(), name: '', addedAt: 0);
     return base.copyWith(
       name: _name.text.trim(),
+      spaceId: _spaceId ?? unset,
       cardholder: text(_holder) ?? unset,
       number: _digits.isEmpty ? unset : _digits,
       brand: _effectiveBrand ?? unset,
@@ -306,6 +309,8 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                   onChanged: (next) => setState(() => _customFields = next),
                   hideSecrets: hidesSecretsOf(ref, widget.card),
                 ),
+                // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
+                if (!hidesSecretsOf(ref, widget.card)) SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

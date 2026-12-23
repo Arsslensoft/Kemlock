@@ -119,10 +119,52 @@ void main() {
 
     expect(notice, findsNothing);
     expect(find.text(t('cards.edit')), findsOneWidget);
+    final old = app.state.cards.single.id;
     await tapOn(tester, find.byKey(const ValueKey('space-gone-home')));
 
     expect(app.state.cards.single.spaceId, isNull);
+    expect(app.state.cards.single.id, old, reason: 'its item id is made for each owner');
     expect(find.byKey(const ValueKey('space-gone')), findsNothing);
+    expect(find.text(t('cards.edit')), findsOneWidget, reason: 'the sheet shows the item, now the person’s own');
+  });
+
+  testWidgets('a code taken home while its form is open is not saved back into the gone space', (tester) async {
+    final app = await open(tester);
+    await app.container.read(syncProvider.notifier).keepListedSpaces(const [], app.state.session!);
+    final vault = app.container.read(vaultControllerProvider.notifier);
+    unawaited(
+      showAccountSheet(
+        tester.element(find.byType(Scaffold).first),
+        account: app.state.accounts.single,
+        onDelete: (_) {},
+        onUpdate: (changed) => unawaited(vault.updateAccount(changed)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t('accountSheet.edit')));
+    await tester.enterText(find.widgetWithText(TextField, t('addAccount.field.label')), 'grace');
+
+    await tapOn(tester, find.byKey(const ValueKey('space-gone-home')));
+    await tapOn(tester, find.text(t('accountSheet.save')));
+
+    expect(app.state.accounts.single.spaceId, isNull);
+    expect(app.state.accounts.single.label, 'grace');
+  });
+
+  testWidgets('a sheet stays on an item that is given a new id', (tester) async {
+    final app = await open(tester);
+    final vault = app.container.read(vaultControllerProvider.notifier);
+    final id = uuid(0xc2);
+    await vault.addCard(PaymentCard(id: id, name: 'Own Visa', addedAt: 0));
+    await tester.pump(const Duration(seconds: 10));
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.firstWhere((card) => card.id == id)));
+    await tester.pumpAndSettle();
+
+    expect(await vault.giveNewIds([id]), isTrue);
+    await tester.pumpAndSettle();
+
+    expect(app.state.cards.map((card) => card.id), isNot(contains(id)));
+    expect(find.text(t('cards.edit')), findsOneWidget);
   });
 
   testWidgets('a note, which also can’t be typed in', (tester) async {

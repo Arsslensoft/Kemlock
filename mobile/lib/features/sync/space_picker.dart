@@ -1,17 +1,25 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../spaces/hidden_passwords.dart';
+import '../spaces/space_choices.dart';
+import '../spaces/space_overview.dart' show shortId;
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'sync.dart';
 import 'sync_store.dart';
 
 /// The menu's value for the vault's own entries, which have no space id.
 const _mine = '__mine__';
 
-/// Where an account or backup-code service lives: the vault itself or a
-/// shared space, ported from `SpacePicker.tsx`. [onChanged] gets the
-/// space's id, or null for the vault's own entries.
+/// Between a space's id and a collection's in a menu value: in neither of them.
+const _at = '|';
+
+/// Where an item lives: the vault itself or a shared space, ported from `SpacePicker.tsx`. [onChanged] gets the space's
+/// id, or null for the vault's own entries. Besides the WebDAV spaces it offers each collection of a server space this
+/// account may write in, and remembers which was picked ([pickedCollectionProvider]).
 ///
 /// It shows only when there's a space to pick, or when the entry is already
 /// in one so it can be taken back out; otherwise it takes no room. An entry
@@ -21,7 +29,7 @@ const _mine = '__mine__';
 /// ```dart
 /// SpacePicker(value: account.spaceId, onChanged: (id) => setState(() => _spaceId = id))
 /// ```
-class SpacePicker extends ConsumerWidget {
+class SpacePicker extends ConsumerStatefulWidget {
   const SpacePicker({super.key, required this.value, required this.onChanged, this.small = false});
 
   /// The entry's space id, or null when it's the vault's own.
@@ -32,11 +40,58 @@ class SpacePicker extends ConsumerWidget {
   final bool small;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final spaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces ?? const <Space>[]));
-    final current = value == null || value!.isEmpty ? null : value;
-    if (spaces.isEmpty && current == null) return const SizedBox.shrink();
-    final known = spaces.any((space) => space.id == current);
+  ConsumerState<SpacePicker> createState() => _SpacePickerState();
+}
+
+class _SpacePickerState extends ConsumerState<SpacePicker> {
+  /// Where the item was as the form opened: it isn't moved between the collections of that space here.
+  String? _original;
+
+  @override
+  void initState() {
+    super.initState();
+    _original = widget.value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(syncProvider.select((sync) => sync.settings));
+    final spaces = settings?.spaces ?? const <Space>[];
+    final current = widget.value == null || widget.value!.isEmpty ? null : widget.value;
+    final writable = writableCollections(ref.watch(hiddenPasswordsProvider));
+    if (spaces.isEmpty && writable.isEmpty && current == null) return const SizedBox.shrink();
+    final names = writable.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value;
+    final pick = ref.watch(pickedCollectionProvider);
+
+    // A WebDAV space moved to the server keeps its id on this phone; it is offered by its collections
+    final moved = {
+      for (final space in spaces)
+        if (serverSpaceUuidOrNull(space.id) case final uuid?) uuid: space,
+    };
+    final served = {for (final choice in writable) moved[choice.space]?.id ?? choice.space};
+    String nameOf(String id) =>
+        spaces.firstWhereOrNull((space) => space.id == id)?.name ?? names?.spaces[id] ?? shortId(id);
+
+    final options = <String, String>{
+      for (final space in spaces)
+        if (!served.contains(space.id)) space.id: space.name,
+      for (final choice in writable)
+        if ((moved[choice.space]?.id ?? choice.space) case final id when id != _original)
+          '$id$_at${choice.collection}': choice.alone
+              ? nameOf(id)
+              : '${nameOf(id)} · ${names?.collections[choice.collection] ?? shortId(choice.collection)}',
+    };
+    var selected = current ?? _mine;
+    if (current != null) {
+      final picked = pick != null && pick.space == current ? '$current$_at${pick.collection}' : null;
+      if (picked != null && options.containsKey(picked)) {
+        selected = picked;
+      } else if (served.contains(current) || spaces.any((space) => space.id == current)) {
+        options[current] = nameOf(current);
+      }
+    }
+    final left = current != null && selected == current && !options.containsKey(current);
+
     final p = context.palette;
     final b = context.bmc;
     Widget label(String text) => Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
@@ -45,8 +100,8 @@ class SpacePicker extends ConsumerWidget {
       alignedDropdown: true,
       child: DropdownButtonFormField<String>(
         // The field keeps its own selection; a new value from outside starts it again.
-        key: ValueKey(current ?? _mine),
-        initialValue: current ?? _mine,
+        key: ValueKey(selected),
+        initialValue: selected,
         isExpanded: true,
         // As tall as the text, so the field is as tall as a text field
         isDense: true,
@@ -56,16 +111,34 @@ class SpacePicker extends ConsumerWidget {
         icon: const Icon(Icons.expand_more_rounded),
         decoration: InputDecoration(
           labelText: context.t('spaces.picker.label'),
-          isDense: small,
-          contentPadding: small ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5) : null,
+          isDense: widget.small,
+          contentPadding: widget.small ? const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5) : null,
         ),
         items: [
           DropdownMenuItem(value: _mine, child: label(context.t('spaces.picker.mine'))),
-          for (final space in spaces) DropdownMenuItem(value: space.id, child: label(space.name)),
-          if (current != null && !known) DropdownMenuItem(value: current, enabled: false, child: label(context.t('spaces.picker.left'))),
+          for (final MapEntry(:key, :value) in options.entries) DropdownMenuItem(value: key, child: label(value)),
+          if (left) DropdownMenuItem(value: current, enabled: false, child: label(context.t('spaces.picker.left'))),
         ],
-        onChanged: (picked) => onChanged(picked == null || picked == _mine ? null : picked),
+        onChanged: _picked,
       ),
     );
+  }
+
+  void _picked(String? picked) {
+    final collections = ref.read(pickedCollectionProvider.notifier);
+    if (picked == null || picked == _mine) {
+      collections.clear();
+      widget.onChanged(null);
+      return;
+    }
+    final at = picked.indexOf(_at);
+    if (at < 0) {
+      if (picked != widget.value) collections.clear();
+      widget.onChanged(picked);
+      return;
+    }
+    final space = picked.substring(0, at);
+    collections.pick(space, picked.substring(at + 1));
+    widget.onChanged(space);
   }
 }

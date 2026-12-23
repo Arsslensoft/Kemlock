@@ -21,6 +21,7 @@ import '../../platform/files.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../export/space_export.dart';
@@ -83,7 +84,10 @@ class KeySheet extends ConsumerStatefulWidget {
 }
 
 class _KeySheetState extends ConsumerState<KeySheet> {
-  late final VaultKey? _initial = ref.read(vaultControllerProvider).keys.firstWhereOrNull((key) => key.id == widget.keyId);
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.keyId);
+
+  late final VaultKey? _initial = ref.read(vaultControllerProvider).keys.firstWhereOrNull((key) => key.id == _id);
   late final _name = TextEditingController(text: _initial?.name ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
 
@@ -346,8 +350,9 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   }
 
   Widget _form(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
     if (key == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
@@ -523,7 +528,14 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   _changeSection(key, parsed, locale),
                 ],
                 const SizedBox(height: 18),
-                SpaceGoneNotice(entry: key),
+                // Taken home, the form must no longer name the space, or saving would put the item back there
+                SpaceGoneNotice(
+                  entry: key,
+                  moved: () => setState(() {
+                    _spaceId = null;
+                    _opened = _opened?.copyWith(spaceId: unset);
+                  }),
+                ),
                 if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 14)],
                 TextField(
                   readOnly: readOnly,

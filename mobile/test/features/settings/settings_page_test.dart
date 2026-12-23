@@ -25,6 +25,7 @@ import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/features/settings/vaults_sheet.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/vault_key.dart';
@@ -690,6 +691,14 @@ void main() {
 
     expect(find.descendant(of: _row(t('sync.title')), matching: find.text(t('settings.value.off'))), findsOneWidget);
     expect(find.descendant(of: _row(t('spaces.title')), matching: find.text('0')), findsOneWidget);
+  });
+
+  testWidgets('counts the spaces the server lists', (tester) async {
+    final app = await _openSettings(tester);
+    await app.container.read(syncProvider.notifier).keepListedSpaces(const ['00000000-0000-4000-8000-00000000005a'], app.state.session!);
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: _row(t('spaces.title')), matching: find.text('1')), findsOneWidget);
   });
 
   testWidgets('changes the look and the language', (tester) async {

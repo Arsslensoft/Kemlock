@@ -56,6 +56,48 @@ void main() {
     final other = family.serverPhone();
     await other.run(now: phone.clock + 1000);
     expect(other.lists.accounts.map((account) => account.id), contains('acc-3'), reason: 'the other members keep it');
+
+    // Deleted from the own vault afterwards: that is no deletion in the space, whose copy comes back to this phone
+    phone.lists = Lists(
+      accounts: [
+        for (final account in phone.lists.accounts)
+          if (account.id != 'acc-3') account,
+      ],
+      logins: phone.lists.logins,
+    );
+    await phone.sync();
+    await phone.sync();
+
+    expect(live(), before, reason: 'no deletion was written');
+    expect(phone.account('acc-3').spaceId, familyUuid);
+  }, timeout: timeout);
+
+  test('an item moved to Just me on purpose is deleted in the space, and stays that way', () async {
+    final family = await MovedFamily.make(sam);
+    final phone = await openRig(
+      settings: const SyncSettings(kemlock: rigTarget),
+      source: sourceOn(family.server, sam, comparedStore(family.server)),
+      webDav: family.webDav,
+    );
+    int live() => family.server.items.values.where((item) => item.ciphertext != null).length;
+    final before = live();
+
+    phone.lists = Lists(
+      accounts: [
+        for (final account in phone.lists.accounts)
+          account.id == 'acc-5' ? OtpAccount.fromJson(account.toJson()..remove('spaceId')).copyWith(updatedAt: 9000) : account,
+      ],
+      logins: phone.lists.logins,
+    );
+    await phone.sync();
+    await phone.sync();
+
+    expect(live(), before - 1);
+    expect(phone.account('acc-5').spaceId, isNull);
+    expect((await phone.store.loadScopeStates(phone.session))[familyUuid]?.known, isNot(contains('acc-5')));
+    final other = family.serverPhone();
+    await other.run(now: phone.clock + 1000);
+    expect(other.lists.accounts.map((account) => account.id), isNot(contains('acc-5')));
   }, timeout: timeout);
 
   test('a sync between accepting a restore and comparing takes nothing off, and the unsent edits go after', () async {

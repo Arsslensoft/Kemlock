@@ -1,5 +1,8 @@
 // The password and address sheets: what they check on the phone before anything is sent, and the address change's steps.
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
 import 'package:kemlock/features/sync/account/account_credentials.dart';
 import 'package:kemlock/features/sync/account/account_support.dart';
 import 'package:kemlock/features/sync/account/kemlock_secret_keys.dart';
@@ -74,6 +77,35 @@ void main() {
     await tester.enterText(field(t('kemlock.acct.proof.field')), '123456');
     await tester.pump();
     expect(button(tester, t('kemlock.acct.password.change')).onPressed, isNotNull);
+  });
+
+  testWidgets('an account a server took over without a password sets its first, proved by its signing key', (tester) async {
+    final routes = AccountRoutes()
+      ..on('POST /account/password/first/start', {
+        'response': b64urlEncode(Uint8List(32)),
+        'ticket': b64urlEncode([1, 2, 3]),
+      })
+      ..on('POST /account/password/first', <String, Object?>{});
+    await openAccountWidget(
+      tester,
+      routes,
+      () => const KemlockPasswordSheet(
+        profile: KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, canSetFirstPassword: true),
+      ),
+    );
+    expect(field(t('kemlock.acct.password.current')), findsNothing);
+
+    await tester.enterText(field(t('kemlock.acct.password.next')), 'a first long password');
+    await tester.enterText(field(t('kemlock.acct.password.again')), 'a first long password');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('account-password-change')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('kemlock.acct.password.first.done')), findsOneWidget);
+    expect(routes.count('PUT /account/password'), 0);
+    final sent = routes.bodies['POST /account/password/first']! as Map<String, Object?>;
+    expect(sent.containsKey('keyProof'), isTrue);
+    expect(sent.containsKey('proof'), isFalse);
   });
 
   testWidgets('a pending address change can be cancelled', (tester) async {
