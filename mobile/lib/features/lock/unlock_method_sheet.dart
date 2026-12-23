@@ -411,7 +411,8 @@ class _UnlockMethodSheetState extends ConsumerState<UnlockMethodSheet> {
       }
       try {
         Future<OwnerProof> change() => _store.setUnlockMode(session, _proof!, UnlockMode.password, newPassword: newPassword);
-        final next = await _withProof(change);
+        // As in [_commit], a new password's check against every vault is counted
+        final next = await _withProof(() => newPassword == null ? change() : countedPasswordCheck(ref, change));
         _proof?.wipe();
         _proof = next;
         if (!mounted) {
