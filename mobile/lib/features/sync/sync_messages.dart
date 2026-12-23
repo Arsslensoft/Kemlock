@@ -28,6 +28,7 @@ String problemText(BuildContext context, SyncProblem problem) => context.t('sync
 
 /// "Last synced Oct 16, 2026 9:00 AM", "Not synced yet", or the problem.
 String statusText(BuildContext context, ScopeStatus? status) {
+  if (status?.formerSigner ?? false) return context.t('sync.problem.spaceFormerSigner');
   if (status?.problem case final problem?) return problemText(context, problem);
   final at = status?.lastSyncAt;
   if (at == null) return context.t('sync.status.never');

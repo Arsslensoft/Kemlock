@@ -127,16 +127,14 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final away = ref.watch(kemlockAwayProvider);
     final waiting = ref.watch(emergencyWaitingProvider).value ?? 0;
     final unsent = sync.status.values.fold(0, (sum, status) => sum + status.unsent);
-    // Stopped because the server gave back less than this phone saw, the vault's own entries or a space's
+    // Stopped because the server gave back less than this phone saw, the vault's own entries or a space's. A list of a
+    // space signed by a former editor is not that: taking the server's copy would drop what this phone holds of it
     final older = [
       for (final MapEntry(:key, :value) in sync.status.entries)
-        if (value.problem == SyncProblem.kemlockOlder) key,
+        if (value.problem == SyncProblem.kemlockOlder && !value.formerSigner) key,
     ];
     // A space that stopped, which the status above, the vault's own, doesn't say
-    final space = sync.status.entries
-        .where((e) => e.key != kemlockScope && needsPerson(e.value.problem))
-        .map((e) => e.value.problem!)
-        .firstOrNull;
+    final space = sync.status.entries.where((e) => e.key != kemlockScope && needsPerson(e.value.problem)).map((e) => e.value).firstOrNull;
     return PopScope(
       canPop: !_busy,
       child: SyncSheetFrame(
@@ -170,7 +168,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),
-          if (space != null && space != problem) AppAlert(severity: AlertSeverity.warning, child: Text(problemText(context, space))),
+          if (space != null && space.problem != problem) AppAlert(severity: AlertSeverity.warning, child: Text(statusText(context, space))),
           if (unsent > 0) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': unsent}))),
           if (older.isNotEmpty)
             Align(

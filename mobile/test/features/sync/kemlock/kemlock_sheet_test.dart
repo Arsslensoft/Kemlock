@@ -215,6 +215,16 @@ void main() {
       expect(find.textContaining('has to make the space again'), findsOneWidget);
     });
 
+    testWidgets('is not offered for a space a former editor signed last, which it says what to do about', (tester) async {
+      const space = '5a5a5a5a-0000-4000-8000-000000000001';
+      final kit = await _open(tester);
+      kit.sync.setScopeStatus(space, const ScopeStatus(problem: SyncProblem.kemlockOlder, formerSigner: true));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('kemlock-restored')), findsNothing);
+      expect(find.text(t('sync.problem.spaceFormerSigner')), findsOneWidget);
+    });
+
     testWidgets('is not offered for a server that only can’t be reached', (tester) async {
       final kit = await _open(tester);
       kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(problem: SyncProblem.network));

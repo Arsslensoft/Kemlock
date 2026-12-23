@@ -28,8 +28,10 @@ import '../../models/secure_note.dart';
 import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/pending_deletions.dart';
 import '../../vault/vault_store.dart';
+import '../spaces/server_spaces.dart' show SpaceSyncError;
 import '../spaces/space_bridge.dart';
 import '../spaces/space_head_store.dart';
+import '../spaces/space_manifest.dart' show SpaceManifestProblem;
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
 import 'kemlock/km_backend.dart';
@@ -280,6 +282,7 @@ class SyncScheduler {
             ScopeStatus(
               lastSyncAt: at,
               problem: failure == null ? null : problemOf(failure),
+              formerSigner: _formerSigner(failure),
               count: result.count,
               unsent: kmUnsentFilesOf(result.state).length,
             ),
@@ -291,7 +294,12 @@ class SyncScheduler {
         } catch (e) {
           statuses.add((
             key,
-            ScopeStatus(lastSyncAt: states[key]?.lastSyncAt, problem: problemOf(e), count: e is KmSyncError ? e.count : 0),
+            ScopeStatus(
+              lastSyncAt: states[key]?.lastSyncAt,
+              problem: problemOf(e),
+              count: e is KmSyncError ? e.count : 0,
+              formerSigner: _formerSigner(e),
+            ),
           ));
           return false;
         }
@@ -647,3 +655,5 @@ typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object
   ScopeState state,
   int now,
 );
+
+bool _formerSigner(Object? error) => error is SpaceSyncError && error.manifest == SpaceManifestProblem.formerSigner;
