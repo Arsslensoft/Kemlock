@@ -275,7 +275,12 @@ class GroupRow extends StatelessWidget {
     );
 
     // A switch's row takes the tap for it; a screen reader still finds the switch itself
-    final toggle = control is RowToggle ? (control! as RowToggle).toggle : null;
+    // Most switches come wrapped in the label that names them
+    final held = switch (control) {
+      Semantics(:final child) => child,
+      _ => control,
+    };
+    final toggle = held is RowToggle ? (held! as RowToggle).toggle : null;
 
     // A tappable row reads as one button; otherwise the row holds its texts and its control keeps its own semantics.
     final body = tappable
