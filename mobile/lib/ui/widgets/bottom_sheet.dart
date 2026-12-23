@@ -141,7 +141,10 @@ class AppBottomSheet extends StatelessWidget {
                           Flexible(
                             // The keyboard's Next goes on in the form's own order. By place on the screen, a field scrolled
                             // out of view comes after the buttons under the form, and Next went to Cancel.
-                            child: FocusTraversalGroup(policy: WidgetOrderTraversalPolicy(), child: child),
+                            child: FocusTraversalGroup(
+                              policy: WidgetOrderTraversalPolicy(),
+                              child: _ShortSheetScroll(child: child),
+                            ),
                           ),
                         ],
                       ),
@@ -155,6 +158,37 @@ class AppBottomSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The height a form needs for its heading, a field and its buttons.
+const _formMinHeight = 320.0;
+
+/// Gives [child] its own height while the sheet has room for it. With less, as with the keyboard open on a phone held sideways,
+/// the fields between the heading and the buttons had none left: the whole of it is laid out [_formMinHeight] high and scrolls.
+class _ShortSheetScroll extends StatefulWidget {
+  const _ShortSheetScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ShortSheetScroll> createState() => _ShortSheetScrollState();
+}
+
+class _ShortSheetScrollState extends State<_ShortSheetScroll> {
+  // Keeps what was typed, and the keyboard, as the form moves into the scroll view and back
+  final _child = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final child = KeyedSubtree(key: _child, child: widget.child);
+      if (constraints.maxHeight >= _formMinHeight) return child;
+      return SingleChildScrollView(
+        primary: false,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxHeight: _formMinHeight), child: child),
+      );
+    },
+  );
 }
 
 /// The grab handle at the top of a sheet: a 38 by 5 pill in line2.

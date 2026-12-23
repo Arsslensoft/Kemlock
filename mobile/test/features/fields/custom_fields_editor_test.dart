@@ -271,6 +271,18 @@ void main() {
       expect(find.text(t('fields.admin').toUpperCase()), findsNothing);
     });
 
+    testWidgets('a field just added takes the focus to its name', (tester) async {
+      await _pump(tester, initial: const [held], definitions: null);
+      await tester.tap(find.byKey(const ValueKey('field-value-0')));
+      await tester.pump();
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('fields-own')));
+      await tester.pumpAndSettle();
+
+      expect(_textField(tester, 'field-name-1').focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('loses the admin\'s id when the person renames it', (tester) async {
       final changes = await _pump(tester, initial: const [held], definitions: null);
 

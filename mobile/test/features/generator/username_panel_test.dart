@@ -90,6 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     // Nothing to make it from yet
     expect(find.text(t('generator.username.error.noBaseAddress')), findsOneWidget);
+    expect(tester.widget<AppAlert>(find.byType(AppAlert)).severity, AlertSeverity.info);
 
     await tester.enterText(find.widgetWithText(TextField, t('generator.username.baseEmail')), 'ada@example.org');
     await tester.pumpAndSettle();

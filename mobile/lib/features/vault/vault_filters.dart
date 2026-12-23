@@ -119,41 +119,46 @@ class VaultSortButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
-    return PopupMenuButton<VaultSort>(
-      tooltip: context.t('vault.sort'),
-      onSelected: onSelect,
-      position: PopupMenuPosition.under,
-      constraints: const BoxConstraints(minWidth: 240, maxWidth: 320),
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: p.paper,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: p.divider),
+    // A node of its own: merged into the row's, the button's name covered the search box too
+    return Semantics(
+      container: true,
+      button: true,
+      child: PopupMenuButton<VaultSort>(
+        tooltip: context.t('vault.sort'),
+        onSelected: onSelect,
+        position: PopupMenuPosition.under,
+        constraints: const BoxConstraints(minWidth: 240, maxWidth: 320),
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: p.paper,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: p.divider),
+          ),
+          child: Icon(Icons.sort_rounded, size: 20, color: p.textSecondary),
         ),
-        child: Icon(Icons.sort_rounded, size: 20, color: p.textSecondary),
-      ),
-      itemBuilder: (context) => [
-        for (final option in VaultSort.values)
-          PopupMenuItem(
-            value: option,
-            padding: EdgeInsets.zero,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              color: option == sort ? p.selected : null,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(vaultSortLabel(context, option), style: AppType.body1.copyWith(color: p.text)),
-                  ),
-                  if (option == sort) ...[const SizedBox(width: 16), Icon(Icons.check_rounded, size: 20, color: b.accentText)],
-                ],
+        itemBuilder: (context) => [
+          for (final option in VaultSort.values)
+            PopupMenuItem(
+              value: option,
+              padding: EdgeInsets.zero,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                color: option == sort ? p.selected : null,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(vaultSortLabel(context, option), style: AppType.body1.copyWith(color: p.text)),
+                    ),
+                    if (option == sort) ...[const SizedBox(width: 16), Icon(Icons.check_rounded, size: 20, color: b.accentText)],
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

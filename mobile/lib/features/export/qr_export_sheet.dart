@@ -27,9 +27,9 @@ import 'transfer_widgets.dart';
 Future<void> showQrExportSheet(BuildContext context) =>
     showAppBottomSheet<void>(context, label: context.t('qrExport.title'), builder: (_) => const QrExportSheet());
 
-/// The side of a code on screen, as the dialog drew it. A full chunk makes a
-/// version 40 code at error correction L, the densest there is.
-const qrCodeSize = 220.0;
+/// The largest side of a code on screen. A full chunk makes a code near
+/// version 40 at error correction L, the densest there is.
+const qrCodeMaxSize = 420.0;
 
 /// The QR export sheet: encrypted by default (PBKDF2 and AES-GCM under an
 /// export password typed twice) or plain, then the codes one after another,
@@ -305,7 +305,8 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
           if (velocity > 200) _show(_active - 1);
         },
         child: Container(
-          padding: const EdgeInsets.all(16),
+          // The white round the code is its quiet zone
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             // Always black on white, whatever the scheme, so any camera reads it.
             color: Colors.white,
@@ -320,13 +321,16 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
                   key: ValueKey(_active),
                   image: true,
                   label: label,
-                  child: QrImageView.withQr(
-                    qr: _codes[_active],
-                    size: qrCodeSize,
-                    padding: EdgeInsets.zero,
-                    backgroundColor: Colors.white,
-                    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
-                    dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+                  // As wide as the card has room for: the more pixels a module gets, the easier a camera reads it
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => QrImageView.withQr(
+                      qr: _codes[_active],
+                      size: math.min(constraints.maxWidth, qrCodeMaxSize),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: Colors.white,
+                      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+                      dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+                    ),
                   ),
                 ),
               ),

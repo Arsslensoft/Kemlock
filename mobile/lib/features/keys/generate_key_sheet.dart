@@ -9,12 +9,19 @@ import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../fields/unsaved_guard.dart';
 import 'key_bridge.dart';
 import 'key_widgets.dart';
 
 /// Makes a new key pair on the phone and puts it in the vault.
 Future<void> showGenerateKeySheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('keys.generate.title'), builder: (_) => const GenerateKeySheet());
+    showAppBottomSheet<void>(
+      context,
+      label: context.t('keys.generate.title'),
+      // A drag would close it without asking about what was typed
+      enableDrag: false,
+      builder: (_) => const GenerateKeySheet(),
+    );
 
 /// Starts a key's generation; tests replace it with one that needs no isolate.
 final keyGeneratorProvider = Provider<crypto.KeyGeneration Function(crypto.KeyRequest request)>((ref) => crypto.generateKey);
@@ -195,8 +202,12 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
     ],
   );
 
+  bool _typed() => _name.text.isNotEmpty || _email.text.isNotEmpty;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final working = _running != null;
     final algorithms = crypto.generatedAlgorithms[_kind] ?? const [];

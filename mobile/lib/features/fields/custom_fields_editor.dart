@@ -50,6 +50,9 @@ class _Row {
 
   var shown = false;
 
+  /// The field a new row is typed into first: its name, or the value of an admin's field.
+  final focus = FocusNode();
+
   /// Whether the value may still hold what was saved, or some of it: until it is emptied, so one keystroke on a saved hidden value
   /// does not make the rest of it show without the owner check. Typing into a value that was empty needs none.
   late var holdsSaved = original.value.isNotEmpty;
@@ -57,6 +60,7 @@ class _Row {
   void dispose() {
     _name?.dispose();
     _value?.dispose();
+    focus.dispose();
   }
 }
 
@@ -108,8 +112,13 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
   }
 
   void _add(CustomField field) {
-    setState(() => _rows.add(_Row(field)));
+    final row = _Row(field);
+    setState(() => _rows.add(row));
     _emit();
+    // Once it is in the tree: the closing menu would else give the focus, and the scroll, back to the field typed in before
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && field.kind != CustomFieldKind.boolean) row.focus.requestFocus();
+    });
   }
 
   void _remove(_Row row) {
@@ -228,6 +237,7 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
             child: PopupMenuButton<Object>(
               key: const ValueKey('fields-add'),
               tooltip: context.t('fields.add'),
+              onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
               onSelected: (choice) => _add(choice is KmFieldDefinition ? choice.toField() : _ownField),
               itemBuilder: (context) => [
                 if (offered.isNotEmpty) ...[
@@ -333,6 +343,7 @@ class _FieldRow extends StatelessWidget {
           key: ValueKey('field-value-$index'),
           enableIMEPersonalizedLearning: false,
           controller: row.value,
+          focusNode: admin ? row.focus : null,
           obscureText: hideSecrets || !row.shown,
           enabled: !locked,
           autocorrect: false,
@@ -352,6 +363,7 @@ class _FieldRow extends StatelessWidget {
         key: ValueKey('field-value-$index'),
         enableIMEPersonalizedLearning: false,
         controller: row.value,
+        focusNode: admin ? row.focus : null,
         autocorrect: false,
         enableSuggestions: false,
         minLines: 1,
@@ -393,6 +405,7 @@ class _FieldRow extends StatelessWidget {
                         key: ValueKey('field-name-$index'),
                         enableIMEPersonalizedLearning: false,
                         controller: row.name,
+                        focusNode: row.focus,
                         autocorrect: false,
                         textCapitalization: TextCapitalization.sentences,
                         onChanged: onRename,

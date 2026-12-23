@@ -9,6 +9,7 @@
 
 import 'dart:typed_data';
 
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/account/bundle.dart';
@@ -420,7 +421,9 @@ class KeysSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final seq = state.commitmentsOf(const KeyRef.space()).isEmpty ? null : state.commitmentsOf(const KeyRef.space()).last.seq;
     final at = seq == null ? null : data.recordTimes[seq];
-    final date = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true).toIso8601String().substring(0, 10);
+    final date = at == null
+        ? null
+        : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(DateTime.fromMillisecondsSinceEpoch(at * 1000));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,

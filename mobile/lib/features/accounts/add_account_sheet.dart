@@ -11,6 +11,7 @@ import '../../vault/vault_controller.dart';
 import '../import/importers.dart';
 import '../scan/qr_viewfinder.dart';
 import '../security_keys/key_account_transfer.dart';
+import '../fields/unsaved_guard.dart';
 import 'add_account/keep_it.dart';
 import 'add_account/manual_entry.dart';
 import 'add_account/manual_form.dart';
@@ -24,9 +25,13 @@ import 'otpauth.dart';
 /// transfer QR code adds every account it holds at once. With [link], an
 /// `otpauth://` link another app handed over, the sheet opens on what it
 /// holds, as if a picture of its QR code had been read, for the person to add.
-Future<void> showAddAccountSheet(BuildContext context, {String? link}) => showAppBottomSheet<void>(
+/// The one code added to the vault is returned, so a login it was added from can
+/// be linked to it; null when none or several were.
+Future<OtpAccount?> showAddAccountSheet(BuildContext context, {String? link}) => showAppBottomSheet<OtpAccount>(
   context,
   label: context.t('addAccount.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (context) => AddAccountSheet(link: link),
 );
 
@@ -158,7 +163,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     if (data == null) return;
     if (_onKey && _keepsOnKey) return unawaited(_toKey(data));
     unawaited(vault.addAccount(data));
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(data);
   }
 
   /// Whether "Keep it" is offered: to a vault that knows a key.
@@ -170,8 +175,18 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
     if (await transferToKey(context, ref, data, KeyTransfer.add) && navigator.mounted) navigator.pop();
   }
 
+  /// Whether anything was typed on the Manual tab: what was read from a QR code was not.
+  bool get _typed =>
+      [_form.issuer, _form.label, _form.name, _form.secret].any((field) => field.text.isNotEmpty) ||
+      _form.websites.rules.isNotEmpty ||
+      _form.fields.isNotEmpty ||
+      _form.period.text != '30' ||
+      _form.counter.text != '0';
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: () => _typed, child: _sheet(context));
+
+  Widget _sheet(BuildContext context) {
     final p = context.palette;
     final migration = _migration;
     final scanned = _scanned;
@@ -190,7 +205,7 @@ class _AddAccountSheetState extends ConsumerState<AddAccountSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Header(onClose: () => Navigator.of(context).pop()),
+                _Header(onClose: () => Navigator.of(context).maybePop()),
                 const SizedBox(height: 18),
                 SegmentedControl<AddMethod>(
                   semantics: SegmentSemantics.tabs,
