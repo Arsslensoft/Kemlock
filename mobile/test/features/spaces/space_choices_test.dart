@@ -6,7 +6,9 @@ import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_choices.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/models/contact.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +38,16 @@ void main() {
     final writable = writableCollections(HiddenPasswords({space: hold()}));
 
     expect(writable, [(space: space, collection: finance, alone: false)]);
+  });
+
+  // A space can't hold them: core's models give them no `spaceId`, and only the vault's own lists carry them
+  // (`scopeLists`, sync_merge.dart), so their sheets have no picker
+  test('contacts and on-key accounts are never in a space', () {
+    final contact = Contact(id: 'k1', name: 'Grace', source: ContactSource.manual, addedAt: 0);
+
+    expect(contact.spaceId, isNull);
+    expect(scopeLists(Lists(contacts: [contact]), space).contacts, isEmpty);
+    expect(scopeLists(Lists(contacts: [contact]), null).contacts, [contact]);
   });
 
   testWidgets('a card is put in the collection picked for it, not the space’s first', (tester) async {
