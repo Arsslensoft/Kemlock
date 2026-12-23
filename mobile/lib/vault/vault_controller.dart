@@ -1699,6 +1699,18 @@ class VaultController extends Notifier<VaultState> {
     return _addItem(_passkeys, passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset));
   }
 
+  /// Credential ids a server didn't take, which AutoFill's inbox may still bring in.
+  final _refusedPasskeys = <String>{};
+
+  /// Takes out a passkey the server didn't take, into the Trash, now or when the inbox brings it.
+  Future<void> refusePasskey(String rpId, String credentialId) async {
+    _refusedPasskeys.add(credentialId);
+    final held = liveItems(state.allPasskeys).where((passkey) => passkey.rpId == rpId && passkey.credentialId == credentialId);
+    for (final passkey in held.toList()) {
+      await deletePasskey(passkey);
+    }
+  }
+
   /// Adds the passkeys of [list] the vault doesn't hold yet, by credential
   /// id, in one save, without a toast. Returns how many it added, or null
   /// when the save failed and nothing changed.
@@ -1708,7 +1720,8 @@ class VaultController extends Notifier<VaultState> {
     final held = {for (final passkey in liveItems(state.allPasskeys)) passkey.credentialId};
     final fresh = [
       for (final passkey in list)
-        if (held.add(passkey.credentialId)) passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset),
+        if (!_refusedPasskeys.contains(passkey.credentialId) && held.add(passkey.credentialId))
+          passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset),
     ];
     if (fresh.isEmpty) return 0;
     final previous = state.allPasskeys;

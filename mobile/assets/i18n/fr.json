@@ -3379,6 +3379,7 @@
   "kemlock.acct.passkeys.defaultName": "Clé d’accès",
   "kemlock.acct.passkeys.make": "Créer la clé d’accès",
   "kemlock.acct.passkeys.waiting": "En attente de la feuille du navigateur.",
+  "kemlock.acct.passkeys.notAdded": "La clé d’accès n’a pas été ajoutée. {reason} Si votre téléphone vient de l’enregistrer, supprimez-la : elle n’ouvrira rien.",
   "kemlock.acct.passkeys.added": "{name} a été ajoutée.",
   "kemlock.acct.webauthn.problem.unavailable": "Ce téléphone ne peut pas la créer ici : aucune clé de sécurité ni aucun fournisseur de clés d’accès n’a pu être joint.",
   "kemlock.acct.webauthn.problem.invalid": "La page du serveur a refusé la demande.",

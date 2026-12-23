@@ -3379,6 +3379,7 @@
   "kemlock.acct.passkeys.defaultName": "Passkey",
   "kemlock.acct.passkeys.make": "Create the passkey",
   "kemlock.acct.passkeys.waiting": "Waiting for the browser sheet.",
+  "kemlock.acct.passkeys.notAdded": "The passkey wasn’t added. {reason} If your phone saved it just now, delete it: it won’t open anything.",
   "kemlock.acct.passkeys.added": "{name} was added.",
   "kemlock.acct.webauthn.problem.unavailable": "This phone can’t make it here: no security key or passkey provider could be reached.",
   "kemlock.acct.webauthn.problem.invalid": "The server’s page refused the request.",

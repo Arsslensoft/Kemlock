@@ -38,6 +38,7 @@ import '../kemlock_setup.dart' show kemlockProblemText;
 import '../sync_sheet_frame.dart' show SheetText;
 import '../sync_store.dart';
 import 'kemlock_secret_keys.dart';
+import 'refused_passkey.dart';
 
 export '../../../platform/secret_selection.dart' show SecretSelection, secretTextMenu;
 
@@ -79,6 +80,7 @@ String? _proofRefusal(String detail) {
 /// The words for what stopped an account step: the account's own refusals first, the sign-in and server problems as the
 /// sign-in sheet says them.
 String accountProblemText(BuildContext context, Object error) => switch (error) {
+  KmPasskeyNotAdded(:final cause) => context.t('kemlock.acct.passkeys.notAdded', {'reason': accountProblemText(context, cause)}),
   KmAccountError(:final issue) => context.t('kemlock.acct.problem.${issue.name}'),
   KmRegisterError(:final issue) => context.t('kemlock.acct.register.problem.${issue.name}'),
   KmEmergencyError(:final issue) => context.t('kemlock.acct.emergency.problem.${issue.name}'),
