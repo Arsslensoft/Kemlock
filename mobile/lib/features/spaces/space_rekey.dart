@@ -16,7 +16,6 @@ import 'dart:typed_data';
 
 import '../../crypto/account/bundle.dart';
 import '../../crypto/account/encoding.dart';
-import '../../crypto/account/sig1.dart';
 import 'space_chain.dart';
 import 'space_state.dart';
 
@@ -50,11 +49,10 @@ Future<SignedChainEntry> buildRekey({
     kind: ChainKind.rekey,
     body: {'bundle': b64urlEncode(newBundle.bytes), 'bundleSignature': b64urlEncode(newBundleSignature)},
   );
-  return SignedChainEntry(
-    entry,
-    await Sig1.sign(oldSig1PrivateKey, entry.bytes, context: SignContext.spaceChain),
-    cosignature: await Sig1.sign(newSig1PrivateKey, entry.bytes, context: SignContext.spaceChain),
-  );
+  // Each key signs with its own bundle's suite: replacing keys is also how an account goes from `sig1` to `sig2`
+  final signed = await signChainEntry(entry, oldSig1PrivateKey, suite: known.sigSuite);
+  final cosigned = await signChainEntry(entry, newSig1PrivateKey, suite: newBundle.sigSuite);
+  return SignedChainEntry(entry, signed.signature, cosignature: cosigned.signature);
 }
 
 bool _isAccountOf(KeyBundle bundle, String account) => uuidText(bundle.accountId) == account;
