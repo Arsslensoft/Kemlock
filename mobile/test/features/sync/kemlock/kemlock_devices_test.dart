@@ -1,7 +1,13 @@
 // The devices list (add-kemlock-server-sync, task 9.4): each device's last use,
 // this phone marked, a device or all the others signed out, and this phone's trust removed.
+// A sign-in request that waits is listed over them.
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_phrase.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_devices.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
@@ -25,6 +31,8 @@ const _target = KemlockTarget(
 );
 
 late KmTestAccount _test;
+
+final _words = parseWordList(File('assets/data/eff_large_wordlist.txt').readAsStringSync());
 
 final Map<String, Object?> _phone = {
   'id': 'dev-1',
@@ -58,8 +66,18 @@ final Map<String, Object?> _laptop = {
 
 typedef _Opened = ({SyncSheetKit kit, FakeKemlockAccountServer server, FakeDeviceKeys keys});
 
-Future<_Opened> _open(WidgetTester tester, List<Map<String, Object?>> devices, {bool unreachable = false}) async {
-  final server = FakeKemlockAccountServer(userId: _test.userId)..deviceList = devices;
+Future<_Opened> _open(
+  WidgetTester tester,
+  List<Map<String, Object?>> devices, {
+  bool unreachable = false,
+  List<FakeApproval> requests = const [],
+}) async {
+  final server = FakeKemlockAccountServer(userId: _test.userId)
+    ..deviceList = devices
+    ..approvalWords = _words;
+  for (final request in requests) {
+    server.approvals[request.id] = request;
+  }
   final host = await signedInHost(server, _test);
   final keys = FakeDeviceKeys();
   final kit = SyncSheetKit();
@@ -68,6 +86,7 @@ Future<_Opened> _open(WidgetTester tester, List<Map<String, Object?>> devices, {
     showKemlockDevices,
     overrides: [
       kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
+      wordListProvider.overrideWith((ref) => _words),
       kemlockTrustProvider.overrideWithValue(KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'))),
     ],
   );
@@ -83,6 +102,25 @@ String _when(WidgetTester tester, String iso) =>
 void main() {
   setUpAll(() async {
     _test = await KmTestAccount.create('00000000-0000-4000-8000-000000000001');
+  });
+
+  testWidgets('a sign-in request that waits is listed, and opens in the approval sheet again', (tester) async {
+    final publicKey = Uint8List.fromList(List.filled(1600, 1));
+    final request = FakeApproval(
+      id: 'b0000000-0000-4000-8000-000000000001',
+      publicKey: publicKey,
+      jkt: 'other-device',
+      deviceName: 'Firefox on Linux',
+      createdAt: DateTime.now(),
+      phrase: approvalPhrase(publicKey, _words),
+    );
+    final opened = await _open(tester, [_phone], requests: [request]);
+
+    expect(find.text(t('kemlock.approval.title', {'device': 'Firefox on Linux'})), findsOneWidget);
+    await tapButton(tester, t('kemlock.devices.request.open'));
+
+    expect(find.text(t('kemlock.approval.words', {'words': approvalPhrase(publicKey, _words)})), findsOneWidget);
+    expect(opened.server.answers, isEmpty, reason: 'looking answers nothing');
   });
 
   testWidgets('one row for a phone, with its date, and this phone marked', (tester) async {

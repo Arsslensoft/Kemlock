@@ -117,7 +117,11 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
     _emit();
     // Once it is in the tree: the closing menu would else give the focus, and the scroll, back to the field typed in before
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && field.kind != CustomFieldKind.boolean) row.focus.requestFocus();
+      if (!mounted) return;
+      row.focus.requestFocus();
+      // Unlike a text field, a checkbox takes the focus without bringing itself into view
+      final box = row.focus.context;
+      if (field.kind == CustomFieldKind.boolean && box != null) unawaited(Scrollable.ensureVisible(box, alignment: 0.5));
     });
   }
 
@@ -329,6 +333,7 @@ class _FieldRow extends StatelessWidget {
         type: MaterialType.transparency,
         child: CheckboxListTile(
           key: ValueKey('field-tick-$index'),
+          focusNode: admin ? row.focus : null,
           contentPadding: EdgeInsets.zero,
           controlAffinity: ListTileControlAffinity.leading,
           dense: true,

@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/providers.dart' show clockProvider;
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
@@ -289,7 +289,7 @@ String kemlockServerName(KemlockServer server) => server.extra['name'] is String
 /// "Home server offline since 09:12", "Using VPS (Germany)": the vault's home is away and the phone syncs with a
 /// replica. Items keep syncing; changes only the home may accept wait for it.
 Widget _away(BuildContext context, KmAway away) {
-  final time = DateFormat.jm(Localizations.localeOf(context).toLanguageTag()).format(away.since);
+  final time = clockTime(context, away.since);
   return AppAlert(
     severity: AlertSeverity.warning,
     child: Column(

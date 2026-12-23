@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';
 import '../../models/json.dart';
@@ -148,14 +149,14 @@ final unlockAttemptsProvider = Provider<UnlockAttempts>(
 
 /// What the messages about [failures] take: the count, and when the last
 /// one was, `today` at a time or on a date ([when]), in [locale]'s formats.
-Map<String, Object?> failuresArgs(UnlockFailures failures, {required DateTime now, required String locale}) {
+Map<String, Object?> failuresArgs(UnlockFailures failures, {required DateTime now, required String locale, bool? use24Hour}) {
   final last = DateTime.fromMillisecondsSinceEpoch(failures.last ?? now.millisecondsSinceEpoch);
   final today = now.toLocal();
   final sameDay = last.year == today.year && last.month == today.month && last.day == today.day;
   return {
     'count': failures.count,
     'when': sameDay ? 'today' : 'earlier',
-    'time': DateFormat.Hm(locale).format(last),
+    'time': clockFormat(locale, use24Hour: use24Hour).format(last),
     'date': DateFormat.MMMd(locale).format(last),
   };
 }

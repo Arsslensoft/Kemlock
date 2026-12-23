@@ -9,9 +9,9 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/providers.dart';
 import '../../core/toasts.dart';
 import '../../crypto/bytes.dart';
@@ -352,7 +352,7 @@ class SignatureBanner extends ConsumerWidget {
     };
     final fingerprint = signer?.fingerprint ?? result.issuer;
     final made = result.made;
-    final date = made == null ? null : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).add_Hm().format(made.toLocal());
+    final date = made == null ? null : dateAndTime(context, made);
     return AppAlert(
       severity: severity,
       icon: const Icon(Icons.verified_user_outlined),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../vault/vault_kit.dart';
 
 void main() {
   testWidgets('a note the web vault named is shown and saved by that name, restored from history too', (tester) async {
@@ -31,6 +32,8 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     SecureNote note() => app.container.read(vaultControllerProvider).notes.single;
     await tapOn(tester, tab('nav.vault'));
+    // The tab starts on Logins, which lists no note
+    await showKinds(tester);
     expect(note().title, 'Door code');
     expect(find.text('Door code'), findsOneWidget);
 

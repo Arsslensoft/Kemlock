@@ -862,6 +862,8 @@ void main() {
       ('POST', '/account/opaque-epoch/start', 'km_auth_api.dart, KmAuthApi.opaqueEpochStart'),
       ('PUT', '/account/opaque-epoch/finish', 'km_auth_api.dart, KmAuthApi.opaqueEpochFinish'),
       ('DELETE', '/account/password', 'km_auth_api.dart, KmAuthApi.removePassword'),
+      ('POST', '/account/password/first/start', 'km_account_changes.dart, KmAccountChanges.setFirstPassword'),
+      ('POST', '/account/password/first', 'km_account_changes.dart, KmAccountChanges.setFirstPassword'),
       ('POST', '/accounts/register/start', 'km_register.dart, registerKmAccount'),
       ('POST', '/accounts/register/finish', 'km_register.dart, registerKmAccount'),
       ('POST', '/accounts/confirm-email/resend', 'km_register.dart, resendKmConfirmation'),

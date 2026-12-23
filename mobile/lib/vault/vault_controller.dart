@@ -709,7 +709,7 @@ class VaultController extends Notifier<VaultState> {
       _attempt(() => ref.read(keyRemindersProvider).cancelAll()),
       _attempt(() => ref.read(autofillPlatformProvider).removeAll()),
       _attempt(() => ref.read(pushTokensProvider).stop()),
-      _attempt(() => ref.read(credentialExportProvider).clearExports()),
+      _attempt(_clearExports),
       _attempt(() => ref.read(attachmentStoreProvider).deleteAll()),
       _attempt(() => stored.then((_) => unlockKeys.deleteAll())),
       _attempt(() => stored.then((_) => deviceKeys.deleteAll())),
@@ -770,6 +770,16 @@ class VaultController extends Notifier<VaultState> {
     ref.read(removalFailedProvider.notifier).report(true);
     if (_store.isVaultSetup()) _toast('erase.leftBehind', const {}, ToastSeverity.error);
     return done;
+  }
+
+  /// Takes Kemlock out of other apps' lists, as an erase or the last vault's deletion does. An iPhone has no such list
+  /// and no plugin for it, which is nothing left to remove: counted as a failure, the mark would never go.
+  Future<void> _clearExports() async {
+    try {
+      await ref.read(credentialExportProvider).clearExports();
+    } on CredentialExportException catch (error) {
+      if (error.problem != CredentialExportProblem.unavailable) rethrow;
+    }
   }
 
   /// Whether [removal] ended well. One that fails doesn't keep the others from running.
@@ -844,7 +854,7 @@ class VaultController extends Notifier<VaultState> {
         attempt(() => ref.read(autofillPlatformProvider).removeAll()),
         attemptKey(() => deviceKeys.deleteAll()),
         attempt(() => ref.read(pushTokensProvider).stop()),
-        attempt(() => ref.read(credentialExportProvider).clearExports()),
+        attempt(_clearExports),
       ],
     ]);
     // One that failed leaves the mark, and the next launch tries again

@@ -56,6 +56,10 @@ class WebsiteRuleController extends ChangeNotifier {
 
   int? _match;
 
+  /// The shipped public suffix list, which the fields hand over: it tells a home server's two-letter name (`http://hq`)
+  /// from a suffix anyone registers under (`http://de`). Null until it is read, when every two-letter name is refused.
+  PublicSuffixList? suffixes;
+
   /// The rule, a [WebsiteMatch] number, null for Default.
   int? get match => _match;
 
@@ -72,7 +76,7 @@ class WebsiteRuleController extends ChangeNotifier {
   bool get untouched => original != null && address.text == original!.uri && _match == original!.match;
 
   /// What the typed text makes of the address under the rule now picked.
-  WebsiteInput get input => websiteInput(_match, address.text);
+  WebsiteInput get input => websiteInput(_match, address.text, isSuffix: suffixes?.isListed);
 
   /// Why the pattern is refused, when what is typed is a Regular expression that can't be run.
   PatternRefusal? get refusal => untouched ? null : input.refusal;
@@ -160,6 +164,7 @@ class WebsiteRuleFields extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
+      controller.suffixes = suffixes;
       final p = context.palette;
       final b = context.bmc;
       final match = controller.match;

@@ -83,7 +83,7 @@ void main() {
     String note() => t('setup.erased', {
       'count': 10,
       'date': DateFormat.yMMMd('en').format(erasedAt.toLocal()),
-      'time': DateFormat.Hm('en').format(erasedAt.toLocal()),
+      'time': DateFormat.jm('en').format(erasedAt.toLocal()),
     });
 
     testWidgets('says when and after how many', (tester) async {

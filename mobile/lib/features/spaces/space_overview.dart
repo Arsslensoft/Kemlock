@@ -55,6 +55,18 @@ class SpaceSheetData {
   /// By `seq`, the time the record was made, to date a key.
   final Map<int, int> recordTimes;
 
+  /// This data with [names] for the accounts the server has given none.
+  SpaceSheetData naming(Map<String, String> names) => names.isEmpty
+      ? this
+      : SpaceSheetData(
+          spaceName: spaceName,
+          collectionNames: collectionNames,
+          memberNames: {...names, ...memberNames},
+          offers: offers,
+          reconfirm: reconfirm,
+          recordTimes: recordTimes,
+        );
+
   String member(String account) => memberNames[account] ?? shortId(account);
 
   String collection(String id) => collectionNames[id] ?? shortId(id);

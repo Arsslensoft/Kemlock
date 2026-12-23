@@ -3,8 +3,8 @@
 library;
 
 import 'package:flutter/widgets.dart';
-import 'package:intl/intl.dart';
 
+import '../../core/clock_text.dart';
 import '../../i18n/messages.dart';
 import 'sync.dart';
 import 'sync_store.dart';
@@ -37,7 +37,4 @@ String statusText(BuildContext context, ScopeStatus? status) {
 
 /// [epochMs] as a medium date and a short time in the app's language, as
 /// `formatDate(…, { dateStyle: 'medium', timeStyle: 'short' })` wrote it.
-String syncTime(BuildContext context, int epochMs) {
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  return DateFormat.yMMMd(locale).add_jm().format(DateTime.fromMillisecondsSinceEpoch(epochMs));
-}
+String syncTime(BuildContext context, int epochMs) => dateAndTime(context, DateTime.fromMillisecondsSinceEpoch(epochMs));

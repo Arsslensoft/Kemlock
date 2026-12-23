@@ -15,16 +15,25 @@ import 'package:kemlock/features/mail/mail_grants.dart';
 import 'package:kemlock/features/mail/mail_handler.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/share/shared_item_waiting.dart';
+import 'package:kemlock/platform/device_keys.dart';
+import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/platform/shared_items.dart';
 import 'package:kemlock/platform/unlock_keys.dart';
 import 'package:kemlock/ui/ui.dart';
+import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/key_unlock.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../fakes/fake_attachments.dart';
+import '../../fakes/fake_autofill.dart';
+import '../../fakes/fake_credential_exchange.dart';
+import '../../fakes/fake_device_keys.dart';
+import '../../fakes/fake_push_tokens.dart';
+import '../../fakes/fake_reminders.dart';
 import '../../fakes/fake_security_keys.dart';
 import '../../fakes/fake_shared_items.dart';
 import '../../fakes/fake_unlock_keys.dart';
@@ -303,7 +312,7 @@ void main() {
       await submit(tester, 'wrong again');
 
       expect(find.text(counted(2)), findsOneWidget);
-      expect(counted(2), '2 wrong passwords since this vault last opened, the last at ${DateFormat.Hm('en').format(testNow.toLocal())}');
+      expect(counted(2), '2 wrong passwords since this vault last opened, the last at ${DateFormat.jm('en').format(testNow.toLocal())}');
       expect(find.text(t('lock.failures.limit')), findsOneWidget);
       expect(jsonDecode(phone.store.getItem('backmycodes_unlock_failures')!), {'count': 2, 'last': testNow.millisecondsSinceEpoch});
     });
@@ -423,7 +432,7 @@ void main() {
       expect(toast(phone), report(3));
       expect(
         report(3),
-        '3 wrong passwords were typed since this vault last opened, the last at ${DateFormat.Hm('en').format(testNow.toLocal())}',
+        '3 wrong passwords were typed since this vault last opened, the last at ${DateFormat.jm('en').format(testNow.toLocal())}',
       );
       expect(jsonDecode(phone.store.getItem('backmycodes_unlock_failures')!), {'count': 0});
 
@@ -483,7 +492,19 @@ void main() {
   group('erasing after wrong passwords', () {
     /// A phone with Personal and a hidden vault, its biometric key, and the erase set to [after].
     Future<LockPhone> phoneErasingAfter(WidgetTester tester, int? after) async {
-      final phone = LockPhone(biometrics: PromptBiometrics());
+      // Every part an erase removes from, faked: a channel nothing answers never ends in fake time, nor would the erase
+      final phone = LockPhone(
+        biometrics: PromptBiometrics(),
+        extra: [
+          FakeAutofill().asOverride,
+          FakeReminders().asOverride,
+          pushTokensProvider.overrideWithValue(FakePushTokens.apns()),
+          FakeCredentialExport().asOverride,
+          attachmentStoreProvider.overrideWithValue(FakeAttachmentStore()),
+          deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
+          ...nothingShared(),
+        ],
+      );
       final session = await phone.createVault(tester, 'secret');
       await phone.enableBiometrics(tester, session);
       await phone.addVault(tester, 'Diary', 'diary-pw', listed: false);

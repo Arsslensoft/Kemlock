@@ -865,7 +865,12 @@ class _FailuresNote extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final args = failuresArgs(failures, now: ref.read(clockProvider)(), locale: Localizations.localeOf(context).toLanguageTag());
+    final args = failuresArgs(
+      failures,
+      now: ref.read(clockProvider)(),
+      locale: Localizations.localeOf(context).toLanguageTag(),
+      use24Hour: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
     return AppAlert(
       severity: AlertSeverity.warning,
       child: Column(

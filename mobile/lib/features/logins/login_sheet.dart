@@ -213,7 +213,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     final owner = ref.watch(linkAccountProvider);
     final account = ref.watch(vaultControllerProvider.select((state) => codeOfLogin(login, state.accounts, account: owner)));
     final locale = Localizations.localeOf(context).toLanguageTag();
-    String date(int ms) => DateFormat.MMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(ms));
+    // With the year: a password may have been changed years ago
+    String date(int ms) => DateFormat.yMMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(ms));
     final password = login.password;
     // A grant of "passwords hidden" in a server space: no Show and no Copy, and AutoFill still fills it
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(login)));

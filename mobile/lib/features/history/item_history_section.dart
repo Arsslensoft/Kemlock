@@ -7,12 +7,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock_core/models/item_history.dart';
 import 'package:kemlock_core/vault/item_links.dart' show entriesOf;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../models/vault_entry.dart';
@@ -225,9 +225,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     final versions = versionsOf(held);
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(held)));
     final canRestore = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.canEdit(held)));
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final format = DateFormat.yMMMd(locale).add_Hm();
-    String when(ItemVersion version) => format.format(DateTime.fromMillisecondsSinceEpoch(version.at));
+    String when(ItemVersion version) => dateAndTime(context, DateTime.fromMillisecondsSinceEpoch(version.at));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
