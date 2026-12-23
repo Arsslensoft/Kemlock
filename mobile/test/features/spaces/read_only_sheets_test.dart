@@ -119,10 +119,13 @@ void main() {
 
     expect(notice, findsNothing);
     expect(find.text(t('cards.edit')), findsOneWidget);
+    final old = app.state.cards.single.id;
     await tapOn(tester, find.byKey(const ValueKey('space-gone-home')));
 
     expect(app.state.cards.single.spaceId, isNull);
+    expect(app.state.cards.single.id, isNot(old));
     expect(find.byKey(const ValueKey('space-gone')), findsNothing);
+    expect(find.text(t('cards.edit')), findsNothing, reason: 'the sheet of the old id closes');
   });
 
   testWidgets('a note, which also can’t be typed in', (tester) async {
