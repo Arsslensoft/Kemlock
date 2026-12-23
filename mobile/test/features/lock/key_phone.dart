@@ -3,9 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/lock/key_reader.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/vault/key_unlock.dart';
+import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
 import '../../fakes/fake_security_keys.dart';
@@ -37,10 +39,12 @@ class KeyPhone {
     bool? iPhoneProven,
     PromptBiometrics? biometrics,
     List<Override> extra = const [],
+    VaultStore Function(KeyValueStore store, VaultRegistry vaults)? vaultStore,
   }) : keys = FakeSecurityKeys(phone: reach) {
     reader = CtapKeyReader(keys, now: keys.now);
     phone = LockPhone(
       biometrics: biometrics,
+      vaultStore: vaultStore,
       extra: [
         keyReaderProvider.overrideWithValue(reader),
         securityKeysProvider.overrideWithValue(keys),

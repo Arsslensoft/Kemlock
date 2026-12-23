@@ -72,6 +72,20 @@ void main() {
   });
 
   group('with distributors installed', () {
+    testWidgets('a lock while a distributor is chosen leaves the sync settings as they were', (tester) async {
+      final push = FakePushTokens.unifiedPush(installed: [_ntfy]);
+      final kit = await _open(tester, push, target: _target.copyWith(push: false));
+      push.onStart = () => kit.vault.lock();
+
+      await tester.tap(find.text(t('kemlock.push.changes')));
+      await tester.pumpAndSettle();
+
+      final opened = (await tester.runAsync(() => kit.vaultStore.unlockVault('pw')))!;
+      await kit.sync.load(opened);
+      expect(kit.settings?.kemlock?.accountId, _target.accountId);
+      expect(kit.settings?.kemlock?.push, isFalse);
+    });
+
     testWidgets('turning the switch on asks the distributor to start, then saves it', (tester) async {
       final push = FakePushTokens.unifiedPush(installed: [_ntfy]);
       final kit = await _open(tester, push, target: _target.copyWith(push: false));

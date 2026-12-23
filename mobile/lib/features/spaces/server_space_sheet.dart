@@ -27,6 +27,7 @@ import 'space_invites.dart';
 import 'space_notices.dart';
 import 'space_overview.dart';
 import 'space_pending.dart';
+import 'space_replace.dart' show KeyReplacementError, KeyReplacementProblem;
 import 'space_state.dart';
 
 /// The key of the Approve button of the change with [id], for tests.
@@ -80,6 +81,8 @@ class ServerSpaceSheet extends StatefulWidget {
     this.lookupAccount,
     this.resendInvite,
     this.replaceKeys,
+    this.nameItems,
+    this.loadUnderOldKey,
     this.itemCount,
     this.scan,
     this.homeDown,
@@ -135,8 +138,18 @@ class ServerSpaceSheet extends StatefulWidget {
   final Future<InviteeLookup?> Function(String email)? lookupAccount;
   final Future<void> Function(String member)? resendInvite;
 
-  /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), reporting progress.
-  final Future<void> Function(void Function(String progress) onProgress)? replaceKeys;
+  /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), telling each batch of items sealed again. It also
+  /// carries on with a replacement that stopped. [left] counts the keys someone else has to replace, [held] the items
+  /// the server keeps back, and [reportStale] says the report settings are still under the old key. It throws a
+  /// [KeyReplacementError] that names the items nobody can open, and goes on when [holdUnreadable] names them.
+  final Future<({int left, int held, bool reportStale})> Function(void Function(int done, int total) onBatch, Set<String> holdUnreadable)?
+  replaceKeys;
+
+  /// What the items with these ids were called when this phone could open them, for the question about setting them aside.
+  final Future<Map<String, String>> Function(Set<String> ids)? nameItems;
+
+  /// How many items of [state] are under an old key and this account may seal again (`KmSpaceSync.itemsUnderOldKey`).
+  final Future<int> Function(SpaceState state)? loadUnderOldKey;
 
   /// How many items [collection] holds on this phone, for what a removed member could open.
   final int Function(String collection)? itemCount;
@@ -209,6 +222,26 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       unawaited(_readHeld());
     } else {
       _heldLoaded = true;
+    }
+    if (_confirmed) {
+      unawaited(_readUnderOld());
+    }
+  }
+
+  /// Items a replacement that stopped left under an old key. A read that fails counts none: it is asked again next time.
+  Future<void> _readUnderOld() async {
+    final load = widget.loadUnderOldKey;
+    if (load == null) {
+      return;
+    }
+    var count = 0;
+    try {
+      count = await load(_state);
+    } catch (_) {
+      count = 0;
+    }
+    if (mounted) {
+      setState(() => _underOld = count);
     }
   }
 
@@ -343,6 +376,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _working = false;
   var _replacing = false;
   String? _progress;
+  var _underOld = 0;
   var _resent = false;
   var _agreeing = false;
   var _agreeFailed = false;
@@ -356,6 +390,10 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _unreadable = false;
   final _email = TextEditingController();
   SpaceRole _inviteRole = SpaceRole.member;
+
+  /// The collection an invitation grants, or null for none, and with which right. Both are shown before it is sent.
+  String? _inviteCollection;
+  var _invitePermission = CollectionPermission.view;
 
   @override
   void dispose() {
@@ -472,20 +510,23 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       _working = false;
       _found = found;
       _foundEmail = email;
+      // A space with one collection is where a new member is wanted; with more, the person chooses
+      _inviteCollection = _state.collections.length == 1 ? _state.collections.keys.single : null;
+      _invitePermission = CollectionPermission.view;
       _view = _View.inviteReview;
     });
   }
 
-  /// Makes the `invite` record for the account the lookup found. It grants and seals no key: the fingerprint is compared
-  /// later, when the member has accepted and is confirmed.
+  /// Makes the `invite` record for the account the lookup found, with the grant chosen on the review. It seals no key:
+  /// the fingerprint is compared later, when the member has accepted and is confirmed.
   Future<void> _sendInvite() async {
     final actions = widget.actions;
     final found = _found;
     if (actions == null || found == null) {
       return;
     }
-    // "Everyone" goes with the invitation, as the first collection of a space nobody configures
-    final grants = {for (final id in _state.collections.keys.take(1)) id: CollectionPermission.edit};
+    final collection = _inviteCollection;
+    final grants = {if (collection != null && _state.collections.containsKey(collection)) collection: _invitePermission};
     if (await _make(() => actions.invite(found.account, _inviteRole, grants: grants))) {
       _back();
     }
@@ -617,38 +658,94 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     if (replace == null) {
       return;
     }
-    final replacing = context.t('space.keys.replacing');
-    final replaced = context.t('space.keys.replaced');
     setState(() {
       _replacing = true;
       _problem = null;
-      _progress = replacing;
+      _progress = context.t('space.keys.replacing');
     });
-    try {
-      await replace((progress) {
-        if (mounted) {
-          setState(() => _progress = progress);
+    ({int left, int held, bool reportStale})? done;
+    String? problem;
+    var aside = const <String>{};
+    while (true) {
+      try {
+        done = await replace((batch, total) {
+          if (mounted) {
+            setState(() => _progress = context.t('space.keys.progress', {'done': batch, 'total': total}));
+          }
+        }, aside);
+      } on KeyReplacementError catch (e) {
+        // Asked again for each item that wasn't named before, so a run never sets aside what the person didn't see
+        if (e.problem == KeyReplacementProblem.unreadable && !aside.containsAll(e.items) && await _setAside(e.items)) {
+          aside = {...aside, ...e.items};
+          continue;
         }
-      });
-      final next = await widget.reloadState();
-      if (mounted) {
-        setState(() {
-          _state = next;
-          _progress = replaced;
-        });
+        problem = switch (e.problem) {
+          KeyReplacementProblem.notAllowed => 'keysNotAllowed',
+          KeyReplacementProblem.unreadable => 'keysUnreadable',
+          _ => 'keys',
+        };
+      } catch (_) {
+        problem = 'keys';
       }
-      widget.onChanged?.call(next);
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _progress = null;
-          _problem = 'keys';
-        });
-      }
+      break;
     }
+    // Read again whatever happened: a run that stopped may have replaced the keys already, and the button then carries on
+    SpaceState? next;
+    try {
+      next = await widget.reloadState();
+    } catch (_) {
+      next = null;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _state = next ?? _state;
+      _problem = problem;
+      _progress = done == null
+          ? null
+          : [
+              context.t(done.left > 0 ? 'space.keys.replacedSome' : 'space.keys.replaced'),
+              if (done.held > 0) context.t('space.keys.held'),
+              if (done.reportStale) context.t('space.keys.reportStale'),
+            ].join(' ');
+    });
+    if (next != null) {
+      widget.onChanged?.call(next);
+    }
+    await _readUnderOld();
     if (mounted) {
       setState(() => _replacing = false);
     }
+  }
+
+  /// Whether the person agrees to replace the keys without the items [ids], which don't open: they are set aside, and
+  /// can then only be deleted.
+  Future<bool> _setAside(Set<String> ids) async {
+    var names = const <String, String>{};
+    try {
+      names = await widget.nameItems?.call(ids) ?? names;
+    } catch (_) {
+      // Listed by their ids
+    }
+    if (!mounted) {
+      return false;
+    }
+    return showConfirmDialog(
+      context,
+      title: context.t('space.keys.aside.title', {'count': ids.length}),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(context.t('space.keys.aside.body')),
+          for (final id in ids) Text(names[id] ?? context.t('space.keys.aside.unnamed', {'id': id.length > 8 ? id.substring(0, 8) : id})),
+        ],
+      ),
+      confirmLabel: context.t('space.keys.aside.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
   }
 
   /// What a member could open, for the words before a removal: each collection they have access to, with its items.
@@ -694,7 +791,12 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (_problem != null)
         AppAlert(
           severity: AlertSeverity.error,
-          child: Text(_problem == 'keys' ? context.t('space.keys.failed') : context.t('space.error', {'problem': _problem!})),
+          child: Text(switch (_problem) {
+            'keys' => context.t('space.keys.failed'),
+            'keysNotAllowed' => context.t('space.keys.notAllowed'),
+            'keysUnreadable' => context.t('space.keys.unreadable'),
+            _ => context.t('space.error', {'problem': _problem!}),
+          }),
         ),
       if (_resent) AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.member.resent'))),
       if (_working) const LinearProgressIndicator(),
@@ -761,6 +863,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           onReplace: mayReplace ? _replaceKeys : null,
           replacing: _replacing,
           progress: _progress,
+          underOld: _underOld,
         ),
       ],
       if (_state.member(widget.account)?.inSpace ?? false) ...[
@@ -894,6 +997,36 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
                   'role': context.t('space.pending.role', {'role': _inviteRole.wire}),
                   'account': shortId(found.account),
                 }),
+              ),
+            DropdownButtonFormField<String?>(
+              key: const ValueKey('space-invite-collection'),
+              initialValue: _inviteCollection,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: context.t('space.invite.collection')),
+              items: [
+                DropdownMenuItem(child: Text(context.t('space.invite.noCollection'))),
+                for (final id in _state.collections.keys.toList()..sort())
+                  DropdownMenuItem(
+                    value: id,
+                    child: Text(widget.data.collection(id), overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _working ? null : (id) => setState(() => _inviteCollection = id),
+            ),
+            if (_inviteCollection != null)
+              DropdownButtonFormField<CollectionPermission>(
+                key: const ValueKey('space-invite-permission'),
+                initialValue: _invitePermission,
+                decoration: InputDecoration(labelText: context.t('space.invite.permission')),
+                items: [
+                  // A right that hides passwords closes the WebDAV copy, which the collection's own menu warns about
+                  for (final permission in const [CollectionPermission.view, CollectionPermission.edit])
+                    DropdownMenuItem(
+                      value: permission,
+                      child: Text(context.t('space.pending.permission', {'permission': permission.name})),
+                    ),
+                ],
+                onChanged: _working ? null : (permission) => setState(() => _invitePermission = permission ?? CollectionPermission.view),
               ),
             SheetText(context.t('space.invite.reviewKeys')),
             if (_problem != null) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.error', {'problem': _problem!}))),

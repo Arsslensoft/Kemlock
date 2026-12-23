@@ -56,7 +56,9 @@ void main() {
 
     final result = await outcome.timeout(const Duration(minutes: 2));
     expect(result, isA<KmApproved>());
-    expect((result as KmApproved).signedIn.account, isNotNull, reason: 'the sealed key opened the account');
+    final compare = (result as KmApproved).compare;
+    final signed = await compare.confirm(compare.fingerprint.split(' ').last);
+    expect(signed.account, isNotNull, reason: 'the sealed key opened the account');
   }, skip: skipServer);
 
   test('a request that is denied ends the wait with a refusal', () async {

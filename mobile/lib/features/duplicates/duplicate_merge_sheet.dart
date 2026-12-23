@@ -172,8 +172,7 @@ class _DuplicateMergeSheetState extends ConsumerState<DuplicateMergeSheet> {
                   }),
                   style: AppType.body2.copyWith(color: p.text, fontWeight: FontWeight.w600),
                 ),
-                if (cantRemove)
-                  AppAlert(severity: AlertSeverity.warning, child: Text(context.t('duplicates.merge.cantRemove'))),
+                if (cantRemove) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('duplicates.merge.cantRemove'))),
                 FilledButton(
                   onPressed: _busy || cantRemove ? null : () => unawaited(_merge()),
                   child: Text(context.t('duplicates.merge.confirm')),

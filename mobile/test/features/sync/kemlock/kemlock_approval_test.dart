@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/account/sealed_box.dart';
 import 'package:kemlock/features/generator/word_list.dart';
+import 'package:kemlock/features/spaces/fingerprint_view.dart' show fingerprintGroupKey;
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_device_key.dart';
 import 'package:kemlock/features/sync/kemlock/km_dpop.dart';
@@ -155,7 +156,8 @@ void main() {
     final answer = opened.server.answers.single;
     expect(answer['decision'], 'approve');
     expect(answer.keys.toSet(), {'decision', 'sealedKey'});
-    expect(find.text(t('kemlock.approval.title', {'device': 'Firefox on Linux'})), findsNothing, reason: 'the sheet closed');
+    expect(find.text(t('kemlock.approval.sent')), findsOneWidget, reason: 'the new device asks for the digits next');
+    expect(find.byKey(fingerprintGroupKey(11)), findsOneWidget);
     expect(opened.kit.container.read(kemlockApprovalsProvider), isEmpty);
     expect(sealedBoxMinimumLengthOf(answer['sealedKey']! as String), greaterThan(0));
   });

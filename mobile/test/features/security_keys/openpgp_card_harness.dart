@@ -44,7 +44,7 @@ class CardVault extends VaultController {
   }
 
   @override
-  Future<bool> updateKey(VaultKey key) async {
+  Future<bool> updateKey(VaultKey key, {VaultKey? from, VaultKey? opened}) async {
     state = state.copyWith(keys: [for (final k in state.keys) k.id == key.id ? key : k]);
     return true;
   }

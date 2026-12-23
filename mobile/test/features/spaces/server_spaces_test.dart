@@ -1131,7 +1131,7 @@ class KmSpacePhone {
   }
 
   /// Replaces the keys the chain marks, as this member's app does after a removal. The names are the same text every time.
-  Future<({Set<KeyRef> rotated, int rewritten, int held, int batches})> replace({
+  Future<({Set<KeyRef> rotated, int rewritten, int held, int batches, Set<KeyRef> left, bool reportStale})> replace({
     required KeyMaker makeKey,
     int batchSize = 500,
     void Function(int done, int total)? onBatch,

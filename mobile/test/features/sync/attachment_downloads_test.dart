@@ -61,6 +61,18 @@ void main() {
     }
   }
 
+  test('stops, and keeps nothing to fetch, once the session it was for ends', () async {
+    final file = upload('doc', 'secret');
+
+    downloads().want('main', dav, [file]);
+    downloads().clear();
+    await idle();
+
+    expect(await store.exists('main', 'doc'), isFalse);
+    expect(statuses(), isEmpty);
+    expect(downloads().fetchNow('doc'), isFalse);
+  });
+
   test('fetches what sync named, the smallest first, checks it opens, and stores it as it was', () async {
     final big = upload('big', 'x' * 5000);
     final small = upload('small', 'tiny');

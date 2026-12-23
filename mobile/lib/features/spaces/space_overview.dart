@@ -402,6 +402,7 @@ class KeysSection extends StatelessWidget {
     required this.onReplace,
     required this.replacing,
     required this.progress,
+    this.underOld = 0,
   });
 
   final SpaceState state;
@@ -411,6 +412,9 @@ class KeysSection extends StatelessWidget {
   final VoidCallback? onReplace;
   final bool replacing;
   final String? progress;
+
+  /// Items a replacement that stopped left under an old key.
+  final int underOld;
 
   @override
   Widget build(BuildContext context) {
@@ -429,9 +433,11 @@ class KeysSection extends StatelessWidget {
           key: const ValueKey('space-key-version'),
         ),
         if (state.keysNeedReplacing) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.keys.need'))),
+        if (!state.keysNeedReplacing && underOld > 0)
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.keys.underOld'))),
         if (replacing) const LinearProgressIndicator(),
         if (progress != null) SheetText(progress!),
-        if (state.keysNeedReplacing && onReplace != null)
+        if ((state.keysNeedReplacing || underOld > 0) && onReplace != null)
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton(

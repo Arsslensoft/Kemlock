@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
+
 import '../core/ids.dart';
 import '../core/public_suffixes.dart';
 import '../core/toasts.dart';
@@ -57,6 +58,9 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
   /// Writes run one after another, so the last state wins.
   Future<void> _queue = Future.value();
 
+  /// A write waits for its turn. It reads the state when it starts, so changes until then need no other.
+  var _waiting = false;
+
   /// The last write handed the phone an inbox key, so passkeys or saving were on.
   var _inboxHanded = false;
 
@@ -85,7 +89,16 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     super.dispose();
   }
 
-  void _update() => _queue = _queue.then((_) => _write()).catchError((Object _) {});
+  void _update() {
+    if (_waiting) return;
+    _waiting = true;
+    _queue = _queue
+        .then((_) {
+          _waiting = false;
+          return _write();
+        })
+        .catchError((Object _) {});
+  }
 
   void _drainLater() => _queue = _queue.then((_) => _drain()).catchError((Object _) {});
 

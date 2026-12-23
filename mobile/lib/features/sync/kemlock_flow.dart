@@ -234,8 +234,10 @@ class KmSetupFlow {
   Future<KmAccount?> enrolKeys(KmSignedIn signed) =>
       signIn.enrolKeys(signed.session, trust, kmTrustTag(vaultId, signed.session.userId), newAccount: signed.newAccount);
 
-  /// This phone's own request for approval from another device.
-  KmApprovalFlow approval(List<String> words) => KmApprovalFlow(signIn, words: words, clock: clock);
+  /// This phone's own request for approval from another device. [accountId] is the account it signed in as, which
+  /// the answer has to be for.
+  KmApprovalFlow approval(List<String> words, {String? accountId}) =>
+      KmApprovalFlow(signIn, words: words, clock: clock, accountId: accountId);
 
   /// Seals the sign-in and returns the target the settings keep. With [trustPhone], also keeps a copy of the
   /// root key on the server that only this phone's hardware opens; a phone with no hardware key, or a server

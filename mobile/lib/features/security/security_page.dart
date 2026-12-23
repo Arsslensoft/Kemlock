@@ -112,15 +112,14 @@ class SecurityPage extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final locale = Localizations.localeOf(context).toLanguageTag();
     final messages = context.messages;
-    LoginListing listingOf(Login login) =>
-        loginListing(
-          messages,
-          login,
-          now: now,
-          hasCode: codeOfLogin(login, accounts, account: owner) != null,
-          locale: locale,
-          warnings: health.of(login.id),
-        );
+    LoginListing listingOf(Login login) => loginListing(
+      messages,
+      login,
+      now: now,
+      hasCode: codeOfLogin(login, accounts, account: owner) != null,
+      locale: locale,
+      warnings: health.of(login.id),
+    );
     final checking = answers.isLoading || result == null;
     final total = findings.length + alerts.length;
     final p = context.palette;

@@ -52,6 +52,22 @@ void main() {
   Finder chip(String id) =>
       find.ancestor(of: find.text(t(id)), matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.checked != null));
 
+  testWidgets('clears what a deletion cut short left of an earlier vault before making one', (tester) async {
+    final phone = await open(tester);
+    phone.store.setItem('backmycodes_data', 'sealed to a key that is gone');
+
+    await fill(tester, _strong, _strong);
+    await tester.ensureVisible(buttonLabelled(t('setup.button')));
+    await tester.tap(buttonLabelled(t('setup.button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 3 * 280 + 650));
+    await tester.pump();
+
+    expect(phone.state.phase, VaultPhase.unlocked);
+    expect(phone.store.getItem('backmycodes_data'), isNot('sealed to a key that is gone'));
+  });
+
   group('after every vault was erased for wrong passwords', () {
     final erasedAt = DateTime.utc(2026, 10, 15, 21, 30);
 

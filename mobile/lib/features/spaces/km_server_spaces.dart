@@ -21,8 +21,7 @@
 // Behind the sheet's seams (`space_invites.dart`): the lookup of an invitee by email (`GET .../lookup?email=`), whose
 // bundle signature is checked, and the resend of an invitation. The offers of
 // members who accepted come from `GET .../members` (`space_members.dart`): their bundle, whose self-signature is checked,
-// is compared and confirmed from the sheet. What no route gives yet stays out: the replacement of keys (which needs every
-// name's text).
+// is compared and confirmed from the sheet.
 
 library;
 
@@ -31,6 +30,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/crypto/account/sig2.dart' show SigSuite;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
 import 'package:kemlock_core/models/space_report_meta.dart';
@@ -41,6 +41,7 @@ import '../../crypto/account/bundle.dart';
 import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../settings/auto_lock.dart' show autoLockHoldsProvider;
 import '../sync/kemlock/km_account.dart';
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_backend.dart' show KmSyncResult;
@@ -51,6 +52,7 @@ import '../sync/kemlock/km_move_plan.dart' show kmEntryHash;
 import '../sync/removal_guard.dart' show RemovalChoice;
 import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
+import '../sync/sync_stopped.dart' show removeSpaceFromPhone;
 import '../sync/sync_store.dart' show syncProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
@@ -101,8 +103,8 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     this.homeUrl,
     this.ownBundle,
     this.chainCrypto = const RealChainCrypto(),
-    this.manifestCrypto = const RealSpaceManifestCrypto(),
-    this.signRecord = signChainEntry,
+    this.manifestCrypto,
+    this.signRecord,
     this.clock = DateTime.now,
     this.onChain,
     this.onComparedChain,
@@ -141,8 +143,10 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   final Future<KeyBundle?> Function()? ownBundle;
 
   final ChainCrypto chainCrypto;
-  final SpaceManifestCrypto manifestCrypto;
-  final Future<SignedChainEntry> Function(SpaceChainEntry entry, Uint8List sig1PrivateKey) signRecord;
+
+  /// Null for the production ones, which the core picks by the account's signing suite.
+  final SpaceManifestCrypto? manifestCrypto;
+  final Future<SignedChainEntry> Function(SpaceChainEntry entry, Uint8List sig1PrivateKey)? signRecord;
   final DateTime Function() clock;
 
   /// Told every chain a space of this account verified (`KmSpaceSync.onChain`).
@@ -302,6 +306,12 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
         }
       } on SpaceSyncError {
         state = null;
+      } on KmError catch (e) {
+        // A failure of one space alone shows as that row; one that holds for every space ends the load
+        if (_holdsForEverySpace(e)) {
+          rethrow;
+        }
+        state = null;
       }
       if (name != null) {
         onName?.call(listed.id, name);
@@ -315,6 +325,13 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     return entries;
   });
 
+  static bool _holdsForEverySpace(KmError e) => switch (e.problem) {
+    KmProblem.network || KmProblem.sessionEnded || KmProblem.ssoRequired || KmProblem.rateLimited || KmProblem.unsupported => true,
+    // A 403 is about this space, as when the account was just taken out of it
+    KmProblem.auth => e.status != 403,
+    _ => false,
+  };
+
   @override
   Future<ServerSpaceEntry> make(String name) async {
     // One space per member: a member of a space that allows one makes no other (the server has to refuse it too)
@@ -325,16 +342,46 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     return _make(name);
   }
 
+  /// The space whose creation got no answer, with the name asked for and the record signed: looked for before a space of that
+  /// name is made again.
+  ({String name, String space, SignedChainEntry signed})? _lost;
+
   Future<ServerSpaceEntry> _make(String name) => run((connection, account) async {
-    final space = newUuid();
-    await _create(connection, account, space, name);
+    var space = newUuid();
+    final lost = _lost;
+    if (lost != null && lost.name == name && await _isMade(connection, account, lost.space, lost.signed)) {
+      space = lost.space;
+    } else {
+      await _create(connection, account, space, name, onNoAnswer: (signed) => _lost = (name: name, space: space, signed: signed));
+    }
+    _lost = null;
     final state = await _sync(space, connection, account).chainState();
     return (id: space, name: name, status: serverSpaceStatus(state, account.accountId));
   });
 
+  /// Whether the space of a creation that got no answer is there after all, and now remembered as this device's.
+  Future<bool> _isMade(KmConnection connection, KmAccount account, String space, SignedChainEntry signed) async {
+    try {
+      await _sync(space, connection, account).rememberCreated(signed);
+      return true;
+    } on KmError catch (e) {
+      // Unreachable still says nothing, and a second space is not made on nothing
+      if (e.problem == KmProblem.network) rethrow;
+      return false;
+    } on SpaceSyncError {
+      return false;
+    }
+  }
+
   /// Makes the space [space] named [name], with "Everyone": its `create` record, with its seals and names, is `records[0]` of the
   /// chain route of [space], and the server makes the space from it. The keys made for it are wiped when it returns.
-  Future<void> _create(KmConnection connection, KmAccount account, String space, String name) async {
+  Future<void> _create(
+    KmConnection connection,
+    KmAccount account,
+    String space,
+    String name, {
+    void Function(SignedChainEntry signed)? onNoAnswer,
+  }) async {
     // The `create` is a chain record: it goes to the home alone
     _sync(space, connection, account).requireHome();
     final bundle = KeyBundle(
@@ -355,9 +402,25 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     );
     final SignedChainEntry signed;
     try {
-      signed = await signRecord(built.action.entry, account.sig1PrivateKey);
+      final sign =
+          signRecord ??
+          (SpaceChainEntry entry, Uint8List key) =>
+              signChainEntry(entry, key, suite: SigSuite.fromPublicKeyLength(account.sig1PublicKey.length));
+      signed = await sign(built.action.entry, account.sig1PrivateKey);
       // The `create` is records[0] of the chain route of the new id, with its seals and names: the server makes the space
-      await SpaceChainClient(connection: connection, server: connection.server, space: space).append(built.action.request(signed));
+      try {
+        await SpaceChainClient(connection: connection, server: connection.server, space: space).append(built.action.request(signed));
+      } on KmError catch (e, stack) {
+        if (e.problem != KmProblem.network) rethrow;
+        // The answer may be all that was lost: the space is this account's when its chain begins with the record just signed
+        onNoAnswer?.call(signed);
+        try {
+          await _sync(space, connection, account).rememberCreated(signed);
+        } on Object {
+          Error.throwWithStackTrace(e, stack);
+        }
+        return;
+      }
     } finally {
       built.spaceKey.fillRange(0, built.spaceKey.length, 0);
       built.collectionKey.fillRange(0, built.collectionKey.length, 0);
@@ -441,6 +504,11 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   Future<void> closeCopy(String appSpaceId) =>
       run((connection, account) => _sync(serverSpaceUuid(appSpaceId), connection, account).markBridge(closed: true, now: _millis));
 
+  /// The text of the collections' names of [space], by id, opened through [chain]'s commitments (`KmSpaceSync.openNames`).
+  /// One that can't be shown is left out.
+  Future<Map<String, String>> collectionNames(String space, SpaceState chain) =>
+      run((connection, account) async => (await _sync(space, connection, account).openNames(chain)).collections);
+
   /// The space's chain, read and checked.
   Future<SpaceState> readChain(String space) => run((connection, account) => _sync(space, connection, account).chainState());
 
@@ -496,6 +564,31 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   /// Accepts or declines the invitation to [space] (`SpaceInviteClient.answer`).
   Future<void> answerInvitation(String space, {required bool accept}) =>
       run((connection, account) => _invites(space, connection).answer(accept: accept));
+
+  /// Replaces the keys of [space] that are marked and this account may replace, and seals its items again under them; a
+  /// run that stopped carries on (`KmSpaceSync.replaceKeys`).
+  Future<({int left, int held, bool reportStale})> replaceKeys(
+    String space,
+    void Function(int done, int total) onBatch, {
+    Set<String> holdUnreadable = const {},
+  }) => run((connection, account) async {
+    final sync = _sync(space, connection, account);
+    final done = await sync.replaceKeys(now: _millis, readNames: sync.readNames, onBatch: onBatch, holdUnreadable: holdUnreadable);
+    return (left: done.left.length, held: done.held, reportStale: done.reportStale);
+  });
+
+  /// What the items [ids] of [space] are called in the copies this phone accepted before. One with none has no entry.
+  Future<Map<String, String>> itemNames(String space, Set<String> ids) async {
+    final cache = KmCache.fromJson(await loadValue(kmSpaceCacheKey(space)));
+    return {
+      for (final id in ids)
+        if ((cache.items[id]?.entry?['name'] ?? cache.items[id]?.entry?['issuer']) case final String name when name.isNotEmpty) id: name,
+    };
+  }
+
+  /// How many items of [space] this account may still seal again under the keys [state] gives.
+  Future<int> itemsUnderOldKey(String space, SpaceState state) =>
+      run((connection, account) => _sync(space, connection, account).itemsUnderOldKey(state));
 
   /// Runs [action] with the account's space key for [space], opened through the chain's commitment and wiped when it returns.
   Future<T> _withSpaceKey<T>(String space, Future<T> Function(KmConnection connection, KmSpaceSync sync, SpaceKeyring keyring) action) =>
@@ -585,6 +678,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
 
   /// What the server tells of the members beside the chain: the bundles to compare and confirm, and the names.
   var _members = const SpaceMembers();
+
+  /// The collections' names by id, opened with the space key.
+  var _collectionNames = const <String, String>{};
   var _failed = false;
 
   /// For an invitation not yet answered: the chain as verified, held back from the device until the fingerprint matched.
@@ -650,6 +746,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           members = const SpaceMembers();
         }
       }
+      // Without them a collection shows as the start of its id, and access would be given by guesswork. The space key is
+      // only opened once first contact is done
+      var collectionNames = const <String, String>{};
+      if (first == null) {
+        try {
+          collectionNames = await source.collectionNames(space, state);
+        } catch (_) {
+          collectionNames = const {};
+        }
+      }
       // The record that turned server matching on, which a notice shown once is remembered by
       final since = state.flagSince('duplicateMatching');
       final matchingSeen = since == null || (source.noticesSeen?.call()[matchingSeenKey(space)] ?? 0) > since;
@@ -664,6 +770,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _state = state;
           _own = own;
           _members = members;
+          _collectionNames = collectionNames;
           _compared = compared;
           _ownKeyMismatch = !ownKey;
         });
@@ -728,7 +835,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       onAccept: () => _unanswered ? _answer(accept: true) : _open(anchor),
       onDecline: () => unawaited(Navigator.of(context).maybePop()),
       // A confirmed member has no invitation to decline: Decline only leaves the sheet
-      onReject: _unanswered ? () => unawaited(_answer(accept: false)) : null,
+      onReject: _unanswered ? () => _answer(accept: false) : null,
       leaveFirst: _leaveFirst,
     );
   }
@@ -790,11 +897,23 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       scan: () => scanFingerprint(context),
       data: SpaceSheetData(
         spaceName: widget.entry.name,
+        collectionNames: _collectionNames,
         memberNames: _members.names,
         offers: _members.offers,
         reconfirm: _members.reconfirm,
       ),
       confirmMember: (member, offer) => source.confirmMember(space, member, offer),
+      // A lock would cut the run short halfway, so the app stays unlocked while it goes
+      nameItems: (ids) => source.itemNames(space, ids),
+      replaceKeys: (onBatch, holdUnreadable) async {
+        final sync = ref.read(syncProvider.notifier);
+        try {
+          return await ref.read(autoLockHoldsProvider).withHeld(() => source.replaceKeys(space, onBatch, holdUnreadable: holdUnreadable));
+        } finally {
+          sync.requestSync();
+        }
+      },
+      loadUnderOldKey: (state) => source.itemsUnderOldKey(space, state),
       homeDown: source.homeDown?.call(),
       copyOpen: copyOpen,
       ownBundle: _own,
@@ -803,7 +922,12 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       markMatchingSeen: since == null || source.markNoticeSeen == null
           ? null
           : () => source.markNoticeSeen!(matchingSeenKey(space), since + 1),
-      onLeft: () => Navigator.of(context).maybePop(),
+      onLeft: () {
+        // The person chose to leave: its items go now, as the run that would take them off never comes, the server no
+        // longer listing the space
+        unawaited(removeSpaceFromPhone(ref, space));
+        unawaited(Navigator.of(context).maybePop());
+      },
       // A manager's report of the space is a page of its own: the sheet closes, and the page opens
       openReport: offersSpaceReport(state, source.accountId, compared: _compared) ? () => _openReport(context, space) : null,
     );

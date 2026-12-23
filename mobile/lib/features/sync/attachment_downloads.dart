@@ -47,6 +47,9 @@ class AttachmentDownloads extends Notifier<Map<String, AttachmentStatus>> {
   String? _first;
   var _running = false;
 
+  /// Counts the calls of [clear]: a download that began before one keeps nothing.
+  var _cleared = 0;
+
   @override
   Map<String, AttachmentStatus> build() {
     // Files wait while offline mode is on, and are fetched when it is turned off. Heard from the
@@ -74,6 +77,15 @@ class AttachmentDownloads extends Notifier<Map<String, AttachmentStatus>> {
       _set(file.id, AttachmentStatus.waiting);
     }
     unawaited(_pump());
+  }
+
+  /// Forgets what there was to fetch, where from and with which keys, and stops fetching: the session they came
+  /// from ended. The next sync asks for the files again.
+  void clear() {
+    _cleared++;
+    _wanted.clear();
+    _first = null;
+    state = const {};
   }
 
   /// Fetches [id] before the others, as when its note opens it. False when
@@ -114,15 +126,19 @@ class AttachmentDownloads extends Notifier<Map<String, AttachmentStatus>> {
   /// One download; false when it should be tried again later.
   Future<bool> _fetch(_Wanted wanted) async {
     final id = wanted.file.id;
-    if (await _store.exists(wanted.vaultId, id)) {
+    final cleared = _cleared;
+    final here = await _store.exists(wanted.vaultId, id);
+    if (cleared != _cleared) return true;
+    if (here) {
       _wanted.remove(id);
       _set(id, AttachmentStatus.here);
       return true;
     }
     _set(id, AttachmentStatus.fetching);
     try {
-      // No file a note takes is longer, sealed; a server's answer past that is no such file
-      final bytes = await ref.read(webDavProvider).readBytes(wanted.dav, syncedFileName(id), maxBytes: kma1Length(attachmentSizeLimit));
+      // No file a note holds is longer, sealed; an answer past that is no such file
+      final bytes = await ref.read(webDavProvider).readBytes(wanted.dav, syncedFileName(id), maxBytes: kma1Length(attachmentReadLimit));
+      if (cleared != _cleared) return true;
       if (bytes == null) {
         _wanted.remove(id);
         _set(id, AttachmentStatus.missing);
@@ -130,11 +146,13 @@ class AttachmentDownloads extends Notifier<Map<String, AttachmentStatus>> {
       }
       // Only a file its key opens is kept
       await kma1Decrypt(bytes, unb64(wanted.file.key));
+      if (cleared != _cleared) return true;
       await _store.writeSealed(wanted.vaultId, id, bytes);
       _wanted.remove(id);
       _set(id, AttachmentStatus.here);
       return true;
     } catch (_) {
+      if (cleared != _cleared) return true;
       _set(id, AttachmentStatus.waiting);
       return false;
     }

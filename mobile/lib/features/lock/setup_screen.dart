@@ -91,6 +91,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
     final controller = ref.read(vaultControllerProvider.notifier);
     final prefs = ref.read(prefsProvider.notifier);
     final storage = ref.read(keyValueStoreProvider);
+    final vaults = ref.read(vaultRegistryProvider);
     final failed = context.t('setup.error.failed');
     FocusScope.of(context).unfocus();
     if (!await passesLeakCheck(password, skip: unchecked)) return;
@@ -104,6 +105,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
     // Let the first step show before key derivation and the key pair get going
     await Future<void>.delayed(const Duration(milliseconds: 350));
     try {
+      // A deletion the app was killed in the middle of left values sealed to a key that is gone, which the new vault
+      // couldn't open over
+      if (!store.isVaultSetup()) vaults.keysOf(mainVault).forEach(storage.removeItem);
       final session = await store.setupVault(password);
       // Said until a vault is made again
       storage.removeItem(keyErased);

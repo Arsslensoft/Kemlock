@@ -27,6 +27,7 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import 'kemlock/km_failover.dart' show KmAway;
+import 'kemlock/km_files.dart' show kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
@@ -47,7 +48,7 @@ const noSync = SyncSettings();
 /// How one scope's last sync went.
 @immutable
 class ScopeStatus {
-  const ScopeStatus({this.lastSyncAt, this.problem, this.count = 0});
+  const ScopeStatus({this.lastSyncAt, this.problem, this.count = 0, this.unsent = 0});
 
   /// Epoch ms of the last sync that went through, or null.
   final int? lastSyncAt;
@@ -60,12 +61,15 @@ class ScopeStatus {
   /// they can't be read.
   final int count;
 
-  @override
-  bool operator ==(Object other) =>
-      other is ScopeStatus && other.lastSyncAt == lastSyncAt && other.problem == problem && other.count == count;
+  /// How many attached files the server refused at the last run that went through; they stay on this phone.
+  final int unsent;
 
   @override
-  int get hashCode => Object.hash(lastSyncAt, problem, count);
+  bool operator ==(Object other) =>
+      other is ScopeStatus && other.lastSyncAt == lastSyncAt && other.problem == problem && other.count == count && other.unsent == unsent;
+
+  @override
+  int get hashCode => Object.hash(lastSyncAt, problem, count, unsent);
 
   @override
   String toString() => 'ScopeStatus($lastSyncAt, ${problem?.name}${count != 0 ? ', $count' : ''})';
@@ -74,7 +78,7 @@ class ScopeStatus {
 /// Sync as the screens see it.
 @immutable
 class SyncSnapshot {
-  const SyncSnapshot({this.settings, this.status = const {}, this.running = false});
+  const SyncSnapshot({this.settings, this.status = const {}, this.running = false, this.leftSpaces = const {}});
 
   /// null while the vault is locked or the settings are loading.
   final SyncSettings? settings;
@@ -85,10 +89,14 @@ class SyncSnapshot {
   /// True while a sync runs.
   final bool running;
 
-  SyncSnapshot _with({Object? settings = _same, Map<String, ScopeStatus>? status, bool? running}) => SyncSnapshot(
+  /// The server spaces this phone still holds items of though the server no longer lists the account in them.
+  final Set<String> leftSpaces;
+
+  SyncSnapshot _with({Object? settings = _same, Map<String, ScopeStatus>? status, bool? running, Set<String>? leftSpaces}) => SyncSnapshot(
     settings: identical(settings, _same) ? this.settings : settings as SyncSettings?,
     status: status ?? this.status,
     running: running ?? this.running,
+    leftSpaces: leftSpaces ?? this.leftSpaces,
   );
 
   @override
@@ -206,7 +214,10 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     _update(
       SyncSnapshot(
         settings: settings == null ? noSync : SyncSettings.fromJson(settings),
-        status: {for (final MapEntry(:key, :value) in states.entries) key: ScopeStatus(lastSyncAt: value.lastSyncAt)},
+        status: {
+          for (final MapEntry(:key, :value) in states.entries)
+            key: ScopeStatus(lastSyncAt: value.lastSyncAt, unsent: kmUnsentFilesOf(value.extra).length),
+        },
       ),
     );
   }
@@ -234,13 +245,17 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       ..remove(scope);
     await saveScopeStates(states, session);
     if (!ref.mounted) return;
-    _update(state._with(status: {...state.status}..remove(scope)));
+    _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
   }
 
   /// A scheduler may report after the tree is gone (it is stopped a moment after the screens), so nothing here touches the state of a
   /// notifier that was disposed.
   void setScopeStatus(String scope, ScopeStatus status) {
     if (ref.mounted) _update(state._with(status: {...state.status, scope: status}));
+  }
+
+  void setLeftSpaces(Set<String> spaces) {
+    if (ref.mounted) _update(state._with(leftSpaces: spaces));
   }
 
   void setRunning(bool running) {

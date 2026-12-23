@@ -39,10 +39,7 @@ Future<TestApp> _openSheet(
   await tester.runAsync(() => app.createVault('pw'));
   await app.pump(
     tester,
-    overrides: [
-      suffixListHashProvider.overrideWith((ref) async => 'none'),
-      hiddenPasswordsProvider.overrideWith(_Access.new),
-    ],
+    overrides: [suffixListHashProvider.overrideWith((ref) async => 'none'), hiddenPasswordsProvider.overrideWith(_Access.new)],
   );
   await app.unlock(tester, 'pw');
   app.controller.biometricOffered();

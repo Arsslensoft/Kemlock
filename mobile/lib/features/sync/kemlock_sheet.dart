@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,9 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../settings/offline_alert.dart';
+import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import 'account/account_emergency_access.dart';
 import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_api.dart';
@@ -17,13 +21,16 @@ import 'kemlock/km_failover.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock_devices.dart';
+import 'kemlock_held.dart';
 import 'kemlock_matching_section.dart';
+import 'kemlock_move.dart';
 import 'kemlock_move_section.dart';
 import 'kemlock_push_switch.dart';
 import 'removal_guard.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
+import 'sync_stopped.dart';
 import 'sync_store.dart';
 
 /// The sheet of a vault that syncs its own entries with Kemlock Server:
@@ -55,19 +62,57 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
   Future<void> _turnOff() async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final vault = ref.read(vaultStoreProvider);
+    final store = ref.read(syncProvider.notifier);
+    final move = ref.read(kemlockMoveProvider.notifier);
     setState(() => _busy = true);
     try {
       // The server can't be reached: the phone signs out anyway, and the device stays listed there until it is removed
       await ref.read(kemlockSignOutProvider)(_target).catchError((Object _) {});
-      final vault = ref.read(vaultStoreProvider);
+      // Locked meanwhile: what is removed below would be whichever vault is open now
+      if (!controller.stillOpen(session)) return;
       // The Secret Keys go with the account's keys; the downgrade pins stay
       for (final key in const [keyKemlockSession, keyKemlockAccount, keyKemlockCache, keyKemlockSecretKeys]) {
         vault.removeEncryptedValue(key);
       }
-      final store = ref.read(syncProvider.notifier);
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
+      // An unfinished move goes with the sign-in, or the vault's own entries would wait for it for ever
+      move.forget();
       await store.forgetScope(kemlockScope, session);
     } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The person knows the server was put back from a backup: what it serves now is taken as the base for each of
+  /// [scopes], and what this phone holds that is newer is sent to it again.
+  Future<void> _acceptRestored(List<String> scopes) async {
+    final host = ref.read(kemlockHostProvider);
+    final store = ref.read(syncProvider.notifier);
+    if (host == null) return;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('kemlock.restored.title'),
+      body: Text(context.t('kemlock.restored.body')),
+      confirmLabel: context.t('kemlock.restored.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      for (final scope in scopes) {
+        if (scope == kemlockScope) {
+          await host.acceptRestored();
+        } else if (serverSpaceUuidOrNull(scope) case final uuid?) {
+          // A space's cache is the app's to drop
+          host.values.remove(kmSpaceCacheKey(uuid));
+        }
+      }
+    } on Object {
+      // The next run stops again and offers this again
+    } finally {
+      store.requestSync();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -80,6 +125,18 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final offline = ref.watch(offlineProvider);
     final problem = status?.problem;
     final away = ref.watch(kemlockAwayProvider);
+    final waiting = ref.watch(emergencyWaitingProvider).value ?? 0;
+    final unsent = sync.status.values.fold(0, (sum, status) => sum + status.unsent);
+    // Stopped because the server gave back less than this phone saw, the vault's own entries or a space's
+    final older = [
+      for (final MapEntry(:key, :value) in sync.status.entries)
+        if (value.problem == SyncProblem.kemlockOlder) key,
+    ];
+    // A space that stopped, which the status above, the vault's own, doesn't say
+    final space = sync.status.entries
+        .where((e) => e.key != kemlockScope && needsPerson(e.value.problem))
+        .map((e) => e.value.problem!)
+        .firstOrNull;
     return PopScope(
       canPop: !_busy,
       child: SyncSheetFrame(
@@ -113,7 +170,20 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          if (space != null && space != problem) AppAlert(severity: AlertSeverity.warning, child: Text(problemText(context, space))),
+          if (unsent > 0) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': unsent}))),
+          if (older.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('kemlock-restored'),
+                onPressed: _busy || offline || sync.running ? null : () => unawaited(_acceptRestored(older)),
+                icon: const Icon(Icons.restore_rounded, size: 20),
+                label: Text(context.t('kemlock.restored.choose')),
+              ),
+            ),
           if (problem == SyncProblem.removals) ..._removals(context, status?.count ?? 0),
+          KemlockHeldSection(target: _target, disabled: _busy || offline),
           const KemlockMoveSection(),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -123,6 +193,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               label: Text(context.t('kemlock.devices.open')),
             ),
           ),
+          if (waiting > 0)
+            AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.emergency.waitingNotice', {'count': waiting}))),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(

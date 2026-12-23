@@ -301,10 +301,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
       actions: [
         SheetCloseButton(label: context.t('export.cancel')),
         if (_step == _Step.preview)
-          FilledButton(
-            onPressed: refused || _importing ? null : _import,
-            child: Text(context.t('import.confirm', {'count': importCount})),
-          ),
+          FilledButton(onPressed: refused || _importing ? null : _import, child: Text(context.t('import.confirm', {'count': importCount}))),
       ],
       children: switch (_step) {
         _Step.scan => _scanStep(context),
@@ -393,14 +390,7 @@ class _QrImportSheetState extends ConsumerState<QrImportSheet> {
     if (_decrypting) ...[const SizedBox(height: 10), const WorkingBar()],
   ];
 
-  List<Widget> _previewStep(
-    BuildContext context,
-    QrTransfer preview,
-    VaultState vault,
-    int newCount,
-    int duplicates,
-    _NewItems added,
-  ) => [
+  List<Widget> _previewStep(BuildContext context, QrTransfer preview, VaultState vault, int newCount, int duplicates, _NewItems added) => [
     Wrap(
       spacing: 8,
       runSpacing: 8,

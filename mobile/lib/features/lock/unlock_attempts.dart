@@ -94,7 +94,11 @@ class UnlockAttempts {
     final key = _key(slot);
     if (key == null) return before;
     _store.setItem(key, jsonEncode(UnlockFailures(count: before.count + 1, last: _now().millisecondsSinceEpoch).toJson()));
-    await _store.flush();
+    try {
+      await _store.flush();
+    } on StorageWriteError {
+      // The phone takes no more writes. The count holds while the app runs, and the vault can still be opened
+    }
     return before;
   }
 

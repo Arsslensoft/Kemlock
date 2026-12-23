@@ -25,6 +25,7 @@ library;
 import 'dart:async';
 
 import '../../models/secure_note.dart';
+import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/pending_deletions.dart';
 import '../../vault/vault_store.dart';
 import '../spaces/space_bridge.dart';
@@ -32,6 +33,7 @@ import '../spaces/space_head_store.dart';
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
 import 'kemlock/km_backend.dart';
+import 'kemlock/km_files.dart' show kmUnsentFilesOf;
 import 'kemlock/km_models.dart';
 import 'kemlock/km_sync.dart' show KmSyncError;
 import 'space_bridge_run.dart';
@@ -271,7 +273,15 @@ class SyncScheduler {
           states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
-          statuses.add((key, ScopeStatus(lastSyncAt: at, problem: failure == null ? null : problemOf(failure), count: result.count)));
+          statuses.add((
+            key,
+            ScopeStatus(
+              lastSyncAt: at,
+              problem: failure == null ? null : problemOf(failure),
+              count: result.count,
+              unsent: kmUnsentFilesOf(result.state).length,
+            ),
+          ));
           if (key == kemlockScope) {
             choiceUsed = true;
           }
@@ -411,6 +421,14 @@ class SyncScheduler {
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
       }
+      if (confirmed != null) {
+        // A server space synced before and no longer listed: the account was removed from it, or it was deleted. The
+        // server's word alone takes nothing off the phone, so the person is asked
+        store.setLeftSpaces({
+          for (final key in states.keys)
+            if (isServerSpaceId(key) && !taken.contains(key) && scopeLists(lists, key).ids.isNotEmpty) key,
+        });
+      }
       if (noted.isNotEmpty) {
         // What the moved spaces learned of their WebDAV copy: offered, joined or closed. Kept last, so a phone that stops before
         // this learns it again at its next run, which does no harm. A change is applied only to the note the run started from: one
@@ -440,6 +458,8 @@ class SyncScheduler {
         deletions?.settle(deletedAt.keys);
         await afterSync?.call();
       }
+    } on SessionWipedError {
+      // The vault locked while the result was written: the next unlock syncs again
     } finally {
       _running = false;
       // Once disposed, the store was unloaded and may belong to the next session's scheduler

@@ -196,6 +196,8 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
           ),
         ),
         if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
+        if (status != null && status.unsent > 0)
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': status.unsent}))),
         if (status?.problem == SyncProblem.missing) MissingFileChoice(scope: personalScope, enabled: !offline),
         Text(context.t('sync.on.hint'), style: AppType.caption.copyWith(color: p.textSecondary)),
       ],

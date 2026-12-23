@@ -294,6 +294,30 @@ void main() {
     expect(s.backend.calls, 1);
   });
 
+  test('keeps the entries of a space the server stops listing, and says they are there to be removed', () async {
+    final s = await _setup(
+      local: [
+        _acct('mine'),
+        _acct('a1', spaceId: _spaceA),
+      ],
+    );
+    expect(s.container.read(syncProvider).leftSpaces, isEmpty);
+
+    // Removed from the space, or it was deleted: the server leaves it off the list
+    s.spaces.confirmed = const [];
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(s.container.read(syncProvider).leftSpaces, {_spaceA});
+    expect(_ids(s.lists), ['a1', 'mine'], reason: 'the server’s word alone takes nothing off the phone');
+
+    s.spaces.confirmed = const [_spaceA];
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(s.container.read(syncProvider).leftSpaces, isEmpty);
+  });
+
   test('runs no space for a vault that is not signed in to Kemlock Server', () async {
     final s = await _setup(
       settings: const SyncSettings(

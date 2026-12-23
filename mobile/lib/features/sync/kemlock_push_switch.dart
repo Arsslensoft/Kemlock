@@ -22,6 +22,7 @@ import '../../platform/links.dart';
 import '../../platform/push.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../settings/auto_lock.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock_push.dart';
 import 'sync_store.dart';
@@ -56,13 +57,20 @@ class _KemlockPushSwitchState extends ConsumerState<KemlockPushSwitch> {
     final session = ref.read(vaultControllerProvider).session;
     final store = ref.read(syncProvider.notifier);
     final off = ref.read(kemlockPushOffProvider);
+    final holds = ref.read(autoLockHoldsProvider);
+    final controller = ref.read(vaultControllerProvider.notifier);
     if (session == null) return;
     setState(() => _working = true);
     try {
       Future<void> save(KemlockTarget next) => store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: next), session);
       if (on) {
-        if (push.choosesDistributor && !await push.start()) return;
-        await save(widget.target.copyWith(push: true));
+        // The system's screen for choosing the app covers this one, which must not lock under it
+        if (push.choosesDistributor && !await holds.withHeld(push.start)) return;
+        // The target as it is now. A vault that locked meanwhile has no settings to read, and writing would replace
+        // them all with this target alone
+        final current = store.snapshot.settings?.kemlock;
+        if (!controller.stillOpen(session) || current == null) return;
+        await save(current.copyWith(push: true));
       } else {
         final next = widget.target.copyWith(push: false);
         await save(next);

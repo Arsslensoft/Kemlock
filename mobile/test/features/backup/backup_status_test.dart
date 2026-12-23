@@ -20,6 +20,7 @@ void main() {
 
     test('counts items of every kind, without the Trash', () {
       const state = VaultState(
+        vault: VaultInfo(id: 'v'),
         phase: VaultPhase.unlocked,
         accounts: [OtpAccount(id: 'a', issuer: 'A', label: '', secret: 'S', addedAt: 1)],
         logins: [

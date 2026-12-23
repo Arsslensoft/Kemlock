@@ -71,6 +71,7 @@ class LoginSheet extends ConsumerStatefulWidget {
 
 class _LoginSheetState extends ConsumerState<LoginSheet> {
   var _shown = false;
+
   /// The previous passwords shown, by value and time: a sync puts new ones in front, moving their places.
   final _shownPrevious = <PreviousPassword>{};
 

@@ -155,8 +155,7 @@ class _VerifySheetState extends ConsumerState<VerifySheet> {
   void _changed() => setState(() => _verdict = null);
 
   /// Everything a check reads, to tell whether it still is what was checked.
-  Object get _inputs =>
-      (_mode, _source, _signature.text, _text.text, _git.text, _signer.text, _namespace.text, _purpose, _file, _gitFile);
+  Object get _inputs => (_mode, _source, _signature.text, _text.text, _git.text, _signer.text, _namespace.text, _purpose, _file, _gitFile);
 
   String get _chosenNamespace => NamespaceChoice.namespaceOf(_purpose, _namespace.text);
 

@@ -166,6 +166,18 @@ void main() {
       h.dispose();
     });
 
+    testWidgets('locks a vault that finishes opening after the app was hidden', (tester) async {
+      final h = _Harness(tester);
+      h.autoLock.update(active: false, minutes: 60, lockOnHide: true);
+      h.autoLock.lifecycleChanged(AppLifecycleState.hidden);
+
+      h.autoLock.update(active: true, minutes: 60, lockOnHide: true);
+      await tester.pump();
+
+      expect(h.locks, 1);
+      h.dispose();
+    });
+
     testWidgets('stays unlocked while a system picker hides the app', (tester) async {
       final h = _Harness(tester);
       h.autoLock.update(active: true, minutes: 1, lockOnHide: true);

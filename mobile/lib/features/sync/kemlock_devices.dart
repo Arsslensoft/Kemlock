@@ -59,14 +59,19 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
       _notice = null;
     });
     try {
-      await host.withAccount(target, (connection, account) => action(connection, KmAuthApi(connection.api)));
-      if (done != null && mounted) _notice = done;
+      try {
+        await host.withAccount(target, (connection, account) => action(connection, KmAuthApi(connection.api)));
+        if (done != null && mounted) _notice = done;
+      } catch (e) {
+        if (mounted) setState(() => _error = e);
+      }
+      // Read again whatever happened: the step may have gone through in part
       await host.withAccount(target, (connection, account) async {
         final devices = await connection.call((token) => KmAuthApi(connection.api).devices(connection.server, token));
         if (mounted) setState(() => _devices = devices);
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted) setState(() => _error ??= e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -74,13 +79,31 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
 
   Future<void> _load() => _run((connection, auth) async {});
 
-  Future<void> _signOut(KmDevice device) =>
-      _run((connection, auth) => connection.call((token) => auth.signOutDevice(connection.server, token, device.id)));
+  /// Signs [id] out. A device that is already gone is signed out.
+  static Future<void> _end(KmConnection connection, KmAuthApi auth, String id) async {
+    try {
+      await connection.call((token) => auth.signOutDevice(connection.server, token, id));
+    } on KmError catch (e) {
+      if (e.status != 404) rethrow;
+    }
+  }
+
+  Future<void> _signOut(KmDevice device) => _run((connection, auth) => _end(connection, auth, device.id));
 
   Future<void> _signOutOthers() => _run((connection, auth) async {
-    for (final device in _devices ?? const <KmDevice>[]) {
-      if (!device.current) await connection.call((token) => auth.signOutDevice(connection.server, token, device.id));
+    // The list as it is now: a device that signed in since the sheet opened goes too
+    final devices = await connection.call((token) => auth.devices(connection.server, token));
+    Object? failed;
+    for (final device in devices) {
+      if (device.current) continue;
+      try {
+        await _end(connection, auth, device.id);
+      } catch (e) {
+        // One that fails leaves the others to be signed out all the same
+        failed ??= e;
+      }
     }
+    if (failed != null) throw failed;
   });
 
   Future<void> _removeTrust() {

@@ -1,6 +1,8 @@
 // Emergency access: the contacts the account trusts and the accounts that trust it, with the step each can take.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/account/account_emergency_access.dart';
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/sync.dart';
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
 import '../../../helpers/test_app.dart';
@@ -37,21 +39,19 @@ void main() {
     expect(find.text(t('kemlock.acct.emergency.noneGrantors')), findsOneWidget);
   });
 
-  testWidgets('an invitation sends the address, the kind and the wait', (tester) async {
-    final routes = _routes()..on('POST /emergency/grants', _grant('g-1', 'invited', kind: 'takeover', wait: 14));
+  testWidgets('an invitation sends the address and the wait, to view only', (tester) async {
+    final routes = _routes()..on('POST /emergency/grants', _grant('g-1', 'invited', wait: 14));
     await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
 
     await tester.enterText(find.byKey(const ValueKey('emergency-email')), 'friend@example.com');
     await tester.pump();
+    expect(find.text(t('kemlock.acct.emergency.kind.takeover')), findsNothing, reason: 'nothing can take an account over');
     // The sheet scrolls: a control below the test window's fold is out of reach until it is scrolled into view
-    await tester.ensureVisible(find.text(t('kemlock.acct.emergency.kind.takeover')));
-    await tester.tap(find.text(t('kemlock.acct.emergency.kind.takeover')));
-    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('emergency-invite')));
     await tester.tap(find.byKey(const ValueKey('emergency-invite')));
     await tester.pumpAndSettle();
 
-    expect(routes.bodies['POST /emergency/grants'], {'email': 'friend@example.com', 'kind': 'takeover', 'waitDays': 7});
+    expect(routes.bodies['POST /emergency/grants'], {'email': 'friend@example.com', 'kind': 'view', 'waitDays': 7});
     expect(find.text(t('kemlock.acct.emergency.invited')), findsOneWidget);
   });
 
@@ -76,6 +76,58 @@ void main() {
 
     expect(routes.count('POST /emergency/grants/g-1/reject'), 1);
     expect(find.text(t('kemlock.acct.emergency.rejected')), findsOneWidget);
+  });
+
+  testWidgets('approving before the wait ends asks again and sends a fresh proof', (tester) async {
+    final routes =
+        _routes(
+            trusted: [
+              _view(_grant('g-1', 'recovery-initiated', due: DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String())),
+            ],
+          )
+          ..on('GET /account/two-step', {
+            'methods': [
+              {'method': 'totp', 'enabled': true},
+            ],
+          })
+          ..on('GET /account/passkeys', {'passkeys': <Object?>[]})
+          ..on('GET /account/profile', profileJson({'twoStep': true}))
+          ..on('POST /emergency/grants/g-1/approve', _grant('g-1', 'approved'));
+    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+
+    await tester.tap(find.byKey(const ValueKey('emergency-approve-g-1')));
+    await tester.pumpAndSettle();
+    expect(routes.count('POST /emergency/grants/g-1/approve'), 0);
+    expect(find.text(t('kemlock.acct.emergency.approveNow', {'email': 'friend@example.com'})), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('account-proof')));
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('emergency-approve-confirm')));
+    await tester.tap(find.byKey(const ValueKey('emergency-approve-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(routes.bodies['POST /emergency/grants/g-1/approve'], {'proof': '123456'});
+  });
+
+  testWidgets('counts what waits on the person, for the sync sheet to say', (tester) async {
+    final routes = _routes(trusted: [_view(_grant('g-1', 'accepted')), _view(_grant('g-2', 'confirmed'))]);
+    final kit = await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+    await kit.save(
+      const SyncSettings(
+        kemlock: KemlockTarget(
+          accountId: accountUserId,
+          email: accountEmail,
+          servers: [KemlockServer(url: 'https://kem.example.com')],
+          deviceId: '00000000-0000-4000-8000-0000000000d1',
+        ),
+      ),
+    );
+
+    final waiting = kit.container.listen(emergencyWaitingProvider.future, (_, _) {});
+    await tester.pumpAndSettle();
+
+    expect(await waiting.read(), 1);
   });
 
   testWidgets('a contact is removed by its grant id', (tester) async {

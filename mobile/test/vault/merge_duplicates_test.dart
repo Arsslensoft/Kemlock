@@ -21,6 +21,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/trash.dart';
 
 import '../fakes/fake_attachments.dart';
 import '../fakes/fake_unlock_keys.dart';
@@ -271,7 +272,16 @@ void main() {
     test('a card keeps the security code and PIN only the older copy holds', () async {
       await openNew();
       await controller().addCard(
-        const PaymentCard(id: 'k1', name: 'Visa', number: '4111111111111111', expMonth: 12, expYear: 2030, code: '123', pin: '0000', addedAt: 0),
+        const PaymentCard(
+          id: 'k1',
+          name: 'Visa',
+          number: '4111111111111111',
+          expMonth: 12,
+          expYear: 2030,
+          code: '123',
+          pin: '0000',
+          addedAt: 0,
+        ),
       );
       later(const Duration(minutes: 1));
       await controller().addCard(

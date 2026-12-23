@@ -48,6 +48,7 @@ import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_policies_provider.dart';
+import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
 import '../trash/trash_page.dart' show TrashEntryRow;
 import 'last_used.dart';
@@ -453,6 +454,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           children: [
             const EncryptedBar(),
             PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
+            const SyncStoppedNotice(),
+            const LeftSpacesNotice(),
             if (items.total == 0) ...[
               const VaultStart(key: ValueKey('vault-start'), whole: true),
               // Codes alone leave the vault at its start, and are still to back up

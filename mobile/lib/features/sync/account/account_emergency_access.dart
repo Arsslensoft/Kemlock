@@ -1,11 +1,12 @@
 /// Emergency access of a Kemlock Server account (`km_emergency_access.dart`): the people the account trusts, and the accounts
 /// that trust this one.
 ///
-/// As the grantor the person invites a contact (to view, or to take over, after a wait of 1 to 90 days), compares the
-/// contact's fingerprint with them over another channel, and confirms, which seals the account's root key to the contact's key
-/// on this phone. When the contact asks for access the wait runs, and the person may approve or reject at any time. As the
-/// contact the person accepts an invitation, asks for access once it is confirmed, and, when it is approved, opens the sealed
-/// key with their own account's key. The server's part ends there, as the web vault's does.
+/// As the grantor the person invites a contact (to view, after a wait of 1 to 90 days), compares the contact's fingerprint
+/// with them over another channel, and confirms, which seals the account's root key to the contact's key on this phone.
+/// When the contact asks for access the wait runs, and the person may approve or reject at any time. As the contact the
+/// person accepts an invitation, asks for access once it is confirmed, and, when it is approved, opens the sealed key with
+/// their own account's key; the reading itself is done in the web vault. A grant made as "take over" reads only, as every
+/// grant does.
 library;
 
 import 'dart:async';
@@ -15,11 +16,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/providers.dart';
 import '../../../i18n/messages.dart';
+import '../../../platform/network.dart';
 import '../../../ui/ui.dart';
+import '../kemlock/km_account_changes.dart';
+import '../kemlock/km_api.dart';
 import '../kemlock/km_emergency_access.dart';
+import '../kemlock/km_two_step_api.dart';
 import '../sync_sheet_frame.dart';
+import '../sync_store.dart';
 import 'account_credentials.dart' show looksLikeEmail;
 import 'account_support.dart';
+
+/// How many emergency access grants wait on the person, a contact to confirm or a request to answer; 0 when it can't
+/// be read. The sync sheet says so, or a request would run out its wait unseen.
+final emergencyWaitingProvider = FutureProvider.autoDispose<int>((ref) async {
+  final host = ref.watch(kemlockHostProvider);
+  final target = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock));
+  if (host == null || target == null || ref.watch(offlineProvider)) return 0;
+  try {
+    return await host.withAccount(
+      target,
+      (connection, account) async => (await KmEmergencyAccess(connection: connection, account: account).overview()).waiting,
+    );
+  } catch (_) {
+    return 0;
+  }
+});
 
 /// The waits the person picks from, in days; the server takes any from 1 to 90.
 const kmEmergencyWaits = [1, 3, 7, 14, 30, 60, 90];
@@ -40,7 +62,6 @@ class KemlockEmergencySheet extends ConsumerStatefulWidget {
 class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> with AccountRun<KemlockEmergencySheet> {
   KmEmergencyOverview? _overview;
   final _email = TextEditingController();
-  var _kind = 'view';
   var _wait = 7;
 
   /// The contact being checked before confirming, and whether the person compared the digits.
@@ -51,16 +72,30 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   /// What opening a released key said, by grant.
   final _opened = <String, KmEmergencyKey>{};
 
+  /// The request being approved before its wait ends, and what may prove the person who does it.
+  String? _approving;
+  var _passwordProves = false;
+  var _keyProves = false;
+  var _mailOffered = true;
+  var _sent = false;
+  var _proofMode = ProofMode.password;
+  final _code = TextEditingController();
+  final _password = TextEditingController();
+
   @override
   void initState() {
     super.initState();
-    _email.addListener(() => setState(() {}));
+    for (final controller in [_email, _code, _password]) {
+      controller.addListener(() => setState(() {}));
+    }
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _email.dispose();
+    _code.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -89,7 +124,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
   }
 
   Future<void> _invite() => _step((access) async {
-    await access.invite(_email.text, _kind, _wait);
+    await access.invite(_email.text, 'view', _wait);
     _email.clear();
   }, context.t('kemlock.acct.emergency.invited'));
 
@@ -103,6 +138,104 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       });
     }
   }
+
+  /// Opens the confirmation of an early approval, with the ways this account can prove who confirms it.
+  Future<void> _beginApprove(KmEmergencyGrant grant) async {
+    final found = await run((connection, account) async {
+      final api = KmTwoStepApi(connection);
+      final steps = await api.list();
+      final passkeys = await api.passkeys();
+      return (steps: steps, passkeys: passkeys.isNotEmpty, password: await accountHasPassword(ref, connection));
+    });
+    if (found == null || !mounted) return;
+    setState(() {
+      _approving = grant.id;
+      _sent = false;
+      // As a passkey change: the password alone is refused beside a second step
+      _passwordProves = found.password && !found.steps.anyOn;
+      _keyProves = found.passkeys || found.steps.enabled('webauthn');
+      _mailOffered = found.steps.emailOffered;
+      _proofMode = defaultProofMode(passwordAllowed: _passwordProves, twoStepOn: found.steps.anyOn, passkeyAllowed: _keyProves);
+      _code.clear();
+      _password.clear();
+    });
+  }
+
+  TypedProof get _typed => switch (resolveProofMode(_proofMode, passwordAllowed: _passwordProves, passkeyAllowed: _keyProves)) {
+    ProofMode.password => TypedProof(password: _password.text),
+    ProofMode.passkey => const TypedProof(passkey: true),
+    ProofMode.code => TypedProof(code: _code.text),
+  };
+
+  /// Lets the request through now. It hands the account's key to the contact, so the server takes a fresh proof with it.
+  Future<void> _approve(KmEmergencyGrant grant) async {
+    final typed = _typed;
+    if (typed.isEmpty) return;
+    final done = context.t('kemlock.acct.emergency.approved');
+    final ok = await run((connection, account) async {
+      final proof = await freshProofOf(context, ref, connection, typed)?.resolve();
+      if (proof == null) throw const KmAccountError(KmAccountIssue.proofNeeded);
+      await connection.call(
+        (token) => connection.api.call(
+          'POST',
+          connection.server,
+          '/emergency/grants/${kmPathSegment(grant.id, label: 'grantId')}/approve',
+          token: token,
+          body: {'proof': proof},
+        ),
+        // A proof of the password is a one-time login state, which a 401 means wrong rather than a token to renew
+        replay: false,
+      );
+      return true;
+    });
+    if (!mounted) return;
+    _password.clear();
+    _code.clear();
+    if (ok == true) {
+      setState(() => _approving = null);
+      await _load(done: done);
+    }
+  }
+
+  Future<void> _mailProof() async {
+    final sent = await run((connection, account) => KmTwoStepApi(connection).mailProof().then((_) => true));
+    if (sent == true && mounted) setState(() => _sent = true);
+  }
+
+  Widget _approveBox(KmEmergencyGrant grant) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 8,
+    children: [
+      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.emergency.approveNow', {'email': grant.granteeEmail}))),
+      FreshProofFields(
+        code: _code,
+        password: _password,
+        mode: _proofMode,
+        onMode: (mode) => setState(() => _proofMode = mode),
+        passwordAllowed: _passwordProves,
+        passkeyAllowed: _keyProves,
+        enabled: !busy,
+        onSend: _mailProof,
+        sent: _sent,
+        canSend: _mailOffered,
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          FilledButton(
+            key: const ValueKey('emergency-approve-confirm'),
+            onPressed: busy || _typed.isEmpty ? null : () => unawaited(_approve(grant)),
+            child: Text(context.t('kemlock.acct.emergency.approve')),
+          ),
+          TextButton(
+            key: const ValueKey('emergency-approve-cancel'),
+            onPressed: busy ? null : () => setState(() => _approving = null),
+            child: Text(context.t('changePw.cancel')),
+          ),
+        ],
+      ),
+    ],
+  );
 
   Future<void> _openKey(KmEmergencyGrant grant) async {
     final key = await run((connection, account) => KmEmergencyAccess(connection: connection, account: account).key(grant.id));
@@ -135,11 +268,12 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
             child: Text(context.t('kemlock.acct.emergency.review')),
           ),
         if (grant.state == 'recovery-initiated') ...[
-          FilledButton(
-            key: ValueKey('emergency-approve-${grant.id}'),
-            onPressed: busy ? null : () => _step((access) => access.approve(grant.id), context.t('kemlock.acct.emergency.approved')),
-            child: Text(context.t('kemlock.acct.emergency.approve')),
-          ),
+          if (_approving != grant.id)
+            FilledButton(
+              key: ValueKey('emergency-approve-${grant.id}'),
+              onPressed: busy ? null : () => unawaited(_beginApprove(grant)),
+              child: Text(context.t('kemlock.acct.emergency.approve')),
+            ),
           OutlinedButton(
             key: ValueKey('emergency-reject-${grant.id}'),
             onPressed: busy ? null : () => _step((access) => access.reject(grant.id), context.t('kemlock.acct.emergency.rejected')),
@@ -197,6 +331,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
             child: Text(context.t(opened.opens ? 'kemlock.acct.emergency.keyOpens' : 'kemlock.acct.emergency.keyDoesNotOpen')),
           ),
         if (_checking == grant.id && _check != null) _checkBox(grant, _check!),
+        if (_approving == grant.id && grant.state == 'recovery-initiated') _approveBox(grant),
         if (actions.isNotEmpty) Wrap(spacing: 8, runSpacing: 4, children: actions),
       ],
     );
@@ -285,17 +420,7 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
               autofill: const [AutofillHints.email],
               fieldKey: const ValueKey('emergency-email'),
             ),
-            SegmentedButton<String>(
-              key: const ValueKey('emergency-kind'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: 'view', label: Text(context.t('kemlock.acct.emergency.kind.view'))),
-                ButtonSegment(value: 'takeover', label: Text(context.t('kemlock.acct.emergency.kind.takeover'))),
-              ],
-              selected: {_kind},
-              onSelectionChanged: busy ? null : (selection) => setState(() => _kind = selection.first),
-            ),
-            SheetText(context.t(_kind == 'takeover' ? 'kemlock.acct.emergency.kind.takeoverHint' : 'kemlock.acct.emergency.kind.viewHint')),
+            SheetText(context.t('kemlock.acct.emergency.kind.viewHint')),
             DropdownButtonFormField<int>(
               key: const ValueKey('emergency-wait'),
               initialValue: _wait,

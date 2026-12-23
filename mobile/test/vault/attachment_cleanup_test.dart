@@ -142,7 +142,9 @@ void main() {
       at: now.millisecondsSinceEpoch,
       kind: 'note',
       kept: SecureNote(id: 'n1', title: 'Passport', addedAt: 0).toJson(),
-      removed: [SecureNote(id: 'n2', title: 'Passport', addedAt: 0, attachments: [file]).toJson()],
+      removed: [
+        SecureNote(id: 'n2', title: 'Passport', addedAt: 0, attachments: [file]).toJson(),
+      ],
     );
     final answers = DedupStore(vaultStore);
     await answers.saveAnswers((await answers.loadAnswers(session)).withMerge(record), session);

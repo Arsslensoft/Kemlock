@@ -208,6 +208,22 @@ class AutoLock {
     _timer = Timer.periodic(checkEvery, (_) => _checkAndCatchUp());
     activity();
     unawaited(_clock.catchUp());
+    // The vault finished opening after the app was hidden, which the lifecycle said while there was nothing to lock.
+    // Not from here: what calls this is being told of the vault's state
+    if (_hidden) {
+      scheduleMicrotask(() {
+        if (_running && _hidden) _whenHidden();
+      });
+    }
+  }
+
+  /// The app is out of sight: with "lock when hidden" on, locks, at once or when the holds end.
+  void _whenHidden() {
+    // Hidden under a hold already, the watch decides: also on the hidden the lifecycle passes on its way back
+    if (!_settings!.lockOnHide || _hiddenUnderHold != null) return;
+    if (!_holds.isHeld) return _fire();
+    // A picker, share sheet or prompt the app opened hides it: it locks once that is over, if the app is still hidden
+    _hiddenUnderHold = Timer.periodic(afterHoldEvery, (_) => _lookAtHolds());
   }
 
   /// The user touched, scrolled or typed.
@@ -231,11 +247,7 @@ class AutoLock {
     if (!_running) return;
     switch (state) {
       case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
-        // Hidden under a hold already, the watch decides: also on the hidden the lifecycle passes on its way back
-        if (!_settings!.lockOnHide || _hiddenUnderHold != null) return;
-        if (!_holds.isHeld) return _fire();
-        // A picker, share sheet or prompt the app opened hides it: it locks once that is over, if the app is still hidden
-        _hiddenUnderHold = Timer.periodic(afterHoldEvery, (_) => _lookAtHolds());
+        _whenHidden();
       case AppLifecycleState.resumed:
         _stopWatchingHolds();
         _checkAndCatchUp();

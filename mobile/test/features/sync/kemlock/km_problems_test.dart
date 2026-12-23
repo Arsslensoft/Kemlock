@@ -29,7 +29,7 @@ void main() {
       expect(problemOf(const KmError(KmProblem.sessionEnded, reason: 'signed-out')), SyncProblem.sessionEnded);
       expect(problemOf(const KmError(KmProblem.sessionEnded)), SyncProblem.sessionEnded);
       expect(problemOf(const KmError(KmProblem.auth, status: 401)), SyncProblem.sessionEnded);
-      expect(problemOf(const KmError(KmProblem.sessionEnded, reason: 'refresh-reuse')), SyncProblem.sessionReused);
+      expect(problemOf(const KmError(KmProblem.sessionEnded, reason: 'refresh-token-reuse')), SyncProblem.sessionReused);
     });
 
     test('reads a run that stopped before changing anything', () {

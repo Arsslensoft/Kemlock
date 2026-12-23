@@ -16,6 +16,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +35,7 @@ import '../../security_key/fido/ctap.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
+import '../../vault/vault_store.dart' show VaultSession;
 import '../generator/word_list.dart';
 import '../security_keys/key_widgets.dart';
 import '../security_keys/pin_forms.dart';
@@ -72,7 +74,7 @@ final kemlockCertificateProbeProvider = Provider<Future<String?> Function(Uri se
   };
 });
 
-enum _Step { address, ways, secondStep, certificate, open, approval, secretKey, signup }
+enum _Step { address, ways, secondStep, certificate, open, approval, compare, secretKey, signup }
 
 /// The words for what stopped a Kemlock Server sign-in. [host] is the server the person typed, which the refused
 /// downgrade names.
@@ -112,6 +114,9 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   String? _notice;
 
   KmSetupFlow? _flow;
+
+  /// The session [_flow] seals what it keeps with: a sign-in that ends in another one is not saved.
+  VaultSession? _flowSession;
   KmMethods? _methods;
   String? _untrusted;
   var _trust = true;
@@ -135,6 +140,13 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   KmApprovalFlow? _approval;
   String? _phrase;
 
+  /// The account the last sign-in was for, which an approval of this phone has to be of.
+  String? _signedIn;
+
+  /// An approval that answered, until the person typed the digits of its fingerprint. Nothing of it is kept before.
+  KmApprovalCompare? _compare;
+  final _digits = TextEditingController();
+
   KmKeyStep? _keyStep;
   KmKeyStatus? _keyStatus;
 
@@ -148,15 +160,22 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   @override
   void initState() {
     super.initState();
-    for (final controller in [_server, _email, _passwordText, _code, _secretKey]) {
+    for (final controller in [_server, _email, _passwordText, _code, _secretKey, _digits]) {
       controller.addListener(() => setState(() {}));
     }
   }
 
   @override
   void dispose() {
-    _flow?.close();
-    for (final controller in [_server, _email, _passwordText, _code, _secretKey]) {
+    final compare = _compare;
+    final flow = _flow;
+    if (compare == null) {
+      flow?.close();
+    } else {
+      // Ending the session needs the flow's client, so it closes after
+      unawaited(compare.reject().whenComplete(() => flow?.close()));
+    }
+    for (final controller in [_server, _email, _passwordText, _code, _secretKey, _digits]) {
       controller.dispose();
     }
     super.dispose();
@@ -200,7 +219,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   Future<KmSetupFlow> _newFlow() async {
-    final session = ref.read(vaultControllerProvider).session!;
+    final session = _flowSession = ref.read(vaultControllerProvider).session!;
     return KmSetupFlow(
       vaultId: ref.read(vaultControllerProvider).vault.id,
       values: VaultKmValues(ref.read(vaultStoreProvider), session),
@@ -395,12 +414,17 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         });
         if (_method == 'email') await _mailFirst();
       case final KmSignedIn signed:
+        _signedIn = signed.session.userId;
         // An account with no keys yet (SSO made it) is enrolled by this phone, which holds its copy of the root key
         // from then on; any other account opens with the phone's copy, or is left for an approval or the password
         final enrolled = signed.account == null ? await _flow!.enrolKeys(signed) : null;
-        final account = signed.account ?? enrolled ?? await _flow!.openWithTrust(signed.session);
+        var account = signed.account ?? enrolled;
+        final byTrust = account == null;
+        account ??= await _flow!.openWithTrust(signed.session);
         if (account != null) {
-          await _finish(signed.session, account, trustPhone: enrolled == null && _trust);
+          // The copy it was just opened with stays as it is: making another replaces its key before the new copy is
+          // stored, and a lost upload would leave the phone with neither
+          await _finish(signed.session, account, trustPhone: !byTrust && enrolled == null && _trust);
           return;
         }
         if (!mounted) return;
@@ -414,7 +438,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone}) async {
     final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust);
     final vaultSession = ref.read(vaultControllerProvider).session;
-    if (vaultSession == null || !mounted) return;
+    // Locked meanwhile: the vault that is open now may be another one, which this sign-in was not for
+    if (vaultSession == null || !identical(vaultSession, _flowSession) || !mounted) return;
     final store = ref.read(syncProvider.notifier);
     await store.forgetScope(kemlockScope, vaultSession);
     final settings = store.snapshot.settings ?? noSync;
@@ -435,7 +460,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   Future<void> _askApproval() => _run(() async {
     final words = await ref.read(wordListProvider.future);
-    final approval = _approval = _flow!.approval(words);
+    final approval = _approval = _flow!.approval(words, accountId: _signedIn);
     final phrase = await approval.start(_flow!.email);
     if (!mounted) return;
     setState(() {
@@ -449,11 +474,20 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Future<void> _waitForApproval(KmApprovalFlow approval) async {
     try {
       final outcome = await approval.wait();
-      if (!mounted) return;
+      if (!mounted) {
+        if (outcome case KmApproved(:final compare)) await compare.reject();
+        return;
+      }
       switch (outcome) {
-        case final KmApproved approved:
-          final signed = approved.signedIn;
-          await _finish(signed.session, signed.account!);
+        case KmApproved(:final compare):
+          setState(() {
+            _passwordText.clear();
+            _digits.clear();
+            _error = null;
+            _notice = null;
+            _compare = compare;
+            _step = _Step.compare;
+          });
         case KmApprovalDenied():
           setState(() {
             _notice = context.t('kemlock.approval.denied');
@@ -478,6 +512,34 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   void _cancelApproval() => _approval?.cancel();
+
+  /// Keeps what an approval opened, once the digits typed are those the approving device shows.
+  Future<void> _confirmFingerprint() => _run(() async {
+    final compare = _compare;
+    if (compare == null) return;
+    // Taken: the sheet closing from here on ends nothing
+    _compare = null;
+    try {
+      final signed = await compare.confirm(_digits.text);
+      await _finish(signed.session, signed.account!);
+    } catch (_) {
+      // The session is ended or the sign-in can't be kept: it starts over
+      if (mounted) setState(() => _step = _Step.address);
+      rethrow;
+    }
+  });
+
+  /// The digits differ: the keys are dropped and the session ended.
+  Future<void> _rejectFingerprint() => _run(() async {
+    final compare = _compare;
+    _compare = null;
+    await compare?.reject();
+    if (!mounted) return;
+    setState(() {
+      _step = _Step.address;
+      _notice = context.t('kemlock.compare.rejected');
+    });
+  });
 
   void _cancelKey() => unawaited(_keyStep?.cancel());
 
@@ -511,6 +573,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             _Step.certificate => _certificateStep(context),
             _Step.open => _openStep(context),
             _Step.approval => _approvalStep(context),
+            _Step.compare => _compareStep(context),
             _Step.secretKey => _secretKeyStep(context),
             _Step.signup => KemlockSignUp(
               server: _server.text,
@@ -907,6 +970,46 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         child: AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.approval.waiting', {'words': _phrase ?? ''}))),
       ),
       const LinearProgressIndicator(),
+    ],
+  );
+
+  /// The approval answered. Nothing in the answer says who sealed the keys it carries, so their fingerprint is
+  /// compared with the approving device's, by typing its last group, before anything of the account is kept.
+  Widget _compareStep(BuildContext context) => _frame(
+    context,
+    actions: [
+      _cancel(context),
+      FilledButton(
+        key: const ValueKey('kemlock-compare-confirm'),
+        onPressed: !_busy && _compare != null && _digits.text.length == 5 ? _confirmFingerprint : null,
+        child: Text(context.t('kemlock.continue')),
+      ),
+    ],
+    children: [
+      Text(context.t('kemlock.compare.title'), style: AppType.h6),
+      SheetText(context.t('kemlock.compare.body')),
+      ?_alert,
+      TextField(
+        key: const ValueKey('kemlock-compare-digits'),
+        enableIMEPersonalizedLearning: false,
+        controller: _digits,
+        enabled: !_busy,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(labelText: context.t('kemlock.compare.digits')),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton(
+          key: const ValueKey('kemlock-compare-differ'),
+          onPressed: !_busy && _compare != null ? _rejectFingerprint : null,
+          child: Text(context.t('kemlock.compare.differ')),
+        ),
+      ),
+      if (_busy) _progress(),
     ],
   );
 }
