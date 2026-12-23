@@ -990,7 +990,21 @@ void main() {
 
       await write('l1', 'Carol’s edit', server.items[serverItemUuid('l1', space)]!.revision + 1);
       await write('x1', 'Planted', 1);
-      await a.replace(makeKey: keyBytes);
+      // Neither write is one this phone can accept, so the first run stops and names them, with nothing sent
+      final aside = {serverItemUuid('l1', space), serverItemUuid('x1', space)};
+      final records = server.chain.entries.length;
+      await expectLater(
+        a.replace(makeKey: keyBytes),
+        throwsA(
+          isA<KeyReplacementError>()
+              .having((e) => e.problem, 'problem', KeyReplacementProblem.unreadable)
+              .having((e) => e.items, 'items', aside),
+        ),
+      );
+      expect(server.chain.entries, hasLength(records));
+      expect(server.heldItems, isEmpty);
+      // Run again with them set aside, as the person agrees to in the space's sheet
+      await a.replace(makeKey: keyBytes, holdUnreadable: aside);
     }
 
     test('the list holds what the server named held, and a keep needs a copy this phone accepted', () async {
@@ -1135,6 +1149,7 @@ class KmSpacePhone {
     required KeyMaker makeKey,
     int batchSize = 500,
     void Function(int done, int total)? onBatch,
+    Set<String> holdUnreadable = const {},
   }) => scope.replaceKeys(
     now: tick(),
     readNames: (state, keyring) async => {
@@ -1145,6 +1160,7 @@ class KmSpacePhone {
     makeKey: makeKey,
     batchSize: batchSize,
     onBatch: onBatch,
+    holdUnreadable: holdUnreadable,
   );
 
   KmCache get cache => KmCache.fromJson(stored);
