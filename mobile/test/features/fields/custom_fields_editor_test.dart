@@ -283,6 +283,22 @@ void main() {
       expect(_textField(tester, 'field-name-1').focusNode!.hasFocus, isTrue);
     });
 
+    testWidgets('a checkbox just added takes the focus, and the field typed in before gives it up', (tester) async {
+      await _pump(
+        tester,
+        initial: const [held],
+        definitions: KmCustomFields(fields: [_definition('d2', 'Reviewed', CustomFieldKind.boolean)]),
+      );
+      await tester.tap(find.byKey(const ValueKey('field-value-0')));
+      await tester.pump();
+
+      await _openMenu(tester);
+      await tester.tap(find.byKey(const ValueKey('fields-offer-d2')));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('field-tick-1'))).focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('loses the admin\'s id when the person renames it', (tester) async {
       final changes = await _pump(tester, initial: const [held], definitions: null);
 
