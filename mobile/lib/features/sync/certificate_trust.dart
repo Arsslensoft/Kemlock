@@ -11,8 +11,8 @@ import '../../i18n/messages.dart';
 import '../../platform/pinned_http.dart';
 import '../../ui/ui.dart';
 import 'kemlock_setup.dart' show kemlockCertificateProbeProvider;
-import 'sync_store.dart';
 import 'sync_sheet_frame.dart';
+import 'sync_store.dart';
 
 class CertificateTrust extends ConsumerStatefulWidget {
   const CertificateTrust({super.key, required this.url, required this.onTrusted, this.pin});

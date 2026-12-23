@@ -35,7 +35,6 @@ import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
-import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'card_keys.dart';
 import 'key_bridge.dart';

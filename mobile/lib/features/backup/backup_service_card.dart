@@ -20,7 +20,6 @@ import '../spaces/read_only_notice.dart';
 import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
-import '../sync/sync_store.dart';
 import 'backup_codes.dart';
 import 'backup_details_sheet.dart';
 import 'code_import_button.dart';
