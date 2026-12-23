@@ -81,6 +81,8 @@ void main() {
     Future<int> Function(SpaceState state)? loadUnderOldKey,
     Set<String> returned = const {},
     Future<void> Function(String member)? keepReturned,
+    Set<String> unchecked = const {},
+    Future<void> Function(Set<String> members)? keepUnchecked,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -102,6 +104,8 @@ void main() {
       loadUnderOldKey: loadUnderOldKey,
       returned: returned,
       keepReturned: keepReturned,
+      unchecked: unchecked,
+      keepUnchecked: keepUnchecked,
       lookupAccount: lookup ?? ((email) async => email == 'new@example.com' ? (account: newcomer.id, bundle: newcomer.bundle) : null),
       itemCount: (collection) => 12,
       data: SpaceSheetData(
@@ -149,6 +153,25 @@ void main() {
 
     expect(kept, [bob.id]);
     expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsNothing);
+  });
+
+  testWidgets('members a restore could not be compared for are confirmed as a whole list', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    final kept = <Set<String>>[];
+    await pumpScreen(
+      tester,
+      sheet(alice, returned: {bob.id, carol.id}, unchecked: {bob.id, carol.id}, keepUnchecked: (members) async => kept.add(members)),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.text(messages.t('space.unchecked', {'names': 'Bob, Carol'})), findsOneWidget);
+    expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsNothing, reason: 'nothing says Bob was removed');
+    await _tapOn(tester, find.byKey(const ValueKey('space-unchecked-keep')));
+
+    expect(kept, [
+      {bob.id, carol.id},
+    ]);
+    expect(find.byKey(const ValueKey('space-unchecked-keep')), findsNothing);
   });
 
   testWidgets('offers to carry on a key replacement that stopped, and says when it is done', (tester) async {

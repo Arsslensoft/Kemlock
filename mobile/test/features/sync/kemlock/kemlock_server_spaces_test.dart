@@ -218,11 +218,6 @@ void main() {
     expect(find.text(t('space.restored.body')), findsOneWidget);
     expect(SpaceAnchors.fromJson(held).restoresOf(_space), isEmpty, reason: 'reading it accepts nothing');
 
-    // This phone kept no state to name the changes from, so the whole member list is confirmed first
-    await tester.ensureVisible(find.byKey(restoredMembersKey));
-    await tester.tap(find.byKey(restoredMembersKey));
-    await frames();
-    await tester.ensureVisible(find.byKey(acceptRestoredKey));
     await tester.tap(find.byKey(acceptRestoredKey));
     await frames();
 

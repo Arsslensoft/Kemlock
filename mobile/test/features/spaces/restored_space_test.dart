@@ -46,11 +46,11 @@ void main() {
     expect(contact.canCompare, isTrue);
   });
 
-  Future<void> show(WidgetTester tester, Person account, {required Future<void> Function() onAccept, bool complete = false}) => pumpScreen(
+  Future<void> show(WidgetTester tester, Person account, {required Future<void> Function() onAccept}) => pumpScreen(
     tester,
     Scaffold(
       body: RestoredSpaceView(
-        preview: SpaceRestorePreview(state: _chain().state, acceptedSeq: 5, complete: complete, returning: {_bob.id}),
+        preview: SpaceRestorePreview(state: _chain().state, acceptedSeq: 5, complete: false, returning: {_bob.id}),
         account: account.id,
         names: {_bob.id: 'Bob'},
         onAccept: onAccept,
@@ -65,28 +65,10 @@ void main() {
     expect(find.text(t('space.restored.returning', {'names': 'Bob'})), findsOneWidget);
     expect(find.text(t('space.restored.incomplete')), findsOneWidget);
     expect(accepted, 0);
-    await tester.ensureVisible(find.byKey(restoredMembersKey));
-    await tester.tap(find.byKey(restoredMembersKey));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(acceptRestoredKey));
     await tester.pumpAndSettle();
 
     expect(accepted, 1);
-  });
-
-  testWidgets('a review that can’t name every change accepts nothing until the whole member list was confirmed', (tester) async {
-    var accepted = 0;
-    await show(tester, _alice, onAccept: () async => accepted++);
-
-    expect(find.textContaining('Bob · '), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byKey(acceptRestoredKey)).onPressed, isNull);
-  });
-
-  testWidgets('a complete review asks for no confirmation of the list', (tester) async {
-    await show(tester, _alice, onAccept: () async {}, complete: true);
-
-    expect(find.byKey(restoredMembersKey), findsNothing);
-    expect(tester.widget<FilledButton>(find.byKey(acceptRestoredKey)).onPressed, isNotNull);
   });
 
   testWidgets('a copy that doesn’t show the person as a member is not offered', (tester) async {

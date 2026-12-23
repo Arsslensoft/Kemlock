@@ -573,6 +573,10 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   Future<Set<String>> returnedMembers(String space, SpaceState chain) =>
       run((connection, account) => _sync(space, connection, account).returnedMembers(chain));
 
+  /// Those of [returnedMembers] nothing says were removed before: the restore could not be compared whole.
+  Future<Set<String>> uncheckedMembers(String space, SpaceState chain) =>
+      run((connection, account) => _sync(space, connection, account).uncheckedMembers(chain));
+
   /// Writes to [space] go on although a restore brought back [members].
   Future<void> keepReturned(String space, Set<String> members) =>
       run((connection, account) => _sync(space, connection, account).keepReturned(members));
@@ -736,8 +740,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   /// Whether the space was restored and waits for a comparison.
   var _restored = false;
 
-  /// The members a restore brought back.
+  /// The members a restore brought back, and those of them it could not be told of whether they had been removed.
   var _returned = const <String>{};
+  var _unchecked = const <String>{};
 
   /// Whether the chain records another key for this account than the one this phone holds, so it is not the space it seems.
   var _ownKeyMismatch = false;
@@ -790,11 +795,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       // Only an admin is told; for anyone else, or when the server can't say, nothing is offered
       var members = const SpaceMembers();
       var returned = const <String>{};
+      var unchecked = const <String>{};
       if (first == null) {
         try {
           returned = await source.returnedMembers(space, state);
+          unchecked = await source.uncheckedMembers(space, state);
         } catch (_) {
-          returned = const {};
+          // What was read stays held; one that couldn't be told apart reads as removed before
         }
         try {
           members = await source.readMembers(space, state);
@@ -826,6 +833,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _restore = null;
           _restored = restored;
           _returned = returned;
+          _unchecked = unchecked;
           _state = state;
           _own = own;
           _members = members;
@@ -892,9 +900,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     await _read();
   }
 
-  /// Writes go on although a restore brought back [member].
-  Future<void> _keepReturned(String member) async {
-    await widget.source.keepReturned(widget.entry.id, {member});
+  /// Writes go on although a restore brought back [members].
+  Future<void> _keepReturned(Set<String> members) async {
+    await widget.source.keepReturned(widget.entry.id, members);
     if (mounted) {
       ref.read(syncProvider.notifier).requestSync();
     }
@@ -1053,7 +1061,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       ownBundle: _own,
       compared: _compared,
       returned: _returned,
-      keepReturned: _keepReturned,
+      unchecked: _unchecked,
+      keepReturned: (member) => _keepReturned({member}),
+      keepUnchecked: _keepReturned,
       matchingSeen: _matchingSeen,
       markMatchingSeen: since == null || source.markNoticeSeen == null
           ? null

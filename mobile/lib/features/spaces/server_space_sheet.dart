@@ -98,6 +98,8 @@ class ServerSpaceSheet extends StatefulWidget {
     this.copyOpen = false,
     this.returned = const {},
     this.keepReturned,
+    this.unchecked = const {},
+    this.keepUnchecked,
   });
 
   /// The verified chain's state, and the account whose app this is.
@@ -199,6 +201,11 @@ class ServerSpaceSheet extends StatefulWidget {
   final Set<String> returned;
   final Future<void> Function(String member)? keepReturned;
 
+  /// Those of [returned] the restore could not be told of whether they had been removed: the whole list is confirmed at
+  /// once with [keepUnchecked].
+  final Set<String> unchecked;
+  final Future<void> Function(Set<String> members)? keepUnchecked;
+
   @override
   State<ServerSpaceSheet> createState() => _ServerSpaceSheetState();
 }
@@ -234,6 +241,27 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     if (mounted) setState(() => _keeping = null);
   }
+
+  /// The person confirmed the whole list: every one of [members] belongs in the space.
+  Future<void> _keepEveryone(Set<String> members) async {
+    setState(() {
+      _keeping = '';
+      _problem = null;
+    });
+    try {
+      await widget.keepUnchecked!(members);
+      _kept.addAll(members);
+    } catch (_) {
+      _problem = 'other';
+    }
+    if (mounted) setState(() => _keeping = null);
+  }
+
+  /// Those of [ServerSpaceSheet.returned] still in the space and not kept here.
+  Set<String> get _waitingMembers => {
+    for (final id in widget.returned)
+      if (!_kept.contains(id) && (_state.member(id)?.inSpace ?? false)) id,
+  };
 
   @override
   void initState() {
@@ -825,8 +853,26 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         ),
       if (_resent) AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.member.resent'))),
       if (_working) const LinearProgressIndicator(),
-      for (final id in widget.returned)
-        if (!_kept.contains(id) && (_state.member(id)?.inSpace ?? false))
+      if (_waitingMembers.intersection(widget.unchecked) case final unchecked when unchecked.isNotEmpty)
+        AppAlert(
+          severity: AlertSeverity.warning,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.t('space.unchecked', {
+                  'names': [for (final id in unchecked) widget.data.memberNames[id] ?? shortId(id)].join(', '),
+                }),
+              ),
+              TextButton(
+                key: const ValueKey('space-unchecked-keep'),
+                onPressed: widget.keepUnchecked == null || _keeping != null ? null : () => unawaited(_keepEveryone(unchecked)),
+                child: Text(context.t('space.unchecked.keep')),
+              ),
+            ],
+          ),
+        ),
+      for (final id in _waitingMembers.difference(widget.unchecked))
           AppAlert(
             severity: AlertSeverity.warning,
             child: Column(
