@@ -155,13 +155,31 @@ void main() {
   testWidgets('replaces the vault’s accounts and backup services when asked', (tester) async {
     final sheet = await _open(tester);
     await sheet.startCamera();
+    const other = BackupService(
+      id: 'other',
+      serviceName: 'Proton',
+      codes: [BackupCode(code: 'cccc-dddd')],
+      addedAt: 0,
+    );
+    await sheet.scan(exportVaultQrPlaintext(const [github], const [other]).single);
+
+    await tapOn(tester, find.text(t('import.mode.replace')));
+    await tapOn(tester, find.text(t('import.confirm', {'count': 1})));
+
+    expect(sheet.lastImport.accounts.map((a) => a.issuer), ['GitHub']);
+    expect(sheet.lastImport.backupServices.map((s) => s.serviceName), ['Proton']);
+  });
+
+  testWidgets('a transfer without backup codes replaces the accounts and leaves the vault’s backup codes', (tester) async {
+    final sheet = await _open(tester);
+    await sheet.startCamera();
     await sheet.scan(exportVaultQrPlaintext(const [github], const []).single);
 
     await tapOn(tester, find.text(t('import.mode.replace')));
     await tapOn(tester, find.text(t('import.confirm', {'count': 1})));
 
     expect(sheet.lastImport.accounts.map((a) => a.issuer), ['GitHub']);
-    expect(sheet.lastImport.backupServices, isEmpty);
+    expect(sheet.lastImport.backupServices, [service]);
   });
 
   testWidgets('has nothing to merge when the vault has every account already', (tester) async {
