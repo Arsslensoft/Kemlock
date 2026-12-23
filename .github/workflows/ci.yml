@@ -289,6 +289,17 @@ jobs:
           JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --release --split-per-abi
           dart run tool/release/check_free.dart build/app/outputs/flutter-apk/app-*-release.apk
 
+      # The resource shrinker drops what is only found by name, and without its icon no notification shows. The bundle keeps
+      # the file's name; an APK's files are renamed, and its resource table has the name.
+      - name: Check the notification icon is in the release build
+        run: |
+          if [ "${{ matrix.build }}" = store ]; then
+            unzip -l build/app/outputs/bundle/release/app-release.aab | grep ic_stat_key
+          else
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump resources \
+              build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep drawable/ic_stat_key
+          fi
+
   ios:
     name: iOS tests
     needs: changes
