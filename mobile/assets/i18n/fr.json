@@ -498,7 +498,7 @@
   "qrScanner.chooseImage": "Choisir une capture d’écran",
   "qrScanner.starting": "Démarrage de la caméra…",
   "qrScanner.torch": "Lampe",
-  "app.about.tagline": "Vos codes. Votre appareil. Toujours sécurisé.",
+  "app.about.tagline": "Votre coffre. Votre appareil. Toujours sécurisé.",
   "app.about.developer": "Développé par {name}",
   "app.about.description": "Kemlock conserve vos mots de passe, codes à usage unique, clés et notes chiffrés localement sur votre appareil — sans cloud, sans télémétrie, sans compte requis.",
   "app.about.features.title": "Fonctionnalités",

@@ -38,6 +38,8 @@ void main() {
       expect(find.text(t('app.settings.section.about')), findsOneWidget);
       expect(find.text(t('app.title')), findsOneWidget);
       expect(find.text(t('app.about.tagline')), findsOneWidget);
+      // The vault holds more than codes
+      expect(t('app.about.tagline'), startsWith('Your vault.'));
       expect(find.text(t('settings.version', {'version': '1.1.0'})), findsOneWidget);
       expect(find.text(t('app.about.developer', {'name': developerName})), findsOneWidget);
       expect(find.text(t('app.about.description')), findsOneWidget);

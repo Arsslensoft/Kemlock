@@ -498,7 +498,7 @@
   "qrScanner.chooseImage": "Choose a screenshot",
   "qrScanner.starting": "Starting camera…",
   "qrScanner.torch": "Torch",
-  "app.about.tagline": "Your codes. Your device. Always secure.",
+  "app.about.tagline": "Your vault. Your device. Always secure.",
   "app.about.developer": "Developed by {name}",
   "app.about.description": "Kemlock keeps your passwords, one-time codes, keys and notes safely encrypted on your device — no cloud, no telemetry, no account required.",
   "app.about.features.title": "Features",
