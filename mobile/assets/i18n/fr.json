@@ -3425,6 +3425,7 @@
   "kemlock.move.step.oldStore": "Fin avec l’ancien stockage",
   "kemlock.move.step.done": "Terminé",
   "kemlock.move.step.count": "{done} sur {total}",
+  "kemlock.move.problem.edited": "Le coffre a changé pendant la lecture de l’ancien serveur. Réessayez quand vous aurez fini vos modifications.",
   "kemlock.move.problem.unreadable": "Un élément du serveur, sous l’un des identifiants de ce coffre, ne peut pas être lu ici. Rien n’a été changé dans votre ancien stockage.",
   "kemlock.move.problem.fileMissing": "Un fichier manque{note}. Rien n’a été changé dans votre ancien stockage.",
   "kemlock.move.problem.checkFailed": "Ce que le serveur a renvoyé ne correspond pas à ce qui a été envoyé. Rien n’a été changé dans votre ancien stockage ; réessayer renvoie ce qui diffère.",

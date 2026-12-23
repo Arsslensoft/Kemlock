@@ -46,6 +46,7 @@ String _filesText(BuildContext context, int count) => context.t('kemlock.move.fi
 /// What a move that stopped says: a move's own refusal, or the old store's or the server's problem.
 String kmMoveProblemText(BuildContext context, Object error) => switch (error) {
   KmMoveError(:final issue, :final detail) => context.t('kemlock.move.problem.${issue.name}', {'note': detail == null ? '' : ' ($detail)'}),
+  KmMoveEdited() => context.t('kemlock.move.problem.edited'),
   _ => problemText(context, problemOf(error)),
 };
 
@@ -141,7 +142,8 @@ class _KemlockMoveSheetState extends ConsumerState<KemlockMoveSheet> {
       actions: [
         if (error != null && !move.running)
           FilledButton(
-            onPressed: () => unawaited(ref.read(kemlockMoveProvider.notifier).resume()),
+            // [start] resumes, and keeps the target first when the settings lost it
+            onPressed: () => unawaited(ref.read(kemlockMoveProvider.notifier).start(widget.target)),
             child: Text(context.t('kemlock.move.retry')),
           ),
         TextButton(

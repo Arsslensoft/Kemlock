@@ -2484,6 +2484,7 @@ class VaultController extends Notifier<VaultState> {
   /// saved only when sync changed them.
   Future<void> applySynced(Lists lists) async {
     final session = state.session;
+    // A lock while the lists are written stops the writing with a [SessionWipedError]; the next sync merges them again
     if (session == null) return;
     bool changed(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> now) =>
         canonical([for (final entry in next) entry.toJson()]) != canonical([for (final entry in now) entry.toJson()]);
@@ -2499,6 +2500,8 @@ class VaultController extends Notifier<VaultState> {
     if (changed(lists.identities, state.allIdentities)) await _store.saveIdentities(lists.identities, session);
     if (changed(lists.files, state.allFiles)) await _store.saveFiles(lists.files, session);
     if (changed(lists.settings, state.reportSettings)) await _store.saveSettings(lists.settings, session);
+    // Locked while the lists were written: what was merged isn't shown by a screen that forgot them
+    if (!identical(state.session, session)) return;
     state = state.copyWith(
       accounts: lists.accounts,
       backupServices: lists.backupServices,

@@ -87,6 +87,48 @@ class KmMoveState {
   );
 }
 
+/// The vault's own entries changed while the old store was read, more often than the move tries again.
+class KmMoveEdited implements Exception {
+  const KmMoveEdited();
+
+  @override
+  String toString() => 'The vault changed while the old store was read.';
+}
+
+/// The vault as a move reads and writes it: the one it started in, and no other. The move goes on while the person
+/// does other things, so the vault may lock meanwhile, or another one open, and entries may be added or edited.
+class KmMoveVault {
+  KmMoveVault({required this.session, required this.controller, required this.read});
+
+  final VaultSession session;
+  final VaultController controller;
+  final VaultState Function() read;
+
+  Lists? _handed;
+
+  /// Throws once the vault the move started in isn't the open one.
+  void check() {
+    if (!controller.stillOpen(session)) throw StateError('The vault the move started in is no longer open.');
+  }
+
+  /// The vault's own entries now.
+  Lists lists() {
+    check();
+    return _handed = scopeLists(read().lists, null);
+  }
+
+  /// Puts what the old store's run merged in place of the vault's own entries. Throws [KmMoveEdited], and changes
+  /// nothing, when they are no longer the ones the run was given: what was added or edited meanwhile isn't in [doc].
+  Future<void> apply(SyncDoc doc) async {
+    check();
+    final current = read().lists;
+    final handed = _handed;
+    if (handed != null && !sameLists(scopeLists(current, null), handed)) throw const KmMoveEdited();
+    await controller.applySynced(applyScope(current, null, doc));
+    check();
+  }
+}
+
 /// Runs the move for [target] from where its record stands, calling [onProgress] as steps go. Throws what the
 /// run throws. Tests of the screens override [kemlockMoveRunProvider] with one that doesn't reach a server.
 typedef KmMoveRun = Future<KmMoveOutcome> Function(
@@ -148,6 +190,8 @@ class KemlockMove extends Notifier<KmMoveState> {
       return;
     }
     if (state.unfinished) {
+      // The settings may have lost the target since the move began: without it there is nothing to resume towards
+      if (settings.kemlock == null) await sync.saveSettings(settings.copyWith(kemlock: target), session);
       return resume();
     }
     final source = kmMoveSourceOf(settings);
@@ -162,6 +206,9 @@ class KemlockMove extends Notifier<KmMoveState> {
       startedAt: ref.read(clockProvider)().millisecondsSinceEpoch,
     );
     await _store(session).save(record);
+    if (!ref.mounted || !ref.read(vaultControllerProvider.notifier).stillOpen(session)) {
+      return;
+    }
     state = state.copyWith(loaded: true, record: record, error: null);
     await sync.saveSettings(settings.copyWith(kemlock: target), session);
     await _run(target);
@@ -194,30 +241,43 @@ class KemlockMove extends Notifier<KmMoveState> {
     }
     await sync.saveSettings(settings.copyWith(vaultwarden: null), session);
     await sync.forgetScope(vaultwardenScope, session);
-    ref.read(vaultStoreProvider).removeEncryptedValue(keyVaultwardenSession);
+    if (ref.mounted && ref.read(vaultControllerProvider.notifier).stillOpen(session)) {
+      ref.read(vaultStoreProvider).removeEncryptedValue(keyVaultwardenSession);
+    }
+  }
+
+  /// Drops the move, as "Turn off" and the account's deletion do: the record goes, so the vault's own entries no
+  /// longer wait for it, and a run still going changes nothing more.
+  void forget() {
+    _generation++;
+    ref.read(vaultStoreProvider).removeEncryptedValue(keyKemlockMove);
+    state = const KmMoveState(loaded: true);
   }
 
   Future<void> _run(KemlockTarget target, {RemovalChoice? choice}) async {
     final session = ref.read(vaultControllerProvider).session;
+    // A lock, another vault or "Turn off" ends this run's say in what is shown
+    final generation = _generation;
+    bool gone() => !ref.mounted || generation != _generation;
     state = state.copyWith(running: true, error: null, step: state.record?.step, done: 0, total: 0);
     try {
       final outcome = await ref.read(kemlockMoveRunProvider)(
         target,
         choice: choice ?? ref.read(syncProvider.notifier).removalChoice,
         onProgress: (step, done, total) {
-          if (ref.mounted) {
+          if (!gone()) {
             state = state.copyWith(step: step, done: done, total: total);
           }
         },
       );
-      if (!ref.mounted) {
+      if (gone()) {
         return;
       }
       ref.read(syncProvider.notifier).clearRemovalChoice();
       state = state.copyWith(record: outcome.record, running: false, step: KmMoveStep.done);
       ref.read(syncProvider.notifier).requestSync();
     } on Object catch (e) {
-      if (!ref.mounted) {
+      if (gone()) {
         return;
       }
       // The record says where the next run resumes
@@ -227,7 +287,7 @@ class KemlockMove extends Notifier<KmMoveState> {
       } on Object {
         stored = null;
       }
-      if (ref.mounted) {
+      if (!gone()) {
         state = state.copyWith(running: false, error: e, record: stored ?? state.record);
       }
     }
@@ -258,6 +318,19 @@ class _GoneSource implements KmMoveSource {
       throw StateError('the old store is no longer set up');
 }
 
+/// The vault's sealed values as a move writes them, which [check] stops once the move was dropped.
+class _MoveValues extends VaultKmValues {
+  _MoveValues(super.vault, super.session, this.check);
+
+  final void Function() check;
+
+  @override
+  Future<void> save(String key, Object? value) {
+    check();
+    return super.save(key, value);
+  }
+}
+
 /// Runs the move of the open vault to [target] with the real stores: the old store's read, the copy, the
 /// files, the check and the old store, over the Kemlock host's session. See [KmMoveRunner].
 Future<KmMoveOutcome> runKmMove(
@@ -277,7 +350,15 @@ Future<KmMoveOutcome> runKmMove(
   final attachments = ref.read(attachmentStoreProvider);
   final sync = ref.read(syncProvider.notifier);
   final clock = ref.read(clockProvider);
-  final values = VaultKmValues(vault, session);
+  final moving = KmMoveVault(
+    session: session,
+    controller: ref.read(vaultControllerProvider.notifier),
+    read: () => ref.read(vaultControllerProvider),
+  );
+  // "Turn off" and the account's deletion take the target out of the settings: nothing of the move is written after
+  final values = _MoveValues(vault, session, () {
+    if (sync.snapshot.settings?.kemlock == null) throw StateError('The move was stopped.');
+  });
   final store = KmMoveStore(values);
   final settings = sync.snapshot.settings!;
   final record = await store.load();
@@ -332,16 +413,16 @@ Future<KmMoveOutcome> runKmMove(
           server: KmMoveServer(connection: connection, server: connection.server, crypto: crypto, tags: matching?.tags),
           files: VaultKmFiles(attachments, vaultId),
           oldStore: oldStore,
-          lists: () => scopeLists(ref.read(vaultControllerProvider).lists, null),
+          lists: moving.lists,
           oldState: () async => (await sync.loadScopeStates(session))[scope] ?? const ScopeState(known: []),
           applySynced: (synced) async {
-            final current = ref.read(vaultControllerProvider).lists;
-            await ref.read(vaultControllerProvider.notifier).applySynced(applyScope(current, null, synced.doc));
+            await moving.apply(synced.doc);
             final states = await sync.loadScopeStates(session);
             states[scope] = ScopeState(known: synced.known, lastSyncAt: clock().millisecondsSinceEpoch, extra: synced.state);
             await sync.saveScopeStates(states, session);
           },
           onOldStore: (result) async {
+            moving.check();
             final end = kmEndOfMove(
               settings: sync.snapshot.settings ?? settings,
               states: await sync.loadScopeStates(session),
@@ -357,7 +438,16 @@ Future<KmMoveOutcome> runKmMove(
           onProgress: onProgress,
           clock: clock,
         );
-        final outcome = await runner.run(choice: choice);
+        // An edit made while the old store was read isn't in what was merged: the step runs again with it
+        KmMoveOutcome? ran;
+        for (var attempt = 1; ran == null; attempt++) {
+          try {
+            ran = await runner.run(choice: choice);
+          } on KmMoveEdited {
+            if (attempt >= 3) rethrow;
+          }
+        }
+        final outcome = ran;
         // The first Kemlock sync starts from what the check read back, instead of reading everything again
         if (outcome.cache case final cache?) {
           await values.save(keyKemlockCache, cache.toJson());

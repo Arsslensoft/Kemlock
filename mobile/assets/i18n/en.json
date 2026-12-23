@@ -3425,6 +3425,7 @@
   "kemlock.move.step.oldStore": "Finishing with the old store",
   "kemlock.move.step.done": "Done",
   "kemlock.move.step.count": "{done} of {total}",
+  "kemlock.move.problem.edited": "The vault changed while the old server was read. Try again when you have finished editing.",
   "kemlock.move.problem.unreadable": "An item on the server under one of this vault’s ids can’t be read here. Nothing was changed in your old store.",
   "kemlock.move.problem.fileMissing": "A file is missing{note}. Nothing was changed in your old store.",
   "kemlock.move.problem.checkFailed": "What the server returned doesn’t match what was sent. Nothing was changed in your old store; trying again sends what differs.",
