@@ -150,6 +150,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// An approval that answered, until the person typed the asked groups of its fingerprint. Nothing of it is kept before.
   KmApprovalCompare? _compare;
 
+  /// Whether [_compare] was given its answer: it stays for the step to show while the answer is acted on, and the sheet
+  /// closing from then on ends nothing.
+  var _answered = false;
+
   /// What was typed for each of the two asked groups.
   final _groups = [TextEditingController(), TextEditingController()];
 
@@ -173,7 +177,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   @override
   void dispose() {
-    final compare = _compare;
+    final compare = _answered ? null : _compare;
     final flow = _flow;
     _approval?.cancel();
     // Ending a session needs the flow's client, so it closes after: after the answer's rejection, or after a wait
@@ -497,6 +501,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             _error = null;
             _notice = null;
             _compare = compare;
+            _answered = false;
             _step = _Step.compare;
           });
         case KmApprovalDenied():
@@ -527,9 +532,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// Keeps what an approval opened, once the groups typed are those the approving device shows.
   Future<void> _confirmFingerprint() => _run(() async {
     final compare = _compare;
-    if (compare == null) return;
-    // Taken: the sheet closing from here on ends nothing
-    _compare = null;
+    if (compare == null || _answered) return;
+    _answered = true;
     final flow = _flow;
     KmSignedIn? signed;
     try {
@@ -546,7 +550,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   /// The fingerprints differ: the keys are dropped and the session ended.
   Future<void> _rejectFingerprint() => _run(() async {
     final compare = _compare;
-    _compare = null;
+    _answered = true;
     await compare?.reject();
     if (!mounted) return;
     setState(() {
