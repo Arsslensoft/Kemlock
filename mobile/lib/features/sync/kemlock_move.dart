@@ -445,9 +445,8 @@ Future<KmMoveOutcome> runKmMove(
           applySynced: (synced) async {
             stillWanted();
             await moving.apply(synced.doc);
-            final states = await sync.loadScopeStates(session);
-            states[scope] = ScopeState(known: synced.known, lastSyncAt: clock().millisecondsSinceEpoch, extra: synced.state);
-            await sync.saveScopeStates(states, session);
+            final ran = ScopeState(known: synced.known, lastSyncAt: clock().millisecondsSinceEpoch, extra: synced.state);
+            await sync.changeScopeStates((states) => states..[scope] = ran, session);
           },
           applyNewIds: (newIds) async {
             moving.check();
@@ -458,15 +457,20 @@ Future<KmMoveOutcome> runKmMove(
           onOldStore: (result) async {
             moving.check();
             stillWanted();
-            final end = kmEndOfMove(
-              settings: sync.snapshot.settings ?? settings,
-              states: await sync.loadScopeStates(session),
-              result: result,
-              confirmed: (await store.load())?.sent.keys ?? const [],
-              now: clock().millisecondsSinceEpoch,
-            );
-            await sync.saveScopeStates(end.states, session);
-            await sync.saveSettings(end.settings, session);
+            final confirmed = (await store.load())?.sent.keys ?? const <String>[];
+            late SyncSettings left;
+            await sync.changeScopeStates((states) {
+              final end = kmEndOfMove(
+                settings: sync.snapshot.settings ?? settings,
+                states: states,
+                result: result,
+                confirmed: confirmed,
+                now: clock().millisecondsSinceEpoch,
+              );
+              left = end.settings;
+              return end.states;
+            }, session);
+            await sync.saveSettings(left, session);
             // The Vaultwarden session is of no use once the home is left: the move was its only reader
             if (result.outcome == KmOldStore.homeLeft) access?.forgetCredentials();
           },

@@ -1,5 +1,7 @@
 // Sync settings and status for the open vault (syncStore.ts), as the sync
 // dialogs and the scheduler use them.
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
@@ -27,6 +29,24 @@ final settings = SyncSettings(
     ),
   ],
 );
+
+/// A vault store whose next read of the scope states waits, with what it read, to be let through.
+class _GatedStore extends VaultStore {
+  _GatedStore(super.store, super.vaults) : super(deriveKey: fastKdf);
+
+  Completer<void>? hold;
+
+  @override
+  Future<Object?> loadEncryptedValue(String base, VaultSession session) async {
+    final value = await super.loadEncryptedValue(base, session);
+    final wait = hold;
+    if (wait != null && base == 'backmycodes_sync_state') {
+      hold = null;
+      await wait.future;
+    }
+    return value;
+  }
+}
 
 void main() {
   late KeyValueStore kv;
@@ -202,6 +222,32 @@ void main() {
     // And what was recorded for one vault is not carried into another
     store().unload();
     expect(store().withPlaced(const {}), isEmpty);
+  });
+
+  test('a run’s save and an item put in a space don’t write over each other', () async {
+    const space = '00000000-0000-4000-8000-00000000005a';
+    const item = '00000000-0000-4000-8000-0000000000c1';
+    const collection = '00000000-0000-4000-8000-0000000000e1';
+    final gated = _GatedStore(kv, container.read(vaultRegistryProvider));
+    final own = ProviderContainer(
+      overrides: [keyValueStoreProvider.overrideWithValue(kv), vaultStoreProvider.overrideWithValue(gated)],
+    );
+    addTearDown(own.dispose);
+    final sync = own.read(syncProvider.notifier);
+    await sync.saveScopeStates({space: const ScopeState(known: ['before'])}, session);
+
+    // The item's collection is being recorded, having read the states, when a run ends
+    final gate = gated.hold = Completer<void>();
+    final placing = sync.placeInScope(space, {item: collection}, session);
+    await pumpEventQueue();
+    final saving = sync.saveRunStates({space: const ScopeState(known: ['after'])}, session);
+    await pumpEventQueue();
+    gate.complete();
+    await Future.wait([placing, saving]);
+
+    final held = (await sync.loadScopeStates(session))[space]!;
+    expect(held.known, ['after']);
+    expect(spaceCollectionsOf(held.extra), {item: collection});
   });
 
   test('reads stored state that is not what it expects as none', () async {
