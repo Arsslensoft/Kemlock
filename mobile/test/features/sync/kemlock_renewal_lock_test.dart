@@ -4,11 +4,13 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
+import 'package:kemlock/features/sync/sync.dart' show SyncSettings;
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 
+import 'account/account_kit.dart' show accountTarget;
 import 'kemlock/km_signed_in_vault.dart';
 import 'sync_screen_kit.dart';
 
@@ -90,6 +92,39 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(kmHostsOf(kit.session), isEmpty);
     });
+  });
+
+  testWidgets('a lock saves what a host that offline mode stopped is still renewing', (tester) async {
+    final kit = SyncSheetKit();
+    late final SignedInVault server;
+    await kit.pump(
+      tester,
+      showSyncSheet,
+      syncHost: true,
+      overrides: [kemlockClientFactoryProvider.overrideWithValue((pin) => server.server.client)],
+    );
+    await tester.runAsync(() async => server = await SignedInVault.on(kit, account: true));
+    await kit.save(const SyncSettings(kemlock: accountTarget));
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 300 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    await until(() => server.renewals == 1);
+    await kit.setOffline(tester, true);
+    kit.vault.lock();
+    await tester.pumpAndSettle();
+    server.answer();
+    await until(() => kmHostsOf(kit.session).isEmpty);
+
+    final kept = await tester.runAsync(() async {
+      final opened = await kit.vaultStore.unlockVault('pw');
+      return kit.vaultStore.loadEncryptedValue(keyKemlockSession, opened);
+    });
+    expect(KmSession.fromJson(kept! as Map<String, Object?>).tokens.refresh, isNot(server.refresh));
   });
 
   testWidgets('a lock leaves no host, and its tokens, behind', (tester) async {

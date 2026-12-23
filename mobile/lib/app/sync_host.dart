@@ -113,11 +113,14 @@ class _SyncHostState extends ConsumerState<SyncHost> {
   void _stop({bool unload = true}) {
     _scheduler?.dispose(unload: unload);
     _scheduler = null;
-    _unhook?.call();
+    final unhook = _unhook;
     _unhook = null;
     final host = _kemlock;
     _kemlock = null;
-    if (host != null) kmRetire(host);
+    if (host == null) return;
+    // A lock while it still renews has to find the key kept for it, so what a lock calls for it stays until then
+    if (unhook != null) unawaited(host.settle().whenComplete(unhook));
+    kmRetire(host);
   }
 
   void _restart(VaultSession? session) {

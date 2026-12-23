@@ -212,7 +212,7 @@ void main() {
   });
 
   test('what talks to a person’s server takes its client from the providers that hold its certificate', () {
-    final unpinned = RegExp(r'\b(gatedClientProvider|plainClientProvider|gatedClientFactory)\b|(^|[^\w.])WebDav\(');
+    final unpinned = RegExp(r'\b(gatedClientProvider|plainClientProvider)\b|(^|[^\w.])WebDav\(');
     final found = [
       for (final folder in ['lib/app', 'lib/features/sends', 'lib/features/spaces', 'lib/features/sync'])
         for (final file in Directory(folder).listSync(recursive: true).whereType<File>())

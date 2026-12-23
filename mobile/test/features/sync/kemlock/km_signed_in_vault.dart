@@ -60,9 +60,10 @@ Future<String> signInVault(SyncSheetKit kit, FakeKemlockServer server, {bool end
 class SignedInVault {
   SignedInVault._(this.kit, this.server, this.refresh);
 
-  static Future<SignedInVault> on(SyncSheetKit kit) async {
+  /// With [account], the account's keys are stored too, so that the app's own sync runs as far as the renewal.
+  static Future<SignedInVault> on(SyncSheetKit kit, {bool account = false}) async {
     final server = FakeKemlockServer(userId: accountUserId)..checkTokens = false;
-    final signedIn = SignedInVault._(kit, server, await signInVault(kit, server, ended: true));
+    final signedIn = SignedInVault._(kit, server, await signInVault(kit, server, ended: true, account: account));
     server.respond = (request) async {
       if (request.url.path.endsWith('/auth/token')) {
         signedIn.renewals++;
