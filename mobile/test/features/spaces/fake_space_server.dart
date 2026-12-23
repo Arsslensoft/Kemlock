@@ -138,6 +138,10 @@ class FakeSpaceServer {
   final events = <String>[];
   var _seq = 0;
 
+  /// Ids another owner holds: a batch writing one is refused, as the server refuses an id it keeps for the owner that
+  /// first wrote it.
+  bool Function(String id)? heldElsewhere;
+
   /// Accepts writes by anyone, as a server that lets a removed member write with a key kept from before.
   var acceptAnyWriter = false;
 
@@ -759,6 +763,12 @@ class FakeSpaceServer {
       return _problem(423, 'space-keys-pending');
     }
     final writes = ((jsonDecode(request.body) as Map<String, Object?>)['writes']! as List<Object?>).cast<Map<String, Object?>>();
+    for (final write in writes) {
+      final id = (write['item']! as Map<String, Object?>)['id']! as String;
+      if (heldElsewhere?.call(id) ?? false) {
+        return _problem(409, 'already-exists', {'itemId': id});
+      }
+    }
     final staged = <FakeSpaceItem>[];
     for (final write in writes) {
       final item = write['item']! as Map<String, Object?>;

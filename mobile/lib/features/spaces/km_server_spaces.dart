@@ -38,7 +38,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
 import '../../crypto/account/bundle.dart';
-import '../../crypto/account/encoding.dart' show uuidBytes;
+import '../../crypto/account/encoding.dart' show Owner, uuidBytes;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../settings/auto_lock.dart' show autoLockHoldsProvider;
@@ -49,6 +49,7 @@ import '../sync/kemlock/km_backend.dart' show KmSyncResult;
 import '../sync/kemlock/km_cache.dart';
 import '../sync/kemlock/km_files.dart' show KmFileStore, KmFiles;
 import '../sync/kemlock/km_kinds.dart' show kmEntriesOf, kmEntryId;
+import '../sync/kemlock/km_move.dart' show kmRefusedIds;
 import '../sync/kemlock/km_move_plan.dart' show kmEntryHash;
 import '../sync/removal_guard.dart' show RemovalChoice;
 import '../sync/sync.dart' show ScopeState, Space;
@@ -93,6 +94,9 @@ String kmSpaceCacheKey(String space) => 'backmycodes_kemlock_space_$space';
 
 /// The name of the collection every new space starts with.
 const everyoneName = 'Everyone';
+
+/// How many times one move gives entries new ids: only a server that refuses whatever it is sent gets this far.
+const _renameRounds = 16;
 
 /// The spaces of one signed-in account on its Kemlock Server.
 class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSource {
@@ -452,6 +456,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     required String appSpaceId,
     required String name,
     required Lists local,
+    required Future<Lists> Function(Map<String, String> newIds) applyNewIds,
     void Function(SpaceMoveStep step, int done, int total)? onProgress,
   }) => run((connection, account) async {
     // Every member's app computes the same UUID from the WebDAV id, so a member who holds the file finds the space
@@ -480,18 +485,30 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     }
     onProgress?.call(SpaceMoveStep.create, 1, 1);
 
-    // The entries go as the server's members know the space, by its UUID; each keeps its own id inside
-    final entries = rescopedTo(local, uuid);
-    final sentIds = {
-      for (final entry in kmEntriesOf(entries))
-        if (kmEntryId(entry).isNotEmpty) kmEntryId(entry),
-    };
-    onProgress?.call(SpaceMoveStep.upload, 0, sentIds.length);
-    // The space's own run: seals each entry into "Everyone", sends them in batches and signs the manifest once. Nothing is
-    // known of the space yet, so nothing counts as deleted. It merges what it sends with what the server already holds (a move
-    // run again after a stop, or another member's edit), so what the server holds after it is the run's merged document, not the
-    // entries that went in
-    final merged = await sync.sync(entries, const ScopeState(known: []), now: _millis);
+    // The space's entries as the host holds them now: they change when an id turns out to be another owner's
+    var held = local;
+    var sentIds = <String>{};
+    late SpaceSyncResult merged;
+    for (var round = 0; ; round++) {
+      // The entries go as the server's members know the space, by its UUID; each keeps its own id inside
+      final entries = rescopedTo(held, uuid);
+      sentIds = {
+        for (final entry in kmEntriesOf(entries))
+          if (kmEntryId(entry).isNotEmpty) kmEntryId(entry),
+      };
+      onProgress?.call(SpaceMoveStep.upload, 0, sentIds.length);
+      // The space's own run: seals each entry into "Everyone", sends them in batches and signs the manifest once. Nothing is
+      // known of the space yet, so nothing counts as deleted. It merges what it sends with what the server already holds (a move
+      // run again after a stop, or another member's edit), so what the server holds after it is the run's merged document, not the
+      // entries that went in
+      merged = await sync.sync(entries, const ScopeState(known: []), now: _millis);
+      if (merged.takenIds.isEmpty) break;
+      if (round == _renameRounds) {
+        throw const KmError(KmProblem.server, message: 'the server says every new id is taken');
+      }
+      // Another owner holds these ids, and the run left their entries out: they get new ones, and the run is made again
+      held = await applyNewIds(kmRefusedIds(held, merged.takenIds, Owner.space(uuid)));
+    }
     onProgress?.call(SpaceMoveStep.upload, sentIds.length, sentIds.length);
 
     // What the read-back must find, under the ids that were sent: the hash of each entry of the merged document. An id the merge

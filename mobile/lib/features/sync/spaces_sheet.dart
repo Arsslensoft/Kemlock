@@ -321,20 +321,29 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
         if (session == null || !controller.stillOpen(session)) throw StateError('the vault the move started in is not open');
         // An item the server holds as another owner's would be refused from the space
         if (!await controller.renewForMove(space.id)) throw StateError('the new ids of the space\'s items were not saved');
-        final lists = container.read(vaultControllerProvider).lists;
+        Lists currentLists() => container.read(vaultControllerProvider).lists;
+        // The space's entries as the move was last given them
+        var given = scopeLists(currentLists(), space.id);
         try {
           // Marked moving first and bridged once the server's copy read back the same: see [moveWebDavSpace]
           await moveWebDavSpace(
             space: space,
             mover: mover,
-            lists: lists,
+            currentLists: currentLists,
+            // For the entries whose ids the server holds for another owner: stored under new ones before the move goes on
+            applyNewIds: (newIds) async {
+              if (!controller.stillOpen(session) || !await controller.renameIds(newIds)) {
+                throw StateError('the new ids of the space\'s items were not saved');
+              }
+              given = scopeLists(currentLists(), space.id);
+            },
             save: _saveSpace,
             now: () => _now,
             // The merge of the file with what the space already held, which the read-back checked: this phone takes it
             applyMerged: (merged) async {
-              final current = container.read(vaultControllerProvider).lists;
+              final current = currentLists();
               // What was added or changed while the move ran isn't in the merge
-              if (!sameLists(scopeLists(current, space.id), scopeLists(lists, space.id))) throw const _SpaceEdited();
+              if (!sameLists(scopeLists(current, space.id), given)) throw const _SpaceEdited();
               // A sync under way read the lists as they were before this, so it is dropped
               controller.markChanged();
               if (!await controller.applySynced(applyScope(current, space.id, merged), current)) throw const _SpaceEdited();

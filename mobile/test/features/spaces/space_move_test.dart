@@ -11,7 +11,10 @@ import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
 import 'package:kemlock/features/sync/sync.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
+import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
 import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/vault/item_links.dart' show withNewIds;
 
 import 'chain_kit.dart';
 import 'fake_space_server.dart';
@@ -48,6 +51,7 @@ void main() {
         appSpaceId: familyId,
         name: 'Family',
         local: local,
+        applyNewIds: noNewIds,
         onProgress: (step, done, total) {
           if (!steps.contains(step)) {
             steps.add(step);
@@ -92,13 +96,44 @@ void main() {
       final server = newServer();
       final local = familyLists();
 
-      await sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: local);
+      await sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds);
 
       final ids = {for (final item in entryItems(server)) item.id};
       expect(ids, hasLength(40));
       for (final login in local.logins.where((login) => login.id.length == 36)) {
         expect(ids, contains(login.id));
       }
+    }, timeout: timeout);
+
+    test('an entry whose id another owner holds gets a new one, is stored under it, and the move ends bridged', () async {
+      final server = newServer();
+      var vault = familyLists();
+      final held = vault.logins.firstWhere((login) => login.id.length == 36).id;
+      server.heldElsewhere = (id) => id == held;
+      final renames = <Map<String, String>>[];
+      Lists? taken;
+
+      final moved = await moveWebDavSpace(
+        space: familySpace(newFileKey()),
+        mover: sourceOn(server, sam, {}),
+        currentLists: () => vault,
+        applyNewIds: (newIds) async {
+          renames.add(newIds);
+          vault = withNewIds(vault, newIds);
+        },
+        save: (space) async {},
+        now: () => 5000,
+        applyMerged: (doc) async => taken = doc,
+      );
+
+      expect(moved.onServer!.state, SpaceCopy.bridged);
+      final next = kmMovedId(held, Owner.space(familyUuid));
+      expect(renames, [
+        {held: next},
+      ]);
+      final ids = {for (final item in entryItems(server)) item.id};
+      expect(ids, allOf(hasLength(40), contains(next), isNot(contains(held))));
+      expect(taken!.ids, isNot(contains(held)));
     }, timeout: timeout);
 
     test('a read-back that differs stops the move, writes no marker and keeps the space on WebDAV', () async {
@@ -112,7 +147,8 @@ void main() {
         moveWebDavSpace(
           space: familySpace(newFileKey()),
           mover: sourceOn(server, sam, {}),
-          lists: local,
+          currentLists: () => local,
+          applyNewIds: noRename,
           save: (space) async => saved.add(space),
           now: () => 5000,
         ),
@@ -134,7 +170,7 @@ void main() {
       final space = familySpace(newFileKey());
       server.withheld.add(serverItemUuid('acc-7', familyUuid));
       await expectLater(
-        moveWebDavSpace(space: space, mover: source, lists: local, save: (next) async => saved.add(next), now: () => 5000),
+        moveWebDavSpace(space: space, mover: source, currentLists: () => local, applyNewIds: noRename, save: (next) async => saved.add(next), now: () => 5000),
         throwsA(isA<SpaceMoveError>()),
       );
 
@@ -142,7 +178,8 @@ void main() {
       final moved = await moveWebDavSpace(
         space: space,
         mover: source,
-        lists: local,
+        currentLists: () => local,
+        applyNewIds: noRename,
         save: (next) async => saved.add(next),
         now: () => 6000,
       );
@@ -160,7 +197,7 @@ void main() {
     test('a move run again after the space changed compares what the run merged, and the phone takes it', () async {
       final server = newServer();
       final local = familyLists();
-      await sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: local);
+      await sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds);
       // Another phone of the account edits an entry on the server, later than the file's copy of it
       final onServer = rescopedTo(local, familyUuid);
       final edited = Lists(
@@ -177,7 +214,8 @@ void main() {
       final moved = await moveWebDavSpace(
         space: familySpace(newFileKey()),
         mover: await anchoredSourceOn(server, sam, {}),
-        lists: local,
+        currentLists: () => local,
+        applyNewIds: noRename,
         save: (space) async {},
         now: () => 10000,
         applyMerged: (doc) async => taken = doc,
@@ -192,12 +230,12 @@ void main() {
       final server = newServer();
       final other = await realAccount(2);
       // Another account made the space under this id and invited Sam, who has not been confirmed
-      final made = await sourceOn(server, other, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: familyLists());
+      final made = await sourceOn(server, other, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: familyLists(), applyNewIds: noNewIds);
       expect(made.uuid, familyUuid);
       server.chain.invite(Person(2), Person(1), grants: {server.state.collections.keys.single: CollectionPermission.edit});
 
       await expectLater(
-        sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: familyLists()),
+        sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: familyLists(), applyNewIds: noNewIds),
         throwsA(isA<SpaceMoveError>().having((e) => e.problem, 'problem', SpaceMoveProblem.exists)),
       );
       expect(entryItems(server), hasLength(40), reason: 'nothing was written by the account that is not in the space');

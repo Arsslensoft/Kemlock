@@ -191,3 +191,9 @@ Future<void> removeMember(FakeSpaceServer server, KmAccount owner, KmAccount oth
   );
   await actions.remove(other.accountId);
 }
+
+/// For a move whose server refuses no id.
+Future<Lists> noNewIds(Map<String, String> newIds) async => throw StateError('the server refused $newIds');
+
+/// [noNewIds] for [moveWebDavSpace].
+Future<void> noRename(Map<String, String> newIds) async => throw StateError('the server refused $newIds');
