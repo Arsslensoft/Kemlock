@@ -64,6 +64,8 @@ class CountdownRing extends StatelessWidget {
               Center(
                 child: Text(
                   '$remaining',
+                  // The ring keeps its size, so its number does too
+                  textScaler: TextScaler.noScaling,
                   style: AppType.mono(fontSize: (size * 0.3).roundToDouble(), fontWeight: FontWeight.w600, color: color),
                 ),
               ),
