@@ -15,6 +15,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/item_history.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import 'fast_kdf.dart';
@@ -186,6 +187,26 @@ void main() {
 
     expect(state().revision, counted);
     expect([for (final held in state().allLogins) held.id], ['l']);
+  });
+
+  test('what a failed change added to the versions and old passwords goes, and what sync added stays', () {
+    const old = Login(id: 'l', name: 'Bank', password: 'p0', addedAt: 0);
+    final written = old.withPassword('p1', 2000);
+    ItemVersion version(int at, String name) => ItemVersion(at: at, data: {'name': name});
+    final synced = withVersions(
+      written.copyWith(note: 'theirs', previousPasswords: [...written.previousPasswords!, const PreviousPassword(password: 'x', until: 1)]),
+      [version(1000, 'Older bank')],
+    );
+
+    final back = takenBack<Login>([old], [written], [synced]).single;
+
+    expect((back.password, back.note), ('p0', 'theirs'));
+    expect([for (final held in back.previousPasswords!) held.password], ['x']);
+    expect([for (final held in versionsOf(back)) held.data['name']], ['Older bank']);
+
+    // A password another device set since is its own to keep
+    final changed = synced.copyWith(password: 'p2');
+    expect(takenBack<Login>([old], [written], [changed]).single.password, 'p2');
   });
 
   test('what a failed change took out goes back in its place, and what changed since stays', () {
