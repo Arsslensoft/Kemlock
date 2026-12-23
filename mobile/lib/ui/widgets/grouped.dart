@@ -67,6 +67,12 @@ class Group extends StatelessWidget {
 /// Whether the phone's text is at one of its accessibility sizes, where a row puts its value or button under its texts.
 bool rowStacks(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 15;
 
+/// A row's control that a tap anywhere on the row works too, as a switch does.
+abstract interface class RowToggle {
+  /// What a tap does, or null while the control takes none.
+  VoidCallback? get toggle;
+}
+
 /// A row in a [Group]: an optional [icon] in a small tile, the [primary]
 /// text with a [secondary] line under it, then a [value] or a [control] on
 /// the right. With [onTap] and no control the whole row is a button with a
@@ -268,6 +274,9 @@ class GroupRow extends StatelessWidget {
       ),
     );
 
+    // A switch's row takes the tap for it; a screen reader still finds the switch itself
+    final toggle = control is RowToggle ? (control! as RowToggle).toggle : null;
+
     // A tappable row reads as one button; otherwise the row holds its texts and its control keeps its own semantics.
     final body = tappable
         ? MergeSemantics(
@@ -276,6 +285,13 @@ class GroupRow extends StatelessWidget {
               selected: selected ? true : null,
               child: InkWell(onTap: onTap, highlightColor: p.hover, child: content),
             ),
+          )
+        : toggle != null
+        ? InkWell(
+            onTap: toggle,
+            excludeFromSemantics: true,
+            highlightColor: p.hover,
+            child: Semantics(container: true, child: content),
           )
         : Semantics(container: true, child: content);
     return CustomPaint(
