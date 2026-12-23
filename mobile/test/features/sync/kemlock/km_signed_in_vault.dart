@@ -47,6 +47,7 @@ Future<String> signInVault(SyncSheetKit kit, FakeKemlockServer server, {bool end
         rootKey: keys.root,
         kx1PrivateKey: keys.kx1.privateKey,
         kx1PublicKey: keys.kx1.publicKey,
+        sig1PrivateKey: keys.sig1.privateKey,
         sig1PublicKey: keys.sig1.publicKey,
         opaqueEnrolled: true,
       ).toJson(),

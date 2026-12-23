@@ -156,12 +156,20 @@ void main() {
   testWidgets('the WebDAV file, a space and the attached files are reached with their server’s certificate', (tester) async {
     final kit = SyncSheetKit(ownNetwork: true);
     final net = _Network(kit.server.client);
-    await kit.pump(tester, showSyncSheet, syncHost: true, overrides: [...net.overrides, attachmentStoreProvider.overrideWithValue(FakeAttachmentStore())]);
+    await kit.pump(
+      tester,
+      showSyncSheet,
+      syncHost: true,
+      overrides: [...net.overrides, attachmentStoreProvider.overrideWithValue(FakeAttachmentStore())],
+    );
     final pins = kit.container.read(certificatePinsProvider)
       ..trust(Uri.parse(folder), 'DAV')
       ..trust(Uri.parse(_spaceFolder), 'SPACE');
-    SyncTarget target(String url, String file) =>
-        SyncTarget(dav: DavAccount(url: url, username: 'me', password: 'app-pw'), file: file, key: b64(randomBytes(32)));
+    SyncTarget target(String url, String file) => SyncTarget(
+      dav: DavAccount(url: url, username: 'me', password: 'app-pw'),
+      file: file,
+      key: b64(randomBytes(32)),
+    );
 
     await kit.save(
       SyncSettings(
@@ -174,11 +182,11 @@ void main() {
     expect(net.to('spaces.example.com').toSet(), {'SPACE'});
 
     net.requests.clear();
-    kit.container
-        .read(attachmentDownloadsProvider.notifier)
-        .want(mainVault, const DavAccount(url: folder, username: 'me', password: 'app-pw'), [
-          NoteAttachment(id: 'a1', name: 'a1.txt', size: 1, key: b64(randomBytes(32)), addedAt: 1),
-        ]);
+    kit.container.read(attachmentDownloadsProvider.notifier).want(
+      mainVault,
+      const DavAccount(url: folder, username: 'me', password: 'app-pw'),
+      [NoteAttachment(id: 'a1', name: 'a1.txt', size: 1, key: b64(randomBytes(32)), addedAt: 1)],
+    );
     await _until(tester, () => net.to('dav.example.com', path: 'a1').isNotEmpty);
     expect(net.to('dav.example.com').toSet(), {'DAV'});
 

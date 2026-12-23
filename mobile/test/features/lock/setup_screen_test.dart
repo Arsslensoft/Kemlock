@@ -102,7 +102,12 @@ void main() {
     await tester.pump();
 
     // An app killed as the vault was written finds it on the list
-    expect(noting.listedAsMade, jsonEncode({'listed': [mainVault]}));
+    expect(
+      noting.listedAsMade,
+      jsonEncode({
+        'listed': [mainVault],
+      }),
+    );
     expect(phone.vaults.listedVaultIds(), [mainVault]);
   });
 

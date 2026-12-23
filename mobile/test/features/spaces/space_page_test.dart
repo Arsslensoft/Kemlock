@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart';
 import 'package:kemlock/features/spaces/server_space_sheet.dart';
-import 'package:kemlock/features/spaces/space_chain.dart';
 import 'package:kemlock/features/spaces/space_overview.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/kemlock/km_account.dart';

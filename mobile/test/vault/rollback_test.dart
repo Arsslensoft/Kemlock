@@ -88,16 +88,23 @@ void main() {
     await pumpEventQueue();
     // Another device's note on the item being saved, and an item of its own
     expect(
-      await controller.applySynced(Lists(logins: [state().logins.single.copyWith(note: 'from the other phone'), remote])),
+      await controller.applySynced(
+        Lists(
+          logins: [
+            state().logins.single.copyWith(note: 'from the other phone'),
+            remote,
+          ],
+        ),
+      ),
       isTrue,
     );
     gate.complete();
 
     expect(await saving, isFalse);
-    expect({for (final held in state().logins) held.id: (held.name, held.note)}, {
-      'l': ('Bank', 'from the other phone'),
-      'r': ('Remote', null),
-    });
+    expect(
+      {for (final held in state().logins) held.id: (held.name, held.note)},
+      {'l': ('Bank', 'from the other phone'), 'r': ('Remote', null)},
+    );
   });
 
   test('a failed move to the Trash leaves what a sync brought meanwhile', () async {

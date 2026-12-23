@@ -229,18 +229,20 @@ void main() {
     const item = '00000000-0000-4000-8000-0000000000c1';
     const collection = '00000000-0000-4000-8000-0000000000e1';
     final gated = _GatedStore(kv, container.read(vaultRegistryProvider));
-    final own = ProviderContainer(
-      overrides: [keyValueStoreProvider.overrideWithValue(kv), vaultStoreProvider.overrideWithValue(gated)],
-    );
+    final own = ProviderContainer(overrides: [keyValueStoreProvider.overrideWithValue(kv), vaultStoreProvider.overrideWithValue(gated)]);
     addTearDown(own.dispose);
     final sync = own.read(syncProvider.notifier);
-    await sync.saveScopeStates({space: const ScopeState(known: ['before'])}, session);
+    await sync.saveScopeStates({
+      space: const ScopeState(known: ['before']),
+    }, session);
 
     // The item's collection is being recorded, having read the states, when a run ends
     final gate = gated.hold = Completer<void>();
     final placing = sync.placeInScope(space, {item: collection}, session);
     await pumpEventQueue();
-    final saving = sync.saveRunStates({space: const ScopeState(known: ['after'])}, session);
+    final saving = sync.saveRunStates({
+      space: const ScopeState(known: ['after']),
+    }, session);
     await pumpEventQueue();
     gate.complete();
     await Future.wait([placing, saving]);

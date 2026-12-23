@@ -455,7 +455,13 @@ void main() {
     await vault().deleteCard(cards().firstWhere((held) => held.id == card));
     expect({for (final held in cards()) held.id: held.name}, {renamed: 'Mine, edited'});
     // Taken home by its own form, the space's login does not go over the person's, which the old id led to
-    expect(await vault().updateLogin(Login(id: login, name: 'Theirs, home', addedAt: 0), from: theirLogin), isTrue);
+    expect(
+      await vault().updateLogin(
+        Login(id: login, name: 'Theirs, home', addedAt: 0),
+        from: theirLogin,
+      ),
+      isTrue,
+    );
     expect(lists().logins.firstWhere((held) => held.id == renamedLogin).name, 'Mine');
     expect([for (final held in lists().logins) held.name], unorderedEquals(['Mine', 'Theirs, home']));
   });
@@ -467,7 +473,12 @@ void main() {
       await vault().saveEntries([
         Login(id: login, name: 'Mine', addedAt: 0),
         OtpAccount(id: code, issuer: 'Mine', label: 'me', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0),
-        BackupService(id: backup, serviceName: 'Mine', codes: const [BackupCode(code: 'aaaa')], addedAt: 0),
+        BackupService(
+          id: backup,
+          serviceName: 'Mine',
+          codes: const [BackupCode(code: 'aaaa')],
+          addedAt: 0,
+        ),
       ]);
       final myLogin = lists().logins.single;
       final myCode = lists().accounts.single;
@@ -499,7 +510,10 @@ void main() {
       final name = home ? 'Theirs, home' : 'Mine, shared';
       final to = home ? null : space;
       expect(
-        await vault().updateLogin(Login(id: login, name: name, spaceId: to, addedAt: 0), from: home ? theirLogin : myLogin),
+        await vault().updateLogin(
+          Login(id: login, name: name, spaceId: to, addedAt: 0),
+          from: home ? theirLogin : myLogin,
+        ),
         isTrue,
       );
       await vault().updateAccount(
@@ -507,7 +521,13 @@ void main() {
         from: home ? theirCode : myCode,
       );
       await vault().updateBackupService(
-        BackupService(id: backup, serviceName: name, codes: const [BackupCode(code: 'aaaa')], spaceId: to, addedAt: 0),
+        BackupService(
+          id: backup,
+          serviceName: name,
+          codes: const [BackupCode(code: 'aaaa')],
+          spaceId: to,
+          addedAt: 0,
+        ),
         from: home ? theirBackup : myBackup,
       );
 

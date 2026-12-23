@@ -368,8 +368,11 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                 entryId: _service.id,
                 value: _service.spaceId,
                 // A move says which item this card showed, where its old id is another's by now
-                onChanged: (spaceId, picked) =>
-                    widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset), collection: picked, from: _service),
+                onChanged: (spaceId, picked) => widget.onUpdate(
+                  _service.copyWith(spaceId: spaceId ?? unset),
+                  collection: picked,
+                  from: _service,
+                ),
               ),
             LinkedItemsSection(entry: _service),
           ],

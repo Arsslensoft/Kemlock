@@ -141,7 +141,10 @@ class _TrustedCertificateState extends ConsumerState<TrustedCertificate> {
       spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(context.t('kemlock.cert.trusted', {'host': server.host}), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
+        Text(
+          context.t('kemlock.cert.trusted', {'host': server.host}),
+          style: AppType.caption.copyWith(color: context.palette.textSecondary),
+        ),
         TextButton(
           key: ValueKey('certificate-forget-${server.host}'),
           onPressed: () {

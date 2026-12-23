@@ -62,7 +62,8 @@ const openSheetKey = Key('open-sheet');
 /// await kit.open(tester);
 /// ```
 class SyncSheetKit {
-  SyncSheetKit({FakeSecurityKeys? phone, this.clipboard, this.ownNetwork = false}) : phone = phone ?? FakeSecurityKeys(phone: SecurityKeyCapabilities.none);
+  SyncSheetKit({FakeSecurityKeys? phone, this.clipboard, this.ownNetwork = false})
+    : phone = phone ?? FakeSecurityKeys(phone: SecurityKeyCapabilities.none);
 
   final server = FakeWebDav();
 
