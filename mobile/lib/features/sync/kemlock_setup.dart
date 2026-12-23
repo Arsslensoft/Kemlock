@@ -417,9 +417,13 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         // An account with no keys yet (SSO made it) is enrolled by this phone, which holds its copy of the root key
         // from then on; any other account opens with the phone's copy, or is left for an approval or the password
         final enrolled = signed.account == null ? await _flow!.enrolKeys(signed) : null;
-        final account = signed.account ?? enrolled ?? await _flow!.openWithTrust(signed.session);
+        var account = signed.account ?? enrolled;
+        final byTrust = account == null;
+        account ??= await _flow!.openWithTrust(signed.session);
         if (account != null) {
-          await _finish(signed.session, account, trustPhone: enrolled == null && _trust);
+          // The copy it was just opened with stays as it is: making another replaces its key before the new copy is
+          // stored, and a lost upload would leave the phone with neither
+          await _finish(signed.session, account, trustPhone: !byTrust && enrolled == null && _trust);
           return;
         }
         if (!mounted) return;

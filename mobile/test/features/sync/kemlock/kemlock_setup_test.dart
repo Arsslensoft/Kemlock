@@ -20,6 +20,7 @@ import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
+import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -29,6 +30,7 @@ import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart' show ChoiceChip, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
@@ -39,6 +41,7 @@ import '../../../security_key/soft_key.dart';
 import '../../spaces/chain_kit.dart';
 import '../sync_screen_kit.dart';
 import 'fake_kemlock_accounts.dart';
+import 'fake_kemlock_server.dart';
 
 const _password = 'correct horse battery staple';
 const _email = 'me@example.com';
@@ -158,6 +161,38 @@ void main() {
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNotNull);
+  });
+
+  testWidgets('signing in with the phone’s trusted copy leaves that copy and its key as they are', (tester) async {
+    final server = await _opaqueServer();
+    server.methods = {
+      'methods': ['sso'],
+      'sso': {'providerName': 'Example Co'},
+    };
+    final keys = FakeDeviceKeys();
+    final trust = KmTrust(wrapper: DeviceKeysWrapper(keys, protection: 'secure-enclave'));
+    final kit = await _open(
+      tester,
+      server,
+      overrides: [browserAuthProvider.overrideWithValue(_Browser()), kemlockTrustProvider.overrideWithValue(trust)],
+    );
+    final blob = await tester.runAsync(
+      () => trust.seal(
+        tag: kmTrustTag(kit.container.read(vaultControllerProvider).vault.id, _account.userId),
+        rootKey: _account.root,
+        accountId: uuidBytes(_account.userId),
+        deviceId: uuidBytes(FakeKemlockServer.deviceId),
+        keyVersion: 1,
+      ),
+    );
+    server.keyCopy = {'wrappedKey': b64urlEncode(blob!), 'protection': 'secure-enclave'};
+    keys.calls.clear();
+
+    await _connect(tester);
+    await tapButton(tester, t('kemlock.ways.sso', {'provider': 'Example Co'}));
+
+    expect(kit.settings?.kemlock, isNotNull);
+    expect(keys.calls.where((call) => call.startsWith('create')), isEmpty);
   });
 
   testWidgets('an approval whose fingerprint does not match is dropped and its session ended', (tester) async {
