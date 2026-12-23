@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
+import 'package:kemlock/features/sync/kemlock/km_sync.dart' show KmHeldItem;
+import 'package:kemlock/features/sync/kemlock_held.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
 import 'package:kemlock/features/sync/kemlock_move.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
@@ -27,6 +29,20 @@ const _target = KemlockTarget(
   servers: [KemlockServer(url: 'https://kem.example.com:8443')],
   deviceId: '00000000-0000-4000-8000-0000000000d1',
 );
+
+class _HeldHost extends Fake implements KmHost {
+  var held = <KmHeldItem>[(id: 'item-1', kind: 'note', revision: 2, deleted: false, name: 'Door code', canKeep: true)];
+  final kept = <String>[];
+
+  @override
+  Future<List<KmHeldItem>> heldItems() async => held;
+
+  @override
+  Future<void> keepHeld(KemlockTarget target, String id, {int? now, int? lastSyncAt}) async {
+    kept.add(id);
+    held = [];
+  }
+}
 
 class _RestoredHost extends Fake implements KmHost {
   final accepted = <String>[];
@@ -129,6 +145,22 @@ void main() {
     expect(kit.settings?.kemlock?.push, isFalse);
     expect(kit.settings?.kemlock?.toJson()['push'], false);
     expect(const SyncSettings(kemlock: _target).toJson()['kemlock'], isNot(contains('push')), reason: 'on is the default, and not written');
+  });
+
+  testWidgets('shows the items sync holds back, and keeps one', (tester) async {
+    final kit = await _open(tester);
+    final host = _HeldHost();
+    kit.container.read(kemlockHostProvider.notifier).set(host);
+    kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(count: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text(t('space.held.item', {'named': 'yes', 'name': 'Door code'})), findsOneWidget);
+    await tester.ensureVisible(find.byKey(KemlockHeldSection.keepKey('item-1')));
+    await tester.tap(find.byKey(KemlockHeldSection.keepKey('item-1')));
+    await tester.pumpAndSettle();
+
+    expect(host.kept, ['item-1']);
+    expect(find.byKey(KemlockHeldSection.keepKey('item-1')), findsNothing);
   });
 
   group('a server that gave back an older copy', () {

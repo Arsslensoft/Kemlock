@@ -19,6 +19,7 @@ import 'kemlock/km_failover.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock_devices.dart';
+import 'kemlock_held.dart';
 import 'kemlock_matching_section.dart';
 import 'kemlock_move.dart';
 import 'kemlock_move_section.dart';
@@ -175,6 +176,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               ),
             ),
           if (problem == SyncProblem.removals) ..._removals(context, status?.count ?? 0),
+          KemlockHeldSection(target: _target, disabled: _busy || offline),
           const KemlockMoveSection(),
           Align(
             alignment: AlignmentDirectional.centerStart,
