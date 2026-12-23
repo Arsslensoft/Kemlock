@@ -9,6 +9,7 @@ import '../../platform/credential_exchange.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../import/formats/cxf_writer.dart';
+import '../links/link_account.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_policies_provider.dart';
 import '../sync/sync.dart' show SyncSettings;
@@ -104,6 +105,7 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
     hidesKey: (passkey) => !hidden.canExportPasskeyKey(passkey),
     isTrashed: ref.read(exportItemTrashedProvider),
     asked: widget.target.askedTypes,
+    owner: linkOwnerOf(settings?.kemlock),
   );
 
   /// The kinds on for [plan]: each with something to send that the other app asked for and the person left on.

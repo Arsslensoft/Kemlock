@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/features/export/credential_export.dart';
 import 'package:kemlock/features/export/credential_export_sheet.dart';
 import 'package:kemlock/features/export/export_sheet.dart';
@@ -25,6 +26,7 @@ import 'package:kemlock/models/vault_entry.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock_core/vault/item_links.dart' show linkIdOf;
 
 import '../../fakes/fake_credential_exchange.dart';
 import '../../fakes/fake_owner_check.dart';
@@ -755,6 +757,20 @@ void main() {
       expect(plan.blocked, {'Example Co': 1});
       expect(plan.serverSpaceItems, 0, reason: 'the space that forbids it is named, not counted with the rest');
       expect([for (final login in plan.all.logins) login.id], ['l1', 'l5']);
+    });
+
+    test('ties a code to a login with an old id through the account the vault syncs as', () {
+      final owner = Owner.user('11111111-1111-4111-8111-111111111111');
+      final code = _code.copyWith(linkedLoginId: linkIdOf(_login, account: owner));
+      final plan = planCredentialExport(
+        VaultState(phase: VaultPhase.unlocked, accounts: [code], logins: const [_login], vault: const VaultInfo(id: 'test')),
+        inServerSpace: (id) => false,
+        owner: owner,
+      );
+
+      expect(plan.pick({ExportKind.logins, ExportKind.codes}).owner, owner);
+      // The code goes inside its login's item, not as one of its own
+      expect(plan.sending({ExportKind.logins, ExportKind.codes}), 1);
     });
 
     test('a server space whose chain allows export still stays out of Credential Exchange, uncounted as blocked', () {
