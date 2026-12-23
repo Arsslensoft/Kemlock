@@ -16,6 +16,7 @@ import '../../models/custom_field.dart';
 import '../../models/json.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/unsaved_guard.dart';
@@ -62,7 +63,10 @@ class ContactSheet extends ConsumerStatefulWidget {
 }
 
 class _ContactSheetState extends ConsumerState<ContactSheet> {
-  late final Contact? _initial = ref.read(vaultControllerProvider).contacts.firstWhereOrNull((c) => c.id == widget.contactId);
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.contactId);
+
+  late final Contact? _initial = ref.read(vaultControllerProvider).contacts.firstWhereOrNull((c) => c.id == _id);
   late final _name = TextEditingController(text: _initial?.name ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
   late final _person = PersonFields(_initial);
@@ -157,8 +161,9 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   }
 
   Widget _form(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final contact = ref.watch(vaultControllerProvider.select((state) => state.contacts.firstWhereOrNull((c) => c.id == widget.contactId)));
+    final contact = ref.watch(vaultControllerProvider.select((state) => state.contacts.firstWhereOrNull((c) => c.id == _id)));
     if (contact == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

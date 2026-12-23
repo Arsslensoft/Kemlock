@@ -30,6 +30,7 @@ import '../models/login.dart';
 import '../models/passkey.dart';
 import '../models/payment_card.dart';
 import '../platform/autofill.dart';
+import '../vault/new_ids.dart';
 import '../vault/vault_controller.dart';
 import 'breached_sites_host.dart';
 
@@ -210,12 +211,13 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
       switch (record) {
         case CardInboxRecord():
           final digits = cardDigits(record.number);
-          if (held.cards.any((card) => card.id == record.id || (digits.isNotEmpty && cardDigits(card.number ?? '') == digits))) continue;
+          final cardId = ref.read(newIdsProvider.notifier).current(record.id);
+          if (held.cards.any((card) => card.id == cardId || (digits.isNotEmpty && cardDigits(card.number ?? '') == digits))) continue;
           if (!await controller.addCard(record.toCard())) return null;
           cards++;
         case IdentityInboxRecord():
           bool same(Identity identity) {
-            if (identity.id == record.id) return true;
+            if (identity.id == ref.read(newIdsProvider.notifier).current(record.id)) return true;
             final email = folded(record.email);
             if (email.isEmpty || folded(identity.email) != email) return false;
             return folded(identity.name) == folded(record.name) || folded(identity.fullName) == folded(record.name);

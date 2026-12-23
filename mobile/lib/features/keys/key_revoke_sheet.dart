@@ -16,6 +16,7 @@ import '../../models/vault_key.dart';
 import '../../platform/files.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import 'key_bridge.dart';
 import 'key_edit_gate.dart';
@@ -80,6 +81,9 @@ class KeyRevokeSheet extends ConsumerStatefulWidget {
 }
 
 class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.keyId);
+
   var _reason = crypto.PgpRevocationReason.none;
   final _note = TextEditingController();
   final _paste = TextEditingController();
@@ -192,8 +196,9 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
     final certificate = _certificate;
     return Column(
       mainAxisSize: MainAxisSize.min,

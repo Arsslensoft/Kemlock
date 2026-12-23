@@ -123,9 +123,25 @@ void main() {
     await tapOn(tester, find.byKey(const ValueKey('space-gone-home')));
 
     expect(app.state.cards.single.spaceId, isNull);
-    expect(app.state.cards.single.id, isNot(old));
+    expect(app.state.cards.single.id, old, reason: 'its item id is made for each owner');
     expect(find.byKey(const ValueKey('space-gone')), findsNothing);
-    expect(find.text(t('cards.edit')), findsNothing, reason: 'the sheet of the old id closes');
+    expect(find.text(t('cards.edit')), findsOneWidget, reason: 'the sheet shows the item, now the person’s own');
+  });
+
+  testWidgets('a sheet stays on an item that is given a new id', (tester) async {
+    final app = await open(tester);
+    final vault = app.container.read(vaultControllerProvider.notifier);
+    final id = uuid(0xc2);
+    await vault.addCard(PaymentCard(id: id, name: 'Own Visa', addedAt: 0));
+    await tester.pump(const Duration(seconds: 10));
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.firstWhere((card) => card.id == id)));
+    await tester.pumpAndSettle();
+
+    expect(await vault.giveNewIds([id]), isTrue);
+    await tester.pumpAndSettle();
+
+    expect(app.state.cards.map((card) => card.id), isNot(contains(id)));
+    expect(find.text(t('cards.edit')), findsOneWidget);
   });
 
   testWidgets('a note, which also can’t be typed in', (tester) async {

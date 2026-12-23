@@ -3767,6 +3767,7 @@
   "space.item.gone": "You’re no longer in the space this item was in, or the space was deleted. The item on this phone is yours again.",
   "space.item.moveHome": "Move to Just me",
   "space.item.moveHomeFailed": "Couldn’t move the item. Try again.",
+  "space.item.moveNeedsFiles": "This item has files that aren’t on this phone. Sync, then move it.",
   "space.keys.unreadable": "Some items of this space can’t be carried over to the new key, so the keys weren’t replaced. Run it again to set them aside.",
   "space.keys.notAllowed": "You can’t replace these keys. An owner or an admin of the space, or someone who can edit the collection, can.",
   "space.leave": "Leave this space",

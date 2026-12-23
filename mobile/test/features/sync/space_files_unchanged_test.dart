@@ -286,7 +286,7 @@ void main() {
 
       Future<KmSyncResult> serverRun(KmSpaceSync scope, Lists entries, ScopeState kept, int now) async {
         final result = await scope.sync(rescopedTo(entries, space), kept, now: now);
-        return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped);
+        return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped, takenIds: result.takenIds);
       }
 
       return (server: server, engine: engine, run: serverRun);

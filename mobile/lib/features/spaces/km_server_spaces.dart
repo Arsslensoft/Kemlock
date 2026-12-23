@@ -270,7 +270,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     bool bridged = false,
   }) => run((connection, account) async {
     final result = await _sync(space, connection, account, joining: joining, bridged: bridged).sync(local, state, now: now, choice: choice);
-    return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped);
+    return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped, takenIds: result.takenIds);
   });
 
   /// Whether the server space [space], found for a WebDAV space this phone holds, may be offered to the person to merge into, and

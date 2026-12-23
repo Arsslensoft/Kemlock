@@ -15,6 +15,7 @@ import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
 import '../../vault/edit_rebase.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../backup/coverage.dart';
 import '../breaches/breach_widgets.dart';
@@ -125,17 +126,19 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
       builder: (context) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Consumer(
-          builder: (context, ref, _) => _EditPanel(
+          builder: (context, ref, _) {
+            final id = followedId(ref, account.id);
+            return _EditPanel(
             account:
-                ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == account.id))) ??
-                account,
+                ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ?? account,
             allTags: widget.allTags,
             onCancel: () => Navigator.of(context).pop(),
             onSave: (changed) {
               widget.onUpdate(changed);
               Navigator.of(context).pop();
             },
-          ),
+            );
+          },
         ),
       ),
     ),
@@ -146,8 +149,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final p = context.palette;
     final b = context.bmc;
     // The vault's copy, so a pin or an edit shows at once; the one given when the vault doesn't have it
-    final account =
-        ref.watch(vaultControllerProvider.select((s) => s.accounts.firstWhereOrNull((a) => a.id == widget.account.id))) ?? widget.account;
+    final id = followedId(ref, widget.account.id);
+    final account = ref.watch(vaultControllerProvider.select((s) => s.accounts.firstWhereOrNull((a) => a.id == id))) ?? widget.account;
     final nowSec = ref.watch(nowSecondsProvider);
     final name = accountTitle(context, account);
     final subLabel = accountSubLabel(account);

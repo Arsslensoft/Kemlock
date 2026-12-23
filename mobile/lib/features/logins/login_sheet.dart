@@ -15,6 +15,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/account_sheet.dart' show displayName;
 import '../accounts/add_account_sheet.dart' show showAddAccountSheet;
@@ -71,6 +72,9 @@ class LoginSheet extends ConsumerStatefulWidget {
 }
 
 class _LoginSheetState extends ConsumerState<LoginSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.loginId);
+
   var _shown = false;
 
   /// The previous passwords shown, by value and time: a sync puts new ones in front, moving their places.
@@ -78,7 +82,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
-      ref.read(lastUsedProvider.notifier).record(widget.loginId);
+      ref.read(lastUsedProvider.notifier).record(_id);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -98,7 +102,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   bool _mayCopy() {
     final state = ref.read(vaultControllerProvider);
-    final login = state.logins.firstWhereOrNull((l) => l.id == widget.loginId);
+    final login = state.logins.firstWhereOrNull((l) => l.id == _id);
     return state.isUnlocked && login != null && !ref.read(hiddenPasswordsProvider).hides(login);
   }
 
@@ -175,9 +179,10 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
     final b = context.bmc;
-    final login = ref.watch(vaultControllerProvider.select((state) => state.logins.firstWhereOrNull((l) => l.id == widget.loginId)));
+    final login = ref.watch(vaultControllerProvider.select((state) => state.logins.firstWhereOrNull((l) => l.id == _id)));
     if (login == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

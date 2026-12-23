@@ -14,6 +14,7 @@ import 'package:kemlock_core/models/report_settings.dart';
 
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_registry.dart' show VaultRegistry;
@@ -223,6 +224,17 @@ class LocalHealthIgnoreNotifier extends Notifier<LocalHealthIgnore> {
   }
 
   bool _open(VaultSession session) => ref.mounted && identical(ref.read(vaultControllerProvider).session, session);
+
+  /// Moves the dismissals of items given a new id to it.
+  Future<void> follow() async {
+    final renamed = ref.read(newIdsProvider);
+    try {
+      if (!(await current()).keys.any(renamed.containsKey)) return;
+      await _change((held) => {for (final MapEntry(:key, :value) in held.entries) currentIdIn(renamed, key): value});
+    } catch (_) {
+      // Not saved: the finding shows again, to be dismissed again
+    }
+  }
 
   /// Dismisses a finding of [kind] on the item [itemId] on this device only.
   Future<void> dismiss(String itemId, String kind, HealthIgnoreEntry entry) => _change(

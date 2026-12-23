@@ -11,6 +11,7 @@ import '../../i18n/messages.dart';
 import '../../models/identity.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
@@ -58,12 +59,15 @@ class IdentitySheet extends ConsumerStatefulWidget {
 }
 
 class _IdentitySheetState extends ConsumerState<IdentitySheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.identityId);
+
   /// The ids of the documents whose number shows.
   final _shown = <String>{};
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
-      ref.read(lastUsedProvider.notifier).record(widget.identityId);
+      ref.read(lastUsedProvider.notifier).record(_id);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -92,9 +96,10 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
     final identity = ref.watch(
-      vaultControllerProvider.select((state) => state.identities.firstWhereOrNull((i) => i.id == widget.identityId)),
+      vaultControllerProvider.select((state) => state.identities.firstWhereOrNull((i) => i.id == _id)),
     );
     if (identity == null) {
       return Padding(

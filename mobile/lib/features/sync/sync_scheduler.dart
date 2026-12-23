@@ -71,6 +71,7 @@ class SyncScheduler {
     this.anchors,
     this.deletions,
     this.afterSync,
+    this.renewIds,
     this._clock = DateTime.now,
     this._startTimer = Timer.new,
     this._startPeriodicTimer = Timer.periodic,
@@ -123,6 +124,9 @@ class SyncScheduler {
   /// device restored would be deleted, and the deletion would beat the restore everywhere).
   final Future<void> Function()? afterSync;
 
+  /// Gives the items with these ids new ones (`VaultController.giveNewIds`); false when that could not be saved.
+  final Future<bool> Function(Set<String> ids)? renewIds;
+
   final DateTime Function() _clock;
   final StartTimer _startTimer;
   final StartPeriodicTimer _startPeriodicTimer;
@@ -136,6 +140,9 @@ class SyncScheduler {
 
   bool _running = false;
   bool _again = false;
+
+  /// Whether ids were already given anew for what the server refused, with no run since that it took whole.
+  var _renewed = false;
   int _busy = 0;
   final _idleWaiters = <Completer<void>>[];
 
@@ -250,15 +257,20 @@ class SyncScheduler {
     store.setRunning(true);
     try {
       final revision = _revision;
-      final states = await store.loadScopeStates(session);
+      // Before anything is read, so that a change made meanwhile is kept
+      store.restartedScopes.clear();
+      store.renamedIds.clear();
+      // The lists before the states: an item given a new id has its collection in the states by the time it is in the lists
       final base = getLists();
+      final states = await store.loadScopeStates(session);
       var lists = base;
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
       _restarted.clear();
-      store.restartedScopes.clear();
       // What the scopes a run took nothing of knew: their deletions were not carried, so their dates stay
       final untouched = <String>{};
+      // Ids the server holds as another owner's: left out of their run, to be given new ones
+      final refused = <String>{};
       // What this run dates the deletions at; the ids are settled when the run carries them
       final deletedAt = deletions?.dates ?? const <String, int>{};
 
@@ -292,6 +304,7 @@ class SyncScheduler {
               if (!keptOut.contains(id) && (!outside.contains(id) || held.known.contains(id))) id,
           ];
           states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
+          refused.addAll(result.refused);
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
           statuses.add((
@@ -462,11 +475,26 @@ class SyncScheduler {
       if (_disposed) return;
       // A scope started over while this run went (an item taken home) stays so, not as the run read it before
       states.addAll(store.restartedScopes);
-      await store.saveScopeStates(states, session);
+      // And ids given anew while it went keep their collections
+      await store.saveScopeStates({
+        for (final MapEntry(:key, :value) in states.entries) key: SyncNotifier.withNewIdsIn(value, store.renamedIds),
+      }, session);
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
       _restarted.forEach(store.clearMissingFileChoice);
       _restarted.clear();
+      // Once for what the server refused, and once more only after a run it took whole: a server that refuses every id
+      // would otherwise have them made anew for good
+      if (refused.isEmpty) {
+        _renewed = false;
+      } else if (!_renewed && renewIds != null) {
+        // Not said done when it failed, so that the next run tries again
+        if (await renewIds!(refused)) {
+          _renewed = true;
+          _again = true;
+        }
+        if (_disposed) return;
+      }
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
       }
@@ -528,7 +556,7 @@ class SyncScheduler {
     if (readOnly) {
       // A bridged space whose server can't be asked: the file is read and never written, since the copy may be closed
       final read = await readWebDavOnce(webDav, target, local, state, now);
-      return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null);
+      return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null, refused: const []);
     }
     final store = carriesAnchors ? anchors : null;
     final held = store == null ? null : await _heldAnchors(store);
@@ -548,7 +576,7 @@ class SyncScheduler {
     if (store != null && held != null) {
       await _keepAnchors(store, held, run.doc.extra[syncAnchorsKey]);
     }
-    return (doc: run.doc, known: run.known, state: run.state, count: 0, failure: null);
+    return (doc: run.doc, known: run.known, state: run.state, count: 0, failure: null, refused: const []);
   };
 
   /// The anchors [store] holds, or null when they can't be read: a run then carries none and saves none, so it
@@ -575,7 +603,7 @@ class SyncScheduler {
 
   _RunScope _kemlockScope(KemlockBackend backend, KemlockTarget target) => (local, state, now) async {
     final result = await backend.sync(target, local, state, now: now, choice: store.removalChoice);
-    return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null);
+    return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
 
   /// One server space's run. The removal choice is for the vault's own entries and is not passed on: a "keep" that stopped
@@ -586,7 +614,7 @@ class SyncScheduler {
     final result = await backend.syncSpace(target, space, local, state, now: now);
     final taken = takeBridgeSignal(result.state);
     if (_holdsNothing(taken.signal)) return null;
-    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null);
+    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
 
   /// Whether a run of a space said it holds nothing of it here: no fingerprint was compared for it, as after a restore was
@@ -623,7 +651,7 @@ class SyncScheduler {
     );
     if (restart && run.failure == null) _restarted.add(space.id);
     told(run.signal, run.reason);
-    return (doc: run.doc, known: run.known, state: run.state, count: run.skipped, failure: run.failure);
+    return (doc: run.doc, known: run.known, state: run.state, count: run.skipped, failure: run.failure, refused: [...run.takenIds]);
   };
 
   /// One run of a moved space that no longer syncs its file: the server space alone, under the WebDAV id on the phone.
@@ -645,7 +673,7 @@ class SyncScheduler {
     final taken = takeBridgeSignal(result.state);
     told(taken.signal, taken.reason);
     if (_holdsNothing(taken.signal)) return null;
-    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null);
+    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
 
   /// [base], the note of a moved space, once a run said [signal] of its WebDAV copy: closed for the reason it gave, or for
@@ -684,9 +712,9 @@ class SyncScheduler {
 
 /// One scope's sync: this device's entries in it and what it held after the
 /// last sync, to the merged document, the ids it holds, the state to keep
-/// for next time, a count to show (the items left alone), and the failure of one side of a moved space that synced on
-/// the other (null otherwise).
-typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure})?> Function(
+/// for next time, a count to show (the items left alone), the failure of one side of a moved space that synced on
+/// the other (null otherwise), and the ids the server refused as another owner's.
+typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure, List<String> refused})?> Function(
   Lists local,
   ScopeState state,
   int now,

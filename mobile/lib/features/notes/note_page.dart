@@ -22,6 +22,7 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_sealer.dart';
 import '../../vault/attachment_store.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/custom_fields_editor.dart';
@@ -140,6 +141,22 @@ class _NotePageState extends ConsumerState<NotePage> {
 
   int get _over => _text.text.length - noteTextLimit;
 
+  /// The note's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(_saved.id);
+
+  /// Takes the vault's copy of a note given a new id: its files may name no server file any more, and saved as the page has
+  /// them they would name the old note's.
+  void _followNewId(Map<String, String> renamed) {
+    final id = currentIdIn(renamed, _saved.id);
+    if (id == _saved.id) return;
+    final note = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == id);
+    if (note == null) return;
+    setState(() {
+      _saved = note;
+      _files = [for (final file in _files) note.files.firstWhereOrNull((held) => held.id == file.id) ?? file];
+    });
+  }
+
   /// Saves the note; false when it can't be, and the form says why.
   Future<bool> _save() async {
     if (_title.text.trim().isEmpty) {
@@ -158,7 +175,8 @@ class _NotePageState extends ConsumerState<NotePage> {
     setState(() {
       _saving = false;
       if (saved) {
-        _saved = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == draft.id) ?? draft;
+        final id = ref.read(newIdsProvider.notifier).current(draft.id);
+        _saved = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == id) ?? draft;
         _opened = _draft;
       }
     });
@@ -411,7 +429,7 @@ class _NotePageState extends ConsumerState<NotePage> {
   }
 
   Future<void> _delete() async {
-    final note = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == _saved.id);
+    final note = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == _id);
     if (note == null) return;
     await ref.read(vaultControllerProvider.notifier).deleteNote(note);
     if (mounted) _close();
@@ -429,13 +447,15 @@ class _NotePageState extends ConsumerState<NotePage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(newIdsProvider, (_, renamed) => _followNewId(renamed));
     final p = context.palette;
     final padding = ShellPage.padding(context);
     final allTags = {for (final note in ref.watch(vaultControllerProvider.select((state) => state.notes))) ...?note.tags}.toList()..sort();
     final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
-    final stored = !_isNew || ref.watch(vaultControllerProvider.select((state) => state.notes.any((note) => note.id == _saved.id)));
+    final id = followedId(ref, _saved.id);
+    final stored = !_isNew || ref.watch(vaultControllerProvider.select((state) => state.notes.any((note) => note.id == id)));
     // The vault's copy of the note, which holds the links made since this page opened
-    final held = ref.watch(vaultControllerProvider.select((state) => state.notes.firstWhereOrNull((n) => n.id == _saved.id))) ?? _saved;
+    final held = ref.watch(vaultControllerProvider.select((state) => state.notes.firstWhereOrNull((n) => n.id == id))) ?? _saved;
     // A change the space would not take is not offered: it would stay on this phone alone
     final readOnly = refusesWriteOf(ref, held);
 
@@ -477,7 +497,13 @@ class _NotePageState extends ConsumerState<NotePage> {
                     child: ListView(
                       padding: EdgeInsets.fromLTRB(padding.left, 16, padding.right, MediaQuery.paddingOf(context).bottom + 32),
                       children: [
-                        SpaceGoneNotice(entry: held, save: () async => !_dirty || await _save()),
+                        SpaceGoneNotice(
+                          entry: held,
+                          save: () async => !_dirty || await _save(),
+                          moved: () {
+                            if (mounted) setState(() => _spaceId = null);
+                          },
+                        ),
                         if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 16)],
                         // A note holds what the vault keeps secret: the keyboard neither suggests nor corrects it
                         TextField(

@@ -59,7 +59,7 @@ class _Backend implements KemlockBackend {
     states.add(state);
     await gate?.future;
     final doc = SyncDoc(accounts: [...local.accounts, ...add]);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'c$calls'}, skipped: 2);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'c$calls'}, skipped: 2, takenIds: const <String>[]);
   }
 
   @override

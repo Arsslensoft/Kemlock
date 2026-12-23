@@ -207,6 +207,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       anchors: anchors,
       deletions: ref.read(pendingDeletionsProvider),
       afterSync: controller.purgeTrash,
+      renewIds: controller.giveNewIds,
       ownEntriesPaused: () => ref.read(kemlockMoveProvider).pausesSync,
       files: AttachmentSync(webDav: ref.read(webDavProvider), store: ref.read(attachmentStoreProvider), vaultId: vaultId),
       fetchFiles: (dav, files) => ref.read(attachmentDownloadsProvider.notifier).want(vaultId, dav, files),

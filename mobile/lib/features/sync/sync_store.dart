@@ -29,7 +29,8 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
-import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import '../spaces/space_scope.dart'
+    show serverSpaceUuidOrNull, spaceCollectionsOf, spaceExtraWithNewIds, spaceSeenCollectionsOf, withSpaceCollections;
 import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
@@ -335,6 +336,42 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       session,
     );
     return state;
+  }
+
+  /// The ids given anew since the run under way began, which it puts into the states it saves ([withNewIdsIn]).
+  final renamedIds = <String, String>{};
+
+  /// Says of the new ids in [renamed] what the scopes' states say of the old ones ([withNewIdsIn]).
+  Future<void> renameInScopes(Map<String, String> renamed, VaultSession session) async {
+    renamedIds.addAll(renamed);
+    final states = await loadScopeStates(session);
+    var changed = false;
+    for (final MapEntry(:key, value: held) in states.entries.toList()) {
+      final next = withNewIdsIn(held, renamed);
+      if (identical(next, held)) continue;
+      states[key] = next;
+      changed = true;
+    }
+    if (changed) await saveScopeStates(states, session);
+  }
+
+  /// [held] with each new id of [renamed] in the collection its old id is in: a space puts an entry it has no collection for
+  /// in its first one, which more members may read. The old ids keep theirs, for a change that is not saved.
+  static ScopeState withNewIdsIn(ScopeState held, Map<String, String> renamed) {
+    final at = spaceCollectionsOf(held.extra);
+    if (!at.keys.any(renamed.containsKey)) return held;
+    final moved = spaceExtraWithNewIds(held.extra, renamed);
+    final seen = spaceSeenCollectionsOf(held.extra);
+    return ScopeState(
+      known: held.known,
+      lastSyncAt: held.lastSyncAt,
+      extra: withSpaceCollections(
+        held.extra,
+        {...at, ...spaceCollectionsOf(moved)},
+        seen: seen == null ? null : {...seen, ...?spaceSeenCollectionsOf(moved)},
+      ),
+      deletedAt: held.deletedAt,
+    );
   }
 
   /// The ids of the entries the server space [space] is known to have had, or null when that can't be told. An entry of the

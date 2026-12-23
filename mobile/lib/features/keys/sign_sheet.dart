@@ -17,6 +17,7 @@ import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../notes/note_files.dart';
 import 'key_bridge.dart';
@@ -139,6 +140,9 @@ class SignSheet extends ConsumerStatefulWidget {
 }
 
 class _SignSheetState extends ConsumerState<SignSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => ref.read(newIdsProvider.notifier).current(widget.keyId);
+
   final _text = TextEditingController();
   final _namespace = TextEditingController();
   var _source = SignSource.file;
@@ -230,8 +234,9 @@ class _SignSheetState extends ConsumerState<SignSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == _id)));
     if (key == null || key.kind != KeyKind.ssh) {
       return Padding(
         padding: const EdgeInsets.all(24),

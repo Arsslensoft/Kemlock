@@ -306,6 +306,8 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       for (var attempt = 1; ; attempt++) {
         // A vault locked meanwhile holds nothing: the move would take that for what the space holds
         if (session == null || !controller.stillOpen(session)) throw StateError('the vault the move started in is not open');
+        // An item the server holds as another owner's would be refused from the space
+        if (!await controller.renewForMove(space.id)) throw StateError('the new ids of the space\'s items were not saved');
         final lists = container.read(vaultControllerProvider).lists;
         try {
           // Marked moving first and bridged once the server's copy read back the same: see [moveWebDavSpace]

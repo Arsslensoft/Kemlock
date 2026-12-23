@@ -3767,6 +3767,7 @@
   "space.item.gone": "Vous n’êtes plus dans l’espace de cet élément, ou cet espace a été supprimé. L’élément présent sur ce téléphone est de nouveau à vous.",
   "space.item.moveHome": "Déplacer vers Moi seul",
   "space.item.moveHomeFailed": "Impossible de déplacer l’élément. Réessayez.",
+  "space.item.moveNeedsFiles": "Cet élément a des fichiers absents de ce téléphone. Synchronisez, puis déplacez-le.",
   "space.keys.unreadable": "Certains éléments de cet espace ne peuvent pas passer à la nouvelle clé, les clés n’ont donc pas été remplacées. Relancez l’opération pour les mettre de côté.",
   "space.keys.notAllowed": "Vous ne pouvez pas remplacer ces clés. Un propriétaire ou un administrateur de l’espace, ou une personne qui peut modifier la collection, le peut.",
   "space.leave": "Quitter cet espace",
