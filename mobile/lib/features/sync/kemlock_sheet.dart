@@ -18,6 +18,7 @@ import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock_devices.dart';
 import 'kemlock_matching_section.dart';
+import 'kemlock_move.dart';
 import 'kemlock_move_section.dart';
 import 'kemlock_push_switch.dart';
 import 'removal_guard.dart';
@@ -66,6 +67,8 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
       }
       final store = ref.read(syncProvider.notifier);
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
+      // An unfinished move goes with the sign-in, or the vault's own entries would wait for it for ever
+      ref.read(kemlockMoveProvider.notifier).forget();
       await store.forgetScope(kemlockScope, session);
     } finally {
       if (mounted) setState(() => _busy = false);

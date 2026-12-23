@@ -3,6 +3,9 @@
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
+import 'package:kemlock/features/sync/kemlock_host_factory.dart';
+import 'package:kemlock/features/sync/kemlock_move.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/removal_guard.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -112,6 +115,19 @@ void main() {
   });
 
   group('Turn off', () {
+    testWidgets('drops an unfinished move, so the vault’s own entries don’t wait for it', (tester) async {
+      final kit = await _open(tester, signedOut: []);
+      final record = KmMoveStore(VaultKmValues(kit.vaultStore, kit.session));
+      await record.save(
+        const KmMoveRecord(source: 'vaultwarden', server: 'https://vault.example.com', home: 'home-1', mode: 'sealed', startedAt: 1),
+      );
+
+      await tapButton(tester, t('sync.off'));
+
+      expect(await record.load(), isNull);
+      expect(kit.container.read(kemlockMoveProvider).unfinished, isFalse);
+    });
+
     testWidgets('signs this phone out, deletes the session, the account and the cache, removes the target and keeps every entry', (
       tester,
     ) async {

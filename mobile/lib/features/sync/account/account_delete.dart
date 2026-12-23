@@ -14,6 +14,7 @@ import '../../../vault/vault_controller.dart';
 import '../../../vault/vault_providers.dart';
 import '../kemlock/km_account_changes.dart';
 import '../kemlock/km_session.dart' show keyKemlockAccount, keyKemlockCache, keyKemlockSession;
+import '../kemlock_move.dart';
 import '../sync.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
@@ -101,6 +102,8 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     keys.clearKeys();
     final store = ref.read(syncProvider.notifier);
     await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
+    // An unfinished move goes with the account, or the vault's own entries would wait for it for ever
+    ref.read(kemlockMoveProvider.notifier).forget();
     await store.forgetScope(kemlockScope, session);
     if (mounted) Navigator.of(context).maybePop();
   }
