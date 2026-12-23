@@ -96,7 +96,11 @@ class PlatformPasskeyChannel(private val activity: Activity, messenger: BinaryMe
         }
     }
 
-    /** Passes on that the server doesn't know a passkey. Best effort: the answer says nothing of what a provider did. */
+    /**
+     * Passes on that the server doesn't know a passkey. Best effort: the answer says nothing of what a provider did.
+     * `androidx.credentials` delivers a signal only through a provider library such as
+     * `credentials-play-services-auth`; this build has none, so it reaches no password manager and `onError` is called.
+     */
     private fun signalUnknown(call: MethodCall, result: MethodChannel.Result) {
         val rpId = call.argument<String>("rpId")
         val credentialId = call.argument<String>("credentialId")
@@ -111,7 +115,7 @@ class PlatformPasskeyChannel(private val activity: Activity, messenger: BinaryMe
                 object : CredentialManagerCallback<SignalCredentialStateResponse, SignalCredentialStateException> {
                     override fun onResult(result: SignalCredentialStateResponse) = Unit
 
-                    // No provider takes it, or the server doesn't name this app: the person was told
+                    // No provider library or password manager takes it, or the server doesn't name this app: the person was told
                     override fun onError(e: SignalCredentialStateException) = Unit
                 },
             )
