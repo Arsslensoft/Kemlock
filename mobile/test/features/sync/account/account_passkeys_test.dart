@@ -8,6 +8,7 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
+import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
@@ -435,6 +436,64 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final (name, rp, held) in [
+      ('one the vault held before the page opened', 'kem.example.com', true),
+      ('one of a site that isn\'t the server\'s', 'example.org', false),
+    ]) {
+      testWidgets('a refusal never takes back $name', (tester) async {
+        final routes = addRoutes(twoStep: true)
+          ..on('POST /account/passkeys/options', {
+            'options': {
+              'challenge': 'Y2g',
+              'rp': {'id': rp, 'name': 'Kemlock'},
+              'user': {'id': 'dQ', 'name': 'me'},
+            },
+          })
+          ..on(
+            'POST /account/passkeys',
+            http.Response(
+              jsonEncode({'type': 'urn:kemlock:problem:invalid-request', 'title': 'invalid', 'status': 400}),
+              400,
+              headers: {'content-type': 'application/problem+json'},
+            ),
+          );
+        final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+        final signalled = <String>[];
+        final kit = await openAccountWidget(
+          tester,
+          routes,
+          () => const KemlockPasskeysSheet(),
+          overrides: [browser.asOverride, passkeySignalProvider.overrideWithValue((rpId, id) async => signalled.add(id))],
+          before: (kit) async {
+            if (!held) return;
+            await kit.vault.addPasskey(
+              Passkey(
+                id: 'p1',
+                credentialId: newCredentialJson()['rawId']! as String,
+                rpId: rp,
+                userHandle: 'dQ',
+                userName: 'me',
+                privateKey: 'k',
+                addedAt: 1,
+              ),
+            );
+          },
+        );
+
+        await tester.tap(find.byKey(const ValueKey('passkey-add')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+        await tester.tap(find.byKey(const ValueKey('passkey-make')));
+        await tester.pumpAndSettle();
+
+        expect(signalled, isEmpty);
+        expect(kit.vaultState.allPasskeys.where((passkey) => passkey.trashedAt != null), isEmpty);
+        expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
+      });
+    }
 
     testWidgets('beside a second step that is on, a fresh code is asked first and sent with the credential', (tester) async {
       final routes = addRoutes(twoStep: true);
