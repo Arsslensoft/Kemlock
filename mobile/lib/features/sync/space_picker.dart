@@ -83,7 +83,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     };
     var selected = current ?? _mine;
     if (current != null) {
-      final picked = pick?.space == current ? '$current$_at${pick!.collection}' : null;
+      final picked = pick != null && pick.space == current ? '$current$_at${pick.collection}' : null;
       if (picked != null && options.containsKey(picked)) {
         selected = picked;
       } else if (served.contains(current) || spaces.any((space) => space.id == current)) {
