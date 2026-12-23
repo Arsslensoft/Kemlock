@@ -9,7 +9,6 @@ import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/models/passkey.dart';
-import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
@@ -403,7 +402,7 @@ void main() {
       expect(routes.count('POST /account/passkeys'), 0);
     });
 
-    testWidgets('a passkey the server refuses is said not to be added, and is signalled as unknown', (tester) async {
+    testWidgets('a passkey the server refuses is said not to be added', (tester) async {
       final routes = addRoutes(twoStep: true)
         ..on(
           'POST /account/passkeys',
@@ -414,13 +413,7 @@ void main() {
           ),
         );
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-      final signalled = <String>[];
-      await openAccountWidget(
-        tester,
-        routes,
-        () => const KemlockPasskeysSheet(),
-        overrides: [browser.asOverride, passkeySignalProvider.overrideWithValue((rpId, id) async => signalled.add(id))],
-      );
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
 
       await tester.tap(find.byKey(const ValueKey('passkey-add')));
       await tester.pumpAndSettle();
@@ -430,7 +423,6 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('passkey-make')));
       await tester.pumpAndSettle();
 
-      expect(signalled, [newCredentialJson()['rawId']]);
       expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
     });
 
@@ -456,12 +448,11 @@ void main() {
             ),
           );
         final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
-        final signalled = <String>[];
         final kit = await openAccountWidget(
           tester,
           routes,
           () => const KemlockPasskeysSheet(),
-          overrides: [browser.asOverride, passkeySignalProvider.overrideWithValue((rpId, id) async => signalled.add(id))],
+          overrides: [browser.asOverride],
           before: (kit) async {
             if (!held) return;
             await kit.vault.addPasskey(
@@ -486,7 +477,6 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('passkey-make')));
         await tester.pumpAndSettle();
 
-        expect(signalled, isEmpty);
         expect(kit.vaultState.allPasskeys.where((passkey) => passkey.trashedAt != null), isEmpty);
         expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
       });

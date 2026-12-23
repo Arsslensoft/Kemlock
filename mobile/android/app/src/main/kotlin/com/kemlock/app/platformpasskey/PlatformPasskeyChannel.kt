@@ -4,13 +4,7 @@ import android.app.Activity
 import android.os.Build
 import android.os.Bundle
 import android.os.OutcomeReceiver
-import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.credentials.CredentialManager
-import androidx.credentials.CredentialManagerCallback
-import androidx.credentials.SignalCredentialStateResponse
-import androidx.credentials.SignalUnknownCredentialRequest
-import androidx.credentials.exceptions.publickeycredential.SignalCredentialStateException
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -90,39 +84,9 @@ class PlatformPasskeyChannel(private val activity: Activity, messenger: BinaryMe
                     mapOf("supported" to PlatformPasskey.supported(Build.VERSION.SDK_INT), "package" to activity.packageName),
                 )
                 "get" -> get(call, result)
-                "signalUnknown" -> signalUnknown(call, result)
                 else -> result.notImplemented()
             }
         }
-    }
-
-    /**
-     * Passes on that the server doesn't know a passkey. Best effort: the answer says nothing of what a provider did.
-     * `androidx.credentials` delivers a signal only through a provider library such as
-     * `credentials-play-services-auth`; this build has none, so it reaches no password manager and `onError` is called.
-     */
-    private fun signalUnknown(call: MethodCall, result: MethodChannel.Result) {
-        val rpId = call.argument<String>("rpId")
-        val credentialId = call.argument<String>("credentialId")
-        if (rpId.isNullOrEmpty() || credentialId.isNullOrEmpty() || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            result.success(null)
-            return
-        }
-        try {
-            CredentialManager.create(activity).signalCredentialStateAsync(
-                SignalUnknownCredentialRequest(JSONObject().put("rpId", rpId).put("credentialId", credentialId).toString()),
-                activity.mainExecutor,
-                object : CredentialManagerCallback<SignalCredentialStateResponse, SignalCredentialStateException> {
-                    override fun onResult(result: SignalCredentialStateResponse) = Unit
-
-                    // No provider library or password manager takes it, or the server doesn't name this app: the person was told
-                    override fun onError(e: SignalCredentialStateException) = Unit
-                },
-            )
-        } catch (e: Exception) {
-            Log.w("PlatformPasskey", "The passkey could not be signalled", e)
-        }
-        result.success(null)
     }
 
     private fun get(call: MethodCall, result: MethodChannel.Result) {

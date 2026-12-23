@@ -53,22 +53,3 @@ class ChannelPlatformPasskeys implements KmPlatformPasskeys {
 
 /// The phone's credential provider. Tests put a fake in its place.
 final platformPasskeysProvider = Provider<KmPlatformPasskeys>((ref) => ChannelPlatformPasskeys());
-
-/// Tells the phone's password managers that the server of [rpId] doesn't know the passkey [credentialId], so they can drop
-/// it (Android 14 and later). It is a hint: a phone that can't pass it on changes nothing. An Android build without
-/// `androidx.credentials`' provider library, as this one is, passes it on to nobody.
-typedef PasskeySignal = Future<void> Function(String rpId, String credentialId);
-
-Future<void> _signalUnknownPasskey(String rpId, String credentialId) async {
-  if (Platform.isIOS) return;
-  try {
-    await ChannelPlatformPasskeys._channel.invokeMethod<void>('signalUnknown', {'rpId': rpId, 'credentialId': credentialId});
-  } on MissingPluginException {
-    // No native side
-  } on PlatformException {
-    // Nothing to do: the person was told
-  }
-}
-
-/// Tests put a fake in its place.
-final passkeySignalProvider = Provider<PasskeySignal>((ref) => _signalUnknownPasskey);

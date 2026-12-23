@@ -1,11 +1,10 @@
 /// A passkey made on the server's page that the server then didn't take. It opens nothing: the person is told, and it is
-/// taken out of the vault where Kemlock holds it and signalled as unknown to the phone's other password managers.
+/// taken out of the vault where Kemlock holds it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/public_suffixes.dart';
-import '../../../platform/platform_passkeys.dart';
 import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart' show KmAccountError;
 import '../kemlock/km_api.dart';
@@ -75,13 +74,11 @@ Future<Object> afterRefusedPasskey(WidgetRef ref, RecordingPasskeyCreator creato
     _ => false,
   };
   if (made == null || !refused) return error;
-  final signal = ref.read(passkeySignalProvider);
   final controller = ref.read(vaultControllerProvider.notifier);
   // The site and the id are both the server's word. A hostile one could name a passkey made long ago, or one of another
   // site, and have it thrown away: only what this page made, for this server's own site, is taken back
   if (creator.heldBefore(made.credentialId) || !await _ownSite(ref, made.rpId, creator.server!)) return KmPasskeyNotAdded(error);
   await controller.refusePasskey(made.rpId, made.credentialId);
-  await signal(made.rpId, made.credentialId);
   return KmPasskeyNotAdded(error);
 }
 
