@@ -2909,6 +2909,8 @@
   "kemlock.cert.warning": "A server that normally works without this should never ask. If yours does, someone may be between your phone and the server: don’t trust this certificate, and try again on another network.",
   "kemlock.cert.changed": "This server’s certificate is not the one you trusted before. Unless you replaced it yourself, someone may be between your phone and the server: don’t trust it.",
   "kemlock.cert.trust": "Trust this certificate",
+  "kemlock.cert.trusted": "You trusted a certificate for {host}.",
+  "kemlock.cert.forget": "Stop trusting it",
   "kemlock.back": "Back",
   "kemlock.move.vw.signInAgain": "Sign in again",
   "sync.removals.body": "Entries this sync would remove: {count}. If you meant that, remove them; if not, keep everything and what’s missing on one side comes back from the other.",

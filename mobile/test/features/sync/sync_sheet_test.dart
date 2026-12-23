@@ -12,6 +12,7 @@ import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
+import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -149,6 +150,28 @@ void main() {
     await tapButton(tester, t('kemlock.cert.trust'));
     expect(pins.pinFor(Uri.parse(folder)), 'AB12');
     expect(pins.pinFor(Uri.parse('https://other.example.com/')), isNull);
+  });
+
+  testWidgets('a trusted certificate is shown with the connection, and can be taken back there', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    final pins = kit.container.read(certificatePinsProvider)..trust(Uri.parse(folder), 'AB12');
+    await kit.save(
+      SyncSettings(
+        personal: SyncTarget(
+          dav: const DavAccount(url: folder, username: 'me', password: 'app-pw'),
+          file: syncFile,
+          key: b64(randomBytes(32)),
+        ),
+      ),
+    );
+    await kit.open(tester);
+    expect(find.text(t('kemlock.cert.trusted', {'host': 'dav.example.com'})), findsOneWidget);
+
+    await tapButton(tester, t('kemlock.cert.forget'));
+
+    expect(pins.trustedFor(Uri.parse(folder), 'AB12'), isNull);
+    expect(find.text(t('kemlock.cert.trusted', {'host': 'dav.example.com'})), findsNothing);
   });
 
   testWidgets('a server whose certificate is the trusted one, and that doesn’t answer, is unreachable, not refused', (tester) async {

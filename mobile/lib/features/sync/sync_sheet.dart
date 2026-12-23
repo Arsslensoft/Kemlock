@@ -241,6 +241,7 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
         if (status != null && status.unsent > 0)
           AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': status.unsent}))),
         if (status?.problem == SyncProblem.missing) MissingFileChoice(scope: personalScope, enabled: !offline),
+        TrustedCertificate(url: personal.dav.url, onTakenBack: ref.read(syncProvider.notifier).requestSync),
         // A certificate that changed stops the sync; it goes on only once the person has compared the new one
         if (status?.problem == SyncProblem.network && !offline)
           CertificateTrust(url: personal.dav.url, onTrusted: ref.read(syncProvider.notifier).requestSync),

@@ -326,7 +326,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       if (e.problem != KmProblem.network || !e.handshakeFailed) rethrow;
       final server = kmServerUrl(_server.text);
       final fingerprint = await ref.read(kemlockCertificateProbeProvider)(server);
-      final trusted = ref.read(certificatePinsProvider).pinFor(server) ?? pin;
+      final trusted = ref.read(certificatePinsProvider).trustedFor(server, pin);
       // The one already trusted isn't asked again; another one is, as changed
       if (fingerprint == null || !mounted || (trusted != null && normalizeFingerprint(trusted) == normalizeFingerprint(fingerprint))) {
         rethrow;

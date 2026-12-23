@@ -143,7 +143,8 @@ String? spaceName(SyncSettings? settings, String? spaceId) {
 }
 
 /// The certificates trusted on this phone, by server.
-final certificatePinsProvider = Provider<CertificatePins>((ref) => CertificatePins(ref.watch(keyValueStoreProvider)));
+// Made once, before anything can trust a certificate: what a setup left behind goes then
+final certificatePinsProvider = Provider<CertificatePins>((ref) => CertificatePins(ref.watch(keyValueStoreProvider))..sweep());
 
 /// Talks to WebDAV folders, through a gated client, which makes no request while offline
 /// mode is on. A server whose certificate the person trusted is reached with that one. Tests override it with a fake
@@ -255,6 +256,18 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   Future<void> saveScopeStates(Map<String, ScopeState> states, VaultSession session) =>
       _vault.saveEncryptedValue(_keyState, {for (final MapEntry(:key, :value) in states.entries) key: value.toJson()}, session);
 
+  /// Tells the trusted certificates which servers the open vault's [settings] use, so that one no vault needs goes.
+  void _keepCertificates(SyncSettings settings) {
+    final vaults = ref.read(vaultRegistryProvider);
+    final servers = [
+      ?settings.personal?.dav.url,
+      for (final space in settings.spaces) space.target.dav.url,
+      ?settings.vaultwarden?.server,
+      for (final server in settings.kemlock?.servers ?? const <KemlockServer>[]) server.url,
+    ];
+    ref.read(certificatePinsProvider).keep(vaults.active, servers.map(Uri.tryParse).nonNulls, vaults: vaults.allVaultIds());
+  }
+
   /// Reads the open vault's sync settings; called when it unlocks. Throws
   /// when they can't be read, after which the caller unloads.
   Future<void> load(VaultSession session) async {
@@ -264,9 +277,11 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     // A list that won't open leaves it unknown, which keeps every item of a space as it is
     final listed = await _vault.loadEncryptedValue(_keyListed, session).catchError((Object _) => null);
     if (generation != _generation) return;
+    final held = settings == null ? noSync : SyncSettings.fromJson(settings);
+    _keepCertificates(held);
     _update(
       SyncSnapshot(
-        settings: settings == null ? noSync : SyncSettings.fromJson(settings),
+        settings: held,
         listedSpaces: listed is List<Object?> ? {...listed.whereType<String>()} : null,
         status: {
           for (final MapEntry(:key, :value) in states.entries)
@@ -292,6 +307,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   Future<void> saveSettings(SyncSettings next, VaultSession session) async {
     await _vault.saveEncryptedValue(_keySettings, next.toJson(), session);
     if (!ref.mounted) return;
+    _keepCertificates(next);
     _update(state._with(settings: next));
     requestSync();
   }
