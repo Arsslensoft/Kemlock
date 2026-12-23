@@ -15,7 +15,10 @@ import 'package:kemlock/features/keys/key_standing.dart';
 import 'package:kemlock/features/lock/unlock_attempts.dart';
 import 'package:kemlock/features/recovery/recovery_shares.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/contact.dart';
@@ -23,6 +26,7 @@ import 'package:kemlock/models/custom_field.dart';
 import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/vault_key.dart';
+import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/shared_items.dart';
 import 'package:kemlock/platform/unlock_keys.dart';
 import 'package:kemlock/vault/biometrics.dart';
@@ -32,6 +36,7 @@ import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 
+import '../fakes/fake_device_keys.dart';
 import '../fakes/fake_reminders.dart';
 import '../fakes/fake_shared_items.dart';
 import '../fakes/fake_unlock_keys.dart';
@@ -112,6 +117,7 @@ void main() {
   late FlakyVaultStore vaultStore;
   late FakeBiometrics biometrics;
   late FakeUnlockKeys unlockKeys;
+  late FakeDeviceKeys deviceKeys;
   late FakeReminders reminders;
   late FakeSharedItems shared;
 
@@ -131,6 +137,7 @@ void main() {
     store = KeyValueStore.memory();
     vaults = VaultRegistry(store);
     unlockKeys = FakeUnlockKeys();
+    deviceKeys = FakeDeviceKeys();
     vaultStore = FlakyVaultStore(store, vaults, unlockKeys);
     biometrics = FakeBiometrics();
     now = DateTime.utc(2026, 10, 16, 12);
@@ -149,6 +156,7 @@ void main() {
         vaultStoreProvider.overrideWithValue(vaultStore),
         biometricsProvider.overrideWithValue(biometrics),
         unlockKeys.asOverride,
+        deviceKeysProvider.overrideWithValue(deviceKeys),
         clockProvider.overrideWithValue(() => now),
       ],
     );
@@ -411,6 +419,32 @@ void main() {
 
       expect(state().phase, VaultPhase.locked);
       expect(vaults.allVaultIds(), [mainVault]);
+    });
+
+    test("deletes both trust keys of the deleted vault's Kemlock account, and no other vault's", () async {
+      await openNew('first');
+      final work = await vaultStore.createVault('Work', 'second', listed: true);
+      final session = await vaultStore.unlockAnyVault('second', work);
+      await controller().open(session);
+      const account = '00000000-0000-4000-8000-000000000001';
+      const target = KemlockTarget(
+        accountId: account,
+        email: 'me@example.com',
+        servers: [KemlockServer(url: 'https://kem.example.com')],
+        deviceId: '00000000-0000-4000-8000-000000000002',
+      );
+      final sync = container.read(syncProvider.notifier);
+      await sync.load(session);
+      await sync.saveSettings(noSync.copyWith(kemlock: target), session);
+      final kept = kmTrustTag(mainVault, account);
+      for (final tag in [...kmTrustTags(kmTrustTag(work, account)), kept]) {
+        deviceKeys.wrapping[tag] = Uint8List(32);
+      }
+
+      controller().deleteVault();
+      await pumpEventQueue();
+
+      expect(deviceKeys.wrapping.keys, [kept]);
     });
 
     test('re-reads the name after Settings changed it', () async {

@@ -29,7 +29,7 @@ import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/sync/kemlock/km_files.dart' show kmServerFileId;
-import '../features/sync/kemlock/km_trust.dart' show kmTrustTag;
+import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/sync_merge.dart';
 import '../features/sync/sync_store.dart';
@@ -667,7 +667,10 @@ class VaultController extends Notifier<VaultState> {
       unawaited(ref.read(autofillPlatformProvider).removeVault(id).catchError((Object _) {}));
       unawaited(ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id)).catchError((Object _) {}));
       if (accountId != null) {
-        unawaited(ref.read(deviceKeysProvider).delete(kmTrustTag(id, accountId)).catchError((Object _) {}));
+        // A second key stands beside the first once the server's copy has been remade ([kmTrustTags])
+        for (final tag in kmTrustTags(kmTrustTag(id, accountId))) {
+          unawaited(ref.read(deviceKeysProvider).delete(tag).catchError((Object _) {}));
+        }
       }
     } else {
       unawaited(ref.read(pendingShareProvider.notifier).wipe());
