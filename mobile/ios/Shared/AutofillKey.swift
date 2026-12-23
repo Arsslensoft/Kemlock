@@ -97,10 +97,14 @@ enum AutofillKey {
     throw AutofillKeyError.failed(describe(error))
   }
 
-  static func delete() {
+  /// False when the Keychain refused to delete the key.
+  @discardableResult
+  static func delete() -> Bool {
     let query: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag]
-    SecItemDelete(withGroup(query) as CFDictionary)
-    SecItemDelete(query as CFDictionary)
+    let grouped = SecItemDelete(withGroup(query) as CFDictionary)
+    let plain = SecItemDelete(query as CFDictionary)
+    // A build with no Keychain, as an unsigned one, keeps no key either
+    return [grouped, plain].allSatisfy { [errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains($0) }
   }
 
   /// [data] encrypted to [privateKey]'s public half; no prompt.

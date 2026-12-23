@@ -219,6 +219,26 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(try outOfBackups(), true)
   }
 
+  /// A removal that leaves something behind says so, so the app tries again.
+  func testSaysWhenTheFilesStay() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path)
+      try? FileManager.default.removeItem(at: base)
+    }
+    try store.write(Data([1]), to: store.copyURL("main"))
+    // A folder that can't be written keeps what is in it
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: store.folder.path)
+
+    XCTAssertFalse(store.removeVault("main"))
+    XCTAssertFalse(store.removeAll())
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path)
+    XCTAssertTrue(store.removeVault("main"))
+    XCTAssertTrue(store.removeAll())
+  }
+
   func testAStoreWhoseStateCantBeReadIsSealed() throws {
     let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     defer { try? FileManager.default.removeItem(at: base) }

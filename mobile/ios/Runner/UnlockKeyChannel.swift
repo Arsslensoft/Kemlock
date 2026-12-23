@@ -145,13 +145,21 @@ enum UnlockKeychain {
     return key
   }
 
-  static func delete(_ vault: String) {
-    SecItemDelete(query(vault) as CFDictionary)
+  /// False when the Keychain refused to delete the item.
+  @discardableResult
+  static func delete(_ vault: String) -> Bool {
+    gone(SecItemDelete(query(vault) as CFDictionary))
   }
 
-  /// Deletes every vault's item, and nothing outside [service].
-  static func deleteAll() {
-    SecItemDelete(query(nil) as CFDictionary)
+  /// Deletes every vault's item, and nothing outside [service]; false when the Keychain refused.
+  @discardableResult
+  static func deleteAll() -> Bool {
+    gone(SecItemDelete(query(nil) as CFDictionary))
+  }
+
+  /// Whether [status] leaves no item: a build with no Keychain, as an unsigned one, keeps none.
+  private static func gone(_ status: OSStatus) -> Bool {
+    status == errSecSuccess || status == errSecItemNotFound || status == errSecMissingEntitlement
   }
 }
 
@@ -213,13 +221,11 @@ final class UnlockKeyChannel {
     case "delete":
       guard let vault else { return result(nil) }
       queue.async {
-        UnlockKeychain.delete(vault)
-        answer(.success(nil))
+        answer(UnlockKeychain.delete(vault) ? .success(nil) : .failure(.failed("The key is still in the Keychain")))
       }
     case "deleteAll":
       queue.async {
-        UnlockKeychain.deleteAll()
-        answer(.success(nil))
+        answer(UnlockKeychain.deleteAll() ? .success(nil) : .failure(.failed("A key is still in the Keychain")))
       }
     default:
       result(FlutterMethodNotImplemented)

@@ -8,6 +8,15 @@ import javax.crypto.Cipher
 import org.json.JSONObject
 
 /**
+ * Deletes [files], folders with what is in them, and says whether nothing of them is left. Deleting fails without a word,
+ * and an erase has to know.
+ */
+internal fun removedAll(vararg files: File): Boolean {
+    files.forEach { it.deleteRecursively() }
+    return files.none { it.exists() }
+}
+
+/**
  * The files autofill reads, in `noBackupFilesDir/autofill`, out of Android's backups: the key
  * they're sealed to stays on this phone, so a restored copy could never be opened.
  *
@@ -91,6 +100,7 @@ class AutofillStore(context: Context) {
     /** Ensures a valid hardware key and wrapped DEK exist, wiping stale copies first if invalidated. */
     fun ensureKey() {
         if (!AutofillKey.isValid(dir)) {
+            // What stays of the old files opens with no key, and doesn't keep a new one from being made
             removeAll()
             AutofillKey.create(dir)
         }
@@ -123,9 +133,9 @@ class AutofillStore(context: Context) {
         if (takes == null) file(vault, TAKES).delete() else writeAtomically(file(vault, TAKES), takes.toJson())
     }
 
-    fun removeVault(vault: String) {
-        for (suffix in listOf(COPY, INDEX, PICKS, PLAIN_PICKS, NO_CODES, TAKES, RENAMES)) file(vault, suffix).delete()
-    }
+    /** Removes the vault's files; false when one is still there. */
+    fun removeVault(vault: String): Boolean =
+        removedAll(*listOf(COPY, INDEX, PICKS, PLAIN_PICKS, NO_CODES, TAKES, RENAMES).map { file(vault, it) }.toTypedArray())
 
     /**
      * Items of [vault] were given new ids, old to new. The sealed picks can't be rewritten without the key, so the ids
@@ -148,10 +158,11 @@ class AutofillStore(context: Context) {
         json.keys().asSequence().associateWith { json.getString(it) }
     }.getOrDefault(emptyMap())
 
-    /** Every vault's files and the key. */
-    fun removeAll() {
-        dir.deleteRecursively()
+    /** Every vault's files and the key, which goes even when a file stays; false when one is still there. */
+    fun removeAll(): Boolean {
+        val gone = removedAll(dir)
         AutofillKey.delete()
+        return gone
     }
 
     /** What suggestions may show before biometrics: the indexes and their plain picks. */

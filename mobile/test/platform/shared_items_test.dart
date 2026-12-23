@@ -306,6 +306,18 @@ void main() {
       expect(fresh.existsSync(), isFalse);
     });
 
+    testWaiting('wiping says when the native side keeps something, so an erase tries again', (tester) async {
+      shared.refusesClear = true;
+      start();
+      final file = copied('contract.pdf');
+      await arrive(tester, itemOf(file));
+
+      await expectLater(pending().wipe(), throwsStateError);
+
+      expect(file.existsSync(), isFalse, reason: 'what can go still goes');
+      expect(shared.clears, 1);
+    });
+
     testWaiting('wiping forgets the item, empties the directory and clears the native side once', (tester) async {
       start();
       final file = copied('contract.pdf');

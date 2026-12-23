@@ -8,6 +8,7 @@ import com.kemlock.app.autofill.FormInbox
 import com.kemlock.app.autofill.FormRecord
 import com.kemlock.app.autofill.KeyInvalidatedException
 import com.kemlock.app.autofill.PasskeyEntry
+import com.kemlock.app.autofill.removedAll
 import com.kemlock.app.passwords.LoginInbox
 import com.kemlock.app.passwords.LoginRecord
 import org.json.JSONObject
@@ -180,18 +181,11 @@ class PasskeyStore(root: File, private val sealer: Sealer = HardwareSealer(File(
         }
     }
 
-    /** Everything of [vault]: its inbox key, its inbox files and the provider's records. */
-    fun removeVault(vault: String) {
-        keyFile(vault).delete()
-        inboxDir(vault).deleteRecursively()
-        createdDir(vault).deleteRecursively()
-    }
+    /** Everything of [vault]: its inbox key, its inbox files and the provider's records; false when some of it stays. */
+    fun removeVault(vault: String): Boolean = removedAll(keyFile(vault), inboxDir(vault), createdDir(vault))
 
-    /** Every vault's inbox keys, inbox files and records. */
-    fun removeAll() {
-        inbox.deleteRecursively()
-        created.deleteRecursively()
-    }
+    /** Every vault's inbox keys, inbox files and records; false when some of it stays. */
+    fun removeAll(): Boolean = removedAll(inbox, created)
 
     private fun records(dir: File): List<Pair<String, JSONObject>> = dir.listFiles()
         ?.filter { it.isFile && validName.matches(it.name) }?.sortedBy { it.name }

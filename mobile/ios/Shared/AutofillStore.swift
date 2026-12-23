@@ -129,10 +129,19 @@ struct AutofillStore {
 
   func remove(_ url: URL) { try? FileManager.default.removeItem(at: url) }
 
-  /// Removes the vault's files, its passkeys and the passkeys waiting in its inbox.
-  func removeVault(_ vault: String) {
+  /// Removes [urls], folders with what is in them, and says whether nothing of them is left: removing
+  /// fails without a word, and an erase has to know.
+  private func removed(_ urls: [URL]) -> Bool {
+    for url in urls { remove(url) }
+    return urls.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
+  }
+
+  /// Removes the vault's files, its passkeys and the passkeys waiting in its inbox; false when some
+  /// of it stays.
+  @discardableResult
+  func removeVault(_ vault: String) -> Bool {
     let urls = [copyURL(vault), indexURL(vault), picksURL(vault), plainPicksURL(vault), passkeyVaultURL(vault), madeFolder(vault), inboxFolder(vault)]
-    for url in urls + [renamesURL(vault)] { remove(url) }
+    return removed(urls + [renamesURL(vault)])
   }
 
   /// Items of [vault] were given new ids, old to new. The sealed picks can't be
@@ -154,7 +163,8 @@ struct AutofillStore {
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: String] ?? [:]
   }
 
-  func removeAll() { remove(folder) }
+  @discardableResult
+  func removeAll() -> Bool { removed([folder]) }
 
   // ─── The app's side ────────────────────────────────────────────────────────
 
@@ -237,16 +247,20 @@ struct AutofillStore {
     }
   }
 
-  /// Removes every vault's files and the key. The inboxes stay: see [removeEverything].
-  func reset() {
-    removeAll()
-    AutofillKey.delete()
+  /// Removes every vault's files and the key, which goes even when a file stays; false when one is
+  /// still there. The inboxes stay: see [removeEverything].
+  @discardableResult
+  func reset() -> Bool {
+    let gone = removeAll()
+    return AutofillKey.delete() && gone
   }
 
-  /// Removes every vault's files, the key and the passkeys waiting in the inboxes, when every vault is wiped.
-  func removeEverything() {
-    reset()
-    remove(inboxRoot)
+  /// Removes every vault's files, the key and the passkeys waiting in the inboxes, when every vault
+  /// is wiped; false when some of it stays.
+  @discardableResult
+  func removeEverything() -> Bool {
+    let gone = reset()
+    return removed([inboxRoot]) && gone
   }
 
   /// Keeps [domains], the breach list's, for the warning before a fill. Public data, so in the clear.

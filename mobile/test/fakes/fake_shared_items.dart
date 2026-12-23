@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:kemlock/platform/shared_items.dart';
 
@@ -14,6 +15,9 @@ class FakeSharedItems implements SharedItems {
 
   /// How many times [clear] was called.
   var clears = 0;
+
+  /// Makes [clear] fail, as a native side that still holds something.
+  var refusesClear = false;
 
   final _incoming = StreamController<SharedArrival>.broadcast();
 
@@ -33,5 +37,8 @@ class FakeSharedItems implements SharedItems {
   Stream<SharedArrival> get incoming => _incoming.stream;
 
   @override
-  Future<void> clear() async => clears++;
+  Future<void> clear() async {
+    clears++;
+    if (refusesClear) throw PlatformException(code: 'removeFailed');
+  }
 }
