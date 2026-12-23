@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../core/providers.dart';
 import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
@@ -141,9 +142,23 @@ String? spaceName(SyncSettings? settings, String? spaceId) {
   return null;
 }
 
+/// The certificates trusted on this phone, by server.
+final certificatePinsProvider = Provider<CertificatePins>((ref) => CertificatePins(ref.watch(keyValueStoreProvider)));
+
 /// Talks to WebDAV folders, through a gated client, which makes no request while offline
-/// mode is on. Tests override it with a fake server's client.
-final webDavProvider = Provider<WebDav>((ref) => WebDav(ref.watch(gatedClientProvider)));
+/// mode is on. A server whose certificate the person trusted is reached with that one. Tests override it with a fake
+/// server's client.
+final webDavProvider = Provider<WebDav>((ref) {
+  final plain = ref.watch(plainClientProvider);
+  final pinned = ref.watch(plainPinnedClientFactoryProvider);
+  final pins = ref.watch(certificatePinsProvider);
+  final client = GatedClient(
+    () => OriginPinnedClient(pins, (pin) => pin == null ? plain() : pinned(pin)),
+    ref.watch(networkGateProvider),
+  );
+  ref.onDispose(client.close);
+  return WebDav(client);
+});
 
 /// Makes the plain client the servers' factory wraps, pinning a self-signed
 /// certificate's fingerprint when given one. Tests override it to see what the gate lets
@@ -155,9 +170,11 @@ final plainPinnedClientFactoryProvider = Provider<http.Client Function(String? p
 
 /// Makes the client the servers are talked to through: a gated one, which makes no request
 /// while offline mode is on. Tests override it with a fake server's client.
-final pinnedClientFactoryProvider = Provider<http.Client Function(String? pin)>(
-  (ref) => gatedClientFactory(ref.watch(networkGateProvider), ref.watch(plainPinnedClientFactoryProvider)),
-);
+final pinnedClientFactoryProvider = Provider<http.Client Function(String? pin)>((ref) {
+  final make = ref.watch(plainPinnedClientFactoryProvider);
+  final pins = ref.watch(certificatePinsProvider);
+  return gatedClientFactory(ref.watch(networkGateProvider), (pin) => OriginPinnedClient(pins, make, fallback: pin));
+});
 
 /// Who this phone says it is to the old Vaultwarden server of a move: device type 1 on iOS and 0 on Android. The names and
 /// the version are `VwClientInfo`'s own.

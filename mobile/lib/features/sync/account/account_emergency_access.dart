@@ -187,7 +187,9 @@ Future<bool?> _mailConfigured(KmConnection connection) async {
 const kmEmergencyWaits = [1, 3, 7, 14, 30, 60, 90];
 
 /// The sealed key's fingerprint as lines of five groups, as the people read it to each other.
-List<String> fingerprintLines(String digits) {
+List<String> fingerprintLines(String fingerprint) {
+  // Core writes the digits already in groups: the spaces go before they are counted off again
+  final digits = fingerprint.replaceAll(RegExp(r'\s'), '');
   final groups = [for (var i = 0; i < digits.length; i += 5) digits.substring(i, i + 5 > digits.length ? digits.length : i + 5)];
   return [for (var i = 0; i < groups.length; i += 4) groups.skip(i).take(4).join(' ')];
 }

@@ -26,3 +26,10 @@ object FillChoice {
         return Fill.CODE
     }
 }
+
+/** What [make] gives, or null when Android refuses it: one refused part of a fill reply never costs the rest. */
+fun <T> optionalPart(make: () -> T): T? = try {
+    make()
+} catch (_: RuntimeException) {
+    null
+}

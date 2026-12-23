@@ -40,6 +40,7 @@ const _fieldIds = {
   'notes': 'history.field.note',
   'text': 'history.field.text',
   'accountId': 'history.field.accountId',
+  'linkedLoginId': 'history.field.linkedLoginId',
   'piv': 'history.field.piv',
   'cardholder': 'history.field.cardholder',
   'number': 'history.field.number',
@@ -73,6 +74,23 @@ String fieldLabel(BuildContext context, String key) {
   }
   final id = _fieldIds[key];
   return id == null ? key : context.t(id);
+}
+
+/// [change] with a link to another item said by that item's name, since its id tells a person nothing; [gone] stands for
+/// an item the vault no longer holds. Any other field is as it is.
+VersionChange namedLink(VersionChange change, VaultState vault, {required String gone}) {
+  if (change.key != 'accountId' && change.key != 'linkedLoginId') return change;
+  String? name(String? id) {
+    if (id == null || id.isEmpty) return id;
+    if (change.key == 'accountId') {
+      final account = vault.allAccounts.where((account) => account.id == id).firstOrNull;
+      if (account == null) return gone;
+      return account.issuer.isNotEmpty ? account.issuer : account.label;
+    }
+    return vault.allLogins.where((login) => login.id == id).firstOrNull?.name ?? gone;
+  }
+
+  return VersionChange(key: change.key, kind: change.kind, before: name(change.before), after: name(change.after), secret: change.secret);
 }
 
 /// The History row of [entry]'s sheet: how many earlier versions it keeps, opening them. Shows nothing while there are none.
@@ -281,7 +299,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
           child: _ChangeView(
             label: fieldLabel(context, change.key),
-            change: change,
+            change: namedLink(change, ref.read(vaultControllerProvider), gone: context.t('history.linkedGone')),
             hidden: hidden,
             shown: _shown.contains((version, change.key)),
             onToggle: () => unawaited(_toggle((version, change.key))),

@@ -4,6 +4,7 @@ import java.math.BigInteger
 import javax.crypto.AEADBadTagException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,5 +135,12 @@ class DeviceKeyFormatTest {
         } catch (expected: DeviceKeyError.Failed) {
             assertEquals("failed", expected.code)
         }
+    }
+
+    @Test
+    fun `work that gives nothing back is answered with null, which the channel can send`() {
+        val nothing: () -> Any? = { }
+        assertNull(DeviceKeyFormat.reply(nothing()))
+        assertEquals("point", DeviceKeyFormat.reply("point"))
     }
 }

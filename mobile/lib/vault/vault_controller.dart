@@ -14,6 +14,7 @@ import 'package:kemlock_core/vault/trash.dart';
 
 import '../core/ids.dart';
 import '../core/providers.dart';
+import '../core/storage/key_value_store.dart';
 import '../core/public_suffixes.dart';
 import '../core/toasts.dart';
 import '../crypto/account/encoding.dart' show Owner, uuidBytes;
@@ -653,21 +654,58 @@ class VaultController extends Notifier<VaultState> {
   /// vault's biometric unlock key, every hardware device key, push
   /// registration, Credential Exchange export registration, active clipboard
   /// secret and every scheduled key reminder, so a reset leaves none behind;
-  /// so does a shared item still waiting, with its file.
+  /// so does a shared item still waiting, with its file. The mark stays until
+  /// all of it ended, and a launch that finds it does it again.
   void wiped() {
     _wipeSession(state.session);
     _forgetSuccessors();
+    final storage = ref.read(keyValueStoreProvider);
+    markVaultErase(storage);
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
-    unawaited(ref.read(pendingShareProvider.notifier).wipe());
-    unawaited(ref.read(keyRemindersProvider).cancelAll());
-    unawaited(ref.read(autofillPlatformProvider).removeAll().catchError((Object _) {}));
-    unawaited(ref.read(unlockKeysProvider).deleteAll().catchError((Object _) {}));
-    unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
-    unawaited(ref.read(pushTokensProvider).stop().catchError((Object _) {}));
-    unawaited(ref.read(credentialExportProvider).clearExports().catchError((Object _) {}));
-    unawaited(ref.read(attachmentStoreProvider).deleteAll().catchError((Object _) {}));
+    unawaited(_eraseBesideStorage(storage));
     state = VaultState(phase: VaultPhase.setup, vault: _describe());
   }
+
+  Future<void> _eraseBesideStorage(KeyValueStore storage) async {
+    final stored = _flushed(storage);
+    final unlockKeys = ref.read(unlockKeysProvider);
+    final deviceKeys = ref.read(deviceKeysProvider);
+    final ended = await Future.wait([
+      _attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
+      _attempt(() => ref.read(keyRemindersProvider).cancelAll()),
+      _attempt(() => ref.read(autofillPlatformProvider).removeAll()),
+      _attempt(() => ref.read(pushTokensProvider).stop()),
+      _attempt(() => ref.read(credentialExportProvider).clearExports()),
+      _attempt(() => ref.read(attachmentStoreProvider).deleteAll()),
+      // The hardware keys go only once the erase has reached the phone's storage
+      _attempt(() => stored.then((_) => unlockKeys.deleteAll())),
+      _attempt(() => stored.then((_) => deviceKeys.deleteAll())),
+    ]);
+    // A vault made meanwhile took the mark with it (LockSafeVaultStore.setupVault)
+    if (!ended.contains(false)) endVaultErase(storage);
+  }
+
+  /// Finishes at launch what an erase left beside the storage, when the app was killed in the middle of it or one removal
+  /// failed. A vault made since keeps everything.
+  void finishCutShortErase() {
+    final storage = ref.read(keyValueStoreProvider);
+    if (!vaultEraseUnfinished(storage)) return;
+    if (_store.isVaultSetup()) return endVaultErase(storage);
+    wiped();
+  }
+
+  /// Whether [removal] ended well. One that fails doesn't keep the others from running.
+  Future<bool> _attempt(Future<void> Function() removal) async {
+    try {
+      await removal();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Once the removals so far have reached the phone's storage, or it refused one: the keys go all the same.
+  Future<void> _flushed(KeyValueStore storage) => storage.flush().catchError((Object _) {});
 
   /// Locks, with the lock screen set to another listed vault.
   void switchVault(String id) {
@@ -698,37 +736,38 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Removes what the phone keeps of the deleted vault [id] outside the storage, with all device-wide registrations when
-  /// no vault is left. The deletion's mark goes once all of it ended, so a launch after a kill does it again.
+  /// no vault is left. The deletion's mark goes once all of it ended well, so a launch after a kill or a failure does it
+  /// again.
   Future<void> _removeBesideStorage(String id, String? accountId) async {
     final storage = ref.read(keyValueStoreProvider);
     final anyLeft = _store.isVaultSetup();
-    Future<void> attempt(Future<void> Function() removal) async {
-      try {
-        await removal();
-      } catch (_) {
-        // One that fails doesn't keep the others from running
-      }
-    }
+    // The hardware keys go only once the vault's removal has reached the phone's storage
+    final stored = _flushed(storage);
+    final unlockKeys = ref.read(unlockKeysProvider);
+    final deviceKeys = ref.read(deviceKeysProvider);
+    Future<bool> attempt(Future<void> Function() removal) => _attempt(removal);
+    Future<bool> attemptKey(Future<void> Function() removal) => _attempt(() => stored.then((_) => removal()));
 
-    await Future.wait([
+    final ended = await Future.wait([
       attempt(() => ref.read(keyRemindersProvider).cancelVault(id)),
-      attempt(() => ref.read(unlockKeysProvider).delete(id)),
+      attemptKey(() => unlockKeys.delete(id)),
       attempt(() => ref.read(attachmentStoreProvider).deleteVault(id)),
       if (anyLeft) ...[
         attempt(() => ref.read(autofillPlatformProvider).removeVault(id)),
-        attempt(() => ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id))),
+        attemptKey(() => deviceKeys.delete(kmDeviceKeyTag(id))),
         if (accountId != null)
           // Core keeps the trusted-device key under one of two tags, and both go
-          for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attempt(() => ref.read(deviceKeysProvider).delete(tag)),
+          for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attemptKey(() => deviceKeys.delete(tag)),
       ] else ...[
         attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
         attempt(() => ref.read(autofillPlatformProvider).removeAll()),
-        attempt(() => ref.read(deviceKeysProvider).deleteAll()),
+        attemptKey(() => deviceKeys.deleteAll()),
         attempt(() => ref.read(pushTokensProvider).stop()),
         attempt(() => ref.read(credentialExportProvider).clearExports()),
       ],
     ]);
-    endVaultDeletion(storage, id);
+    // One that failed leaves the mark, and the next launch tries again
+    if (!ended.contains(false)) endVaultDeletion(storage, id);
   }
 
   /// Re-reads the open vault's name and visibility after Settings changed them.
@@ -1681,6 +1720,18 @@ class VaultController extends Notifier<VaultState> {
     return _addItem(_passkeys, passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset));
   }
 
+  /// Credential ids a server didn't take, which AutoFill's inbox may still bring in.
+  final _refusedPasskeys = <String>{};
+
+  /// Takes out a passkey the server didn't take, into the Trash, now or when the inbox brings it.
+  Future<void> refusePasskey(String rpId, String credentialId) async {
+    _refusedPasskeys.add(credentialId);
+    final held = liveItems(state.allPasskeys).where((passkey) => passkey.rpId == rpId && passkey.credentialId == credentialId);
+    for (final passkey in held.toList()) {
+      await deletePasskey(passkey);
+    }
+  }
+
   /// Adds the passkeys of [list] the vault doesn't hold yet, by credential
   /// id, in one save, without a toast. Returns how many it added, or null
   /// when the save failed and nothing changed.
@@ -1690,7 +1741,8 @@ class VaultController extends Notifier<VaultState> {
     final held = {for (final passkey in liveItems(state.allPasskeys)) passkey.credentialId};
     final fresh = [
       for (final passkey in list)
-        if (held.add(passkey.credentialId)) passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset),
+        if (!_refusedPasskeys.contains(passkey.credentialId) && held.add(passkey.credentialId))
+          passkey.copyWith(addedAt: passkey.addedAt == 0 ? _now : passkey.addedAt, updatedAt: unset),
     ];
     if (fresh.isEmpty) return 0;
     final previous = state.allPasskeys;

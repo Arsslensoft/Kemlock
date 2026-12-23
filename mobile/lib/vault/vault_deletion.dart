@@ -50,3 +50,15 @@ void endVaultDeletion(KeyValueStore store, String id) {
   vaults.removeVaultData(id);
   return (id: id, accountId: mark.length > 1 && mark[1].isNotEmpty ? mark[1] : null);
 }
+
+/// Stands while what an erase of every vault removes beside the storage (hardware keys, autofill copies, stored files) is
+/// not all gone, so that a launch finishes it. The storage itself is erased under core's own mark. The `::` keeps it
+/// out of the first vault's keys, as [keyDeletingVault].
+const keyErasingBeside = 'backmycodes_erasing::beside';
+
+void markVaultErase(KeyValueStore store) => store.setItem(keyErasingBeside, '1');
+
+/// The erase is over, or a vault is made, which nothing of the erase may then touch.
+void endVaultErase(KeyValueStore store) => store.removeItem(keyErasingBeside);
+
+bool vaultEraseUnfinished(KeyValueStore store) => store.getItem(keyErasingBeside) != null;

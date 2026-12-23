@@ -104,10 +104,19 @@ void main() {
     expect(find.text(t('kemlock.devices.lastSeen', {'when': t('kemlock.devices.never')})), findsOneWidget);
   });
 
+  testWidgets('nothing is signed out until the person confirms', (tester) async {
+    final opened = await _open(tester, [_phone, _extension]);
+
+    await tapButton(tester, t('kemlock.devices.signOut'));
+
+    expect(opened.server.signedOut, isEmpty);
+  });
+
   testWidgets('signing out a device ends it by its id', (tester) async {
     final opened = await _open(tester, [_phone, _extension]);
 
     await tapButton(tester, t('kemlock.devices.signOut'));
+    await tapButton(tester, t('kemlock.devices.confirm'));
 
     expect(opened.server.signedOut, ['dev-2']);
   });
@@ -116,6 +125,7 @@ void main() {
     final opened = await _open(tester, [_phone, _extension, _laptop]);
 
     await tapButton(tester, t('kemlock.devices.signOutOthers'));
+    await tapButton(tester, t('kemlock.devices.confirm'));
 
     expect(opened.server.signedOut, ['dev-2', 'dev-3']);
   });
@@ -125,6 +135,7 @@ void main() {
     opened.server.goneDevices.add('dev-2');
 
     await tapButton(tester, t('kemlock.devices.signOutOthers'));
+    await tapButton(tester, t('kemlock.devices.confirm'));
 
     expect(opened.server.signedOut, ['dev-3']);
   });

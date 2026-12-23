@@ -78,6 +78,12 @@ object DeviceKeyFormat {
 
     fun isValidTag(tag: String): Boolean = TAG.matches(tag)
 
+    /**
+     * What goes back to Dart for [value]. Work that gives nothing back is Kotlin's `Unit`, which the channel's codec
+     * can't send: it throws on the main thread and takes the app down.
+     */
+    fun reply(value: Any?): Any? = if (value is Unit) null else value
+
     /** The Keystore alias of the key under [tag]. */
     fun alias(tag: String): String = PREFIX + tag
 
@@ -272,7 +278,7 @@ class DeviceKeyChannel(messenger: BinaryMessenger) : MethodChannel.MethodCallHan
         worker.execute {
             try {
                 val answer = work()
-                main.post { result.success(answer) }
+                main.post { result.success(DeviceKeyFormat.reply(answer)) }
             } catch (e: DeviceKeyError) {
                 main.post { result.error(e.code, e.message, null) }
             } catch (e: Exception) {

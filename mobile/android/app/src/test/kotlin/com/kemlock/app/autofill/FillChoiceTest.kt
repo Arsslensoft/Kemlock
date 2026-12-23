@@ -1,5 +1,6 @@
 package com.kemlock.app.autofill
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -58,5 +59,11 @@ class FillChoiceTest {
         assertEquals(Fill.FORM, FillChoice.choose(login(), code(), null, form(FormKind.CITY, FormKind.POSTAL_CODE)))
         assertEquals(null, FillChoice.choose(null, code(), null, null))
         assertEquals(null, FillChoice.choose(login(), code(), null, null))
+    }
+
+    @Test
+    fun `a part Android refuses is left out, not thrown`() {
+        assertEquals("prompt", optionalPart { "prompt" })
+        assertNull(optionalPart<String> { throw IllegalStateException("refused") })
     }
 }

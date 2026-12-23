@@ -266,6 +266,18 @@ class KmSetupFlow {
     return (target: target, trusted: trusted);
   }
 
+  /// Takes [deviceId], the one this phone was before it signed in again, off the account's devices with the new
+  /// [session], so dead ones don't pile up. A server that refuses, or no longer knows it, is not an error.
+  Future<void> forgetDevice(KmSession session, String deviceId) async {
+    final signIn = _signIn;
+    if (signIn == null || deviceId.isEmpty || deviceId == session.deviceId) return;
+    try {
+      await signIn.auth.signOutDevice(signIn.server, session.tokens.access, deviceId);
+    } catch (_) {
+      // It stays listed until the person removes it
+    }
+  }
+
   /// Stores the Secret Key the person gave for the account that just signed in, by its server and id.
   Future<void> _keepSecretKey(KmSession session) async {
     final entry = _entry;

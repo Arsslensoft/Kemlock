@@ -46,6 +46,8 @@ Future<void> main() async {
   // An erase of every vault the app was killed in the middle of is finished, with what it does beside
   // storage, before anything reads a vault: what it left would open, perhaps with the erase setting gone.
   if (container.read(vaultRegistryProvider).finishCutShortErase()) container.read(vaultControllerProvider.notifier).wiped();
+  // And what an earlier launch left of an erase beside the storage
+  container.read(vaultControllerProvider.notifier).finishCutShortErase();
   // So is the deletion of one vault
   container.read(vaultControllerProvider.notifier).finishCutShortDeletion();
   // Locks when Android's main screen is closed for good, which no longer ends the engine (openspec:

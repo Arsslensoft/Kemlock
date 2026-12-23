@@ -578,12 +578,15 @@ class _PausedTag extends StatelessWidget {
 }
 
 /// A switch at the end of a row, named for screen readers.
-class _LabelledSwitch extends StatelessWidget {
+class _LabelledSwitch extends StatelessWidget implements RowToggle {
   const _LabelledSwitch({required this.label, required this.value, required this.onChanged});
 
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
+
+  @override
+  VoidCallback get toggle => () => onChanged(!value);
 
   @override
   Widget build(BuildContext context) => Semantics(

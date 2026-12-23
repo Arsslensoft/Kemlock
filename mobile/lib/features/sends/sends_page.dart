@@ -130,7 +130,7 @@ class _SendsPageState extends ConsumerState<SendsPage> {
                     label: Text(context.t('sends.new')),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => unawaited(showOpenSendSheet(context)),
+                    onPressed: offline ? null : () => unawaited(showOpenSendSheet(context)),
                     icon: const Icon(Icons.link_rounded),
                     label: Text(context.t('sends.open')),
                   ),

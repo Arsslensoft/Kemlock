@@ -23,6 +23,7 @@ import '../kemlock/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
 import 'account_support.dart';
 import 'browser_passkey_creator.dart';
+import 'refused_passkey.dart';
 
 class KemlockPasskeysSheet extends ConsumerStatefulWidget {
   const KemlockPasskeysSheet({super.key});
@@ -169,15 +170,20 @@ class _KemlockPasskeysSheetState extends ConsumerState<KemlockPasskeysSheet> wit
   Future<void> _add() async {
     final name = _newName.text.trim().isEmpty ? context.t('kemlock.acct.passkeys.defaultName') : _newName.text.trim();
     final typed = _typed;
+    final creator = RecordingPasskeyCreator(ref.read(kemlockPasskeyCreatorProvider));
     final made = await run((connection, account) async {
       // A wrong password is found before a credential is made, which it would leave on the device with nothing storing it
       await checkPasswordFirst(ref, connection, typed);
       if (!mounted) return (null,);
-      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
+      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: creator);
       // The proof is made after the authenticator was touched, right before the request: its state or challenge is short-lived
       return (await enrol.addPasskey(name, proof: freshProofOf(context, ref, connection, typed)),);
     });
     _forgetProof();
+    if (made == null && mounted && error != null) {
+      final shown = await afterRefusedPasskey(ref, creator, error!);
+      if (mounted) setState(() => error = shown);
+    }
     if (made == null || !mounted) return;
     setState(() {
       _adding = false;

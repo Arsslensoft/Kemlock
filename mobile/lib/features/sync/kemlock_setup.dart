@@ -60,6 +60,7 @@ import 'kemlock_flow.dart';
 import 'kemlock_host_factory.dart';
 import 'kemlock_key_step.dart';
 import 'kemlock_move_sheet.dart';
+import 'kemlock_resume.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
@@ -83,6 +84,7 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
   KmSignInError(:final issue, :final detail) => context.t('kemlock.signin.${issue.name}', {'host': host, 'methods': detail ?? ''}),
   KmApprovalError(:final issue) => context.t('kemlock.approval.problem.${issue.name}'),
   KmError(problem: KmProblem.auth) => context.t('kemlock.signin.wrongPassword'),
+  KmError(problem: KmProblem.network, handshakeFailed: true) => context.t('sync.problem.certificate'),
   KmError(problem: KmProblem.rateLimited) => context.t('kemlock.problem.rateLimited'),
   KmPlatformPasskeyError(code: 'noCredential') => context.t('kemlock.passkey.noCredential'),
   KmPlatformPasskeyError(:final code, :final message) => context.t('kemlock.passkey.failed', {'reason': message ?? code}),
@@ -94,9 +96,15 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
 
 /// Turns Kemlock Server sync on. [top] sits above the first step's fields (the sync sheet's choice of backend).
 class KemlockSetup extends ConsumerStatefulWidget {
-  const KemlockSetup({super.key, required this.onClose, this.top});
+  const KemlockSetup({super.key, required this.onClose, this.top, this.resume, this.onResumed});
 
   final VoidCallback onClose;
+
+  /// The account to sign in again to, after its session ended: the address and email are filled in, and its settings stay.
+  final KemlockTarget? resume;
+
+  /// Called once [resume]'s account is signed in again.
+  final VoidCallback? onResumed;
   final Widget? top;
 
   @override
@@ -120,6 +128,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   VaultSession? _flowSession;
   KmMethods? _methods;
   String? _untrusted;
+  var _certificateChanged = false;
   var _trust = true;
   var _inBrowser = false;
   var _platformPasskey = false;
@@ -170,6 +179,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   @override
   void initState() {
     super.initState();
+    if (widget.resume case final target?) {
+      _server.text = target.home.url;
+      _email.text = target.email;
+    }
     for (final controller in [_server, _email, _passwordText, _code, _secretKey, ..._groups]) {
       controller.addListener(() => setState(() {}));
     }
@@ -248,7 +261,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
 
   bool get _canConnect => !_busy && _server.text.trim().isNotEmpty && _email.text.trim().isNotEmpty;
 
+  /// The certificate already trusted for the server being signed in to again, while the address is still its own. One
+  /// that changed since is refused, never taken in its place.
+  String? get _resumePin {
+    final home = widget.resume?.home;
+    return home != null && _server.text.trim() == home.url ? home.pin : null;
+  }
+
   Future<void> _connect({String? pin}) => _run(() async {
+    pin ??= _resumePin;
     _flow?.close();
     _ssoOnly = false;
     final flow = _flow = await _newFlow();
@@ -266,10 +287,16 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     } on KmError catch (e) {
       // Only a handshake the phone broke off may be over a self-signed certificate; the probe tells whether
       // the certificate is the cause
-      if (e.problem != KmProblem.network || !e.handshakeFailed || pin != null) rethrow;
-      final fingerprint = await ref.read(kemlockCertificateProbeProvider)(kmServerUrl(_server.text));
-      if (fingerprint == null || !mounted) rethrow;
+      if (e.problem != KmProblem.network || !e.handshakeFailed) rethrow;
+      final server = kmServerUrl(_server.text);
+      final fingerprint = await ref.read(kemlockCertificateProbeProvider)(server);
+      final trusted = ref.read(certificatePinsProvider).pinFor(server) ?? pin;
+      // The one already trusted isn't asked again; another one is, as changed
+      if (fingerprint == null || !mounted || (trusted != null && normalizeFingerprint(trusted) == normalizeFingerprint(fingerprint))) {
+        rethrow;
+      }
       setState(() {
+        _certificateChanged = trusted != null;
         _untrusted = fingerprint;
         _step = _Step.certificate;
       });
@@ -279,6 +306,8 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   Future<void> _trustCertificate() async {
     final fingerprint = _untrusted;
     if (fingerprint == null) return;
+    // Kept for every later request to this server, those made before a sign-in ends included
+    ref.read(certificatePinsProvider).trust(kmServerUrl(_server.text), fingerprint);
     await _connect(pin: fingerprint);
   }
 
@@ -449,11 +478,24 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
   }
 
   Future<void> _finish(KmSession session, KmAccount account, {bool? trustPhone}) async {
+    final before = widget.resume;
+    // The device this phone was is dead: the new session takes it off the list
+    if (before != null && before.accountId == session.userId) await _flow!.forgetDevice(session, before.deviceId);
     final done = await _flow!.finish(session, account, trustPhone: trustPhone ?? _trust);
     final vaultSession = ref.read(vaultControllerProvider).session;
     // Locked meanwhile: the vault that is open now may be another one, which this sign-in was not for
     if (vaultSession == null || !identical(vaultSession, _flowSession) || !mounted) return;
     final store = ref.read(syncProvider.notifier);
+    if (before != null) {
+      final current = store.snapshot.settings;
+      final resumed = resumedTarget(current?.kemlock ?? before, done.target);
+      if (current != null && resumed != null) {
+        await store.saveSettings(current.copyWith(kemlock: resumed), vaultSession);
+        if (mounted) _passwordText.clear();
+        widget.onResumed?.call();
+        return;
+      }
+    }
     await store.forgetScope(kemlockScope, vaultSession);
     final settings = store.snapshot.settings ?? noSync;
     // A vault whose own entries were kept in a Vaultwarden home, or sync with WebDAV, moves them first: the move's
@@ -605,10 +647,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
               onServer: (server) {
                 if (_server.text.trim().isEmpty) _server.text = server;
               },
-              onDone: (email) => setState(() {
-                _email.text = email;
-                _step = _Step.address;
-              }),
+              onDone: (email) {
+                setState(() {
+                  _email.text = email;
+                  _step = _Step.address;
+                });
+                // Server and address are known, so this goes on to the sign-in itself; what stops it shows here
+                if (_canConnect) unawaited(_connect(pin: _flow?.pinFor(_server.text)));
+              },
             ),
           },
   );
@@ -808,13 +854,15 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
             ),
           ),
         ],
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          value: _trust,
-          onChanged: _busy ? null : (on) => setState(() => _trust = on),
-          title: Text(context.t('kemlock.ways.trust')),
-          subtitle: Text(context.t('kemlock.ways.trustHint')),
-        ),
+        // Trust keeps a key in the phone's hardware, so it isn't offered to a phone that has just said it has none
+        if (!flow.softwareKey)
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _trust,
+            onChanged: _busy ? null : (on) => setState(() => _trust = on),
+            title: Text(context.t('kemlock.ways.trust')),
+            subtitle: Text(context.t('kemlock.ways.trustHint')),
+          ),
         Text(
           context.t(ref.read(pushTokensProvider).choosesDistributor ? 'kemlock.push.unifiedpush.hint' : 'kemlock.push.hint'),
           style: AppType.caption.copyWith(color: context.palette.textSecondary),
@@ -945,7 +993,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     children: [
       Text(context.t('kemlock.cert.title'), style: AppType.h6),
       SheetText(context.t('kemlock.cert.body')),
-      AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.cert.warning'))),
+      AppAlert(
+        severity: AlertSeverity.warning,
+        child: Text(context.t(_certificateChanged ? 'kemlock.cert.changed' : 'kemlock.cert.warning')),
+      ),
       ?_alert,
       SelectableText(_untrusted ?? '', style: AppType.mono(fontSize: 13, color: context.palette.text)),
       if (_busy) _progress(),

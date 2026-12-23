@@ -33,6 +33,19 @@ const _titles = [
   'settings.health.excellent',
 ];
 
+/// Which of the status lines fits [score] items in order out of [total]. The fourth says one step is left and the fifth
+/// that none is, so each is given only when that is so.
+int vaultHealthLevel(int score, int total) {
+  if (total == 0) return 4;
+  final level = (score / total * 4).round();
+  if (level < 3) return level;
+  return switch (total - score) {
+    0 => 4,
+    1 => 3,
+    _ => 2,
+  };
+}
+
 /// The score ring and the checklist at the top of Settings,
 /// `VaultHealthCard.tsx`: each item reflects the vault as it is. The ring
 /// and the status turn amber while more than one item is missing.
@@ -48,7 +61,7 @@ class VaultHealthCard extends StatelessWidget {
     final score = items.where((item) => item.ok).length;
     final total = items.length;
     final strong = score >= total - 1;
-    final status = context.t(_titles[total == 0 ? 4 : (score / total * 4).round()]);
+    final status = context.t(_titles[vaultHealthLevel(score, total)]);
     final colourChange = Motion.reduced(context) ? Duration.zero : const Duration(milliseconds: 400);
 
     return Rise(

@@ -39,6 +39,7 @@ class LockSafeVaultStore extends VaultStore {
   @override
   Future<VaultSession> setupVault(String password, {String? id, String? name, Uint8List? salt}) {
     endVaultDeletion(_marks, id ?? _made.active);
+    endVaultErase(_marks);
     return super.setupVault(password, id: id, name: name, salt: salt);
   }
 
