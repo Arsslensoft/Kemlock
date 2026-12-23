@@ -2909,6 +2909,8 @@
   "kemlock.cert.warning": "Un serveur qui fonctionne d’habitude sans cela ne devrait jamais le demander. Si le vôtre le demande, quelqu’un se trouve peut-être entre votre téléphone et le serveur : ne faites pas confiance à ce certificat, et réessayez sur un autre réseau.",
   "kemlock.cert.changed": "Le certificat de ce serveur n’est pas celui auquel vous aviez fait confiance. Sauf si vous l’avez remplacé vous-même, quelqu’un s’interpose peut-être entre votre téléphone et le serveur : ne l’acceptez pas.",
   "kemlock.cert.trust": "Faire confiance à ce certificat",
+  "kemlock.cert.trusted": "Vous avez fait confiance à un certificat pour {host}.",
+  "kemlock.cert.forget": "Ne plus lui faire confiance",
   "kemlock.back": "Retour",
   "kemlock.move.vw.signInAgain": "Se reconnecter",
   "sync.removals.body": "Entrées que cette synchronisation supprimerait : {count}. Si c’est voulu, supprimez-les ; sinon, gardez tout et ce qui manque d’un côté reviendra de l’autre.",

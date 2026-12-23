@@ -812,6 +812,8 @@ class VaultController extends Notifier<VaultState> {
     // There is one deletion mark: what an earlier deletion still has to remove is kept with what an erase left
     if (deletionUnderWay(storage) case final earlier? when earlier.id != id) markVaultErase(storage, [earlier]);
     removeVaultMarked(storage, _vaults, id, accountId: accountId);
+    // A certificate that only this vault used goes with it
+    ref.read(certificatePinsProvider).keep(id, const [], vaults: _vaults.allVaultIds());
     final anyLeft = _store.isVaultSetup();
     _start(_removeBesideStorage(id, accountId).then(_removalEnded));
     state = VaultState(phase: anyLeft ? VaultPhase.locked : VaultPhase.setup, vault: _describe());

@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +17,8 @@ import 'package:kemlock/features/sends/send_link.dart';
 import 'package:kemlock/features/sends/sends_providers.dart';
 import 'package:kemlock/features/sends/sends_recipient.dart';
 import 'package:kemlock/features/share/share_sheet.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
+import 'package:kemlock/features/sync/sync_store.dart' show certificatePinsProvider;
 import 'package:kemlock/platform/shared_items.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,11 +43,27 @@ class _Hosted {
   final Uint8List? fileBytes;
   final requests = <http.Request>[];
 
+  /// The server's certificate is one the system refuses, so only a client given its pin reaches it.
+  var untrusted = false;
+
+  /// The certificates the clients made for it were given.
+  final pins = <String?>[];
+
   String get link => sendLink(Uri.parse('https://kem.example.com'), id, key);
 
   int get fileRequests => requests.where((request) => request.url.path.endsWith('/file')).length;
 
   http.Client get client => MockClient((request) async {
+    if (untrusted) throw http.ClientException('CERTIFICATE_VERIFY_FAILED');
+    return _answer(request);
+  });
+
+  http.Client pinned(String? pin) {
+    pins.add(pin);
+    return MockClient(_answer);
+  }
+
+  Future<http.Response> _answer(http.Request request) async {
     requests.add(request);
     http.Response problem(int status, String slug) => http.Response(
       jsonEncode({'type': 'urn:kemlock:problem:$slug', 'title': slug, 'status': status}),
@@ -75,7 +94,7 @@ class _Hosted {
       200,
       headers: {'content-type': 'application/json'},
     );
-  });
+  }
 
   static Future<_Hosted> text(WidgetTester tester, {String name = 'Wi-Fi', String text = 'on the fridge', String? password}) async {
     final id = newSendId();
@@ -118,6 +137,8 @@ class _SendsApp extends ShareApp {
   List<Override> get overrides => [
     ...super.overrides,
     sendsRecipientProvider.overrideWithValue(SendsRecipient(clientFor: (pin) => hosted.client, proofRunner: _quickProof)),
+    kemlockCertificateProbeProvider.overrideWithValue((server) async => hosted.untrusted ? 'AB12' : null),
+    sendPinnedClientProvider.overrideWithValue(hosted.pinned),
   ];
 }
 
@@ -150,6 +171,23 @@ void main() {
     app.shared.send(const SharedText('Meet me at nine.'));
     await pumpUntil(tester, find.byType(ShareSheet));
     expect(find.byType(ReceivedSendSheet), findsNothing);
+  });
+
+  testWidgets('a server with a certificate the phone doesn’t trust is asked about, for that Send alone', (tester) async {
+    final hosted = await _Hosted.text(tester)
+      ..untrusted = true;
+    final app = await opened(tester, hosted);
+    await _until(tester, find.text('AB12'));
+    expect(find.text('on the fridge'), findsNothing);
+
+    await tapOn(tester, find.byKey(const ValueKey('certificate-trust')));
+    await _until(tester, find.text('on the fridge'));
+
+    expect(hosted.pins, ['AB12']);
+    final phone = ProviderScope.containerOf(tester.element(find.byType(ReceivedSendSheet)));
+    expect(phone.read(certificatePinsProvider).pinFor(Uri.parse('https://kem.example.com')), isNull, reason: 'the phone keeps none');
+    await tapOn(tester, find.text(t('sends.received.close')));
+    expect(app.app.state.notes, isEmpty);
   });
 
   testWidgets('Copy goes through the secret clipboard, and Save as note adds a note to the open vault', (tester) async {

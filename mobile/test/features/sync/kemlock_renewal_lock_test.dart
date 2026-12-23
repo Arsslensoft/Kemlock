@@ -4,11 +4,14 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
+import 'package:kemlock/features/sync/sync.dart' show SyncSettings;
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/vault/lock_safe_vault_store.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 
+import 'account/account_kit.dart' show accountTarget;
+import 'kemlock/km_signed_in_vault.dart';
 import 'sync_screen_kit.dart';
 
 void main() {
@@ -51,19 +54,87 @@ void main() {
     final kit = SyncSheetKit();
     await kit.pump(tester, showSyncSheet);
     await tester.runAsync(() async {
-      final renewal = Completer<void>();
-      final old = VaultKmValues(kit.vaultStore, kit.session);
-      final next = VaultKmValues(kit.vaultStore, kit.session, earlier: () => renewal.future);
-      await old.save(keyKemlockSession, {'token': 'used'});
+      final server = await SignedInVault.on(kit);
+      final old = server.host();
+      final next = server.host();
+      final out = server.signOut(old);
+      await server.asked();
 
       Object? read;
-      final reading = next.load(keyKemlockSession).then((value) => read = value);
-      await Future<void>.delayed(Duration.zero);
+      final reading = next.values.load(keyKemlockSession).then((value) => read = value);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(read, isNull);
-      await old.save(keyKemlockSession, {'token': 'next'});
-      renewal.complete();
+
+      server.answer();
       await reading;
-      expect(read, {'token': 'next'});
+      expect(KmSession.fromJson(read! as Map<String, Object?>).tokens.refresh, isNot(server.refresh));
+      await out;
     });
+  });
+
+  testWidgets('a retired host is held until its renewal is saved, and no longer', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    await tester.runAsync(() async {
+      final server = await SignedInVault.on(kit);
+      final renewing = server.host();
+      final idle = server.host();
+      final out = server.signOut(renewing);
+      await server.asked();
+
+      kmRetire(renewing);
+      kmRetire(idle);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(kmHostsOf(kit.session), [renewing]);
+
+      server.answer();
+      await out;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(kmHostsOf(kit.session), isEmpty);
+    });
+  });
+
+  testWidgets('a lock saves what a host that offline mode stopped is still renewing', (tester) async {
+    final kit = SyncSheetKit();
+    late final SignedInVault server;
+    await kit.pump(
+      tester,
+      showSyncSheet,
+      syncHost: true,
+      overrides: [kemlockClientFactoryProvider.overrideWithValue((pin) => server.server.client)],
+    );
+    await tester.runAsync(() async => server = await SignedInVault.on(kit, account: true));
+    await kit.save(const SyncSettings(kemlock: accountTarget));
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 300 && !done(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    await until(() => server.renewals == 1);
+    await kit.setOffline(tester, true);
+    kit.vault.lock();
+    await tester.pumpAndSettle();
+    server.answer();
+    await until(() => kmHostsOf(kit.session).isEmpty);
+
+    final kept = await tester.runAsync(() async {
+      final opened = await kit.vaultStore.unlockVault('pw');
+      return kit.vaultStore.loadEncryptedValue(keyKemlockSession, opened);
+    });
+    expect(KmSession.fromJson(kept! as Map<String, Object?>).tokens.refresh, isNot(server.refresh));
+  });
+
+  testWidgets('a lock leaves no host, and its tokens, behind', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet, syncHost: true);
+    expect(kmHostsOf(kit.session), hasLength(1));
+
+    kit.vault.lock();
+    await tester.pumpAndSettle();
+
+    expect(kmHostsOf(kit.session), isEmpty);
   });
 }

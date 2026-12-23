@@ -860,6 +860,7 @@ class _SpaceCard extends StatelessWidget {
             Text(statusText(context, status), style: AppType.caption.copyWith(color: problem ? p.error : p.textSecondary)),
             if ((status?.unsent ?? 0) > 0)
               Text(context.t('sync.unsent', {'count': status!.unsent}), style: AppType.caption.copyWith(color: p.error)),
+            TrustedCertificate(url: space.target.dav.url, onTakenBack: onTrusted),
             // A certificate that changed stops the runs; they go on only once the person has compared the new one
             if (status?.problem == SyncProblem.network && !offline) CertificateTrust(url: space.target.dav.url, onTrusted: onTrusted),
             if (status?.problem == SyncProblem.missing)

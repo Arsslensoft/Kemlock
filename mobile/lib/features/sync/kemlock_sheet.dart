@@ -200,6 +200,13 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               child: Text(statusText(context, status)),
             ),
           ),
+          for (final server in _target.servers)
+            TrustedCertificate(
+              key: ValueKey('trusted-${server.url}'),
+              url: server.url,
+              pin: server.pin,
+              onTakenBack: ref.read(syncProvider.notifier).requestSync,
+            ),
           // A certificate that changed stops every request to that server, and sends the phone to a replica; they go on
           // only once the person has compared the new one
           if ((problem == SyncProblem.network || away != null) && !offline)
