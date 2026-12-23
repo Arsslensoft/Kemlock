@@ -607,10 +607,16 @@ class VaultController extends Notifier<VaultState> {
     session.secretKey.fillRange(0, session.secretKey.length, 0);
   }
 
+  /// The keys a replacement of the vault's key left for saves given the old session go with a lock.
+  void _forgetSuccessors() {
+    if (_store case final LockSafeVaultStore store) unawaited(store.clearSuccessorsOnceSaved());
+  }
+
   /// Locks the vault and forgets its keys and contents, clearing any active
   /// secret this app copied to the clipboard unless [clearClipboard] is false.
   void lock({bool clearClipboard = true}) {
     _wipeSession(state.session);
+    _forgetSuccessors();
     if (clearClipboard) unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     state = VaultState(phase: VaultPhase.locked, vault: _describe());
   }
@@ -631,6 +637,7 @@ class VaultController extends Notifier<VaultState> {
   /// so does a shared item still waiting, with its file.
   void wiped() {
     _wipeSession(state.session);
+    _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     unawaited(ref.read(pendingShareProvider.notifier).wipe());
     unawaited(ref.read(keyRemindersProvider).cancelAll());
@@ -657,6 +664,7 @@ class VaultController extends Notifier<VaultState> {
     final id = _vaults.active;
     final accountId = ref.read(syncProvider).settings?.kemlock?.accountId;
     _wipeSession(state.session);
+    _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     unawaited(ref.read(keyRemindersProvider).cancelVault(id));
     unawaited(ref.read(unlockKeysProvider).delete(id).catchError((Object _) {}));
@@ -712,9 +720,10 @@ class VaultController extends Notifier<VaultState> {
   /// The open vault's key pair was replaced: it goes on with [session], and
   /// offers biometric unlock again, which the replacement turned off.
   Future<void> keyReplaced(VaultSession session) async {
-    if (!state.isUnlocked) return;
+    // Locked meanwhile: the new key has no vault to open here, and is overwritten
+    if (!state.isUnlocked) return _wipeSession(session);
     final offer = !state.vault.hidden && !_store.unlockMode().needsKey && await ref.read(unlockKeysProvider).status();
-    if (!state.isUnlocked) return;
+    if (!state.isUnlocked) return _wipeSession(session);
     final previous = state.session;
     state = state.copyWith(session: session, replacingKey: false, offerBiometric: offer, keyExposed: false, offerKeyReplacement: false);
     if (previous != null && !identical(previous.secretKey, session.secretKey)) {

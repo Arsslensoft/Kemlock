@@ -68,4 +68,38 @@ void main() {
 
     expect(await store.loadEncryptedValue(held, await store.unlockVault('first password')), 'kept');
   });
+
+  test('a save that waited for a replacement the lock stopped is still sealed with the vault’s key', () async {
+    final session = await store.setupVault('first password');
+    Future<void>? waiting;
+    duringDerivation = () {
+      duringDerivation = null;
+      waiting = store.saveEncryptedValue(held, 'kept', session);
+      session.wipe();
+    };
+
+    await expectLater(store.replaceKeyPair(session, 'first password'), throwsStateError);
+    await waiting;
+
+    expect(await store.loadEncryptedValue(held, await store.unlockVault('first password')), 'kept');
+  });
+
+  test('forgets what a replaced key left for old saves once the saves under way ended', () async {
+    final session = await store.setupVault('first password');
+    Future<void>? waiting;
+    Future<void>? forgotten;
+    duringDerivation = () {
+      duringDerivation = null;
+      waiting = store.saveEncryptedValue(held, 'kept', session);
+      forgotten = store.clearSuccessorsOnceSaved();
+    };
+
+    final next = await store.replaceKeyPair(session, 'first password');
+    await waiting;
+    await forgotten;
+    session.wipe();
+
+    await expectLater(store.saveEncryptedValue(held, 'late', session), throwsA(isA<SessionWipedError>()));
+    expect(await store.loadEncryptedValue(held, next), 'kept');
+  });
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../crypto/bytes.dart';
@@ -88,10 +89,33 @@ class LockSafeVaultStore extends VaultStore {
   @override
   Future<void> setRecoveryKey(VaultSession session, RecoveryKey kit) => _withCopy(session, (copy) => super.setRecoveryKey(copy, kit));
 
+  /// The saves and replacements under way.
+  final _underWay = <Future<void>>{};
+
+  Future<T> _tracked<T>(Future<T> work) {
+    final done = work.then<void>((_) {}, onError: (Object _) {});
+    _underWay.add(done);
+    unawaited(done.whenComplete(() => _underWay.remove(done)));
+    return work;
+  }
+
   @override
-  Future<void> saveEncryptedValue(String base, Object? value, VaultSession session) async {
-    if (sessionWiped(session) && !_replaced.contains(b64(session.publicKey))) throw SessionWipedError();
-    await super.saveEncryptedValue(base, value, session);
+  Future<void> saveEncryptedValue(String base, Object? value, VaultSession session) {
+    if (!sessionWiped(session)) {
+      // A copy: a lock while the save waits for a key replacement that then fails must not leave it sealing with zeros
+      return _tracked(_withCopy(session, (copy) => super.saveEncryptedValue(base, value, copy)));
+    }
+    if (!_replaced.contains(b64(session.publicKey))) return Future.error(SessionWipedError());
+    return _tracked(super.saveEncryptedValue(base, value, session));
+  }
+
+  /// [clearSuccessors], once the saves and replacements under way have ended: what a lock does, since those saves still
+  /// read the keys a replacement left for them.
+  Future<void> clearSuccessorsOnceSaved() async {
+    while (_underWay.isNotEmpty) {
+      await Future.wait([..._underWay]);
+    }
+    clearSuccessors();
   }
 
   @override
@@ -101,7 +125,9 @@ class LockSafeVaultStore extends VaultStore {
     RecoveryKey? kit,
     bool dropKit = false,
     OwnerProof? proof,
-  }) async {
+  }) => _tracked(_replace(session, password, kit: kit, dropKit: dropKit, proof: proof));
+
+  Future<VaultSession> _replace(VaultSession session, String password, {RecoveryKey? kit, required bool dropKit, OwnerProof? proof}) async {
     final old = b64(session.publicKey);
     try {
       final next = await super.replaceKeyPair(session, password, kit: kit, dropKit: dropKit, proof: proof);
