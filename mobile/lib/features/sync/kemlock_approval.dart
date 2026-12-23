@@ -90,7 +90,7 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
   var _busy = false;
   Object? _error;
 
-  /// The account's fingerprint, once approved: the new device asks for two of its groups.
+  /// The account's fingerprint, once approved: the new device asks for some of its groups.
   Uint8List? _fingerprint;
 
   KmPendingApproval get _pending => widget.pending;
@@ -143,7 +143,7 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
         actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('export.close')))],
         children: [
           SheetText(context.t('kemlock.approval.sent')),
-          FingerprintView(fingerprint: fingerprint, showQr: false),
+          FingerprintView(fingerprint: fingerprint, showQr: false, numbered: true),
         ],
       );
     }
