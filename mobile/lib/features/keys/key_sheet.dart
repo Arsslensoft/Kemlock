@@ -227,9 +227,15 @@ class _KeySheetState extends ConsumerState<KeySheet> {
         if (passphrase == null && !own) return;
         if (!mounted || _exportRefused(key)) return;
         final text = await export(parsed, passphrase: passphrase == '' ? null : passphrase, comment: key.name);
+        // An SSH key's name has no ending of its own, and Android's save dialog then adds ".bin"
+        final ssh = key.kind == KeyKind.ssh;
         final result = await ref
             .read(fileServiceProvider)
-            .saveFile(exportedKeyFileName(key), Uint8List.fromList(utf8.encode(text)), mimeType: 'application/octet-stream');
+            .saveFile(
+              ssh ? '${exportedKeyFileName(key)}.pem' : exportedKeyFileName(key),
+              Uint8List.fromList(utf8.encode(text)),
+              mimeType: ssh ? 'application/x-pem-file' : 'application/octet-stream',
+            );
         if (result is Saved && mounted) _toast('notes.copy.saved', {'location': result.location});
     }
   }

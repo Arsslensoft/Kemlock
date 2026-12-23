@@ -271,11 +271,15 @@ class PlatformFileService implements FileService {
   }
 
   /// The chosen file's name as the person sees it, from a content URI's last part.
-  static String _displayName(Uri uri, String fallback) {
-    final last = Uri.decodeComponent(uri.pathSegments.lastOrNull ?? '');
-    final name = last.split(RegExp('[:/]')).last;
-    return name.isEmpty ? fallback : name;
-  }
+  static String _displayName(Uri uri, String fallback) => savedFileName(uri, fallback);
+}
+
+/// The name of the file saved at the content [uri]. Some providers name a document by a number alone
+/// (`msf:19` in Downloads), which is no name: [fallback], the one suggested, is said then.
+String savedFileName(Uri uri, String fallback) {
+  final last = Uri.decodeComponent(uri.pathSegments.lastOrNull ?? '');
+  final name = last.split(RegExp('[:/]')).last;
+  return name.isEmpty || RegExp(r'^\d+$').hasMatch(name) ? fallback : name;
 }
 
 final fileServiceProvider = Provider<FileService>((ref) => PlatformFileService(ref.watch(autoLockHoldsProvider)));
