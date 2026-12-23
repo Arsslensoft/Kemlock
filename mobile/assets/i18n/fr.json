@@ -980,6 +980,7 @@
   "keys.generate.pgp.namePlaceholder": "Ada Lovelace",
   "keys.generate.pgp.nameMissing": "Une clé PGP a besoin d’un nom pour son identité.",
   "keys.generate.pgp.email": "Adresse e-mail",
+  "keys.generate.pgp.emailInvalid": "Saisissez une adresse e-mail, comme nom@exemple.com.",
   "keys.generate.pgp.emailMissing": "Une clé PGP a besoin d’une adresse e-mail pour son identité.",
   "keys.generate.button": "Générer",
   "keys.generate.working": "Création de la clé… Une clé RSA peut prendre une minute.",
