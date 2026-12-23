@@ -41,9 +41,14 @@ class _FlakyStore extends VaultStore {
 
   bool failSaves = false;
 
+  /// Runs as a save of logins starts.
+  void Function()? onSave;
+
   @override
-  Future<void> saveLogins(List<Login> logins, VaultSession session) =>
-      failSaves ? Future.error(Exception('disk full')) : super.saveLogins(logins, session);
+  Future<void> saveLogins(List<Login> logins, VaultSession session) {
+    onSave?.call();
+    return failSaves ? Future.error(Exception('disk full')) : super.saveLogins(logins, session);
+  }
 }
 
 class _Access extends HiddenPasswordsNotifier {
@@ -186,6 +191,19 @@ void main() {
 
       final login = state().logins.single;
       expect((login.id, login.spaceId, login.name), ('b', 'team', 'Proton newest'));
+    });
+
+    test('puts no item back into a vault that locked while its save failed', () async {
+      await openNew();
+      await twoLogins();
+      final choices = loginChoices();
+      vaultStore
+        ..failSaves = true
+        ..onSave = controller().lockAutomatically;
+
+      expect(await controller().mergeDuplicates(choices), isFalse);
+
+      expect(state().logins, isEmpty);
     });
 
     test('removes no copy from a space this account only views', () async {
