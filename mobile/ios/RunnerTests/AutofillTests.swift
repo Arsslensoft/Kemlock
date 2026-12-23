@@ -289,6 +289,12 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(store.read(store.extensionStateURL), extensionSees)
     XCTAssertEqual(store.read(store.stateURL), appSees)
 
+    // One vault's copy that doesn't decrypt is left out, and says nothing of the key
+    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"0123456789ab","accounts":[]}"#.utf8), to: older), to: store.copyURL("0123456789ab"))
+    store.remove(store.extensionStateURL)
+    XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
+    XCTAssertEqual(try store.openCopies(with: key).map(\.vault), ["main"])
+
     // The app makes a new key: the folder goes, and what the extension saw with it
     store.removeAll()
     XCTAssertNil(store.read(store.extensionStateURL))

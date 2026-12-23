@@ -308,7 +308,8 @@ struct AutofillStore {
     read(stateURL) != nil && AutofillKey.find() != nil && AutofillKey.biometricsLockedOut()
   }
 
-  /// Every vault's copy, decrypted with the key [context] unlocked. A copy that won't open is left out.
+  /// Every vault's copy, decrypted with the key [context] unlocked. A copy that won't open is left out; when none
+  /// of them decrypts, the key doesn't open them and its error is thrown.
   func openCopies(context: LAContext) throws -> [AutofillCopy] {
     guard let key = AutofillKey.find(context: context) else { throw AutofillKeyError.stale }
     return try openCopies(with: key)
@@ -316,11 +317,20 @@ struct AutofillStore {
 
   func openCopies(with key: SecKey) throws -> [AutofillCopy] {
     var copies: [AutofillCopy] = []
+    var decrypted = false
+    var failure: Error?
     for vault in vaults() {
       guard let sealed = read(copyURL(vault)) else { continue }
-      let plain = try AutofillKey.decrypt(sealed, with: key)
-      if let copy = try? AutofillCopy(json: plain), copy.vault == vault { copies.append(copy) }
+      do {
+        let plain = try AutofillKey.decrypt(sealed, with: key)
+        decrypted = true
+        if let copy = try? AutofillCopy(json: plain), copy.vault == vault { copies.append(copy) }
+      } catch {
+        // One vault's damaged copy, which mustn't be read as biometrics having changed for every vault
+        failure = error
+      }
     }
+    if !decrypted, let failure { throw failure }
     return copies
   }
 
