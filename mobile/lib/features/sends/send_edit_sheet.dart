@@ -17,6 +17,7 @@ import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
+import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
 import '../sync/sync_sheet_frame.dart';
 import 'sends_providers.dart';
@@ -27,6 +28,8 @@ import 'sends_support.dart';
 Future<bool?> showSendEditSheet(BuildContext context, OwnedSend owned) => showAppBottomSheet<bool>(
   context,
   label: context.t('sends.edit.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => SendEditSheet(owned: owned),
 );
 
@@ -140,6 +143,19 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
     return (widget.owned.isFile || _name.text.trim().isNotEmpty) && text && _opensOk && _passwordOk && !_loading;
   }
 
+  bool _changes() =>
+      (!widget.owned.isFile && _name.text != (widget.owned.meta?.name ?? '')) ||
+      _notes.text != (widget.owned.meta?.notes ?? '') ||
+      (_loadedText != null && _text.text != _loadedText) ||
+      _password.text.isNotEmpty ||
+      _passwordMode != _Password.keep ||
+      _limitOpens != (widget.owned.send.maxAccess != null) ||
+      (_limitOpens && _opensNumber != (widget.owned.send.maxAccess ?? _floor)) ||
+      _hideEmail != widget.owned.send.hideEmail ||
+      _on == widget.owned.send.disabled ||
+      !_keepDeletion ||
+      _expiry != (widget.owned.send.expiresAt == null ? _Expiry.never : _Expiry.keep);
+
   Future<void> _save() async {
     final service = ref.read(sendsServiceProvider);
     if (service == null || _busy) return;
@@ -195,15 +211,16 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
     final readable = widget.owned.readable;
     final service = ref.watch(sendsServiceProvider);
     final editing = !_busy && readable;
-    return PopScope(
-      canPop: !_busy,
+    return UnsavedGuard(
+      changed: _changes,
+      busy: () => _busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.edit_rounded),
         title: context.t('sends.edit.title'),
         actions: [
           TextButton(
             style: inheritButtonStyle(context),
-            onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+            onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
             child: Text(context.t('changePw.cancel')),
           ),
           FilledButton(

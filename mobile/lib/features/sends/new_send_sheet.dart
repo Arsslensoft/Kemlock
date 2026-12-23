@@ -20,6 +20,7 @@ import '../../platform/files.dart';
 import '../../platform/network.dart';
 import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
+import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
 import '../notes/note_files.dart' show fileSizeText;
 import '../settings/offline_alert.dart';
@@ -35,6 +36,8 @@ import 'sends_support.dart';
 Future<void> showNewSendSheet(BuildContext context, {String? text, String? name}) => showAppBottomSheet<void>(
   context,
   label: context.t('sends.new.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => NewSendSheet(text: text, name: name),
 );
 
@@ -108,6 +111,10 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
   ];
 
   bool get _complete => _file ? _picked != null : _name.text.trim().isNotEmpty && _text.text.isNotEmpty;
+
+  /// Whether anything was typed: a text and name it was opened with were not.
+  bool _typed() =>
+      _name.text != (widget.name ?? '') || _text.text != (widget.text ?? '') || _notes.text.isNotEmpty || _password.text.isNotEmpty;
 
   Future<void> _pick() async {
     PickedFile? picked;
@@ -197,15 +204,16 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
     final blocked = offline || away != null || service == null;
     final hasPassword = _password.text.isNotEmpty;
     final canMake = !blocked && !_busy && _complete && _opensOk;
-    return PopScope(
-      canPop: !_busy,
+    return UnsavedGuard(
+      changed: _typed,
+      busy: () => _busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.send_rounded),
         title: context.t('sends.new.title'),
         actions: [
           TextButton(
             style: inheritButtonStyle(context),
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
             child: Text(context.t('changePw.cancel')),
           ),
           FilledButton(onPressed: canMake ? () => unawaited(_make()) : null, child: Text(context.t('sends.make'))),

@@ -198,7 +198,7 @@ class _FoundBadge extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        height: 26,
+        constraints: const BoxConstraints(minHeight: 26),
         padding: const EdgeInsets.only(left: 7, right: 10),
         decoration: BoxDecoration(color: b.accentSoft, borderRadius: BorderRadius.circular(13)),
         child: Row(

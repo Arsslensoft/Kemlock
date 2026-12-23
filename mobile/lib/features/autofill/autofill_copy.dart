@@ -154,6 +154,12 @@ AutofillEntry? autofillEntry(
 final _url = RegExp(r'^[a-z][a-z0-9+.-]*://([^/?#:]*)');
 final _domain = RegExp(r'^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$');
 
+/// A name of one label (`nas`) or an IPv6 address in brackets: one host, with no others under or beside it.
+final _loneHost = RegExp(r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|\[[0-9a-f:.]+\])$');
+
+/// Whether [host], as a website is kept, is filled on itself alone, not even on its `www.`.
+bool isLoneHost(String host) => _loneHost.hasMatch(host);
+
 /// The hosts an account of [issuer] is filled on: the issuer itself when
 /// it is a domain or a URL, the domain the 2FA directory's entry for the
 /// service is under (see [registrableDomain], which [suffixes] decides), and
@@ -189,6 +195,17 @@ List<String> autofillDomains(
     }
   }
 
+  /// A website the person gave: [add], but for a lone host, which is kept for itself alone. An issuer's name of one word
+  /// is no host, so only a website is read so.
+  void addWebsite(String website) {
+    final host = website.toLowerCase().trim();
+    if (isLoneHost(host)) {
+      keep('=$host');
+    } else {
+      add(website);
+    }
+  }
+
   final name = issuer.trim().toLowerCase();
   final url = _url.firstMatch(name);
   if (url != null) {
@@ -201,7 +218,7 @@ List<String> autofillDomains(
     if (entry != null) add(registrableDomain(entry.domain, suffixes: suffixes));
   }
   if (rules == null) {
-    websites.forEach(add);
+    websites.forEach(addWebsite);
   } else {
     // The websites with their rules: each rule says how its host fills on phones
     for (final domain in phoneDomains(
@@ -212,7 +229,7 @@ List<String> autofillDomains(
     )) {
       if (!domain.startsWith('=')) {
         add(domain);
-      } else if (_domain.hasMatch(domain.substring(1))) {
+      } else if (_domain.hasMatch(domain.substring(1)) || isLoneHost(domain.substring(1))) {
         // As the rule says it: a Host rule on a `www.` host is that host, not the one without
         keep(domain);
       }
