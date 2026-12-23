@@ -70,6 +70,24 @@ jobs:
           echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
           echo "Jobs that read mobile/ run: $mobile"
 
+  # mobile/pubspec.yaml's version is .release-please-manifest.json's, and a release raises the build
+  # number: release-please writes only the manifest, so its pull request fails here until the
+  # pubspec is edited.
+  version:
+    name: Release version
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: tool/ci/check_release_version.sh "$BASE"
+
   format:
     name: Format
     needs: changes
@@ -301,7 +319,7 @@ jobs:
   gate:
     name: CI gate
     if: always()
-    needs: [changes, format, check, android-unit, android-build, ios]
+    needs: [changes, version, format, check, android-unit, android-build, ios]
     runs-on: ubuntu-26.04
     permissions: {}
     steps:
