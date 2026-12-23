@@ -5,6 +5,7 @@ import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/test_app.dart';
@@ -36,5 +37,7 @@ void main() {
     await tapButton(tester, t('kemlock.cert.trust'));
 
     expect(kit.container.read(certificatePinsProvider).pinFor(Uri.parse(folder)), 'AB12');
+    // The folder is a saved connection's, so the certificate is still there at the next start
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(folder)), 'AB12');
   });
 }

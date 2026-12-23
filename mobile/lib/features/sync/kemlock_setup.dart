@@ -343,7 +343,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     final fingerprint = _untrusted;
     if (fingerprint == null) return;
     // Kept for every later request to this server, those made before a sign-in ends included
-    ref.read(certificatePinsProvider).trust(kmServerUrl(_server.text), fingerprint);
+    ref.read(syncProvider.notifier).trustCertificate(kmServerUrl(_server.text), fingerprint);
     await _connect(pin: fingerprint);
   }
 
