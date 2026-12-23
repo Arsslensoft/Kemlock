@@ -338,8 +338,7 @@ class SyncScheduler {
         };
         for (final key in [...states.keys]) {
           if (!isServerSpaceId(key) || listed.contains(key) || _disposed) continue;
-          await store.restartScope(key, session);
-          states[key] = const ScopeState(known: []);
+          states[key] = await store.restartScope(key, session) ?? const ScopeState(known: []);
         }
       }
       // What later tells a space that is gone from one not heard of yet

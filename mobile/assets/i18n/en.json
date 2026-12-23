@@ -2862,7 +2862,7 @@
   "sync.problem.older": "The server gave back an older copy of the sync file than this device already synced, so nothing was synced: entries deleted since would have come back. Kemlock will try again. If you put an older copy back yourself, set this sync up again on this device.",
   "sync.leftSpace": "You’re no longer in a shared space, and some of its items are still on this phone.",
   "sync.leftSpace.title": "Remove the space’s items?",
-  "sync.leftSpace.body": "They are removed from this phone. Everyone still in the space keeps them.",
+  "sync.leftSpace.body": "They are removed from this phone. Everyone still in the space keeps what reached it. Items this phone never sent become your own (Just me); changes it couldn’t send are lost.",
   "sync.leftSpace.remove": "Remove them from this phone",
   "sync.stopped": "Sync has stopped. New changes stay on this phone only.",
   "sync.stopped.tag": "Stopped",

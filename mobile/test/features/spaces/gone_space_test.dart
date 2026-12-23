@@ -5,7 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
+import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/sync/kemlock/km_cache.dart';
+import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -88,5 +91,44 @@ void main() {
     expect(await rename('Mine again'), isTrue);
     expect(await controller.moveToJustMe(container.read(vaultControllerProvider).cards.single), isTrue);
     expect(container.read(vaultControllerProvider).cards.single.spaceId, isNull);
+  });
+
+  test('what never reached a space stays on the phone as the person’s own, also once its cache is dropped', () async {
+    final store = KeyValueStore.memory();
+    final vaults = VaultRegistry(store);
+    final vaultStore = VaultStore(store, vaults, deriveKey: fastKdf);
+    final container = ProviderContainer(
+      overrides: [
+        keyValueStoreProvider.overrideWithValue(store),
+        messageCatalogProvider.overrideWithValue(catalog),
+        vaultRegistryProvider.overrideWithValue(vaults),
+        vaultStoreProvider.overrideWithValue(vaultStore),
+        FakeUnlockKeys(available: false).asOverride,
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(vaultControllerProvider.notifier);
+    final sync = container.read(syncProvider.notifier);
+    final session = await vaultStore.setupVault('pw');
+    await controller.open(session);
+    await sync.load(session);
+    await controller.addCard(card);
+    await controller.addCard(PaymentCard(id: 'c2', name: 'Never sent', spaceId: space, addedAt: 0));
+    await vaultStore.saveEncryptedValue(
+      kmSpaceCacheKey(space),
+      KmCache(items: {uuid(0x11): const KmCachedItem(revision: 1, kind: 'card', keyVersion: 1, hash: 'h', entryId: 'c1')}).toJson(),
+      session,
+    );
+    // A run puts in `known` what it could not write too
+    await sync.saveScopeStates({space: const ScopeState(known: ['c1', 'c2'], lastSyncAt: 5)}, session);
+
+    await sync.restartScope(space, session);
+    await sync.restartScope(space, session);
+
+    expect(await sync.sentToSpace(space, session), {'c1'});
+    expect((await sync.loadScopeStates(session))[space]?.known, isEmpty);
+    expect(await controller.keepAtHome(space, {'c2'}), isTrue);
+    final cards = {for (final held in container.read(vaultControllerProvider).cards) held.id: held.spaceId};
+    expect(cards, {'c1': space, 'c2': null});
   });
 }

@@ -2327,6 +2327,22 @@ class VaultController extends Notifier<VaultState> {
     return true;
   }
 
+  /// Makes the entries of [space] with an id in [ids] the person's own, before the space's entries are taken off this
+  /// phone: they never reached the space, so this is their only copy. False when the save failed.
+  Future<bool> keepAtHome(String space, Set<String> ids) async {
+    final held = [
+      for (final entry in entriesOf(state.lists))
+        if (entry.spaceId == space && ids.contains(entry.id)) entry,
+    ];
+    VaultEntry<Object?> home(VaultEntry<Object?> item) =>
+        mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
+    if (!await _saveEdits([for (final entry in held) _Edit(entry, home)])) return false;
+    for (final entry in held) {
+      await _relinkAfterMove(entry, _held(entry));
+    }
+    return true;
+  }
+
   /// Whether the person may change [entry]: always for the vault's own, by the verified chain for an entry of a space.
   bool _mayWrite(VaultEntry<Object?> entry) => ref.read(hiddenPasswordsProvider).canEdit(entry);
 
