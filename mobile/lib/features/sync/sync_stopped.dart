@@ -30,11 +30,10 @@ Future<void> removeSpaceFromPhone(WidgetRef ref, String space) async {
   if (session == null) return;
   final controller = ref.read(vaultControllerProvider.notifier);
   final store = ref.read(syncProvider.notifier);
-  final lists = ref.read(vaultControllerProvider).lists;
   // A sync under way still has the entries, so it is dropped: the change is marked first
   controller.markChanged();
   try {
-    await controller.applySynced(applyScope(lists, space, const Lists()));
+    await controller.applyChange((lists) => applyScope(lists, space, const Lists()));
     if (!controller.stillOpen(session)) return;
     await store.forgetScope(space, session);
   } on SessionWipedError {

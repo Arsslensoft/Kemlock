@@ -19,7 +19,6 @@ import 'i18n/messages.dart';
 import 'platform/network.dart';
 import 'platform/scratch.dart';
 import 'vault/vault_controller.dart';
-import 'vault/vault_deletion.dart';
 import 'vault/vault_providers.dart';
 
 Future<void> main() async {
@@ -48,7 +47,7 @@ Future<void> main() async {
   // storage, before anything reads a vault: what it left would open, perhaps with the erase setting gone.
   if (container.read(vaultRegistryProvider).finishCutShortErase()) container.read(vaultControllerProvider.notifier).wiped();
   // So is the deletion of one vault
-  finishCutShortDelete(container.read(keyValueStoreProvider), container.read(vaultRegistryProvider));
+  container.read(vaultControllerProvider.notifier).finishCutShortDeletion();
   // Locks when Android's main screen is closed for good, which no longer ends the engine (openspec:
   // add-pgp-mail-provider, decision 2).
   container.read(appClosedLockProvider);

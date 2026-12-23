@@ -191,7 +191,7 @@ void main() {
       expect(host.accepted, [kemlockScope]);
     });
 
-    testWidgets('of a space, drops what the phone keeps of that space', (tester) async {
+    testWidgets('of a space, drops that space’s cache and nothing else', (tester) async {
       const space = '5a5a5a5a-0000-4000-8000-000000000001';
       final kit = await _open(tester);
       final host = _RestoredHost();
@@ -204,6 +204,25 @@ void main() {
 
       expect(host.values.removed, [kmSpaceCacheKey(space)]);
       expect(host.accepted, isEmpty);
+    });
+
+    testWidgets('a space whose chain was cut says what is left to do', (tester) async {
+      const space = '5a5a5a5a-0000-4000-8000-000000000001';
+      final kit = await _open(tester);
+      kit.sync.setScopeStatus(space, const ScopeStatus(problem: SyncProblem.spaceCantBeChecked));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('has to make the space again'), findsOneWidget);
+    });
+
+    testWidgets('is not offered for a space a former editor signed last, which it says what to do about', (tester) async {
+      const space = '5a5a5a5a-0000-4000-8000-000000000001';
+      final kit = await _open(tester);
+      kit.sync.setScopeStatus(space, const ScopeStatus(problem: SyncProblem.kemlockOlder, formerSigner: true));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('kemlock-restored')), findsNothing);
+      expect(find.text(t('sync.problem.spaceFormerSigner')), findsOneWidget);
     });
 
     testWidgets('is not offered for a server that only can’t be reached', (tester) async {

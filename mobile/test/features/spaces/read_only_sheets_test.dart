@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // An item of a space this account may only view offers nothing that would change it: the vault would refuse, and its sheet says
 // why. The same while the space hasn't said yet what the account may do.
 import 'package:flutter_test/flutter_test.dart';
@@ -112,7 +114,7 @@ void main() {
     final app = await open(tester);
     // The server listed the account's spaces, and this one is not among them
     await app.container.read(syncProvider.notifier).keepListedSpaces(const [], app.state.session!);
-    showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single);
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single));
     await tester.pumpAndSettle();
 
     expect(notice, findsNothing);

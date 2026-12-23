@@ -763,7 +763,12 @@ void main() {
       final owner = Owner.user('11111111-1111-4111-8111-111111111111');
       final code = _code.copyWith(linkedLoginId: linkIdOf(_login, account: owner));
       final plan = planCredentialExport(
-        VaultState(phase: VaultPhase.unlocked, accounts: [code], logins: const [_login], vault: const VaultInfo(id: 'test')),
+        VaultState(
+          phase: VaultPhase.unlocked,
+          accounts: [code],
+          logins: const [_login],
+          vault: const VaultInfo(id: 'test'),
+        ),
         inServerSpace: (id) => false,
         owner: owner,
       );

@@ -28,8 +28,10 @@ import '../../models/secure_note.dart';
 import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/pending_deletions.dart';
 import '../../vault/vault_store.dart';
+import '../spaces/server_spaces.dart' show SpaceSyncError;
 import '../spaces/space_bridge.dart';
 import '../spaces/space_head_store.dart';
+import '../spaces/space_manifest.dart' show SpaceManifestProblem;
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
 import 'kemlock/km_backend.dart';
@@ -83,8 +85,9 @@ class SyncScheduler {
   /// The vault's latest accounts and backup services.
   final Lists Function() getLists;
 
-  /// Stores lists that sync merged, without counting them as a user change.
-  final Future<void> Function(Lists lists) applySynced;
+  /// Stores lists that sync merged over [base], the lists the run read, without counting them as a user change. False when
+  /// nothing of them was taken, the vault's lists no longer being [base] or its session replaced: nothing of the run is kept then.
+  final Future<bool> Function(Lists lists, Lists base) applySynced;
 
   /// Syncs with Kemlock Server, when the settings say so.
   final KemlockBackend? kemlock;
@@ -248,7 +251,8 @@ class SyncScheduler {
     try {
       final revision = _revision;
       final states = await store.loadScopeStates(session);
-      var lists = getLists();
+      final base = getLists();
+      var lists = base;
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
       _restarted.clear();
@@ -278,6 +282,7 @@ class SyncScheduler {
             ScopeStatus(
               lastSyncAt: at,
               problem: failure == null ? null : problemOf(failure),
+              formerSigner: _formerSigner(failure),
               count: result.count,
               unsent: kmUnsentFilesOf(result.state).length,
             ),
@@ -289,7 +294,12 @@ class SyncScheduler {
         } catch (e) {
           statuses.add((
             key,
-            ScopeStatus(lastSyncAt: states[key]?.lastSyncAt, problem: problemOf(e), count: e is KmSyncError ? e.count : 0),
+            ScopeStatus(
+              lastSyncAt: states[key]?.lastSyncAt,
+              problem: problemOf(e),
+              count: e is KmSyncError ? e.count : 0,
+              formerSigner: _formerSigner(e),
+            ),
           ));
           return false;
         }
@@ -414,7 +424,13 @@ class SyncScheduler {
         _again = true;
         return;
       }
-      if (!sameLists(lists, getLists())) await applySynced(lists);
+      if (!sameLists(lists, getLists()) && !await applySynced(lists, base)) {
+        // The ids this run would hold must not be kept: entries it brought, missing here, would read as deleted
+        _again = true;
+        return;
+      }
+      // Disposed while the lists were written, as when the key pair is replaced
+      if (_disposed) return;
       await store.saveScopeStates(states, session);
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
@@ -641,3 +657,5 @@ typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object
   ScopeState state,
   int now,
 );
+
+bool _formerSigner(Object? error) => error is SpaceSyncError && error.manifest == SpaceManifestProblem.formerSigner;

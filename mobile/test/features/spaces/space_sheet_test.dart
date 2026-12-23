@@ -196,11 +196,17 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 10));
 
-    await _tapOn(tester, find.byKey(const ValueKey('keys-replace')));
+    await tester.ensureVisible(find.byKey(const ValueKey('keys-replace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('keys-replace')));
+    // The progress bar behind the question runs on until it is answered, so nothing settles before
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(find.text(messages.t('space.keys.aside.unnamed', {'id': '99999999'})), findsOneWidget);
     expect(held, [<String>{}]);
 
-    await _tapOn(tester, find.text(messages.t('space.keys.aside.confirm')));
+    await tester.tap(find.text(messages.t('space.keys.aside.confirm')));
+    await tester.pumpAndSettle();
     expect(held, [
       <String>{},
       {garbage},

@@ -373,9 +373,11 @@ void main() {
     expect(find.text(t('spaces.leave.title', {'name': 'Family'})), findsOneWidget);
     expect(find.text(t('spaces.leave.body')), findsOneWidget);
     final revision = kit.vaultState.revision;
+    final held = kit.vaultState.lists;
     await tapButton(tester, t('spaces.leave.confirm'));
 
     expect(kit.vaultState.revision, greaterThan(revision), reason: 'a sync that ran meanwhile is dropped by this');
+    expect(await kit.vault.applySynced(held, held), isFalse, reason: 'and one already writing what it read before is not taken');
     expect(kit.settings?.spaces, [team]);
     expect(kit.vaultState.accounts.map((a) => a.id), ['mine']);
     expect(kit.vaultState.backupServices, isEmpty);

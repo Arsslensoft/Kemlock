@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -21,16 +22,45 @@ import 'kemlock/km_sync.dart' show KmAnchors;
 
 /// The open vault's sealed values, as [KmHost] reads and writes them: the session, the account and the cache.
 class VaultKmValues implements KmVaultValues {
-  VaultKmValues(this.vault, this.session);
+  VaultKmValues(this.vault, this.session, {this.sameVault});
 
   final VaultStore vault;
   final VaultSession session;
 
-  @override
-  Future<Object?> load(String key) => vault.loadEncryptedValue(key, session);
+  /// Whether the vault [session] opened is still the one the store reads and writes; null for values no lock waits for.
+  final bool Function()? sameVault;
+
+  VaultSession? _kept;
+
+  /// A lock is about to wipe [session] while [renewals] may still be out. Until they end, the renewed Kemlock Server
+  /// session is read and sealed with a copy of the key: the server has taken the old token by then, and one that isn't
+  /// saved signs this phone out. Nothing else is read or written with the copy.
+  void keepForRenewal(Future<void> renewals) {
+    if (sameVault == null || sessionWiped(session)) return;
+    final copy = VaultSession(
+      publicKey: session.publicKey,
+      secretKey: Uint8List.fromList(session.secretKey),
+      authenticated: session.authenticated,
+    );
+    _kept = copy;
+    unawaited(
+      renewals.whenComplete(() {
+        if (identical(_kept, copy)) _kept = null;
+        copy.wipe();
+      }),
+    );
+  }
+
+  VaultSession _for(String key) {
+    final kept = _kept;
+    return kept != null && key == keyKemlockSession && sessionWiped(session) && sameVault!() ? kept : session;
+  }
 
   @override
-  Future<void> save(String key, Object? value) => vault.saveEncryptedValue(key, value, session);
+  Future<Object?> load(String key) => vault.loadEncryptedValue(key, _for(key));
+
+  @override
+  Future<void> save(String key, Object? value) => vault.saveEncryptedValue(key, value, _for(key));
 
   /// Removes nothing once [session] was wiped: the lock that did it may have been followed by another vault, and it
   /// is the open one that the storage removes from.
@@ -62,8 +92,11 @@ KmHost makeKmHost({
   Future<SiteResolver> Function()? dedupSites,
   void Function(KmHints hints)? onHints,
   void Function(bool enabled)? onMatching,
+  bool Function()? sameVault,
+  Future<void> Function()? flush,
 }) => KmHost(
-  values: VaultKmValues(vault, session),
+  values: VaultKmValues(vault, session, sameVault: sameVault),
+  flush: flush,
   clientFor: clientFor,
   proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
   fileStore: files,

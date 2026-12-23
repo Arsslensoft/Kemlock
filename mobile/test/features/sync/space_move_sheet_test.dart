@@ -24,6 +24,9 @@ const _id = 'fam-01';
 class _FakeMover implements SpaceMover {
   Object? failure;
   final moved = <String>[];
+
+  /// Runs while a space moves, as what the person does meanwhile does.
+  Future<void> Function()? meanwhile;
   final closed = <String>[];
 
   @override
@@ -37,6 +40,7 @@ class _FakeMover implements SpaceMover {
     if (failure case final failure?) {
       throw failure;
     }
+    await meanwhile?.call();
     return (uuid: spaceUuid(appSpaceId), moved: local.ids.length, doc: local);
   }
 
@@ -122,6 +126,22 @@ void main() {
     expect(find.descendant(of: _card(), matching: find.text(t('spaces.copy.close'))), findsOneWidget);
     expect(kit.settings!.spaces.single.target.file, spaceFile(_id), reason: 'what the file and an invite are made from is untouched');
     expect(kit.settings!.spaces.single.target.dav, _dav);
+  });
+
+  testWidgets('keeps what was added to the space while it moved, and moves it too', (tester) async {
+    final mover = _FakeMover();
+    final kit = await _open(tester, mover, _space());
+    mover.meanwhile = () async {
+      mover.meanwhile = null;
+      await kit.vault.applySynced(Lists(accounts: [_account('acc-1'), _account('acc-2'), _account('acc-3')]));
+    };
+
+    await _tapOnCard(tester, t('spaces.move'));
+    await tapButton(tester, t('spaces.move.confirm'));
+
+    expect(mover.moved, [_id, _id]);
+    expect([for (final account in kit.vaultState.accounts) account.id], ['acc-1', 'acc-2', 'acc-3']);
+    expect(kit.settings!.spaces.single.onServer!.state, SpaceCopy.bridged);
   });
 
   testWidgets('a move that fails its check keeps the space on WebDAV, says so, and can be tried again', (tester) async {

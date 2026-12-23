@@ -81,7 +81,7 @@ void main() {
       getLists: () => const Lists(
         accounts: [OtpAccount(id: 'a', issuer: 'a', label: '', secret: 'JBSWY3DPEHPK3PXP', addedAt: 1)],
       ),
-      applySynced: (lists) async {},
+      applySynced: (lists, _) async => true,
       kemlock: backend,
       ownEntriesPaused: () => moving,
       startTimer: (delay, callback) => _Timer(),

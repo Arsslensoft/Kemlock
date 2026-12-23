@@ -13,6 +13,7 @@ import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/spaces/server_spaces.dart' show SpaceSyncError, SpaceSyncIssue;
 import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
+import 'package:kemlock/features/spaces/space_manifest.dart' show SpaceManifestProblem;
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
@@ -189,7 +190,10 @@ Future<_Setup> _setup({
       webDav: container.read(webDavProvider),
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (lists) async => s.lists = lists,
+      applySynced: (lists, _) async {
+        s.lists = lists;
+        return true;
+      },
       kemlock: backend,
       serverSpaces: spaces,
       ownEntriesPaused: () => s.moving,
@@ -404,6 +408,18 @@ void main() {
 
     expect(s.status[_spaceB]?.problem, isNull);
     expect(s.status[_spaceA]?.problem, SyncProblem.spaceCantBeChecked);
+  });
+
+  test('says when a space stopped because a former editor signed its list last', () async {
+    final s = await _setup(confirmed: const [_spaceA, _spaceB]);
+
+    s.spaces.failures[_spaceA] = const SpaceSyncError(SpaceSyncIssue.older, manifest: SpaceManifestProblem.formerSigner);
+    s.spaces.failures[_spaceB] = const SpaceSyncError(SpaceSyncIssue.older, manifest: SpaceManifestProblem.rolledBack);
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(s.status[_spaceA]?.formerSigner, isTrue);
+    expect(s.status[_spaceB]?.formerSigner, isFalse);
   });
 
   test('a space whose chain fails to verify stops alone: the vault’s own scope and the other spaces sync, and its entries stay', () async {

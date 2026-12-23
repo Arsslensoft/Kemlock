@@ -607,10 +607,19 @@ class VaultController extends Notifier<VaultState> {
     session.secretKey.fillRange(0, session.secretKey.length, 0);
   }
 
+  /// The keys a replacement of the vault's key left for saves given the old session go with a lock.
+  void _forgetSuccessors() {
+    if (_store case final LockSafeVaultStore store) unawaited(store.clearSuccessorsOnceSaved());
+  }
+
   /// Locks the vault and forgets its keys and contents, clearing any active
   /// secret this app copied to the clipboard unless [clearClipboard] is false.
   void lock({bool clearClipboard = true}) {
+    for (final hook in [...ref.read(beforeLockProvider)]) {
+      hook();
+    }
     _wipeSession(state.session);
+    _forgetSuccessors();
     if (clearClipboard) unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     state = VaultState(phase: VaultPhase.locked, vault: _describe());
   }
@@ -631,6 +640,7 @@ class VaultController extends Notifier<VaultState> {
   /// so does a shared item still waiting, with its file.
   void wiped() {
     _wipeSession(state.session);
+    _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
     unawaited(ref.read(pendingShareProvider.notifier).wipe());
     unawaited(ref.read(keyRemindersProvider).cancelAll());
@@ -657,29 +667,52 @@ class VaultController extends Notifier<VaultState> {
     final id = _vaults.active;
     final accountId = ref.read(syncProvider).settings?.kemlock?.accountId;
     _wipeSession(state.session);
+    _forgetSuccessors();
     unawaited(ref.read(secretClipboardProvider).clear().catchError((Object _) {}));
-    unawaited(ref.read(keyRemindersProvider).cancelVault(id));
-    unawaited(ref.read(unlockKeysProvider).delete(id).catchError((Object _) {}));
-    unawaited(ref.read(attachmentStoreProvider).deleteVault(id).catchError((Object _) {}));
-    removeVaultMarked(ref.read(keyValueStoreProvider), _vaults, id);
+    removeVaultMarked(ref.read(keyValueStoreProvider), _vaults, id, accountId: accountId);
     final anyLeft = _store.isVaultSetup();
-    if (anyLeft) {
-      unawaited(ref.read(autofillPlatformProvider).removeVault(id).catchError((Object _) {}));
-      unawaited(ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id)).catchError((Object _) {}));
-      if (accountId != null) {
-        // A second key stands beside the first once the server's copy has been remade ([kmTrustTags])
-        for (final tag in kmTrustTags(kmTrustTag(id, accountId))) {
-          unawaited(ref.read(deviceKeysProvider).delete(tag).catchError((Object _) {}));
-        }
-      }
-    } else {
-      unawaited(ref.read(pendingShareProvider.notifier).wipe());
-      unawaited(ref.read(autofillPlatformProvider).removeAll().catchError((Object _) {}));
-      unawaited(ref.read(deviceKeysProvider).deleteAll().catchError((Object _) {}));
-      unawaited(ref.read(pushTokensProvider).stop().catchError((Object _) {}));
-      unawaited(ref.read(credentialExportProvider).clearExports().catchError((Object _) {}));
-    }
+    unawaited(_removeBesideStorage(id, accountId));
     state = VaultState(phase: anyLeft ? VaultPhase.locked : VaultPhase.setup, vault: _describe());
+  }
+
+  /// Finishes at launch a deletion the app was killed in the middle of: what is left stored, and beside the storage.
+  void finishCutShortDeletion() {
+    final cut = finishCutShortDelete(ref.read(keyValueStoreProvider), _vaults);
+    if (cut != null) unawaited(_removeBesideStorage(cut.id, cut.accountId));
+  }
+
+  /// Removes what the phone keeps of the deleted vault [id] outside the storage, with all device-wide registrations when
+  /// no vault is left. The deletion's mark goes once all of it ended, so a launch after a kill does it again.
+  Future<void> _removeBesideStorage(String id, String? accountId) async {
+    final storage = ref.read(keyValueStoreProvider);
+    final anyLeft = _store.isVaultSetup();
+    Future<void> attempt(Future<void> Function() removal) async {
+      try {
+        await removal();
+      } catch (_) {
+        // One that fails doesn't keep the others from running
+      }
+    }
+
+    await Future.wait([
+      attempt(() => ref.read(keyRemindersProvider).cancelVault(id)),
+      attempt(() => ref.read(unlockKeysProvider).delete(id)),
+      attempt(() => ref.read(attachmentStoreProvider).deleteVault(id)),
+      if (anyLeft) ...[
+        attempt(() => ref.read(autofillPlatformProvider).removeVault(id)),
+        attempt(() => ref.read(deviceKeysProvider).delete(kmDeviceKeyTag(id))),
+        if (accountId != null)
+          // Core keeps the trusted-device key under one of two tags, and both go
+          for (final tag in kmTrustTags(kmTrustTag(id, accountId))) attempt(() => ref.read(deviceKeysProvider).delete(tag)),
+      ] else ...[
+        attempt(() => ref.read(pendingShareProvider.notifier).wipe()),
+        attempt(() => ref.read(autofillPlatformProvider).removeAll()),
+        attempt(() => ref.read(deviceKeysProvider).deleteAll()),
+        attempt(() => ref.read(pushTokensProvider).stop()),
+        attempt(() => ref.read(credentialExportProvider).clearExports()),
+      ],
+    ]);
+    endVaultDeletion(storage, id);
   }
 
   /// Re-reads the open vault's name and visibility after Settings changed them.
@@ -715,9 +748,10 @@ class VaultController extends Notifier<VaultState> {
   /// The open vault's key pair was replaced: it goes on with [session], and
   /// offers biometric unlock again, which the replacement turned off.
   Future<void> keyReplaced(VaultSession session) async {
-    if (!state.isUnlocked) return;
+    // Locked meanwhile: the new key has no vault to open here, and is overwritten
+    if (!state.isUnlocked) return _wipeSession(session);
     final offer = !state.vault.hidden && !_store.unlockMode().needsKey && await ref.read(unlockKeysProvider).status();
-    if (!state.isUnlocked) return;
+    if (!state.isUnlocked) return _wipeSession(session);
     final previous = state.session;
     state = state.copyWith(session: session, replacingKey: false, offerBiometric: offer, keyExposed: false, offerKeyReplacement: false);
     if (previous != null && !identical(previous.secretKey, session.secretKey)) {
@@ -769,7 +803,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveAccounts(next, session);
       _toast('app.snack.accountAdded', {'name': _displayName(data)});
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountAddFailed', const {}, ToastSeverity.error);
     }
   }
@@ -795,7 +829,7 @@ class VaultController extends Notifier<VaultState> {
         'dupCount': list.length - fresh.length,
       }, fresh.isNotEmpty ? ToastSeverity.success : ToastSeverity.info);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountAddFailed', const {}, ToastSeverity.error);
     }
   }
@@ -819,7 +853,7 @@ class VaultController extends Notifier<VaultState> {
       if (back) _saidBroughtBack(_displayName(written));
       await _relinkAfterMove(before, written);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountUpdateFailed', const {}, ToastSeverity.error);
     }
   }
@@ -839,7 +873,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.saveAccounts(next, session);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountUpdateFailed', const {}, ToastSeverity.error);
     }
   }
@@ -885,7 +919,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveAccounts(restored, session);
       await _relinkRestored(account, relinked);
     } catch (_) {
-      state = state.copyWith(accounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previous);
       _toast('app.snack.accountAddFailed', const {}, ToastSeverity.error);
     }
   }
@@ -926,7 +960,9 @@ class VaultController extends Notifier<VaultState> {
         accountsSaved = true;
         await _store.saveBackupServices(nextServices, session);
       } catch (_) {
-        state = state.copyWith(accounts: accountsSaved ? nextAccounts : previousAccounts, backupServices: previousServices);
+        if (identical(state.session, session)) {
+          state = state.copyWith(accounts: accountsSaved ? nextAccounts : previousAccounts, backupServices: previousServices);
+        }
         rethrow;
       }
       if (passkeys.isNotEmpty && await addPasskeys(passkeys) == null) throw StateError('The passkeys were not saved');
@@ -1001,7 +1037,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveBackupServices(next, session);
       _toast('app.snack.backupSaved', {'name': serviceName});
     } catch (_) {
-      state = state.copyWith(backupServices: previous);
+      if (identical(state.session, session)) state = state.copyWith(backupServices: previous);
       _toast('app.snack.backupSaveFailed', const {}, ToastSeverity.error);
     }
   }
@@ -1028,7 +1064,7 @@ class VaultController extends Notifier<VaultState> {
       if (back) _saidBroughtBack(written.serviceName);
       await _relinkAfterMove(before, written);
     } catch (_) {
-      state = state.copyWith(backupServices: previous);
+      if (identical(state.session, session)) state = state.copyWith(backupServices: previous);
       _toast('app.snack.backupUpdateFailed', const {}, ToastSeverity.error);
     }
   }
@@ -1142,7 +1178,7 @@ class VaultController extends Notifier<VaultState> {
       await _store.saveBackupServices(nextServices, session);
       return true;
     } catch (_) {
-      state = state.copyWith(accounts: previousAccounts, backupServices: previousServices);
+      if (identical(state.session, session)) state = state.copyWith(accounts: previousAccounts, backupServices: previousServices);
       // The accounts went in before the backup codes failed: put them back as they were
       if (accountsSaved) await _store.saveAccounts(previousAccounts, session).catchError((Object _) {});
       _toast('breaches.snack.failed', const {}, ToastSeverity.error);
@@ -1237,7 +1273,7 @@ class VaultController extends Notifier<VaultState> {
       await _logins.save(next, session);
       return true;
     } catch (_) {
-      state = _logins.write(state, previous);
+      if (identical(state.session, session)) state = _logins.write(state, previous);
       _toast('security.saveFailed', const {}, ToastSeverity.error);
       return false;
     }
@@ -1341,7 +1377,7 @@ class VaultController extends Notifier<VaultState> {
       await _settings.save(written, session);
       return true;
     } catch (_) {
-      state = _settings.write(state, previous);
+      if (identical(state.session, session)) state = _settings.write(state, previous);
       _toast('security.saveFailed', const {}, ToastSeverity.error);
       return false;
     }
@@ -1443,7 +1479,7 @@ class VaultController extends Notifier<VaultState> {
       if (added > 0 || updated > 0) await _store.saveLogins(next, session);
       if (generatedChanged) await _store.saveGenerated(generated, session);
     } catch (_) {
-      state = state.copyWith(logins: previous, generated: previousGenerated);
+      if (identical(state.session, session)) state = state.copyWith(logins: previous, generated: previousGenerated);
       return null;
     }
     return (added: added, updated: updated);
@@ -1638,7 +1674,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.savePasskeys(next, session);
     } catch (_) {
-      state = state.copyWith(passkeys: previous);
+      if (identical(state.session, session)) state = state.copyWith(passkeys: previous);
       return null;
     }
     return fresh.length;
@@ -1748,7 +1784,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await _store.saveKeyAccounts(stamped, session);
     } catch (_) {
-      state = state.copyWith(keyAccounts: previous);
+      if (identical(state.session, session)) state = state.copyWith(keyAccounts: previous);
       return false;
     }
     return true;
@@ -1895,7 +1931,7 @@ class VaultController extends Notifier<VaultState> {
     try {
       await kind.save(next, session);
     } catch (_) {
-      state = kind.write(state, list);
+      if (identical(state.session, session)) state = kind.write(state, list);
       rethrow;
     }
   }
@@ -1916,10 +1952,12 @@ class VaultController extends Notifier<VaultState> {
       return true;
     } catch (_) {
       // Only the new one goes: what else changed meanwhile stays
-      state = kind.write(state, [
-        for (final other in kind.read(state))
-          if (other.id != item.id) other,
-      ]);
+      if (identical(state.session, session)) {
+        state = kind.write(state, [
+          for (final other in kind.read(state))
+            if (other.id != item.id) other,
+        ]);
+      }
       _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
       return false;
     }
@@ -1956,7 +1994,7 @@ class VaultController extends Notifier<VaultState> {
       await _relinkAfterMove(before, updated);
       return true;
     } catch (_) {
-      state = kind.write(state, previous);
+      if (identical(state.session, session)) state = kind.write(state, previous);
       _toast(kind.messages.updateFailed, const {}, ToastSeverity.error);
       return false;
     }
@@ -2072,7 +2110,7 @@ class VaultController extends Notifier<VaultState> {
       await kind.save(restored, session);
       await _relinkRestored(item, relinked);
     } catch (_) {
-      state = kind.write(state, list);
+      if (identical(state.session, session)) state = kind.write(state, list);
       _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
     }
   }
@@ -2100,7 +2138,7 @@ class VaultController extends Notifier<VaultState> {
             onAction: () => unawaited(restoreFromTrash([held.id], from: session, quiet: true)),
           );
     } catch (_) {
-      state = kind.write(state, previous);
+      if (identical(state.session, session)) state = kind.write(state, previous);
       _toast(kind.messages.removeFailed, const {}, ToastSeverity.error);
     }
   }
@@ -2823,8 +2861,7 @@ class VaultController extends Notifier<VaultState> {
       // A relinked login gets only its code back, and only while it still names the one that stayed
       final relinks = [
         for (final MapEntry(key: id, value: account) in plan.relinks.entries)
-          if (held[id] case final Login login when _mayWrite(login))
-            _Edit(login, (item) => (item as Login).copyWith(accountId: account)),
+          if (held[id] case final Login login when _mayWrite(login)) _Edit(login, (item) => (item as Login).copyWith(accountId: account)),
       ];
       if (relinks.isNotEmpty) {
         undo.add(await _applyEntries(session, edits: relinks));
@@ -2863,27 +2900,61 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Takes what sync merged; not a user change, so it doesn't start another
-  /// sync. Keys, notes, passkeys, on-key accounts, contacts, logins, cards, identities and files are
-  /// saved only when sync changed them. A change of the person's made while this saves goes over what
-  /// sync merged, and is saved with it.
-  Future<void> applySynced(Lists lists) async {
+  /// The last write of synced lists asked for. Each waits for the one before, so none is worked out from lists another is still
+  /// writing, and none puts older lists over another's.
+  Future<void> _applying = Future.value();
+
+  /// Takes what sync merged; not a user change, so it doesn't start another sync. With [base], the lists the merge read, nothing is
+  /// taken when the vault's lists are no longer those. False when nothing was taken, the vault having locked, its session been
+  /// replaced or its lists changed: what goes with the merge (the ids it holds, a cache) must then not be kept, or the next run
+  /// would read the entries this one brought as deleted here.
+  Future<bool> applySynced(Lists lists, [Lists? base]) =>
+      applyChange((current) => base == null || _sameEntries(current, base) ? lists : null);
+
+  /// Takes [change] of the lists as they are when its turn comes, as [applySynced] takes a merge; a null from it takes nothing.
+  Future<bool> applyChange(Lists? Function(Lists current) change) {
     final session = state.session;
+    if (session == null) return Future.value(false);
+    final done = _applying.then((_) => _applyChange(session, change));
+    _applying = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  // The same entries need no comparing: building both sides of a large list stalls the screen
+  static bool _differs(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> other) =>
+      !identical(next, other) &&
+      (next.length != other.length ||
+          Iterable<int>.generate(next.length)
+              .any((i) => !identical(next[i], other[i]) && canonical(next[i].toJson()) != canonical(other[i].toJson())));
+
+  static bool _sameEntries(Lists a, Lists b) =>
+      !_differs(a.accounts, b.accounts) &&
+      !_differs(a.backupServices, b.backupServices) &&
+      !_differs(a.keys, b.keys) &&
+      !_differs(a.notes, b.notes) &&
+      !_differs(a.passkeys, b.passkeys) &&
+      !_differs(a.keyAccounts, b.keyAccounts) &&
+      !_differs(a.contacts, b.contacts) &&
+      !_differs(a.logins, b.logins) &&
+      !_differs(a.cards, b.cards) &&
+      !_differs(a.identities, b.identities) &&
+      !_differs(a.files, b.files) &&
+      !_differs(a.settings, b.settings);
+
+  /// Keys, notes, passkeys, on-key accounts, contacts, logins, cards, identities and files are saved only when the change
+  /// touched them. A change of the person's made while this saves goes over it, and is saved with it.
+  Future<bool> _applyChange(VaultSession session, Lists? Function(Lists current) change) async {
     // A lock while the lists are written stops the writing with a [SessionWipedError]; the next sync merges them again
-    if (session == null) return;
+    if (!identical(state.session, session)) return false;
     final opened = state;
     var seen = state;
-    var merged = lists;
+    final asked = change(state.lists);
+    if (asked == null) return false;
+    var merged = asked;
     Lists? written;
-    // The same entries need no comparing: building both sides of a large list stalls the screen
-    bool differs(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> other) =>
-        !identical(next, other) &&
-        (next.length != other.length ||
-            Iterable<int>.generate(next.length)
-                .any((i) => !identical(next[i], other[i]) && canonical(next[i].toJson()) != canonical(other[i].toJson())));
     // A second pass also writes what no longer is what the first one wrote
     bool writes(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> before, List<VaultEntry<Object?>>? last) =>
-        differs(next, before) || (last != null && differs(next, last));
+        _differs(next, before) || (last != null && _differs(next, last));
     while (true) {
       final revision = state.revision;
       if (writes(merged.accounts, opened.allAccounts, written?.accounts)) await _store.saveAccounts(merged.accounts, session);
@@ -2903,7 +2974,7 @@ class VaultController extends Notifier<VaultState> {
       if (writes(merged.files, opened.allFiles, written?.files)) await _store.saveFiles(merged.files, session);
       if (writes(merged.settings, opened.reportSettings, written?.settings)) await _store.saveSettings(merged.settings, session);
       // Locked, or another vault, meanwhile: nothing of this goes into the state
-      if (!identical(state.session, session)) return;
+      if (!identical(state.session, session)) return false;
       if (state.revision == revision) break;
       written = merged;
       merged = _withChanges(merged, from: seen, to: state);
@@ -2923,6 +2994,7 @@ class VaultController extends Notifier<VaultState> {
       files: merged.files,
       reportSettings: merged.settings,
     );
+    return true;
   }
 
   /// [lists], which sync merged, with what the person changed between the states [from] and [to] over it: the entries they added

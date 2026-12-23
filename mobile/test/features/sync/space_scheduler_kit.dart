@@ -165,7 +165,10 @@ Future<SchedulerRig> openRig({
       webDav: webDav,
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (next) async => s.lists = next,
+      applySynced: (next, _) async {
+        s.lists = next;
+        return true;
+      },
       serverSpaces: rig,
       clock: () => DateTime.fromMillisecondsSinceEpoch(s.clock),
       startTimer: (delay, callback) => _Timer(),

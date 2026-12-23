@@ -31,7 +31,7 @@ import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 import 'package:kemlock/vault/vault_controller.dart';
-import 'package:material_ui/material_ui.dart' show ChoiceChip, ValueKey;
+import 'package:material_ui/material_ui.dart' show ChoiceChip, Navigator, Text, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
@@ -60,9 +60,8 @@ class _Browser implements KmBrowserAuth {
   Future<void> cancel() async {}
 }
 
-/// Signs in with SSO on a phone with no trusted copy, asks the other devices, and has one approve. The sheet is left
-/// on whatever follows the answer.
-Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester) async {
+/// Signs in with SSO on a phone with no trusted copy and asks the other devices. The sheet is left waiting.
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTester tester) async {
   final server = await _opaqueServer();
   server
     ..approvalWords = _words
@@ -79,7 +78,12 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTe
   await tapButton(tester, t('kemlock.ways.sso', {'provider': 'Example Co'}));
   await tester.tap(find.text(t('kemlock.open.approval')));
   await tester.pump(const Duration(seconds: 1));
+  return (kit: kit, server: server);
+}
 
+/// [_asking], and another device approves. The sheet is left on whatever follows the answer.
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester) async {
+  final (:kit, :server) = await _asking(tester);
   final request = server.approvals.values.single;
   final sealed = await tester.runAsync(
     () => sealBox(request.publicKey, _account.root, context: SealContext.deviceApproval, aad: approvalAad(_account.userId, request.id)),
@@ -91,6 +95,21 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTe
     await tester.pump(const Duration(seconds: 1));
   }
   return (kit: kit, server: server);
+}
+
+/// The numbers, from 1, of the groups the sheet asks for: the ones it hides.
+List<int> _asked(WidgetTester tester) => [
+  for (var number = 1; number <= 12; number++)
+    if (tester.widget<Text>(find.byKey(ValueKey('kemlock-compare-shown-$number'))).data == '•••••') number,
+];
+
+/// Types [groups] into the two asked inputs and continues.
+Future<void> _typeGroups(WidgetTester tester, List<String> groups) async {
+  for (final (index, group) in groups.indexed) {
+    await tester.enterText(find.byKey(ValueKey('kemlock-compare-group-$index')), group);
+  }
+  await tester.pump();
+  await tapButton(tester, t('kemlock.continue'));
 }
 
 Future<FakeKemlockAccountServer> _opaqueServer() async {
@@ -148,13 +167,19 @@ void main() {
   testWidgets('an approved phone keeps nothing until the digits of the fingerprint are typed', (tester) async {
     final (:kit, server: _) = await _approved(tester);
 
-    expect(find.byKey(const ValueKey('kemlock-compare-digits')), findsOneWidget);
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    final asked = _asked(tester);
+    expect(asked, hasLength(2));
+    expect(find.text(t('kemlock.compare.body', {'first': asked.first, 'second': asked.last})), findsOneWidget);
+    // The other ten are shown, and the asked two are not
+    for (var number = 1; number <= 12; number++) {
+      final shown = tester.widget<Text>(find.byKey(ValueKey('kemlock-compare-shown-$number'))).data;
+      expect(shown, asked.contains(number) ? '•••••' : own[number - 1]);
+    }
     expect(kit.settings?.kemlock, isNull);
     expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
 
-    await tester.enterText(find.byKey(const ValueKey('kemlock-compare-digits')), _account.bundle.fingerprintDigits.split(' ').last);
-    await tester.pump();
-    await tapButton(tester, t('kemlock.continue'));
+    await _typeGroups(tester, [for (final number in asked) own[number - 1]]);
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNotNull);
@@ -190,6 +215,49 @@ void main() {
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(keys.calls.where((call) => call.startsWith('create')), isEmpty);
+  });
+
+  testWidgets('one wrong group ends the sign-in and saves nothing', (tester) async {
+    final (:kit, :server) = await _approved(tester);
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    final asked = _asked(tester);
+    final wrong = own[asked.last - 1] == '00000' ? '00001' : '00000';
+
+    await _typeGroups(tester, [own[asked.first - 1], wrong]);
+
+    expect(find.text(t('kemlock.approval.problem.fingerprintMismatch')), findsOneWidget);
+    expect(server.signedOut, hasLength(1));
+    expect(kit.settings?.kemlock, isNull);
+    expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
+  });
+
+  testWidgets('closing the sheet while waiting for an approval stops asking for it', (tester) async {
+    final (kit: _, :server) = await _asking(tester);
+
+    Navigator.of(tester.element(find.text(t('kemlock.open.approval')))).pop();
+    // The wait ends at its next turn
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final polled = server.polls;
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    expect(server.polls, polled);
+  });
+
+  testWidgets('an approval that matched but can’t be kept ends its session', (tester) async {
+    final (:kit, :server) = await _approved(tester);
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    final asked = _asked(tester);
+    // The vault's key is gone, as once it locked: nothing can be sealed with it
+    kit.session.secretKey.fillRange(0, kit.session.secretKey.length, 0);
+
+    await _typeGroups(tester, [for (final number in asked) own[number - 1]]);
+
+    expect(server.signedOut, hasLength(1));
+    expect(kit.settings?.kemlock, isNull);
   });
 
   testWidgets('an approval whose fingerprint does not match is dropped and its session ended', (tester) async {

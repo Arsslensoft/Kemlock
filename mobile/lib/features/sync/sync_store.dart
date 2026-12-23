@@ -49,7 +49,7 @@ const noSync = SyncSettings();
 /// How one scope's last sync went.
 @immutable
 class ScopeStatus {
-  const ScopeStatus({this.lastSyncAt, this.problem, this.count = 0, this.unsent = 0});
+  const ScopeStatus({this.lastSyncAt, this.problem, this.count = 0, this.unsent = 0, this.formerSigner = false});
 
   /// Epoch ms of the last sync that went through, or null.
   final int? lastSyncAt;
@@ -65,12 +65,21 @@ class ScopeStatus {
   /// How many attached files the server refused at the last run that went through; they stay on this phone.
   final int unsent;
 
-  @override
-  bool operator ==(Object other) =>
-      other is ScopeStatus && other.lastSyncAt == lastSyncAt && other.problem == problem && other.count == count && other.unsent == unsent;
+  /// With [SyncProblem.kemlockOlder] of a server space: its list of items is signed by someone who can no longer edit,
+  /// and only a member who can, syncing a change, gets it going again. Taking the server's copy wouldn't.
+  final bool formerSigner;
 
   @override
-  int get hashCode => Object.hash(lastSyncAt, problem, count, unsent);
+  bool operator ==(Object other) =>
+      other is ScopeStatus &&
+      other.lastSyncAt == lastSyncAt &&
+      other.problem == problem &&
+      other.count == count &&
+      other.unsent == unsent &&
+      other.formerSigner == formerSigner;
+
+  @override
+  int get hashCode => Object.hash(lastSyncAt, problem, count, unsent, formerSigner);
 
   @override
   String toString() => 'ScopeStatus($lastSyncAt, ${problem?.name}${count != 0 ? ', $count' : ''})';

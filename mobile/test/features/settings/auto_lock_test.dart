@@ -109,6 +109,19 @@ void main() {
       expect(holds.isHeld, isFalse);
     });
 
+    test('have ended once their limit passed on the clock, though the sleeping phone ran no timer', () {
+      var now = DateTime.utc(2026);
+      final holds = AutoLockHolds(now: () => now);
+      final release = holds.hold();
+      expect(holds.isHeld, isTrue);
+
+      now = now.add(const Duration(hours: 1));
+
+      expect(holds.isHeld, isFalse);
+      release();
+      expect(holds.lastReleaseAt, 0);
+    });
+
     test('are shared by the whole app, on its clock', () {
       final container = ProviderContainer(overrides: [clockProvider.overrideWithValue(() => DateTime.fromMillisecondsSinceEpoch(42))]);
       addTearDown(container.dispose);

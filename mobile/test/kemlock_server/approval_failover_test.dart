@@ -57,7 +57,7 @@ void main() {
     final result = await outcome.timeout(const Duration(minutes: 2));
     expect(result, isA<KmApproved>());
     final compare = (result as KmApproved).compare;
-    final signed = await compare.confirm(compare.fingerprint.split(' ').last);
+    final signed = await compare.confirm([for (final group in compare.asked) compare.fingerprint.split(' ')[group - 1]]);
     expect(signed.account, isNotNull, reason: 'the sealed key opened the account');
   }, skip: skipServer);
 

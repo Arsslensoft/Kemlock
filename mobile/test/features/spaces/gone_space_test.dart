@@ -62,8 +62,7 @@ void main() {
     await controller.open(session);
     await sync.load(session);
     await controller.addCard(card);
-    Future<bool> rename(String name) =>
-        controller.updateCard(container.read(vaultControllerProvider).cards.single.copyWith(name: name));
+    Future<bool> rename(String name) => controller.updateCard(container.read(vaultControllerProvider).cards.single.copyWith(name: name));
     bool refused() => container.read(hiddenPasswordsProvider).refusesWrite(card);
 
     expect(await rename('Never read'), isFalse);
