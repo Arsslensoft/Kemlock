@@ -3408,6 +3408,7 @@
   "kemlock.acct.webauthn.problem.failed": "La réponse de la page du serveur n’a pas pu être utilisée. Réessayez.",
   "kemlock.acct.webauthn.problem.exists": "Cette clé est déjà enregistrée sur ce compte.",
   "kemlock.devices.body": "Les appareils connectés à votre compte, avec la date à laquelle chacun a été vu pour la dernière fois.",
+  "kemlock.devices.request.open": "Examiner",
   "kemlock.devices.open": "Appareils",
   "kemlock.devices.failed": "Impossible de charger les appareils. Vérifiez votre connexion et réessayez.",
   "kemlock.devices.confirm": "Oui, déconnecter",

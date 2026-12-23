@@ -3408,6 +3408,7 @@
   "kemlock.acct.webauthn.problem.failed": "The answer from the server’s page couldn’t be used. Try again.",
   "kemlock.acct.webauthn.problem.exists": "This key is already registered on this account.",
   "kemlock.devices.body": "The devices signed in to your account, with when each was last seen.",
+  "kemlock.devices.request.open": "Review",
   "kemlock.devices.open": "Devices",
   "kemlock.devices.failed": "Couldn’t load the devices. Check your connection and try again.",
   "kemlock.devices.confirm": "Yes, sign out",
