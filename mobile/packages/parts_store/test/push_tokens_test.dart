@@ -95,7 +95,7 @@ void main() {
     test('turns each nudge into its type, and drops one of a type it does not know', () async {
       final push = ChannelPushTokens(platform: TargetPlatform.iOS);
       final got = <PushNudge>[];
-      final subscription = push.onMessage.listen(got.add);
+      final subscription = push.onMessage.listen((message) => got.add(message.nudge));
 
       await _nudge('sync');
       await _nudge({'type': 'approval'});

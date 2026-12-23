@@ -167,8 +167,9 @@ abstract interface class ApprovalNotice {
   /// time. iOS asked when the push token was; true there. False when the person refused.
   Future<bool> requestPermission();
 
-  /// Shows the notice, replacing one already shown. Nothing is shown without permission.
-  Future<void> show();
+  /// Shows the notice, replacing one already shown, for [standsFor], as long as the request stands (on Android; an iPhone keeps
+  /// it until Kemlock is opened). Nothing is shown without permission.
+  Future<void> show({Duration standsFor});
 
   /// Takes the notice back, once the request is shown or answered.
   Future<void> clear();
@@ -187,8 +188,8 @@ class PluginApprovalNotice implements ApprovalNotice {
   /// The notification's id.
   static const id = 0x4B01;
 
-  /// How long a sign-in request stands on the server.
-  static const standsFor = Duration(minutes: 15);
+  /// How long a sign-in request stands on the server, for a push that doesn't say when it ends.
+  static const requestStands = Duration(minutes: 15);
 
   final String Function() channelName;
   final String Function() title;
@@ -207,7 +208,7 @@ class PluginApprovalNotice implements ApprovalNotice {
   }
 
   @override
-  Future<void> show() async {
+  Future<void> show({Duration standsFor = requestStands}) async {
     await _notifications.ready();
     await _notifications.plugin.show(
       id: id,

@@ -28,11 +28,18 @@ const _target = KemlockTarget(
 Future<({SyncSheetKit kit, FakePushTokens push, List<int> requests})> _open(
   WidgetTester tester, {
   List<Override> overrides = const [],
+  DateTime Function()? clock,
 }) async {
   final push = FakePushTokens.apns();
   addTearDown(push.close);
   final kit = SyncSheetKit();
-  await kit.pump(tester, showSyncSheet, syncHost: true, overrides: [pushTokensProvider.overrideWithValue(push), ...overrides]);
+  await kit.pump(
+    tester,
+    showSyncSheet,
+    syncHost: true,
+    clock: clock,
+    overrides: [pushTokensProvider.overrideWithValue(push), ...overrides],
+  );
   await kit.save(const SyncSettings(kemlock: _target));
   final requests = <int>[];
   final stop = kit.sync.onSyncRequest(() => requests.add(1));
@@ -90,6 +97,22 @@ void main() {
     expect(opened.requests, isEmpty);
   });
 
+  testWidgets('a push that comes late raises a notification for the rest of the request only, or none', (tester) async {
+    final now = DateTime.utc(2026, 12, 23, 12);
+    final opened = await _open(tester, clock: () => now);
+    opened.kit.vault.lock();
+    await tester.pumpAndSettle();
+
+    opened.push.until = now;
+    await _nudge(tester, opened.push, PushNudge.approval);
+    expect(opened.kit.notice.shown, 0);
+
+    opened.push.until = now.add(const Duration(minutes: 4));
+    await _nudge(tester, opened.push, PushNudge.approval);
+    expect(opened.kit.notice.showing, isTrue);
+    expect(opened.kit.notice.standsFor, const Duration(minutes: 4));
+  });
+
   testWidgets('a notice raised before this run, by the Android plugin, is taken back when the vault opens', (tester) async {
     final opened = await _open(tester);
     opened.kit.vault.lock();
@@ -142,7 +165,7 @@ void main() {
   });
 
   testWidgets('an approval nudge with the vault open in front raises no notification', (tester) async {
-    final opened = await _open(tester);
+    final opened = await _open(tester, overrides: [appShownProvider.overrideWithValue(() => true)]);
 
     await _nudge(tester, opened.push, PushNudge.approval);
 

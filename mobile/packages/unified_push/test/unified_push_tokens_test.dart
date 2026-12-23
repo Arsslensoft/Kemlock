@@ -74,13 +74,13 @@ void main() {
 
   test('turns a message into its nudge, a sync without one, and a new endpoint or its loss into a changed token', () async {
     final push = UnifiedPushTokens();
-    final nudges = <PushNudge>[];
+    final nudges = <PushMessage>[];
     var changes = 0;
     final nudging = push.onMessage.listen(nudges.add);
     final changing = push.onTokenChanged.listen((_) => changes++);
 
     await _heard('message');
-    await _heard('message', 'approval');
+    await _heard('message', 1766500000000);
     await _heard('message', 'unknown');
     await _heard('endpoint');
     await _heard('unregistered');
@@ -89,7 +89,11 @@ void main() {
     await nudging.cancel();
     await changing.cancel();
 
-    expect(nudges, [PushNudge.sync, PushNudge.approval, PushNudge.sync]);
+    expect(nudges, [
+      (nudge: PushNudge.sync, until: null),
+      (nudge: PushNudge.approval, until: DateTime.fromMillisecondsSinceEpoch(1766500000000)),
+      (nudge: PushNudge.sync, until: null),
+    ]);
     expect(changes, 2);
   });
 

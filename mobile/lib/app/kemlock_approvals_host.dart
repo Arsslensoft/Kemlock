@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers.dart' show clockProvider;
 import '../features/sync/kemlock_approval.dart';
 import '../features/sync/kemlock_push.dart';
 import '../features/sync/sync.dart';
@@ -38,7 +39,7 @@ class _KemlockPushBridge {
   }
 
   final Ref _ref;
-  late final StreamSubscription<PushNudge> _nudges;
+  late final StreamSubscription<PushMessage> _nudges;
   late final StreamSubscription<void> _tokenChanges;
   late final StreamSubscription<void> _taps;
 
@@ -57,10 +58,14 @@ class _KemlockPushBridge {
   }
 
   /// Raises the notification that a device asks to sign in, with its fixed text. A phone that can't show it
-  /// (no permission, no notifications) shows nothing: the request is read at the next open.
-  Future<void> _raiseNotice() async {
+  /// (no permission, no notifications) shows nothing: the request is read at the next open. The notice goes when the
+  /// request does, at [until]; one that is over by now raises none.
+  Future<void> _raiseNotice(DateTime? until) async {
+    final left = until?.difference(_ref.read(clockProvider)());
+    if (left != null && left <= Duration.zero) return;
     try {
-      await _ref.read(approvalNoticeProvider).show();
+      final notice = _ref.read(approvalNoticeProvider);
+      await (left == null ? notice.show() : notice.show(standsFor: left));
     } on Object {
       // Nothing to show with; the request waits for the next open
     }
@@ -80,14 +85,15 @@ class _KemlockPushBridge {
   /// the next open syncs anyway. A locked vault's `approval` nudge raises the fixed-text notification, which names
   /// no one: tapping it opens the unlock, and the request shows once the vault is open. So does one that finds the vault
   /// open with Kemlock behind another app or the phone's lock screen, where nobody sees the request it reads.
-  void _nudged(PushNudge nudge) {
+  void _nudged(PushMessage message) {
     if (_disposed) {
       return;
     }
+    final (:nudge, :until) = message;
     final vault = _ref.read(vaultControllerProvider);
     if (vault.session == null) {
       if (vault.phase == VaultPhase.locked && nudge == PushNudge.approval) {
-        unawaited(_raiseNotice());
+        unawaited(_raiseNotice(until));
       }
       return;
     }
@@ -99,7 +105,7 @@ class _KemlockPushBridge {
       case PushNudge.sync:
         _ref.read(syncProvider.notifier).requestSync();
       case PushNudge.approval:
-        if (!_ref.read(appShownProvider)()) unawaited(_raiseNotice());
+        if (!_ref.read(appShownProvider)()) unawaited(_raiseNotice(until));
         // The server sends no sync beside it
         _ref.read(syncProvider.notifier).requestSync();
         unawaited(_ref.read(kemlockApprovalsProvider.notifier).refresh());

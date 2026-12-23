@@ -22,10 +22,10 @@ class KemlockPushService : PushService() {
         val now = System.currentTimeMillis()
         val until = approvalUntil(message.content, message.decrypted, now)
         when {
-            until == null -> PushEvents.emit("message", "sync")
+            until == null -> PushEvents.emit("message")
             // With Dart listening, the app decides: it reads the request, or raises the same notice itself
             PushEvents.sink == null -> ApprovalRequestNotice.show(this, until - now)
-            else -> PushEvents.emit("message", "approval")
+            else -> PushEvents.emit("message", until)
         }
     }
 

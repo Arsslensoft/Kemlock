@@ -63,12 +63,19 @@ class UnifiedPushRegistrationFailed extends UnifiedPushEvent {
   final String reason;
 }
 
-/// A push message arrived, and what it asks for. The plugin's Kotlin side read it: only a message the connector
-/// decrypted can be an approval.
+/// A push message arrived, what it asks for and, for an approval, until when the request stands. The plugin's Kotlin side
+/// read it: only a message the connector decrypted can be an approval, and one says its end in epoch ms.
 class UnifiedPushMessage extends UnifiedPushEvent {
-  const UnifiedPushMessage([this.nudge = PushNudge.sync]);
+  const UnifiedPushMessage([this.nudge = PushNudge.sync, this.until]);
+
+  /// Reads [argument]: the end of a sign-in request, or nothing for a sync.
+  factory UnifiedPushMessage.of(Object? argument) => switch (argument) {
+    final int until => UnifiedPushMessage(PushNudge.approval, DateTime.fromMillisecondsSinceEpoch(until)),
+    _ => const UnifiedPushMessage(),
+  };
 
   final PushNudge nudge;
+  final DateTime? until;
 }
 
 /// Android's UnifiedPush connector, behind [channel]. Tests give their own.
@@ -85,7 +92,7 @@ class UnifiedPushChannel {
       'endpoint' => const UnifiedPushEndpointChanged(),
       'unregistered' => const UnifiedPushUnregistered(),
       'failed' => UnifiedPushRegistrationFailed(call.arguments is String ? call.arguments as String : 'INTERNAL_ERROR'),
-      'message' => UnifiedPushMessage(PushNudge.parse(call.arguments) ?? PushNudge.sync),
+      'message' => UnifiedPushMessage.of(call.arguments),
       _ => throw MissingPluginException(),
     };
     _events.add(event);

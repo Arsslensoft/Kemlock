@@ -53,6 +53,9 @@ class FakePushTokens implements PushTokens {
   /// Nudges as a test makes them arrive.
   final nudges = StreamController<PushNudge>.broadcast();
 
+  /// When the sign-in request of the next nudge ends.
+  DateTime? until;
+
   /// A change of token, as a test makes it arrive.
   final changes = StreamController<void>.broadcast();
 
@@ -63,7 +66,7 @@ class FakePushTokens implements PushTokens {
   }
 
   @override
-  Stream<PushNudge> get onMessage => nudges.stream;
+  Stream<PushMessage> get onMessage => nudges.stream.map((nudge) => (nudge: nudge, until: until));
 
   @override
   Stream<void> get onTokenChanged => changes.stream;

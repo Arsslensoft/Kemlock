@@ -132,7 +132,7 @@ void main() {
 
     await _heard('endpoint');
     await _heard('message');
-    await _heard('message', 'approval');
+    await _heard('message', 1766500000000);
     await _heard('failed', 'NETWORK');
     await _heard('failed');
     await _heard('unregistered');
@@ -148,7 +148,9 @@ void main() {
       UnifiedPushUnregistered,
     ]);
     expect((got[1] as UnifiedPushMessage).nudge, PushNudge.sync);
+    expect((got[1] as UnifiedPushMessage).until, isNull);
     expect((got[2] as UnifiedPushMessage).nudge, PushNudge.approval);
+    expect((got[2] as UnifiedPushMessage).until, DateTime.fromMillisecondsSinceEpoch(1766500000000));
     expect((got[3] as UnifiedPushRegistrationFailed).reason, 'NETWORK');
     expect((got[4] as UnifiedPushRegistrationFailed).reason, 'INTERNAL_ERROR');
   });

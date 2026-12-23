@@ -28,13 +28,13 @@ class ChannelPushTokens implements PushTokens {
   static const _channel = MethodChannel('com.kemlock.app/push');
 
   final bool _apns;
-  final _nudges = StreamController<PushNudge>.broadcast();
+  final _nudges = StreamController<PushMessage>.broadcast();
 
   Future<Object?> _called(MethodCall call) async {
     if (call.method != 'nudge') throw MissingPluginException();
     final nudge = PushNudge.parse(call.arguments is Map ? (call.arguments as Map)['type'] : call.arguments);
     if (nudge != null) {
-      _nudges.add(nudge);
+      _nudges.add((nudge: nudge, until: null));
     }
     return null;
   }
@@ -61,7 +61,7 @@ class ChannelPushTokens implements PushTokens {
   }
 
   @override
-  Stream<PushNudge> get onMessage => _apns ? _nudges.stream : const Stream.empty();
+  Stream<PushMessage> get onMessage => _apns ? _nudges.stream : const Stream.empty();
 
   @override
   Stream<void> get onTokenChanged => const Stream.empty();

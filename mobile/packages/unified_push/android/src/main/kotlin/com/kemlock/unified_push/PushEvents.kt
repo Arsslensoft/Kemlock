@@ -11,7 +11,10 @@ import android.os.Looper
  * ([ApprovalRequestNotice]). The endpoint's changes are not lost either: [EndpointStore] holds them.
  */
 object PushEvents {
-    /** Told of each event on the main thread, with its name (`endpoint`, `unregistered`, `failed`, `message`) and its argument. */
+    /**
+     * Told of each event on the main thread, with its name (`endpoint`, `unregistered`, `failed`, `message`) and its
+     * argument: why it failed, or for a message that a device asks to sign in, until when (epoch ms).
+     */
     @Volatile
     var sink: ((String, Any?) -> Unit)? = null
 

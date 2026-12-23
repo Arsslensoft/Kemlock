@@ -26,13 +26,13 @@ class UnifiedPushTokens implements PushTokens {
 
   final UnifiedPushChannel _push;
   late final StreamSubscription<UnifiedPushEvent> _heard;
-  final _nudges = StreamController<PushNudge>.broadcast();
+  final _nudges = StreamController<PushMessage>.broadcast();
   final _changes = StreamController<void>.broadcast();
 
   void _onEvent(UnifiedPushEvent event) {
     switch (event) {
-      case UnifiedPushMessage(:final nudge):
-        _nudges.add(nudge);
+      case UnifiedPushMessage(:final nudge, :final until):
+        _nudges.add((nudge: nudge, until: until));
       case UnifiedPushEndpointChanged() || UnifiedPushUnregistered():
         _changes.add(null);
       case UnifiedPushRegistrationFailed():
@@ -55,7 +55,7 @@ class UnifiedPushTokens implements PushTokens {
   }
 
   @override
-  Stream<PushNudge> get onMessage => _nudges.stream;
+  Stream<PushMessage> get onMessage => _nudges.stream;
 
   @override
   Stream<void> get onTokenChanged => _changes.stream;
