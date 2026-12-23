@@ -22,7 +22,6 @@ import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/features/vault/last_used.dart';
 import 'package:kemlock/i18n/messages.dart';
-import 'package:kemlock/models/item_link.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/payment_card.dart';
@@ -33,6 +32,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/item_link.dart';
 
 import '../../fakes/fake_attachments.dart';
 import '../../fakes/fake_unlock_keys.dart';
