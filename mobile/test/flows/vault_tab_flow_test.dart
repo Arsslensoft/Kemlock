@@ -326,6 +326,25 @@ void main() {
       expect(app.reminders.scheduled, isEmpty);
     });
 
+    testWidgets('is away while searching, and the field keeps the keyboard and what is typed', (tester) async {
+      await openWith(tester, ['future']);
+      final search = find.descendant(of: find.byType(SearchField), matching: find.byType(TextField));
+      await tapOn(tester, search);
+      final typing = tester.state<EditableTextState>(find.descendant(of: search, matching: find.byType(EditableText)));
+
+      await tester.enterText(search, 'f');
+      await tester.pumpAndSettle();
+
+      expect(offer, findsNothing);
+      final now = tester.state<EditableTextState>(find.descendant(of: search, matching: find.byType(EditableText)));
+      expect(now, same(typing));
+      expect(now.widget.focusNode.hasFocus, isTrue);
+
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(offer, findsOneWidget);
+    });
+
     testWidgets('accepting asks the phone, turns reminders on and schedules them, and the card is gone', (tester) async {
       final app = await openWith(tester, ['future']);
 
