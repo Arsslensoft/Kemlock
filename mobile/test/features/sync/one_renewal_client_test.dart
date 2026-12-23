@@ -6,7 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart' show KmApi;
 import 'package:kemlock/features/sync/one_renewal_client.dart';
+import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/platform/network.dart' show AnswerTooLarge;
+
+import 'kemlock/km_signed_in_vault.dart';
+import 'sync_screen_kit.dart';
 
 void main() {
   test('a second renewal of the same token gets the first’s answer', () async {
@@ -63,5 +67,25 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect((await client().post(url, body: body)).statusCode, 200);
     expect(sent, 2);
+  });
+
+  testWidgets('the hosts the app makes for one vault send one renewal for one token', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    await tester.runAsync(() async {
+      final signedIn = await SignedInVault.on(kit);
+      // The later one renews first: the earlier one waits for no later host, reads the same token and asks with it
+      final earlier = signedIn.host();
+      final later = signedIn.host();
+      final out = [signedIn.signOut(later)];
+      await signedIn.asked();
+      out.add(signedIn.signOut(earlier));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(signedIn.renewals, 1);
+
+      signedIn.answer();
+      await Future.wait(out);
+      expect(signedIn.renewals, 1);
+    });
   });
 }

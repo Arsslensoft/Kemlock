@@ -5,12 +5,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
 import 'package:kemlock/crypto/bytes.dart' show b64, randomBytes;
 import 'package:kemlock/features/sync/attachment_downloads.dart';
-import 'package:kemlock/features/sync/kemlock/km_account.dart' show KmAccount;
-import 'package:kemlock/features/sync/kemlock/km_device_key.dart' show SoftwareDeviceKey;
-import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -24,8 +20,8 @@ import 'package:kemlock_core/core/storage/key_value_store.dart';
 
 import '../fakes/fake_attachments.dart';
 import '../features/sync/account/account_kit.dart' show accountTarget, accountUserId;
-import '../features/sync/kemlock/fake_kemlock_accounts.dart' show KmTestAccount;
 import '../features/sync/kemlock/fake_kemlock_server.dart';
+import '../features/sync/kemlock/km_signed_in_vault.dart';
 import '../features/sync/sync_screen_kit.dart';
 
 void main() {
@@ -199,7 +195,7 @@ void main() {
     await kit.pump(tester, showSyncSheet, syncHost: true, overrides: net.overrides);
     final pins = kit.container.read(certificatePinsProvider)..trust(Uri.parse(accountTarget.home.url), 'KEM');
 
-    await tester.runAsync(() => _signIn(kit, kemlock));
+    await tester.runAsync(() => signInVault(kit, kemlock, account: true));
     await kit.save(const SyncSettings(kemlock: accountTarget));
     await _until(tester, () => net.to('kem.example.com').isNotEmpty && kit.live.current != null);
     expect(net.to('kem.example.com').toSet(), {'KEM'});
@@ -237,41 +233,6 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
     await tester.pump(const Duration(milliseconds: 10));
   }
   expect(done(), isTrue);
-}
-
-/// The phone signed in to [server] as [accountTarget] names it, with a key in software.
-Future<void> _signIn(SyncSheetKit kit, FakeKemlockServer server) async {
-  final key = SoftwareDeviceKey.generate();
-  final tokens = server.issueTokens(FakeKemlockServer.thumbprint(key.publicJwk));
-  final account = await KmTestAccount.create(accountUserId);
-  await kit.vaultStore.saveEncryptedValue(
-    keyKemlockSession,
-    KmSession(
-      userId: accountUserId,
-      deviceId: FakeKemlockServer.deviceId,
-      tokens: KmTokens(
-        access: tokens['accessToken']! as String,
-        refresh: tokens['refreshToken']! as String,
-        accessExpiresAt: 1 << 50,
-        refreshExpiresAt: 1 << 50,
-      ),
-      deviceKey: {'protection': 'software', 'scalar': b64urlEncode(key.scalar)},
-    ).toJson(),
-    kit.session,
-  );
-  await kit.vaultStore.saveEncryptedValue(
-    keyKemlockAccount,
-    KmAccount(
-      accountId: account.userId,
-      keyVersion: 1,
-      rootKey: account.root,
-      kx1PrivateKey: account.kx1.privateKey,
-      kx1PublicKey: account.kx1.publicKey,
-      sig1PublicKey: account.sig1.publicKey,
-      opaqueEnrolled: true,
-    ).toJson(),
-    kit.session,
-  );
 }
 
 /// The app's two makers of plain clients, each noting which certificate every request was sent with.
