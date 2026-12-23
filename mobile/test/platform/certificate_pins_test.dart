@@ -234,7 +234,11 @@ void main() {
   testWidgets('a certificate trusted on a saved space’s card is still trusted at the next start', (tester) async {
     final kit = SyncSheetKit();
     await kit.pump(tester, showSpacesSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
-    await kit.save(SyncSettings(spaces: [Space(id: 'team', name: 'Team', target: _target(_spaceFolder, 'team.json'), joinedAt: 1)]));
+    await kit.save(
+      SyncSettings(
+        spaces: [Space(id: 'team', name: 'Team', target: _target(_spaceFolder, 'team.json'), joinedAt: 1)],
+      ),
+    );
     await kit.open(tester);
     kit.sync.setScopeStatus('team', const ScopeStatus(problem: SyncProblem.network));
     await tester.pumpAndSettle();
@@ -259,8 +263,11 @@ void main() {
 
 const _spaceFolder = 'https://spaces.example.com/files/me/Team/';
 
-SyncTarget _target(String url, String file) =>
-    SyncTarget(dav: DavAccount(url: url, username: 'me', password: 'app-pw'), file: file, key: b64(randomBytes(32)));
+SyncTarget _target(String url, String file) => SyncTarget(
+  dav: DavAccount(url: url, username: 'me', password: 'app-pw'),
+  file: file,
+  key: b64(randomBytes(32)),
+);
 
 /// Lets the app's own work go on until [done], for a few seconds at most.
 Future<void> _until(WidgetTester tester, bool Function() done) async {
