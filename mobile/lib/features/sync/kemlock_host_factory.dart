@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert' show base64Encode;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import '../../platform/device_keys.dart';
@@ -86,12 +87,29 @@ Future<KmProofs?> kmProofsFor(DeviceKeys keys, KmSession session) async {
   return choice == null ? null : kmServerNonces.proofs(choice.key);
 }
 
-/// The last hosts made for each vault, by its public key, which a lock and unlock keep. A vault signs in to one account
-/// on one server, so this is that account's renewal.
+/// The hosts of each vault that are in use or still renewing, oldest first, by the vault's public key, which a lock and
+/// unlock keep. A vault signs in to one account on one server, so this is that account's renewal. A host holds its
+/// account's tokens in memory: [kmRetire] lets it go.
 final _hosts = <String, List<KmHost>>{};
 
 /// Completes once none of [earlier] is renewing a session; never throws.
 Future<void> kmSettled(List<KmHost> earlier) => Future.wait([for (final host in earlier) host.settle()]);
+
+/// Lets go of [host], which nothing uses any more, once a renewal it has under way is saved. Until then a host made for
+/// the same vault waits for it.
+void kmRetire(KmHost host) {
+  unawaited(
+    host.settle().whenComplete(() {
+      for (final made in _hosts.values) {
+        made.remove(host);
+      }
+    }),
+  );
+}
+
+/// The hosts of the vault [session] opened that are still held, for tests.
+@visibleForTesting
+List<KmHost> kmHostsOf(VaultSession session) => [...?_hosts[base64Encode(session.publicKey)]];
 
 /// Makes the Kemlock Server sync of the open vault: the host the scheduler runs and "Turn off" signs out through. A host
 /// that replaces another (a lock and unlock, offline mode) reads the session only once the other's renewal is saved.
@@ -113,10 +131,16 @@ KmHost makeKmHost({
   Future<void> Function()? flush,
 }) {
   final made = _hosts.putIfAbsent(base64Encode(session.publicKey), () => []);
-  // Only those made before this one are waited for, so that two never wait for each other
-  final earlier = [...made];
-  final host = KmHost(
-    values: VaultKmValues(vault, session, sameVault: sameVault, earlier: () => kmSettled(earlier)),
+  late final KmHost host;
+  // Only those made before this one are waited for, so that two never wait for each other. They are looked up each
+  // time rather than kept, so that a retired one is held by nothing here
+  Future<void> earlier() async {
+    final at = made.indexOf(host);
+    if (at > 0) await kmSettled(made.sublist(0, at));
+  }
+
+  host = KmHost(
+    values: VaultKmValues(vault, session, sameVault: sameVault, earlier: earlier),
     flush: flush,
     clientFor: (pin) => OneRenewalClient(clientFor(pin)),
     proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
@@ -131,7 +155,6 @@ KmHost makeKmHost({
     onMatching: onMatching,
   );
   made.add(host);
-  if (made.length > 3) made.removeAt(0);
   return host;
 }
 

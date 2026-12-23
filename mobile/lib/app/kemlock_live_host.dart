@@ -76,6 +76,8 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
     final moved = target != null && (target.home.url != _liveHome || target.deviceId != _liveDevice);
     if (live != null && (!_front || host == null || target == null || !identical(host, _liveHost) || moved)) {
       _live = null;
+      // A host that was retired is held no longer
+      _liveHost = null;
       unawaited(live.stop());
     }
     if (_front && host != null && target != null && _live == null && !ref.read(offlineProvider)) {

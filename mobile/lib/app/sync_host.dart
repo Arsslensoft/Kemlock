@@ -13,6 +13,7 @@ import '../features/spaces/space_policies_provider.dart';
 import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
+import '../features/sync/kemlock/km_host.dart' show KmHost;
 import '../features/sync/kemlock_host_factory.dart';
 import '../features/sync/kemlock_matching.dart';
 import '../features/sync/kemlock_move.dart';
@@ -48,6 +49,9 @@ class SyncHost extends ConsumerStatefulWidget {
 
 class _SyncHostState extends ConsumerState<SyncHost> {
   SyncScheduler? _scheduler;
+
+  /// The host [_scheduler] runs, retired with it.
+  KmHost? _kemlock;
 
   /// Takes back what [_restart] last asked a lock to call.
   VoidCallback? _unhook;
@@ -86,8 +90,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // the vault then has (openspec: replace-vault-key-pair, decision 6)
     ref.listenManual(vaultControllerProvider.select((s) => s.replacingKey), (_, replacing) {
       if (replacing) {
-        _scheduler?.dispose();
-        _scheduler = null;
+        _stop();
       } else if (_scheduler == null) {
         _restart(ref.read(vaultControllerProvider).session);
       }
@@ -98,8 +101,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       final session = ref.read(vaultControllerProvider).session;
       if (offline) {
         if (_scheduler == null) return;
-        _scheduler?.dispose(unload: false);
-        _scheduler = null;
+        _stop(unload: false);
         _paused = session != null;
       } else if (_scheduler == null) {
         _restart(session);
@@ -107,9 +109,19 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     });
   }
 
-  void _restart(VaultSession? session) {
-    _scheduler?.dispose();
+  /// Stops the run of the vault that was open, and lets go of its host: it holds the account's tokens.
+  void _stop({bool unload = true}) {
+    _scheduler?.dispose(unload: unload);
     _scheduler = null;
+    _unhook?.call();
+    _unhook = null;
+    final host = _kemlock;
+    _kemlock = null;
+    if (host != null) kmRetire(host);
+  }
+
+  void _restart(VaultSession? session) {
+    _stop();
     if (_paused) {
       // No scheduler held the settings that were loaded while paused, so none forgot them
       _paused = false;
@@ -167,7 +179,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: current.copyWith(matching: false)), session));
       },
     );
-    _unhook?.call();
+    _kemlock = kemlock;
     final hooks = ref.read(beforeLockProvider);
     void keep() {
       if (kemlock.values case final VaultKmValues values) values.keepForRenewal(kemlock.settle());
@@ -234,6 +246,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // security report the list-hit tracker listens to), and none may ask a rebuild while the tree is being taken down
     final scheduler = _scheduler;
     if (scheduler != null) scheduleMicrotask(scheduler.dispose);
+    if (_kemlock case final host?) kmRetire(host);
     _unhook?.call();
     _lifecycle.dispose();
     super.dispose();
