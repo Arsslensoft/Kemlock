@@ -164,7 +164,9 @@ void main() {
     await lookup.search('grace@example.org');
 
     expect(find.text(t('contacts.lookup.unreachable', {'host': 'example.org'})), findsOneWidget);
-    expect(find.text(t('contacts.lookup.askServer')), findsNothing);
+    // A domain that only takes mail has no web address: the key server is offered, and asked only on a tap
+    expect(find.text(t('contacts.lookup.askServer')), findsOneWidget);
+    expect(lookup.services.keyServerRequests, isEmpty);
 
     lookup.services.directory('grace@example.org', lookupAnswer(wkdGrace));
     lookup.services.resolved.clear();
