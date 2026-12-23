@@ -145,11 +145,11 @@ class ItemHistorySheet extends ConsumerStatefulWidget {
 }
 
 class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
-  /// The version open now, by its place in the list.
-  int? _open;
+  // By the version itself, never its place: a sync puts new versions in front while the sheet is open
+  ItemVersion? _open;
 
-  /// The secrets shown, as `<version>:<field key>`.
-  final _shown = <String>{};
+  /// The secrets shown, by version and field key.
+  final _shown = <(ItemVersion, String)>{};
 
   Future<bool> _mayReveal() async {
     if (!ref.read(prefsProvider).askBeforeSecret) return true;
@@ -157,13 +157,13 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     return ref.read(ownerCheckProvider)(context, ref, reason);
   }
 
-  Future<void> _toggle(String id) async {
+  Future<void> _toggle((ItemVersion, String) id) async {
     if (!_shown.contains(id) && !await _mayReveal()) return;
     if (mounted) setState(() => _shown.contains(id) ? _shown.remove(id) : _shown.add(id));
   }
 
   /// Copies a secret of an earlier version, asked about as a reveal is unless it shows already.
-  Future<void> _copy(VaultEntry<Object?> held, String id, String text) async {
+  Future<void> _copy(VaultEntry<Object?> held, (ItemVersion, String) id, String text) async {
     final session = ref.read(vaultControllerProvider).session;
     if (!_shown.contains(id) && !await _mayReveal()) return;
     if (!mounted) return;
@@ -175,7 +175,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     }
   }
 
-  Future<void> _restore(VaultEntry<Object?> held, int index) async {
+  Future<void> _restore(ItemVersion version) async {
     final confirmed = await showConfirmDialog(
       context,
       icon: const Icon(Icons.history_rounded),
@@ -186,6 +186,10 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
       danger: false,
     );
     if (!confirmed || !mounted) return;
+    // Where the chosen version is now; it may be gone
+    final held = _heldEntry(ref.read(vaultControllerProvider).lists, widget.entry);
+    final index = versionsOf(held).indexOf(version);
+    if (index < 0) return;
     final restored = await ref.read(vaultControllerProvider.notifier).restoreItemVersion(held, index);
     if (!restored || !mounted) return;
     final toasts = ref.read(toastsProvider.notifier);
@@ -236,10 +240,10 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
                         icon: Icon(version.conflict ? Icons.call_split_rounded : Icons.history_rounded),
                         primary: when(version),
                         secondary: version.conflict ? context.t('history.conflict') : null,
-                        value: Icon(_open == i ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: b.faint),
-                        onTap: () => setState(() => _open = _open == i ? null : i),
+                        value: Icon(_open == version ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: b.faint),
+                        onTap: () => setState(() => _open = _open == version ? null : version),
                       ),
-                      if (_open == i) ..._details(context, held, version, i, hidden: hidden, canRestore: canRestore),
+                      if (_open == version) ..._details(context, held, version, i, hidden: hidden, canRestore: canRestore),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -279,9 +283,9 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
             label: fieldLabel(context, change.key),
             change: change,
             hidden: hidden,
-            shown: _shown.contains('$index:${change.key}'),
-            onToggle: () => unawaited(_toggle('$index:${change.key}')),
-            onCopy: () => unawaited(_copy(held, '$index:${change.key}', change.before ?? '')),
+            shown: _shown.contains((version, change.key)),
+            onToggle: () => unawaited(_toggle((version, change.key))),
+            onCopy: () => unawaited(_copy(held, (version, change.key), change.before ?? '')),
           ),
         ),
       if (canRestore)
@@ -290,7 +294,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
           child: OutlinedButton(
             key: ValueKey('history-restore:$index'),
             style: largeButtonStyle,
-            onPressed: () => unawaited(_restore(held, index)),
+            onPressed: () => unawaited(_restore(version)),
             child: Text(context.t('history.restore')),
           ),
         )

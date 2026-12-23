@@ -318,6 +318,27 @@ void main() {
     expect(tester.widget<FilledButton>(inEdit(find.widgetWithText(FilledButton, t('logins.save')))).onPressed, isNull);
   });
 
+  testWidgets('a previous password that moved in place of a shown one stays hidden', (tester) async {
+    const old = 'Old-larkspur-2025';
+    final app = await openLogins(
+      tester,
+      logins: [
+        _larkspur.copyWith(previousPasswords: [const PreviousPassword(password: old, until: 0)]),
+      ],
+    );
+    await tapOn(tester, find.text('Larkspur Mail'));
+    await tapOn(tester, inSheet(find.byType(RevealPasswordButton)).last);
+    expect(inSheet(find.text(old)), findsOneWidget);
+
+    // As a sync brings another device's change: the password until now goes in front
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    await controller.updateLogin(logins(app).single.copyWith(password: 'New-larkspur-2026'));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(inSheet(find.text(old)), findsOneWidget);
+    expect(inSheet(find.text(_larkspur.password!)), findsNothing);
+  });
+
   testWidgets('a changed password is listed under Previous passwords', (tester) async {
     final app = await openLogins(tester);
     await tapOn(tester, find.text('Larkspur Mail'));
