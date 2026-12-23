@@ -21,14 +21,13 @@ import 'key_bridge.dart';
 import 'key_widgets.dart';
 
 /// Brings a private key into the vault from a file or pasted text.
-Future<void> showImportKeySheet(BuildContext context) =>
-    showAppBottomSheet<void>(
-      context,
-      label: context.t('keys.import.title'),
-      // A drag would close it without asking about what was typed
-      enableDrag: false,
-      builder: (_) => const ImportKeySheet(),
-    );
+Future<void> showImportKeySheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('keys.import.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
+  builder: (_) => const ImportKeySheet(),
+);
 
 /// Reads a key off the UI isolate; tests replace it with one that needs no isolate.
 final keyReaderProvider = Provider<Future<crypto.ParsedKey> Function(Object input, {String? passphrase})>((ref) => readKeyInBackground);

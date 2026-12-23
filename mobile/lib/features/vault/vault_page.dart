@@ -527,7 +527,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               if (spaces.isNotEmpty)
                 VaultSpaceFilter(
                   spaces: spaces,
-                  nameOf: (id) => spaceName(syncSettings, id) ?? policies.nameOf(id) ?? serverNames?[id] ?? context.t('vault.space.unnamed'),
+                  nameOf: (id) =>
+                      spaceName(syncSettings, id) ?? policies.nameOf(id) ?? serverNames?[id] ?? context.t('vault.space.unnamed'),
                   active: activeSpace,
                   ownSpace: vaultOwnSpace,
                   onSelect: (space) => setState(() {

@@ -44,6 +44,7 @@ import '../security_keys/spike_page.dart';
 import '../spaces/account_security_sheet.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/spaces_sheet.dart';
+import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet.dart';
 import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
@@ -99,7 +100,7 @@ class SettingsPage extends ConsumerWidget {
     final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
     // The WebDAV spaces and the server's, one that moved counted once
     final listed = ref.watch(syncProvider.select((s) => s.listedSpaces));
-    final spaceCount = {for (final space in sync?.spaces ?? const []) serverSpaceUuidOrNull(space.id) ?? space.id, ...?listed}.length;
+    final spaceCount = {for (final space in sync?.spaces ?? const <Space>[]) serverSpaceUuidOrNull(space.id) ?? space.id, ...?listed}.length;
 
     final lastBackupAt = prefs.lastBackupAt;
     final unbacked = entriesSince(addedTimes(state), lastBackupAt);

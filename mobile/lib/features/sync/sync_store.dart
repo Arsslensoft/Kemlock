@@ -376,11 +376,10 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     return ScopeState(
       known: held.known,
       lastSyncAt: held.lastSyncAt,
-      extra: withSpaceCollections(
-        held.extra,
-        {...at, ...spaceCollectionsOf(moved)},
-        seen: seen == null ? null : {...seen, ...?spaceSeenCollectionsOf(moved)},
-      ),
+      extra: withSpaceCollections(held.extra, {
+        ...at,
+        ...spaceCollectionsOf(moved),
+      }, seen: seen == null ? null : {...seen, ...?spaceSeenCollectionsOf(moved)}),
       deletedAt: held.deletedAt,
     );
   }
