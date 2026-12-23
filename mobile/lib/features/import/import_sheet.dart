@@ -157,6 +157,9 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
 
   /// The archive the export came in, with the notes' files, when it came in one.
   ExportArchive? _archive;
+
+  /// The files of a manager's zip that no import takes, listed with what the file leaves out.
+  List<String> _leftOut = const [];
   String? _fileName;
   _Detected? _detected;
   bool _loading = false;
@@ -241,6 +244,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     setState(() {
       _content = null;
       _archive = null;
+      _leftOut = const [];
       _fileName = null;
       _detected = null;
       _columns = null;
@@ -300,7 +304,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         return;
       }
     }
-    var content = managed ?? archive?.exportJson ?? utf8.decode(picked.bytes, allowMalformed: true);
+    var content = managed ?? archive?.exportJson ?? decodeImportText(picked.bytes);
     // FileReader.readAsText dropped a byte order mark; so does this.
     if (content.startsWith('\u{FEFF}')) content = content.substring(1);
     final detected = _detect(content);
@@ -311,6 +315,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       _fileName = picked.name;
       _content = content;
       _archive = archive;
+      _leftOut = managed == null ? const [] : managerArchiveLeftOut(picked.bytes);
       _detected = found;
       _columns = found?.manager == ManagerSource.genericCsv ? csvColumns(content) : null;
       _mapping = {...?_columns?.suggested};
@@ -386,7 +391,8 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     final manager = _detected?.manager;
     if (manager != null) {
       // Every item with its id, as Credential Exchange's come; a generic CSV by the columns the person chose
-      return readManager(manager, content, password: password, mapping: manager == ManagerSource.genericCsv ? _mapping : null, now: now);
+      final mapping = manager == ManagerSource.genericCsv ? _mapping : null;
+      return readManager(manager, content, password: password, mapping: mapping, now: now, leftOut: _leftOut);
     }
     final result = await parseForeignExport(content, password: password.isEmpty ? null : password);
     // A Credential Exchange payload comes with its entries' ids, times and remarks

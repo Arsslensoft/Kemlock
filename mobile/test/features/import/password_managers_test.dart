@@ -65,6 +65,16 @@ void main() {
     });
   });
 
+  test('reads a file that is not UTF-8 as Windows-1252, without damaging it', () {
+    expect(decodeImportText(Uint8List.fromList([0x70, 0xE9, 0x2C, 0xA3])), 'pé,£');
+  });
+
+  test('names the files of a manager’s zip that no import takes', () {
+    final zip = _zip({'export.data': '{}', 'files/doc__scan.pdf': 'x', 'export.attributes': '{}'});
+
+    expect(managerArchiveLeftOut(zip), ['doc__scan.pdf']);
+  });
+
   group('readManager', () {
     test('reads a Bitwarden export of every kind, with the ids it was given', () async {
       final preview = await _read(ManagerSource.bitwarden, _fixture('bitwarden.json'));

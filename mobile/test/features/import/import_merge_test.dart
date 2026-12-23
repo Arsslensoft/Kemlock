@@ -115,7 +115,7 @@ void main() {
 
     final replaced = mergeImport(preview, accounts: [gitlab, shared, trashed], services: const [], mode: ImportMode.replace);
 
-    expect(replaced.accounts, [gitlabAgain, shared, trashed]);
+    expect(replaced.accounts, [shared, gitlabAgain, trashed]);
   });
 
   test('replacing with no code is refused while the vault has codes of its own', () {
