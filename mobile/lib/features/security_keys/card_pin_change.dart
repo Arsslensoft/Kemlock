@@ -174,22 +174,26 @@ class _CardPinChangeFormState extends State<CardPinChangeForm> {
       await whileSheetOpen(
         route,
         widget.card.keys,
-        (open) => widget.card.run((session) async {
-          switch (widget.change) {
-            case CardPinChange.pin:
-              await session.changePin(CardPin.pin, proof, next);
-            case CardPinChange.admin:
-              await session.changePin(CardPin.admin, proof, next);
-            case CardPinChange.unblock when _withResetCode:
-              await session.unblockWithResetCode(proof, next);
-            case CardPinChange.unblock:
-              session.holdPin(CardPin.admin, proof);
-              await session.unblockWithAdmin(next);
-            case CardPinChange.resetCode:
-              session.holdPin(CardPin.admin, proof);
-              await session.setResetCode(next);
-          }
-        }, only: _shown, wanted: open),
+        (open) => widget.card.run(
+          (session) async {
+            switch (widget.change) {
+              case CardPinChange.pin:
+                await session.changePin(CardPin.pin, proof, next);
+              case CardPinChange.admin:
+                await session.changePin(CardPin.admin, proof, next);
+              case CardPinChange.unblock when _withResetCode:
+                await session.unblockWithResetCode(proof, next);
+              case CardPinChange.unblock:
+                session.holdPin(CardPin.admin, proof);
+                await session.unblockWithAdmin(next);
+              case CardPinChange.resetCode:
+                session.holdPin(CardPin.admin, proof);
+                await session.setResetCode(next);
+            }
+          },
+          only: _shown,
+          wanted: open,
+        ),
       );
       if (!mounted) return;
       showToast(context, messages.t('securityKeys.openpgp.done.${widget.change.name}'));

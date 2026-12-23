@@ -224,12 +224,13 @@ List<KeyPacket> cardMoveLeftBehind(Uint8List transferableSecretKey, CardMovePlan
 /// of the private half of a key moved without a copy. Each secret packet of
 /// [keepSecretsOf], the key that was moved, whose key is not in [plan] stays
 /// as it was.
-Uint8List cardMovedStub(Uint8List transferablePublicKey, Uint8List aid, CardMovePlan plan, {required Uint8List keepSecretsOf}) => cardStubKey(
-  transferablePublicKey,
-  cardAid: aid,
-  onCard: [for (final (packet, _) in plan.parts.values) packet.fingerprint],
-  keepSecretsOf: keepSecretsOf,
-);
+Uint8List cardMovedStub(Uint8List transferablePublicKey, Uint8List aid, CardMovePlan plan, {required Uint8List keepSecretsOf}) =>
+    cardStubKey(
+      transferablePublicKey,
+      cardAid: aid,
+      onCard: [for (final (packet, _) in plan.parts.values) packet.fingerprint],
+      keepSecretsOf: keepSecretsOf,
+    );
 
 /// The card did not show or use the key after it was put there: the move
 /// did not complete, and the vault keeps its copy.

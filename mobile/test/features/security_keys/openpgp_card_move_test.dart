@@ -210,7 +210,9 @@ void main() {
     // The certify-only primary and the expired subkey stay: nothing but a copy is offered
     expect(find.byKey(const ValueKey('card-move-parts-stay')), findsOneWidget);
     expect(find.byKey(const ValueKey('card-move-warning')), findsNothing);
-    final keep = tester.widget<AppSwitch>(find.descendant(of: find.byKey(const ValueKey('card-move-keep')), matching: find.byType(AppSwitch)));
+    final keep = tester.widget<AppSwitch>(
+      find.descendant(of: find.byKey(const ValueKey('card-move-keep')), matching: find.byType(AppSwitch)),
+    );
     expect(keep.value, isTrue);
     expect(keep.onChanged, isNull);
 

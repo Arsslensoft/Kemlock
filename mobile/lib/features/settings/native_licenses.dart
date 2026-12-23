@@ -52,16 +52,15 @@ Stream<LicenseEntry> nativeLicences(TargetPlatform platform, BuildKind build) as
   if (store) yield LicenseEntryWithLineBreaks(const ['PDFium'], 'Copyright 2014 The PDFium Authors\n\n$_bsdTerms');
   if (android) {
     yield LicenseEntryWithLineBreaks(const ['Protocol Buffers'], 'Copyright 2008 Google Inc. All rights reserved.\n\n$_bsdTerms');
-    yield const LicenseEntryWithLineBreaks(
-      ['desugar_jdk_libs'],
-      'GNU General Public License, version 2, with the Classpath Exception.\n\nhttps://github.com/google/desugar_jdk_libs',
-    );
+    yield const LicenseEntryWithLineBreaks([
+      'desugar_jdk_libs',
+    ], 'GNU General Public License, version 2, with the Classpath Exception.\n\nhttps://github.com/google/desugar_jdk_libs');
   }
   if (android && store) {
     yield const LicenseEntryWithLineBreaks(
       ['Google ML Kit', 'Google Play services'],
       'These are not free software. They are used under the ML Kit Terms of Service (https://developers.google.com/ml-kit/terms) '
-          'and the Android Software Development Kit License (https://developer.android.com/studio/terms).',
+      'and the Android Software Development Kit License (https://developer.android.com/studio/terms).',
     );
   }
 }

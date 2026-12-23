@@ -27,8 +27,12 @@ String _domain(Translate t, String domain) =>
     domain.startsWith('=') ? t('websiteRules.where.only', {'host': domain.substring(1)}) : t('websiteRules.where.under', {'host': domain});
 
 /// Where phones fill [rules], as the hosts the autofill copy holds for them.
-List<String> phoneHosts(List<WebsiteRule> rules, WebsiteKind kind, {PublicSuffixList? suffixes}) =>
-    phoneDomains(rules, kind, registrable: (host) => fillingDomain(host, suffixes: suffixes), isShared: isSharedHost);
+List<String> phoneHosts(List<WebsiteRule> rules, WebsiteKind kind, {PublicSuffixList? suffixes}) => phoneDomains(
+  rules,
+  kind,
+  registrable: (host) => fillingDomain(host, suffixes: suffixes),
+  isShared: isSharedHost,
+);
 
 /// Where the browser fills [rule]: the whole address it is saved with, as `fillsOn` answers.
 String browserWhere(Translate t, WebsiteRule rule, {PublicSuffixList? suffixes}) {

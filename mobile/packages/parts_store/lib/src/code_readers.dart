@@ -46,7 +46,8 @@ class DeviceImageTextReader implements ImageTextReader {
 
 /// The phone's lines as [OcrLine]s for [linesToText].
 List<OcrLine> ocrLinesOf(List<List<PictureWord>> lines) => [
-  for (final line in lines) OcrLine([for (final word in line) OcrWord(word.text, left: word.left, top: word.top, right: word.right, bottom: word.bottom)]),
+  for (final line in lines)
+    OcrLine([for (final word in line) OcrWord(word.text, left: word.left, top: word.top, right: word.right, bottom: word.bottom)]),
 ];
 
 /// Reads PDFs with PDFium, through pdfrx.

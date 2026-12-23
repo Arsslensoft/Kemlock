@@ -118,6 +118,7 @@ class _PivCodeSheetState extends State<PivCodeSheet> {
       if (!await confirmPivLastTry(context, context.t(usesPuk ? 'piv.lastTry.puk' : 'piv.lastTry.pin'))) return;
       lastTry = true;
     }
+    if (!mounted) return;
     final current = utf8.encode(_current.text);
     final next = utf8.encode(_next.text);
     final route = ModalRoute.of(context);
@@ -126,19 +127,23 @@ class _PivCodeSheetState extends State<PivCodeSheet> {
       await whileSheetOpen(
         route,
         _piv.keys,
-        (open) => _piv.run((session) async {
-          if (usesPuk) {
-            session.holdPuk(current);
-            if (unblocking) {
-              await session.unblockPin(next, lastTry: lastTry);
+        (open) => _piv.run(
+          (session) async {
+            if (usesPuk) {
+              session.holdPuk(current);
+              if (unblocking) {
+                await session.unblockPin(next, lastTry: lastTry);
+              } else {
+                await session.changePuk(next, lastTry: lastTry);
+              }
             } else {
-              await session.changePuk(next, lastTry: lastTry);
+              session.holdPin(current);
+              await session.changePin(next, lastTry: lastTry);
             }
-          } else {
-            session.holdPin(current);
-            await session.changePin(next, lastTry: lastTry);
-          }
-        }, shown: state, wanted: open),
+          },
+          shown: state,
+          wanted: open,
+        ),
       );
       if (!mounted) return;
       showToast(

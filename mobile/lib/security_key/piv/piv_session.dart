@@ -109,7 +109,8 @@ class PivState {
 
   /// Whether [slot] may hold what nothing read shows: any slot of a card that reports no
   /// metadata, and one whose certificate this link can't read.
-  bool mayHoldKey(PivSlot slot) => slots[slot]?.status == PivSlotStatus.needsContact || (pin == null && puk == null && managementKey == null);
+  bool mayHoldKey(PivSlot slot) =>
+      slots[slot]?.status == PivSlotStatus.needsContact || (pin == null && puk == null && managementKey == null);
 
   /// How many of the four slots hold something.
   int get slotsInUse => slots.values.where((slot) => slot.inUse).length;

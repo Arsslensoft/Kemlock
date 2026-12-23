@@ -21,6 +21,7 @@ import '../../platform/security_keys.dart';
 import '../../security_key/openpgp_card/card_commands.dart';
 import '../../security_key/openpgp_card/card_data.dart';
 import '../../security_key/openpgp_card/card_move.dart';
+import '../../security_key/openpgp_card/card_session.dart' show CardSnapshot;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../export/export_sheet.dart';

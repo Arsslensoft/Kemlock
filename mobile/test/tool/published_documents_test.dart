@@ -20,9 +20,10 @@ void main() {
 
   test('the support row of Settings opens a heading the README has', () {
     expect(supportPage.path, sourceRepository.replaceFirst('https://github.com', ''));
-    final headings = RegExp(r'^#+ +(.+?)\s*$', multiLine: true)
-        .allMatches(_repo('README.md'))
-        .map((match) => match[1]!.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 -]'), '').replaceAll(' ', '-'));
+    final headings = RegExp(
+      r'^#+ +(.+?)\s*$',
+      multiLine: true,
+    ).allMatches(_repo('README.md')).map((match) => match[1]!.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 -]'), '').replaceAll(' ', '-'));
     expect(headings, contains(supportPage.fragment));
   });
 }

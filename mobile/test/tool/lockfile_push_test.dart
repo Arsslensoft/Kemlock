@@ -27,11 +27,15 @@ void main() {
   late String repo;
 
   ProcessResult git(List<String> arguments) {
-    final result = Process.runSync(
-      'git',
-      ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...arguments],
-      workingDirectory: repo,
-    );
+    final result = Process.runSync('git', [
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.com',
+      '-c',
+      'commit.gpgsign=false',
+      ...arguments,
+    ], workingDirectory: repo);
     expect(result.exitCode, 0, reason: 'git ${arguments.join(' ')}: ${result.stderr}');
     return result;
   }
