@@ -1,7 +1,9 @@
 // The vault a move to Kemlock Server reads and writes: the one it started in, with what was changed meanwhile kept.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock_move.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 
@@ -37,6 +39,28 @@ void main() {
     await expectLater(moving.apply(const SyncDoc(accounts: [_held])), throwsA(isA<KmMoveEdited>()));
 
     expect([for (final account in kit.vaultState.accounts) account.id], ['a1', 'a2']);
+  });
+
+  testWidgets('a move that was dropped, or whose account is another now, writes nothing more', (tester) async {
+    final (kit, _) = await _start(tester);
+    KemlockTarget target(String account) => KemlockTarget(
+      accountId: account,
+      email: 'ada@example.org',
+      servers: const [KemlockServer(url: 'https://sync.example.com', role: KemlockServer.home)],
+      deviceId: '11111111-1111-4111-8111-111111111111',
+    );
+    await kit.save(noSync.copyWith(kemlock: target('account-a')));
+    final move = kit.container.read(kemlockMoveProvider.notifier);
+    final stillWanted = move.stillWanted('account-a');
+    stillWanted();
+
+    await kit.save(noSync.copyWith(kemlock: target('account-b')));
+    expect(stillWanted, throwsStateError);
+
+    await kit.save(noSync.copyWith(kemlock: target('account-a')));
+    stillWanted();
+    move.forget();
+    expect(stillWanted, throwsStateError);
   });
 
   testWidgets('nothing is read or written once the vault locked', (tester) async {

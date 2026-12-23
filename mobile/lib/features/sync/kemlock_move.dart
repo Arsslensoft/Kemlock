@@ -249,6 +249,18 @@ class KemlockMove extends Notifier<KmMoveState> {
     }
   }
 
+  /// What a run of the move to [accountId] asks before it writes: throws once the move was dropped ("Turn off", the
+  /// account's deletion), or the settings name another account, as after a new sign-in that follows one of those.
+  void Function() stillWanted(String accountId) {
+    final generation = _generation;
+    final sync = ref.read(syncProvider.notifier);
+    return () {
+      if (generation != _generation || sync.snapshot.settings?.kemlock?.accountId != accountId) {
+        throw StateError('The move was stopped.');
+      }
+    };
+  }
+
   /// Drops the move, as "Turn off" and the account's deletion do: the record goes, so the vault's own entries no
   /// longer wait for it, and a run still going changes nothing more.
   void forget() {
@@ -358,10 +370,9 @@ Future<KmMoveOutcome> runKmMove(
     controller: ref.read(vaultControllerProvider.notifier),
     read: () => ref.read(vaultControllerProvider),
   );
-  // "Turn off" and the account's deletion take the target out of the settings: nothing of the move is written after
-  final values = _MoveValues(vault, session, () {
-    if (sync.snapshot.settings?.kemlock == null) throw StateError('The move was stopped.');
-  });
+  // Nothing of the move is written once it was dropped, whatever was signed in to since
+  final stillWanted = ref.read(kemlockMoveProvider.notifier).stillWanted(target.accountId);
+  final values = _MoveValues(vault, session, stillWanted);
   final store = KmMoveStore(values);
   final settings = sync.snapshot.settings!;
   final record = await store.load();
@@ -419,6 +430,7 @@ Future<KmMoveOutcome> runKmMove(
           lists: moving.lists,
           oldState: () async => (await sync.loadScopeStates(session))[scope] ?? const ScopeState(known: []),
           applySynced: (synced) async {
+            stillWanted();
             await moving.apply(synced.doc);
             final states = await sync.loadScopeStates(session);
             states[scope] = ScopeState(known: synced.known, lastSyncAt: clock().millisecondsSinceEpoch, extra: synced.state);
@@ -426,6 +438,7 @@ Future<KmMoveOutcome> runKmMove(
           },
           onOldStore: (result) async {
             moving.check();
+            stillWanted();
             final end = kmEndOfMove(
               settings: sync.snapshot.settings ?? settings,
               states: await sync.loadScopeStates(session),
