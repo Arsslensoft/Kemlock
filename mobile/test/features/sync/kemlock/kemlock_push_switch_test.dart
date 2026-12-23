@@ -175,5 +175,21 @@ void main() {
       expect(taken.map((target) => target.push), [false]);
       expect(push.calls, ['stop']);
     });
+
+    testWidgets('turning it off leaves the registration to the phone’s other vaults', (tester) async {
+      final taken = <KemlockTarget>[];
+      final push = FakePushTokens.unifiedPush(installed: [_ntfy], inUse: _ntfy);
+      final kit = await _open(tester, push, taken: taken);
+      kit.kv.setItem('backmycodes_vault_config::other', '{}');
+
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
+      await tester.tap(find.text(t('kemlock.push.changes')));
+      await tester.pumpAndSettle();
+
+      expect(kit.settings?.kemlock?.push, isFalse);
+      expect(taken, hasLength(1));
+      expect(push.calls, isNot(contains('stop')));
+      expect(_on(tester), isFalse);
+    });
   });
 }

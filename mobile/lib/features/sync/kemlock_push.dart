@@ -61,7 +61,7 @@ final kemlockPushOffProvider = Provider<Future<void> Function(KemlockTarget targ
   },
 );
 
-/// Gives this phone's push address back when its only vault signs out. A server that couldn't be told would otherwise go on
+/// Gives this phone's push address back when its only vault signs out or turns push off. A server that couldn't be told would otherwise go on
 /// waking the phone, and raise a notice for an account it has left. With several vaults the address stays: another one may be
 /// using it, which can't be read while that one is locked.
 ///
