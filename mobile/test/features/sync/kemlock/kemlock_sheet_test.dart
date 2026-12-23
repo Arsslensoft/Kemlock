@@ -2,6 +2,7 @@
 // task 8.7): what it shows, what it asks after a run the removal guard stopped,
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
 import 'package:kemlock/features/sync/kemlock_host_factory.dart';
@@ -26,6 +27,13 @@ const _target = KemlockTarget(
   servers: [KemlockServer(url: 'https://kem.example.com:8443')],
   deviceId: '00000000-0000-4000-8000-0000000000d1',
 );
+
+class _RestoredHost extends Fake implements KmHost {
+  final accepted = <String>[];
+
+  @override
+  Future<void> acceptRestored(String scope) async => accepted.add(scope);
+}
 
 /// A vault that syncs with Kemlock Server, its sheet open. [signedOut] records each sign-out the host is asked for.
 Future<SyncSheetKit> _open(WidgetTester tester, {List<KemlockTarget>? signedOut, bool unreachable = false}) async {
@@ -112,6 +120,32 @@ void main() {
     expect(kit.settings?.kemlock?.push, isFalse);
     expect(kit.settings?.kemlock?.toJson()['push'], false);
     expect(const SyncSettings(kemlock: _target).toJson()['kemlock'], isNot(contains('push')), reason: 'on is the default, and not written');
+  });
+
+  group('a server that gave back an older copy', () {
+    testWidgets('is taken as restored only once the person says so', (tester) async {
+      final kit = await _open(tester);
+      final host = _RestoredHost();
+      kit.container.read(kemlockHostProvider.notifier).set(host);
+      kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(problem: SyncProblem.kemlockOlder));
+      await tester.pumpAndSettle();
+
+      await tapButton(tester, t('kemlock.restored.choose'));
+      await tapButton(tester, t('changePw.cancel'));
+      expect(host.accepted, isEmpty);
+
+      await tapButton(tester, t('kemlock.restored.choose'));
+      await tapButton(tester, t('kemlock.restored.confirm'));
+      expect(host.accepted, [kemlockScope]);
+    });
+
+    testWidgets('is not offered for a server that only can’t be reached', (tester) async {
+      final kit = await _open(tester);
+      kit.sync.setScopeStatus(kemlockScope, const ScopeStatus(problem: SyncProblem.network));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('kemlock-restored')), findsNothing);
+    });
   });
 
   group('Turn off', () {

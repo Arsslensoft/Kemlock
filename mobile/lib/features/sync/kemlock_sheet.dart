@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,7 @@ import 'removal_guard.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
+import 'sync_stopped.dart';
 import 'sync_store.dart';
 
 /// The sheet of a vault that syncs its own entries with Kemlock Server:
@@ -75,6 +77,33 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     }
   }
 
+  /// The person knows the server was put back from a backup: what it serves now is taken as the base for each of
+  /// [scopes], and what this phone holds that is newer is sent to it again.
+  Future<void> _acceptRestored(List<String> scopes) async {
+    final host = ref.read(kemlockHostProvider);
+    final store = ref.read(syncProvider.notifier);
+    if (host == null) return;
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('kemlock.restored.title'),
+      body: Text(context.t('kemlock.restored.body')),
+      confirmLabel: context.t('kemlock.restored.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      for (final scope in scopes) {
+        await host.acceptRestored(scope);
+      }
+    } on Object {
+      // The next run stops again and offers this again
+    } finally {
+      store.requestSync();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -83,6 +112,16 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final offline = ref.watch(offlineProvider);
     final problem = status?.problem;
     final away = ref.watch(kemlockAwayProvider);
+    // Stopped because the server gave back less than this phone saw, the vault's own entries or a space's
+    final older = [
+      for (final MapEntry(:key, :value) in sync.status.entries)
+        if (value.problem == SyncProblem.kemlockOlder) key,
+    ];
+    // A space that stopped, which the status above, the vault's own, doesn't say
+    final space = sync.status.entries
+        .where((e) => e.key != kemlockScope && needsPerson(e.value.problem))
+        .map((e) => e.value.problem!)
+        .firstOrNull;
     return PopScope(
       canPop: !_busy,
       child: SyncSheetFrame(
@@ -116,6 +155,17 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
           if (problem == null && (status?.count ?? 0) > 0)
             Text(context.t('kemlock.on.left', {'count': status!.count}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          if (space != null && space != problem) AppAlert(severity: AlertSeverity.warning, child: Text(problemText(context, space))),
+          if (older.isNotEmpty)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const ValueKey('kemlock-restored'),
+                onPressed: _busy || offline || sync.running ? null : () => unawaited(_acceptRestored(older)),
+                icon: const Icon(Icons.restore_rounded, size: 20),
+                label: Text(context.t('kemlock.restored.choose')),
+              ),
+            ),
           if (problem == SyncProblem.removals) ..._removals(context, status?.count ?? 0),
           const KemlockMoveSection(),
           Align(
