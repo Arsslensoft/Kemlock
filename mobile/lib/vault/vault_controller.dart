@@ -2697,7 +2697,7 @@ class VaultController extends Notifier<VaultState> {
       }
       undo.add(await _applyKind(session, put: [kept, ...removed]));
       // The links the merge moved go back to the items they were taken from
-      final relinkUndo = [for (final json in record.relinkUndo) RelinkUndo.fromJson(json)];
+      final relinkUndo = record.relinkUndo;
       if (relinkUndo.isNotEmpty) {
         final members = {
           for (final item in [kept, ...removed])
