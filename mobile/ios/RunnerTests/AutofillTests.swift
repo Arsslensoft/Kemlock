@@ -175,6 +175,18 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(try outOfBackups(), true)
   }
 
+  func testAStoreWhoseStateCantBeReadIsSealed() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    XCTAssertFalse(store.isSealed)
+    XCTAssertNil(try store.readIfPresent(store.stateURL))
+    // There and unreadable, as every file is while the phone is locked
+    try FileManager.default.createDirectory(at: store.stateURL, withIntermediateDirectories: true)
+    XCTAssertTrue(store.isSealed)
+    XCTAssertThrowsError(try store.readIfPresent(store.stateURL))
+  }
+
   // ─── Encryption ────────────────────────────────────────────────────────────
 
   func testOpensWhatItEncryptsToAKey() throws {
