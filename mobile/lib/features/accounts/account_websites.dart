@@ -73,11 +73,12 @@ class AccountWebsites extends ConsumerWidget {
       );
     }
     final own = account.rules;
-    // What Kemlock found by itself, as people read hosts: without the mark for exact hosts
-    final found = [
+    // What Kemlock found by itself, as people read hosts: without the mark for exact hosts, and without `www.`, as a rule's
+    // host is compared
+    final found = {
       for (final domain in autofillDomains(account.issuer, directory: directory, suffixes: suffixes))
-        if (!own.any((rule) => rule.host == domain.replaceFirst('=', ''))) domain.replaceFirst('=', ''),
-    ];
+        domain.replaceFirst(RegExp(r'^=?(?:www\.)?'), ''),
+    }.where((host) => !own.any((rule) => rule.host == host)).toList();
     final otherApps = otherAppsLines(context.t, own, WebsiteKind.account, suffixes: suffixes);
     final name = account.issuer.isNotEmpty ? account.issuer : account.label;
 

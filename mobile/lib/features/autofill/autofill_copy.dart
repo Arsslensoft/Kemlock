@@ -6,6 +6,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
+
 import '../../core/public_suffixes.dart';
 import '../../core/website_rules.dart';
 import '../../models/identity.dart';
@@ -156,7 +158,9 @@ final _domain = RegExp(r'^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[
 /// it is a domain or a URL, the domain the 2FA directory's entry for the
 /// service is under (see [registrableDomain], which [suffixes] decides), and
 /// the [websites] the person gave it, as they are.
-/// Hosts in [sharedHosts], and their subdomains, come with a leading `=`.
+/// Hosts in [sharedHosts], and their subdomains, come with a leading `=`; a
+/// suffix anyone can open a site under ([fillingDomain]) comes as `=` itself
+/// and `=www.` itself.
 List<String> autofillDomains(
   String issuer, {
   TwoFactorDirectory? directory,
@@ -165,14 +169,24 @@ List<String> autofillDomains(
   List<WebsiteRule>? rules,
 }) {
   final domains = <String>[];
-  void add(String host, {bool exact = false}) {
+  void keep(String entry) {
+    if (!domains.contains(entry)) domains.add(entry);
+  }
+
+  void add(String host) {
     var h = host.toLowerCase().trim();
     if (h.startsWith('www.')) h = h.substring(4);
     if (h.endsWith('.')) h = h.substring(0, h.length - 1);
     if (!_domain.hasMatch(h)) return;
-    final shared = sharedHosts.any((s) => h == s || h.endsWith('.$s'));
-    final entry = shared || exact ? '=$h' : h;
-    if (!domains.contains(entry)) domains.add(entry);
+    if (isSharedHost(h)) {
+      keep('=$h');
+    } else if (fillingDomain(h, suffixes: suffixes) == null) {
+      // A suffix anyone can open a site under: itself alone, with its `www.` and without
+      keep('=$h');
+      keep('=www.$h');
+    } else {
+      keep(h);
+    }
   }
 
   final name = issuer.trim().toLowerCase();
@@ -193,10 +207,15 @@ List<String> autofillDomains(
     for (final domain in phoneDomains(
       rules,
       WebsiteKind.account,
-      registrable: (host) => registrableDomain(host, suffixes: suffixes),
+      registrable: (host) => fillingDomain(host, suffixes: suffixes),
       isShared: isSharedHost,
     )) {
-      add(domain.startsWith('=') ? domain.substring(1) : domain, exact: domain.startsWith('='));
+      if (!domain.startsWith('=')) {
+        add(domain);
+      } else if (_domain.hasMatch(domain.substring(1))) {
+        // As the rule says it: a Host rule on a `www.` host is that host, not the one without
+        keep(domain);
+      }
     }
   }
   return domains;
@@ -215,7 +234,8 @@ const _governmentLabels = {'gov', 'gouv', 'govt', 'gob', 'gv', 'go', 'state', 'a
 /// stays as it is, filled on itself and the hosts under it: guessed from
 /// its last labels, a tenant's host the list knows and [sharedHosts]
 /// doesn't (`alice.duckdns.org`) would be taken for its provider's, and
-/// filled on every other tenant's.
+/// filled on every other tenant's. It never says null: what fills, or offers
+/// to, asks [fillingDomain].
 String registrableDomain(String host, {PublicSuffixList? suffixes}) {
   final labels = host.split('.');
   if (suffixes == null || labels.length <= 2 || labels.skip(1).any(_governmentLabels.contains)) return host;
