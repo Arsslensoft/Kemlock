@@ -194,8 +194,8 @@ struct PasswordRules: Equatable {
       let name = scalarText(rule[..<colon]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
       let value = scalarText(rule[(colon + 1)...]).trimmingCharacters(in: .whitespacesAndNewlines)
       switch name {
-      case "minlength": rules.minLength = Int(value)
-      case "maxlength": rules.maxLength = Int(value)
+      case "minlength": rules.minLength = boundedLength(value)
+      case "maxlength": rules.maxLength = boundedLength(value)
       case "max-consecutive": rules.maxConsecutive = Int(value)
       case "required":
         let chars = classes(Array(value.unicodeScalars))
@@ -205,6 +205,12 @@ struct PasswordRules: Equatable {
       }
     }
     return rules
+  }
+
+  /// A page's length, when the generator can make it. Any other says nothing: a length the page
+  /// chose must never set how long the generator works.
+  private static func boundedLength(_ value: String) -> Int? {
+    Int(value).flatMap { (1...maxPasswordLength).contains($0) ? $0 : nil }
   }
 
   /// Splits at the semicolons outside brackets: a custom class may hold one.

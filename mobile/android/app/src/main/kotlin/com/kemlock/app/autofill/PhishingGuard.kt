@@ -36,15 +36,19 @@ data class HostWarning(val kind: WarningKind, val detail: String? = null)
  * fill all the same. Free of Android classes, so the JVM tests hold it.
  */
 object PhishingGuard {
-    /** The warnings for [host], given the [known] domains of the vault's logins (a leading `=` is ignored) and the [breached] sites. */
+    /**
+     * The warnings for [host], given the [known] domains of the vault's logins and the [breached] sites. A
+     * domain starting with `=` is that host alone: a subdomain of it, which anyone may open, is checked.
+     */
     fun assess(host: String, known: Collection<String>, breached: BreachedSites): List<HostWarning> {
         val h = host.lowercase().trimEnd('.')
         if (h.isEmpty()) return emptyList()
         val warnings = mutableListOf<HostWarning>()
         val unicode = unicodeHost(h)
         // A host a login of the vault is for is the site itself, whatever its letters
-        val domains = known.map { it.removePrefix("=").lowercase().trimEnd('.') }.filter { it.isNotEmpty() }.distinct()
-        val isKnown = domains.any { Matching.hostMatches(h, it) }
+        val entries = known.map { it.lowercase().trimEnd('.') }
+        val domains = entries.map { it.removePrefix("=") }.filter { it.isNotEmpty() }.distinct()
+        val isKnown = entries.any { Matching.hostMatches(h, it) }
         if (!isKnown) {
             val labels = unicode.split('.')
             if (labels.any(::mixesScripts)) warnings += HostWarning(WarningKind.MIXED_SCRIPT)

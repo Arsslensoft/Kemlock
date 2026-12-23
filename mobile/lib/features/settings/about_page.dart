@@ -146,11 +146,21 @@ class AboutPage extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           GroupCard(
-            child: GroupRow(
-              first: true,
-              icon: const Icon(Icons.verified_outlined),
-              primary: context.t('about.build.check'),
-              onTap: () => unawaited(ref.read(linkOpenerProvider).open(context, reproducibleBuildsPage)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GroupRow(
+                  first: true,
+                  icon: const Icon(Icons.verified_outlined),
+                  primary: context.t('about.build.check'),
+                  onTap: () => unawaited(ref.read(linkOpenerProvider).open(context, reproducibleBuildsPage)),
+                ),
+                GroupRow(
+                  icon: const Icon(Icons.article_outlined),
+                  primary: context.t('about.licences'),
+                  onTap: () => showLicensePage(context: context, applicationName: context.t('app.title'), applicationVersion: version),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 24),

@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/build_kind.dart';
 import 'package:kemlock/core/project_links.dart';
 import 'package:kemlock/features/settings/about_page.dart';
 import 'package:kemlock/features/settings/app_version.dart';
+import 'package:kemlock/features/settings/native_licenses.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/i18n/messages.dart';
@@ -62,6 +64,32 @@ void main() {
       expect(find.text(t('about.section.credits').toUpperCase()), findsOneWidget);
       expect(find.textContaining('CC BY 3.0 US'), findsOneWidget);
       expect(find.textContaining('MPL 2.0'), findsOneWidget);
+    });
+
+    testWidgets('opens the licences of what the app is built from', (tester) async {
+      await _open(tester, '/about');
+      await tester.ensureVisible(find.text(t('about.licences')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(t('about.licences')));
+      // The page spins while it reads the notices, which a test's clock never ends
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(LicensePage), findsOneWidget);
+    });
+
+    test('lists the native libraries, and ML Kit only in the Android store build', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      Future<List<String>> packages(TargetPlatform platform, BuildKind build) async => [
+        await for (final entry in nativeLicences(platform, build)) ...entry.packages,
+      ];
+
+      expect(await packages(TargetPlatform.android, BuildKind.store), containsAll(['AndroidX', 'Tink', 'Google ML Kit', 'PDFium']));
+      final free = await packages(TargetPlatform.android, BuildKind.free);
+      expect(free, contains('AndroidX'));
+      expect(free, isNot(anyOf(contains('Google ML Kit'), contains('PDFium'))));
+      expect(await packages(TargetPlatform.iOS, BuildKind.store), isNot(anyOf(contains('Google ML Kit'), contains('AndroidX'))));
     });
 
     // openspec: add-fdroid-release, "The app says which build it is"

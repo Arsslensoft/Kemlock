@@ -5,8 +5,10 @@ package com.kemlock.app.autofill
  * builds the structure out of the browser's accessibility tree, and the page's address is on the
  * browser's address bar (its own node, beside the page's, never above it), not on the page's
  * nodes as when a browser fills natively. A page can't write to the address bar, which is why a
- * compat request of a trusted browser is trusted as a website at all ([Matching.target]); the
- * scheme isn't said, or only when the bar shows it. Free of Android classes, for the JVM tests.
+ * compat request of a trusted browser is trusted as a website at all ([Matching.target]). A page
+ * can give its own elements the bar's id, though, so the bar is read only from one of the
+ * browser's own views, never from the page's content. The scheme isn't said, or only when the
+ * bar shows it. Free of Android classes, for the JVM tests.
  */
 object CompatSite {
     /** A site: its host, with the scheme the bar showed (`http` or `https`) when it showed one. */
@@ -33,24 +35,29 @@ object CompatSite {
         return !node.webDomain.isNullOrBlank() && node.children.isEmpty() && node.autofillHints.isEmpty() && node.htmlTag == null
     }
 
-    /** The address bar anywhere under [roots], or null when the screen has none. */
+    /**
+     * The address bar anywhere under [roots], or null when the screen has none. Only the
+     * browser's own views count, outside the page's content; bars that name different hosts
+     * name no site.
+     */
     fun <T> find(roots: List<FieldNode<T>>): Bar? {
-        var address: Address? = null
+        val named = mutableListOf<Address>()
         var focused = false
         var seen = false
 
         fun visit(node: FieldNode<T>) {
-            if (isBar(node)) {
+            if (node.isWebContent) return
+            if (node.ownView && isBar(node)) {
                 seen = true
                 if (node.focused) focused = true
-                if (address == null) {
-                    val named = listOfNotNull(node.webDomain, node.value, node.displayText).firstNotNullOfOrNull(::normalise)
-                    address = named?.let { if (it.scheme == null) it.copy(scheme = schemeOf(node.webScheme)) else it }
+                listOfNotNull(node.webDomain, node.value, node.displayText).firstNotNullOfOrNull(::normalise)?.let {
+                    named += if (it.scheme == null) it.copy(scheme = schemeOf(node.webScheme)) else it
                 }
             }
             node.children.forEach(::visit)
         }
         roots.forEach(::visit)
+        val address = named.firstOrNull()?.takeIf { first -> named.all { it.host == first.host } }
         return if (seen) Bar(address, focused) else null
     }
 

@@ -137,17 +137,29 @@ class _KeyResetFlowState extends State<KeyResetFlow> {
   }
 
   Future<void> _send() async {
+    final route = ModalRoute.of(context);
     try {
-      await _controller.run((session) async {
-        if (!resetMayGoTo(widget.shown, session)) throw const ResetOtherKey();
-        if (mounted) setState(() => _sending = true);
-        await resetKey(session.fido);
-        _controller.forgetPinState();
-        await _controller.refresh(session);
-      }, viaNfc: _overNfc && _controller.capabilities.readsOnRequest);
+      // Closing the sheet, however it is done, disarms the reset
+      await whileSheetOpen(
+        route,
+        _controller,
+        stopExchange: true,
+        (open) => _controller.run(
+          (session) async {
+            if (!resetMayGoTo(widget.shown, session)) throw const ResetOtherKey();
+            if (mounted) setState(() => _sending = true);
+            await resetKey(session.fido);
+            _controller.forgetPinState();
+            await _controller.refresh(session);
+          },
+          viaNfc: _overNfc && _controller.capabilities.readsOnRequest,
+          wanted: open,
+        ),
+      );
       if (mounted) setState(() => _step = _Step.done);
     } on SecurityKeyCancelled {
-      if (mounted) Navigator.of(context).pop();
+      // A sheet already closing is not popped again: that would close the one below
+      if (mounted && (route?.isCurrent ?? false)) Navigator.of(context).pop();
     } on ResetOtherKey {
       if (!mounted) return;
       setState(() {

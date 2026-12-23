@@ -53,6 +53,11 @@ class PasswordCredentialsTest {
     }
 
     @Test
+    fun readsNoAppFromABrowserItDoesNotKnow() {
+        assertNull(PasswordCredentials.target(app, browsers, browser = true))
+    }
+
+    @Test
     fun readsNoSiteFromATrustedBrowsersOwnScreens() {
         assertNull(PasswordCredentials.target(chrome(null, forWebsite = false), browsers))
     }
@@ -65,6 +70,15 @@ class PasswordCredentialsTest {
         assertTrue(result.update)
         assertEquals("gh", (result.record as LoginRecord.Saved).id)
         assertEquals("GitHub", result.record.name)
+    }
+
+    @Test
+    fun updatesTheLoginOfASiteTheAppIsLinkedTo() {
+        val bank = Target.App("com.bank.app", "aa11")
+        val saved = PasswordCredentials.record(bank, "v1", "ada", "pw", logins, emptyList(), "x", 5L, linked = setOf("github.com")) { "new" }!!
+        assertTrue(saved.update)
+        assertEquals("gh", (saved.record as LoginRecord.Saved).id)
+        assertFalse(PasswordCredentials.record(bank, "v1", "ada", "pw", logins, emptyList(), "x", 5L) { "new" }!!.update)
     }
 
     @Test

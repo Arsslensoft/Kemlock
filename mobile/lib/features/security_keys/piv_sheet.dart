@@ -141,7 +141,7 @@ class _Content extends StatelessWidget {
             first: index == 0,
             icon: tile,
             primary: name,
-            secondary: context.t('piv.empty'),
+            secondary: context.t(slotState.hasKey ? 'piv.slot.keyOnly' : 'piv.empty'),
             secondaryStyle: faint,
             control: TextButton(
               onPressed: tap(() async {

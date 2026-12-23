@@ -51,7 +51,7 @@ class PasswordGetActivity : PasskeyActivity() {
         val loginId = intent.getStringExtra(EXTRA_LOGIN) ?: return finish()
         val (browsers, _) = CallingApps.check(this)
         val caller = CallingApps.caller(provider.callingAppInfo, browsers)
-        val target = (if (caller.packageName == packageName) null else PasswordCredentials.target(caller, browsers))
+        val target = (if (caller.packageName == packageName) null else PasswordCredentials.target(caller, browsers, KemlockAutofillService.isBrowser(this, caller.packageName)))
             ?: return fail(NoCredentialException("Kemlock has no password for this caller"))
         val autofill = AutofillStore(this)
         if (!autofill.isValid()) return invalidated()

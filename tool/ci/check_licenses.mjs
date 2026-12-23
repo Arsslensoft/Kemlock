@@ -17,8 +17,7 @@
 // reads its licence, with the SPDX identifier they found and the reason it is fine. Each override
 // is a reviewed exception, and is printed every run.
 //
-// Gradle's dependencies (the Android side) aren't read here: no licence plugin is added to the build,
-// and dependency review's licence check (.github/workflows/dependency-review.yml) covers them.
+// Gradle's dependencies (the Android side) aren't read here: check_gradle_licenses.mjs reads them.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";

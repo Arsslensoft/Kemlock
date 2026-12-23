@@ -141,6 +141,13 @@ precedence = "override"
 SPDX-FileCopyrightText = ["Kemlock contributors", "Simple Icons contributors (https://simpleicons.org)"]
 SPDX-License-Identifier = "AGPL-3.0-only AND CC0-1.0"
 
+# The Apache License's own text, shown in the app beside the Android libraries under it.
+[[annotations]]
+path = "mobile/assets/licenses/Apache-2.0.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2004 The Apache Software Foundation"
+SPDX-License-Identifier = "Apache-2.0"
+
 # The Contributor Covenant, adapted only in its contact line.
 [[annotations]]
 path = "CODE_OF_CONDUCT.md"

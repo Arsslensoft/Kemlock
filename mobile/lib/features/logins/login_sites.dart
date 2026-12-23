@@ -1,6 +1,7 @@
 // Which sites a login belongs to, as AutoFill and the app read them
 // (openspec: add-passwords, design decision 3).
 import 'package:collection/collection.dart';
+import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
 
 import '../../core/public_suffixes.dart';
 import '../../core/website_rules.dart';
@@ -30,7 +31,9 @@ bool hostMatches(String host, String domain) {
 /// The domains [login] is filled on: the registrable domain of each of its
 /// websites, by the Public Suffix List ([suffixes]), so a login saved on
 /// `accounts.larkspur.example` fills on `mail.larkspur.example`; a host
-/// anyone can open a tenant under, or an address, only on itself (`=`).
+/// anyone can open a tenant under, or an address, only on itself (`=`); a
+/// suffix anyone can open a site under ([fillingDomain]) on itself and its
+/// `www.` alone.
 /// Without the list, each website as it is (see [registrableDomain]).
 List<String> loginDomains(Login login, {PublicSuffixList? suffixes}) {
   // Websites with rules: each rule says how its host fills on phones
@@ -39,15 +42,18 @@ List<String> loginDomains(Login login, {PublicSuffixList? suffixes}) {
     return phoneDomains(
       rules,
       WebsiteKind.login,
-      registrable: (host) => registrableDomain(host, suffixes: suffixes),
+      registrable: (host) => fillingDomain(host, suffixes: suffixes),
       isShared: isSharedHost,
     );
   }
   final domains = <String>[];
   for (final website in login.websites ?? const <String>[]) {
     final exact = _ipv4.hasMatch(website) || sharedHosts.any((shared) => website == shared || website.endsWith('.$shared'));
-    final domain = exact ? '=$website' : registrableDomain(website, suffixes: suffixes);
-    if (!domains.contains(domain)) domains.add(domain);
+    // Null for a suffix anyone can open a site under
+    final base = exact ? null : fillingDomain(website, suffixes: suffixes);
+    for (final domain in base != null ? [base] : ['=$website', if (!exact) '=www.$website']) {
+      if (!domains.contains(domain)) domains.add(domain);
+    }
   }
   return domains;
 }

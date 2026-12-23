@@ -236,7 +236,7 @@ void main() {
     });
   });
 
-  testWidgets('remove: after the confirmation the slot reads Empty, and the card keeps its private key', (tester) async {
+  testWidgets('remove: after the confirmation the slot says it holds a key and no certificate', (tester) async {
     final card = FakePivCard();
     card.putCertificate(
       PivSlot.keyManagement,
@@ -254,7 +254,7 @@ void main() {
     expect(
       find.descendant(
         of: find.ancestor(of: find.text('9d'), matching: find.byType(GroupRow)).last,
-        matching: find.text(t('piv.empty')),
+        matching: find.text(t('piv.slot.keyOnly')),
       ),
       findsOneWidget,
     );

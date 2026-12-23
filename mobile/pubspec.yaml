@@ -37,7 +37,7 @@ dependencies:
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
   kemlock_ports:
     path: packages/kemlock_ports
-  # The store build's parts: mobile_scanner, ML Kit's text recognition and pdfrx.
+  # The store build's parts: mobile_scanner, text recognition (picture_text) and pdfrx.
   # tool/build/use_free.sh points this at packages/parts_free for the free build.
   kemlock_parts:
     path: packages/parts_store
@@ -82,6 +82,7 @@ flutter:
     - assets/data/
     - assets/data/reports/
     - assets/i18n/
+    - assets/licenses/
 
   fonts:
     - family: Geist

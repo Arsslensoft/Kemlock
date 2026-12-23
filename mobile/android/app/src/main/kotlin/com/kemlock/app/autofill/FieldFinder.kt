@@ -24,6 +24,12 @@ interface FieldNode<T> {
     val webScheme: String?
     val children: List<FieldNode<T>>
 
+    /** Whether the view is one of the app's own, by the package of its id: a node of a web page has none. */
+    val ownView: Boolean get() = true
+
+    /** Whether the node is a web page's content: nothing at or under it is the browser's. */
+    val isWebContent: Boolean get() = false
+
     /** The text the field holds, which a save request reads once the form is sent. */
     val value: String? get() = null
 

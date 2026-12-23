@@ -360,7 +360,7 @@ Where Flutter isn't installed, `mobile/tool/docker/flutter.sh 'flutter analyze &
 
 ## Bundled data and assets
 
-- **Text recognition.** Google ML Kit reads recovery codes off pictures on the phone, so no recognition model is bundled with the app.
+- **Text recognition.** Recovery codes are read off pictures on the phone: on Android by Google ML Kit, whose Latin model is in the app, and on iOS by Apple's Vision, so the iOS build holds no ML Kit.
 - **2FA directory.** `mobile/assets/data/two_factor_directory.json` is a trimmed copy of 2fa.directory with its MIT licence inside.
 - **Service logos.** `mobile/assets/data/service_icons.json` holds the Simple Icons paths, drawn with `flutter_svg`.
 - **OpenPGP interface.** `mobile/android/app/src/main/aidl/org/openintents/openpgp/IOpenPgpService2.aidl` and the classes in `mobile/android/app/src/main/java/org/openintents/openpgp` are copied from [open-keychain/openpgp-api](https://github.com/open-keychain/openpgp-api) under the Apache License 2.0, each with its header; the `README.md` beside them names the commit, what was trimmed, and holds the licence's text.

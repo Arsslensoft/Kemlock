@@ -15,9 +15,11 @@ import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/browser_auth.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
@@ -357,6 +359,25 @@ void main() {
     expect(tester.getTopLeft(sso).dy, lessThan(tester.getTopLeft(field(t('kemlock.field.password'))).dy));
   });
 
+  testWidgets('SSO holds auto-lock while the browser is up, and lets go when it closes', (tester) async {
+    final server = await _opaqueServer();
+    server.methods = {
+      'methods': ['sso', 'password'],
+      'sso': {'providerName': 'Example Co'},
+    };
+    final browser = _ClosingBrowser();
+    final kit = await _open(tester, server, overrides: [browserAuthProvider.overrideWithValue(browser)]);
+    final holds = kit.container.read(autoLockHoldsProvider);
+    bool? held;
+    browser.onOpen = () => held = holds.isHeld;
+
+    await _connect(tester);
+    await tapButton(tester, t('kemlock.ways.sso', {'provider': 'Example Co'}));
+
+    expect(held, isTrue);
+    expect(holds.isHeld, isFalse);
+  });
+
   /// What the phone holds of one verified space where Sam is Owner, Ana an Admin and Theo a Member, with Require SSO on:
   /// [who]'s own place in it, read for the account that signed in with [email].
   SpacePolicies requiringSso(Person who, {String email = _email}) {
@@ -608,6 +629,21 @@ void main() {
       expect(kit.settings?.kemlock, isNull);
     });
   });
+}
+
+/// A browser sheet the person closes without signing in.
+class _ClosingBrowser implements KmBrowserAuth {
+  /// Runs while the browser would be up.
+  void Function()? onOpen;
+
+  @override
+  Future<Uri?> authenticate(Uri url, {required String state}) async {
+    onOpen?.call();
+    return null;
+  }
+
+  @override
+  Future<void> cancel() async {}
 }
 
 class _Passkeys implements KmPlatformPasskeys {

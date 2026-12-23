@@ -263,6 +263,14 @@ jobs:
       - name: Build the ${{ matrix.build }} build
         run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --debug
 
+      # The libraries the release build ships, held to licences an AGPL-3.0-only program may carry.
+      - name: Check the Android libraries' licences
+        working-directory: mobile/android
+        run: |
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew -q --dependency-verification strict \
+            :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
+          node ../../tool/ci/check_gradle_licenses.mjs "$RUNNER_TEMP/android-dependencies.txt"
+
       # No class of ML Kit, Play services or a store, and no stray native library, in it.
       - name: Check the free build is free
         if: matrix.build == 'free'
@@ -318,8 +326,8 @@ jobs:
             -sdk iphonesimulator SYMROOT="$PWD/build/ios" -quiet build
           flutter build ios --simulator --debug --no-codesign
 
-      # The AutoFill extension's codes, matching and copy, in RunnerTests. ML Kit ships no arm64
-      # simulator slice, so the tests run on an x86_64 simulator.
+      # The AutoFill extension's codes, matching and copy, in RunnerTests, on an x86_64 simulator,
+      # as when ML Kit, no longer in the iOS build, had no arm64 simulator slice.
       - name: Swift tests
         working-directory: mobile/ios
         run: |

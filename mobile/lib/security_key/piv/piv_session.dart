@@ -44,7 +44,13 @@ class PivSlotState {
   PublicHalf? get publicKey => metadata?.publicKey;
 
   /// Whether something is stored in the slot's certificate object.
-  bool get inUse => status == PivSlotStatus.certificate || status == PivSlotStatus.unreadable;
+  bool get hasCertificate => status == PivSlotStatus.certificate || status == PivSlotStatus.unreadable;
+
+  /// Whether the card says the slot has a key, which it says only of a slot with one.
+  bool get hasKey => metadata != null;
+
+  /// Whether the slot holds a certificate or a key.
+  bool get inUse => hasCertificate || hasKey;
 }
 
 /// Everything read from a card's PIV application on opening it.
@@ -100,6 +106,10 @@ class PivState {
   /// standard's triple DES.
   PivManagementKeyType get managementKeyType =>
       PivManagementKeyType.byId(managementKey?.algorithm ?? PivManagementKeyType.tripleDes.id) ?? PivManagementKeyType.tripleDes;
+
+  /// Whether [slot] may hold what nothing read shows: any slot of a card that reports no
+  /// metadata, and one whose certificate this link can't read.
+  bool mayHoldKey(PivSlot slot) => slots[slot]?.status == PivSlotStatus.needsContact || (pin == null && puk == null && managementKey == null);
 
   /// How many of the four slots hold something.
   int get slotsInUse => slots.values.where((slot) => slot.inUse).length;

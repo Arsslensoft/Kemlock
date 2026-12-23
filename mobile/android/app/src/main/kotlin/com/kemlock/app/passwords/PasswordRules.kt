@@ -42,8 +42,8 @@ data class PasswordRules(
                 val name = rule.substring(0, colon).trim().lowercase()
                 val value = rule.substring(colon + 1).trim()
                 when (name) {
-                    "minlength" -> minLength = value.toIntOrNull()
-                    "maxlength" -> maxLength = value.toIntOrNull()
+                    "minlength" -> minLength = boundedLength(value)
+                    "maxlength" -> maxLength = boundedLength(value)
                     "max-consecutive" -> maxConsecutive = value.toIntOrNull()
                     "required" -> classes(value).takeIf { it.isNotEmpty() }?.let { required += it }
                     "allowed" -> allowed = unionOf(listOfNotNull(allowed, classes(value)))
@@ -51,6 +51,12 @@ data class PasswordRules(
             }
             return PasswordRules(minLength, maxLength, required, allowed, maxConsecutive)
         }
+
+        /**
+         * A page's length, when the generator can make it. Any other says nothing: a length the
+         * page chose must never set how long the generator works.
+         */
+        private fun boundedLength(value: String): Int? = value.toIntOrNull()?.takeIf { it in 1..MAX_PASSWORD_LENGTH }
 
         /** Splits at the semicolons outside brackets: a custom class may hold one. */
         private fun splitRules(text: String): List<String> {

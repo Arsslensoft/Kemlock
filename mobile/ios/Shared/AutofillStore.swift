@@ -101,6 +101,29 @@ struct AutofillStore {
 
   func read(_ url: URL) -> Data? { try? Data(contentsOf: url) }
 
+  /// What [url] holds, nil when there is no such file. Throws when it is there and can't be read, as
+  /// every file here is while the phone is locked.
+  func readIfPresent(_ url: URL) throws -> Data? {
+    do {
+      return try Data(contentsOf: url)
+    } catch CocoaError.fileReadNoSuchFile {
+      return nil
+    } catch CocoaError.fileNoSuchFile {
+      return nil
+    }
+  }
+
+  /// Whether the files can't be read now, as while the phone is locked. What they say is then
+  /// unknown, not empty.
+  var isSealed: Bool {
+    do {
+      _ = try readIfPresent(stateURL)
+      return false
+    } catch {
+      return true
+    }
+  }
+
   func remove(_ url: URL) { try? FileManager.default.removeItem(at: url) }
 
   /// Removes the vault's files, its passkeys and the passkeys waiting in its inbox.
@@ -130,8 +153,11 @@ struct AutofillStore {
   ) throws {
     guard Self.isVaultId(vault) else { throw AutofillKeyError.failed("Not a vault id") }
     guard AutofillKey.biometricsAvailable(), let state = AutofillKey.biometricState() else { throw AutofillKeyError.noBiometrics }
-    var key = AutofillKey.find()
-    if key == nil || read(stateURL) != state {
+    // While the phone is locked the key and the files can't be read, which says nothing of the
+    // biometrics: both throw, and nothing is removed
+    var key = try AutofillKey.existing()
+    let made = try readIfPresent(stateURL)
+    if key == nil || made != state {
       removeAll()
       key = try AutofillKey.create()
       try write(state, to: stateURL)

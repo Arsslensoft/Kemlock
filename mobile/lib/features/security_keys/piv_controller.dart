@@ -241,31 +241,35 @@ class PivController extends ChangeNotifier {
   /// and again after [action], so the sheets show what the key holds; a
   /// key other than the one shown ([pivSameKey]) throws [PivOtherKey]
   /// before [action]. [shown] is what the person saw when they said yes,
-  /// for an action confirmed first; without it, what was read last.
-  Future<T> run<T>(Future<T> Function(PivSession session) action, {PivState? shown}) => keys.runOnConnection((connection) async {
-    final expected = shown ?? _state;
-    final PivSession session;
-    try {
-      session = await PivSession.open((await connection.selectApplication(pivAid)).transmit);
-    } on SecurityKeyNoApplication {
-      _set(null, absent: true);
-      throw const PivOtherKey();
-    }
-    try {
-      if (expected != null && !pivSameKey(expected, session.state)) {
-        _set(session.state);
-        throw const PivOtherKey();
-      }
-      _set(session.state);
-      try {
-        return await action(session);
-      } finally {
-        await _refresh(session);
-      }
-    } finally {
-      session.close();
-    }
-  });
+  /// for an action confirmed first; without it, what was read last. With
+  /// [wanted], nothing but the reads goes to the card once that no longer
+  /// holds.
+  Future<T> run<T>(Future<T> Function(PivSession session) action, {PivState? shown, bool Function()? wanted}) =>
+      keys.runOnConnection(wanted: wanted, (connection) async {
+        final expected = shown ?? _state;
+        final PivSession session;
+        try {
+          session = await PivSession.open((await connection.selectApplication(pivAid)).transmit);
+        } on SecurityKeyNoApplication {
+          _set(null, absent: true);
+          throw const PivOtherKey();
+        }
+        try {
+          if (expected != null && !pivSameKey(expected, session.state)) {
+            _set(session.state);
+            throw const PivOtherKey();
+          }
+          _set(session.state);
+          keys.checkWanted(wanted);
+          try {
+            return await action(session);
+          } finally {
+            await _refresh(session);
+          }
+        } finally {
+          session.close();
+        }
+      });
 
   Future<void> _refresh(PivSession session) async {
     try {

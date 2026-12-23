@@ -54,6 +54,12 @@ class AutofillUnlockActivity : AppCompatActivity() {
     private var formFields: List<FormField<AutofillId>> = emptyList()
     private var site: SiteCheck.Site? = null
     private var linked: Set<String> = emptySet()
+
+    /** The site a page names in an app Kemlock doesn't believe: shown as unchecked. */
+    private var claimed: String? = null
+
+    /** The "another" row, under suggestions by name: the person wants to choose, even with one match. */
+    private var another = false
     private var warnings: List<HostWarning> = emptyList()
     private var warned = false
     private var pendingFocus: Runnable? = null
@@ -84,6 +90,8 @@ class AutofillUnlockActivity : AppCompatActivity() {
             SiteCheck.Site(host, intent.getStringExtra(EXTRA_NOTICE)?.let { name -> WarningKind.entries.firstOrNull { it.name == name } })
         }
         linked = intent.getStringArrayExtra(EXTRA_LINKED)?.toSet().orEmpty()
+        claimed = intent.getStringExtra(EXTRA_CLAIMED)
+        another = intent.getBooleanExtra(EXTRA_ANOTHER, false)
         if (forLogin) {
             @Suppress("DEPRECATION")
             usernameId = intent.getParcelableExtra(EXTRA_USERNAME)
@@ -198,7 +206,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
         val chosen = if (vault != null && chosenId != null) accounts.firstOrNull { it.vault == vault && it.id == chosenId } else null
         if (chosen != null) return fillCode(chosen, remember = false)
         val matches = Matching.matching(target, accounts, picks, { it.vault }, { it.id }, { it.domains }, linked)
-        if (matches.size == 1) return fillCode(matches.single(), remember = false)
+        if (matches.size == 1 && !another) return fillCode(matches.single(), remember = false)
         val rows = (matches + accounts.filter { it !in matches }).map { account ->
             Row(account.name, account.label.takeIf { account.issuer.isNotEmpty() && it.isNotEmpty() }, "${account.issuer} ${account.label}") {
                 fillCode(account, it)
@@ -219,7 +227,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
         val chosen = if (vault != null && chosenId != null) logins.firstOrNull { it.vault == vault && it.id == chosenId } else null
         if (chosen != null) return fillLogin(chosen, remember = false)
         val matches = Matching.matching(target, logins, picks, { it.vault }, { it.id }, { it.domains }, linked)
-        if (matches.size == 1) return fillLogin(matches.single(), remember = false)
+        if (matches.size == 1 && !another) return fillLogin(matches.single(), remember = false)
         val rows = (matches + logins.filter { it !in matches }).map { login ->
             Row(login.name, login.username, listOfNotNull(login.name, login.username, *login.domains.toTypedArray()).joinToString(" ")) {
                 fillLogin(login, it)
@@ -259,7 +267,9 @@ class AutofillUnlockActivity : AppCompatActivity() {
     private fun showList(rows: List<Row>, noMatch: Boolean, search: Int, remember: Int, any: Int, unknown: Int, choose: Int) {
         findViewById<View>(R.id.autofill_picker).visibility = View.VISIBLE
         val message = findViewById<TextView>(R.id.autofill_message)
+        val unchecked = claimed
         message.text = when {
+            target == null && unchecked != null -> getString(R.string.autofill_unverified_page, unchecked)
             target == null -> getString(any)
             noMatch -> getString(unknown, targetLabel())
             else -> getString(choose, targetLabel())
@@ -411,7 +421,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
             }
             if (name.isNullOrBlank() || name == t.packageName) t.packageName else getString(R.string.autofill_app_label, name, t.packageName)
         }
-        null -> site?.host ?: getString(R.string.autofill_this_app)
+        null -> site?.host ?: claimed?.let { getString(R.string.autofill_unverified_label, it) } ?: getString(R.string.autofill_this_app)
     }
 
     private fun promptTitle() = when (mode) {
@@ -480,6 +490,8 @@ class AutofillUnlockActivity : AppCompatActivity() {
         private const val EXTRA_HOST = "com.kemlock.app.autofill.HOST"
         private const val EXTRA_NOTICE = "com.kemlock.app.autofill.NOTICE"
         private const val EXTRA_LINKED = "com.kemlock.app.autofill.LINKED"
+        private const val EXTRA_CLAIMED = "com.kemlock.app.autofill.CLAIMED"
+        private const val EXTRA_ANOTHER = "com.kemlock.app.autofill.ANOTHER"
         private const val EXTRA_FORM = "com.kemlock.app.autofill.FORM"
         private const val MODE_LOGIN = "login"
         private const val MODE_CARD = "card"
@@ -519,7 +531,8 @@ class AutofillUnlockActivity : AppCompatActivity() {
             }
         }
 
-        private fun Intent.withSite(site: SiteCheck.Site?, linked: Set<String>): Intent = this
+        private fun Intent.withSite(site: SiteCheck.Site?, linked: Set<String>, claimed: String?): Intent = this
+            .putExtra(EXTRA_CLAIMED, claimed)
             .putExtra(EXTRA_HOST, site?.host)
             .putExtra(EXTRA_NOTICE, site?.notice?.name)
             .putExtra(EXTRA_LINKED, linked.toTypedArray())
@@ -532,6 +545,8 @@ class AutofillUnlockActivity : AppCompatActivity() {
             account: String?,
             site: SiteCheck.Site? = null,
             linked: Set<String> = emptySet(),
+            claimed: String? = null,
+            another: Boolean = false,
         ): Intent =
             Intent(context, AutofillUnlockActivity::class.java)
                 .putParcelableArrayListExtra(EXTRA_IDS, ArrayList(fields.map { it.id }))
@@ -539,7 +554,8 @@ class AutofillUnlockActivity : AppCompatActivity() {
                 .putExtra(EXTRA_TARGET, target?.toString())
                 .putExtra(EXTRA_VAULT, vault)
                 .putExtra(EXTRA_ACCOUNT, account)
-                .withSite(site, linked)
+                .withSite(site, linked, claimed)
+                .putExtra(EXTRA_ANOTHER, another)
 
         /** Fills [login] of [vault] into the form's [username] and [password] fields; with no login, the list. */
         fun loginIntent(
@@ -551,6 +567,8 @@ class AutofillUnlockActivity : AppCompatActivity() {
             login: String?,
             site: SiteCheck.Site? = null,
             linked: Set<String> = emptySet(),
+            claimed: String? = null,
+            another: Boolean = false,
         ): Intent =
             Intent(context, AutofillUnlockActivity::class.java)
                 .putExtra(EXTRA_MODE, MODE_LOGIN)
@@ -559,16 +577,17 @@ class AutofillUnlockActivity : AppCompatActivity() {
                 .putExtra(EXTRA_TARGET, target?.toString())
                 .putExtra(EXTRA_VAULT, vault)
                 .putExtra(EXTRA_ACCOUNT, login)
-                .withSite(site, linked)
+                .withSite(site, linked, claimed)
+                .putExtra(EXTRA_ANOTHER, another)
 
         /** Fills the card or identity [id] of [vault] into [fields] of a payment or contact form; with none, the list. */
-        fun formIntent(context: Context, group: FormGroup, fields: List<FormField<AutofillId>>, target: Target?, site: SiteCheck.Site?, vault: String?, id: String?): Intent =
+        fun formIntent(context: Context, group: FormGroup, fields: List<FormField<AutofillId>>, target: Target?, site: SiteCheck.Site?, vault: String?, id: String?, claimed: String? = null): Intent =
             Intent(context, AutofillUnlockActivity::class.java)
                 .putExtra(EXTRA_MODE, if (group == FormGroup.CARD) MODE_CARD else MODE_IDENTITY)
                 .putExtra(EXTRA_FORM, FormFieldBundle.pack(fields))
                 .putExtra(EXTRA_TARGET, target?.toString())
                 .putExtra(EXTRA_VAULT, vault)
                 .putExtra(EXTRA_ACCOUNT, id)
-                .withSite(site, emptySet())
+                .withSite(site, emptySet(), claimed)
     }
 }

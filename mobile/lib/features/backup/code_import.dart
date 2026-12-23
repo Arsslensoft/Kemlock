@@ -1,6 +1,6 @@
 // Reads backup codes out of a file on this device: a text file as it is, and the
 // text a PDF holds or that text recognition finds in a screenshot or photo. This is the part
-// that works on the text; the readers that get it out of PDFs (pdfrx) and pictures (ML Kit)
+// that works on the text; the readers that get it out of PDFs (pdfrx) and pictures (picture_text)
 // run on the device too, so nothing leaves it.
 
 import 'backup_codes.dart';

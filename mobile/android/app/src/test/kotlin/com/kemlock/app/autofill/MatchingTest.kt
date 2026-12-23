@@ -101,14 +101,24 @@ class MatchingTest {
     }
 
     @Test
-    fun matchesAnyOtherAppThatNamesAWebsiteAsItself() {
-        val evil = Matching.target("github.com", "https", app("com.evil.app", otherCert), browsers)
-        assertEquals(Target.App("com.evil.app", hex(otherCert)), evil)
-        assertEquals(emptyList<String>(), matching(evil))
-        // Chrome's package name, signed by someone else
-        assertEquals(Target.App("com.android.chrome", hex(otherCert)), Matching.target("github.com", "https", app("com.android.chrome", otherCert), browsers))
+    fun knowsNoPlaceAnyOtherAppThatShowsAWebPage() {
+        // Taken for the app, a login saved or picked in a browser Kemlock doesn't know would follow every page
+        val browser = app("org.torproject.torbrowser", otherCert)
+        val picks = listOf(Pick("v1", Target.App("org.torproject.torbrowser", hex(otherCert)), "bank"))
+        for (target in listOf(
+            Matching.target("github.com", "https", browser, browsers),
+            Matching.target(null, null, browser, browsers, page = true),
+            Matching.target(null, null, browser, browsers, compat = true),
+            // Chrome's package name, signed by someone else
+            Matching.target("github.com", "https", app("com.android.chrome", otherCert), browsers),
+        )) {
+            assertNull(target)
+            assertEquals(emptyList<String>(), matching(target, picks))
+        }
+        // With no web page it is matched as itself
+        assertEquals(Target.App("org.torproject.torbrowser", hex(otherCert)), Matching.target(null, null, browser, browsers))
         // Nothing to go by without the app's certificates
-        assertNull(Matching.target("github.com", "https", null, browsers))
+        assertNull(Matching.target(null, null, null, browsers))
     }
 
     @Test

@@ -422,22 +422,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "18.1.5"
-  google_mlkit_commons:
-    dependency: transitive
-    description:
-      name: google_mlkit_commons
-      sha256: "58b969da65027b6242afb38b944f5a0d3f6b90305b29d70b0cca3048a50b4263"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.3"
-  google_mlkit_text_recognition:
-    dependency: transitive
-    description:
-      name: google_mlkit_text_recognition
-      sha256: "546e3e40181af7166d539f44416ff592a88bd12de61625ad9f2ec7166624f12b"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.3"
   hooks:
     dependency: transitive
     description:
@@ -922,6 +906,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.2"
+  picture_text:
+    dependency: transitive
+    description:
+      path: "packages/picture_text"
+      relative: true
+    source: path
+    version: "1.0.0"
   platform:
     dependency: transitive
     description:
