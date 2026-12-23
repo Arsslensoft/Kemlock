@@ -4,8 +4,8 @@ library;
 
 import '../../models/vault_entry.dart';
 import '../../vault/vault_controller.dart';
-import '../settings/prefs.dart' show VaultSort;
 import '../accounts/service_names.dart' show fold;
+import '../settings/prefs.dart' show VaultSort;
 import 'vault_items.dart';
 
 /// An item's tags, space and last change, as the vault stores them.
