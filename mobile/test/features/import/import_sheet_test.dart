@@ -130,6 +130,20 @@ void main() {
       expect(sheet.lastImport.backupServices, [service]);
     });
 
+    testWidgets('does not keep a Replace chosen for one file for the next', (tester) async {
+      final sheet = await _open(tester);
+
+      await sheet.choose(aegisVault);
+      await tapOn(tester, find.text(t('import.read')));
+      await tapOn(tester, find.text(t('import.mode.replace')));
+      await sheet.choose(exportVaultPlaintext([imported], []));
+      await tapOn(tester, find.text(t('import.read')));
+
+      expect(find.text(t('import.button.replace')), findsNothing);
+      await tapOn(tester, find.text(t('import.button.merge', {'count': 1})));
+      expect(sheet.lastImport.accounts, [existing, imported]);
+    });
+
     testWidgets('reads a text file of otpauth links', (tester) async {
       final sheet = await _open(tester);
 

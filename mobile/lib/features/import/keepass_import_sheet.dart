@@ -9,11 +9,14 @@ import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';
 import '../../crypto/bytes.dart';
 import '../../i18n/messages.dart';
+import '../../models/login.dart';
+import '../../models/secure_note.dart';
 import '../../models/vault_file.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_store.dart';
 import '../../vault/vault_controller.dart';
+import '../duplicates/duplicate_normalise.dart' show SiteResolver;
 import '../duplicates/duplicate_sites.dart';
 import '../export/transfer_widgets.dart';
 import 'formats/import_extras.dart';
@@ -25,6 +28,8 @@ import 'import_merge.dart';
 Future<void> showKeePassImportSheet(BuildContext context, {PickedFile? file}) => showAppBottomSheet<void>(
   context,
   label: context.t('import.keepass.title'),
+  // A drag would close it without asking, in the middle of an import too
+  enableDrag: false,
   builder: (_) => KeePassImportSheet(file: file),
 );
 
@@ -59,6 +64,9 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
   String? _error;
   KeePassImport? _result;
   ImportPreview? _preview;
+
+  /// The import is being saved: the sheet stays open until it is.
+  bool _importing = false;
 
   @override
   void initState() {
@@ -152,58 +160,89 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
   Future<void> _import() async {
     final preview = _preview;
     final result = _result;
-    if (preview == null || result == null) return;
-    final vault = ref.read(vaultControllerProvider);
+    if (preview == null || result == null || _importing) return;
+    final before = ref.read(vaultControllerProvider);
     final sites = siteResolver(suffixes: ref.read(publicSuffixListProvider).value);
-    final logins = newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: ImportMode.merge, sites: sites);
-    final notes = newNotes(preview, vault.allNotes);
-    // Only the codes and files of the items that come in: a login the vault held already brings neither
-    final codes = {for (final login in logins) ?login.accountId};
-    final accounts = [
-      for (final account in preview.accounts)
-        if (codes.contains(account.id)) account,
-    ];
-    final merged = mergeImport(
-      ImportPreview(accounts: accounts, backupServices: const []),
-      accounts: vault.allAccounts,
-      services: vault.allBackupServices,
-      mode: ImportMode.merge,
-      keepServices: true,
-    );
-    // A login whose code the merge folded into another names that one, as does any link to it
-    final ids = merged.accountIds;
-    final owners = {for (final login in logins) login.id, for (final note in notes) note.id};
-    var files = [
-      for (final file in newFiles(preview, vault.allFiles))
-        if (file.links.any((link) => owners.contains(link.key))) file,
-    ];
     final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(attachmentStoreProvider);
-    final vaultId = vault.vault.id;
-    Navigator.of(context).pop();
-
-    // The files first, so an item never names a file the store could have had; one that can't be stored is left out
-    final stored = <VaultFile>[];
-    for (final file in files) {
-      try {
-        await store.write(vaultId, file.file.id, result.fileBytes[file.file.id]!, unb64(file.file.key));
-        stored.add(file);
-      } on Object {
-        // No room, or the store failed: the item comes in without its file
+    final navigator = Navigator.of(context);
+    setState(() => _importing = true);
+    try {
+      // The files first, so an item never names a file the store could have had; one that can't be stored is left out
+      final stored = <VaultFile>[];
+      for (final file in _incoming(preview, before, sites).files) {
+        try {
+          await store.write(before.vault.id, file.file.id, result.fileBytes[file.file.id]!, unb64(file.file.key));
+          stored.add(file);
+        } on Object {
+          // No room, or the store failed: the item comes in without its file
+        }
       }
+      // Worked out from the vault as it is now, and saved with no wait in between: it may have changed, locked, or be another one
+      final vault = mounted ? ref.read(vaultControllerProvider) : null;
+      if (vault == null || !vault.isUnlocked || !identical(vault.session, before.session) || vault.vault.id != before.vault.id) {
+        controller.importStopped();
+      } else {
+        final (:logins, :notes, files: _) = _incoming(preview, vault, sites);
+        // Only the codes of the logins that come in: a login the vault held already brings neither
+        final codes = {for (final login in logins) ?login.accountId};
+        final merged = mergeImport(
+          ImportPreview(
+            accounts: [
+              for (final account in preview.accounts)
+                if (codes.contains(account.id)) account,
+            ],
+            backupServices: const [],
+          ),
+          accounts: vault.allAccounts,
+          services: vault.allBackupServices,
+          mode: ImportMode.merge,
+          keepServices: true,
+        );
+        // A login whose code the merge folded into another names that one, as does any link to it
+        final ids = merged.accountIds;
+        final owners = {for (final login in logins) login.id, for (final note in notes) note.id};
+        final files = [
+          for (final file in stored)
+            if (file.links.any((link) => owners.contains(link.key))) file,
+        ];
+        final held = {for (final file in files) file.id};
+        List<ItemLink> keep(List<ItemLink> links) => [
+          for (final link in links)
+            if (!result.files.any((file) => file.id == link.key) || held.contains(link.key)) link,
+        ];
+        await controller.imported(
+          merged.accounts,
+          merged.backupServices,
+          logins: [for (final login in movedLogins(logins, ids)) login.copyWith(links: keep(login.links))],
+          notes: [for (final note in movedLinks(notes, ids)) note.copyWith(links: keep(note.links))],
+          files: movedLinks(files, ids),
+        );
+      }
+      if (mounted) navigator.pop();
+    } catch (_) {
+      controller.importFailed();
+    } finally {
+      if (mounted) setState(() => _importing = false);
     }
-    files = stored;
-    final held = {for (final file in files) file.id};
-    List<ItemLink> keep(List<ItemLink> links) => [
-      for (final link in links)
-        if (!result.files.any((file) => file.id == link.key) || held.contains(link.key)) link,
-    ];
-    await controller.imported(
-      merged.accounts,
-      merged.backupServices,
-      logins: [for (final login in movedLogins(logins, ids)) login.copyWith(links: keep(login.links))],
-      notes: [for (final note in movedLinks(notes, ids)) note.copyWith(links: keep(note.links))],
-      files: movedLinks(files, ids),
+  }
+
+  /// The logins and notes of [preview] that [vault] doesn't hold, and the files of those that come in.
+  ({List<Login> logins, List<SecureNote> notes, List<VaultFile> files}) _incoming(
+    ImportPreview preview,
+    VaultState vault,
+    SiteResolver sites,
+  ) {
+    final logins = newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: ImportMode.merge, sites: sites);
+    final notes = newNotes(preview, vault.allNotes);
+    final owners = {for (final login in logins) login.id, for (final note in notes) note.id};
+    return (
+      logins: logins,
+      notes: notes,
+      files: [
+        for (final file in newFiles(preview, vault.allFiles))
+          if (file.links.any((link) => owners.contains(link.key))) file,
+      ],
     );
   }
 
@@ -221,13 +260,13 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
     final total = preview == null ? 0 : preview.logins.length + preview.notes.length;
     final error = _error ?? (_file != null && _format == null ? context.t('import.keepass.error.unsupported') : null);
 
-    return TransferSheet(
+    final sheet = TransferSheet(
       icon: Icons.lock_open_outlined,
       title: context.t('import.keepass.title'),
       actions: [
         SheetCloseButton(label: context.t('import.cancel')),
         FilledButton.icon(
-          onPressed: preview != null && added > 0 ? _import : null,
+          onPressed: preview != null && added > 0 && !_importing ? _import : null,
           icon: const Icon(Icons.file_upload_outlined, size: 20),
           label: Text(context.t('import.button.items')),
         ),
@@ -404,8 +443,11 @@ class _KeePassImportSheetState extends ConsumerState<KeePassImportSheet> {
           ],
           // The end of the review, which the sheet scrolls to once the database is open.
           SizedBox(key: _reviewKey, height: 1),
+          if (_importing) ...[const SizedBox(height: 10), const WorkingNote()],
         ],
       ],
     );
+    // Back and a tap outside wait for the import to be saved
+    return PopScope(canPop: !_importing, child: sheet);
   }
 }

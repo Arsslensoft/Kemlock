@@ -909,6 +909,12 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
+  /// An import stopped before anything was saved, since the vault it was started in locked or another was opened.
+  void importStopped() => _toast('import.snack.stopped', const {}, ToastSeverity.error);
+
+  /// An import failed before the vault could save it.
+  void importFailed() => _toast('app.snack.importFailed', const {}, ToastSeverity.error);
+
   /// Adds a service with its codes, all unused, and the custom [fields] it was given.
   Future<void> addBackupService(
     String serviceName,
