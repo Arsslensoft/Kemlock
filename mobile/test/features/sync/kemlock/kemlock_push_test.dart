@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/sync/kemlock/km_auth_api.dart' show KmPushToken;
 import 'package:kemlock/features/sync/kemlock_push.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/vault/vault_registry.dart';
@@ -53,6 +54,23 @@ void main() {
       expect(await s.container.read(kemlockPushTokenProvider)(), (kind: 'unifiedpush', token: _endpoint, keys: null));
 
       expect(s.notice.permissionRequests, 1);
+    });
+
+    test('is none once push was turned off, before it was asked for or while it was awaited', () async {
+      const token = (kind: 'apns', token: 'aa01', keys: null);
+      var on = true;
+      var asked = 0;
+      Future<KmPushToken?> give({bool turnOff = false}) async {
+        asked++;
+        if (turnOff) on = false;
+        return token;
+      }
+
+      expect(await pushTokenWhile(() => on, give), token);
+      expect(await pushTokenWhile(() => on, () => give(turnOff: true)), isNull);
+      expect(asked, 2);
+      expect(await pushTokenWhile(() => on, give), isNull);
+      expect(asked, 2);
     });
 
     test('a phone with no token gives none', () async {

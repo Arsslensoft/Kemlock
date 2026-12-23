@@ -49,6 +49,14 @@ final kemlockPushTokenProvider = Provider<Future<KmPushToken?> Function()>((ref)
   };
 });
 
+/// [token], given only while push is [on]: a run that ends after push or sync was turned off still has the settings it began
+/// with, and a token can be slow to come, so [on] is asked before and after. The phone isn't registered again then.
+Future<KmPushToken?> pushTokenWhile(bool Function() on, Future<KmPushToken?> Function() token) async {
+  if (!on()) return null;
+  final given = await token();
+  return on() ? given : null;
+}
+
 /// Takes the phone's push token back from the server, when the push switch is turned off or the distributor ended the
 /// registration. Throws what the request throws; the caller lets it go. Does nothing while no host runs (no open vault). Tests
 /// override it.

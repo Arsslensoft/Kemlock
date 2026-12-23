@@ -153,8 +153,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
       anchors: kmAnchorsOf(anchors, session),
       clock: ref.read(clockProvider),
-      // A run that ends after push or sync was turned off still has the settings it began with: the phone isn't registered again
-      pushToken: () async => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false) ? await pushToken() : null,
+      pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false), pushToken),
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it
         final settings = ref.read(syncProvider).settings;
