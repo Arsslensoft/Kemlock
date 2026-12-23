@@ -21,8 +21,9 @@ import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'certificate_trust.dart';
 import 'kemlock/km_api.dart';
-import 'kemlock/km_cache.dart' show KmCache, KmCacheStore, kmSentKey;
+import 'kemlock/km_cache.dart' show KmCache, kmSentKey;
 import 'kemlock/km_failover.dart';
+import 'kemlock/km_host.dart' show kmCacheStore;
 import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock_devices.dart';
@@ -86,9 +87,9 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
     final vault = ref.read(vaultStoreProvider);
     final store = ref.read(syncProvider.notifier);
     final move = ref.read(kemlockMoveProvider.notifier);
-    setState(() => _busy = true);
     final vaults = ref.read(vaultRegistryProvider);
     final push = ref.read(pushTokensProvider);
+    setState(() => _busy = true);
     try {
       // The server can't be reached: the phone signs out anyway, and the device stays listed there until it is removed
       await ref.read(kemlockSignOutProvider)(_target).catchError((Object _) {});
@@ -134,11 +135,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           final stored = await host.values.load(key);
           if (stored != null) {
             final now = ref.read(clockProvider)().millisecondsSinceEpoch;
-            await KmCacheStore(
-              key,
-              load: host.values.load,
-              save: host.values.save,
-            ).write(spaceCacheForRestored(KmCache.fromJson(stored), now: now));
+            await kmCacheStore(host.values, key).write(spaceCacheForRestored(KmCache.fromJson(stored), now: now));
           }
         }
       }

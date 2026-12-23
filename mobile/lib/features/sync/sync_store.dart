@@ -497,6 +497,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       kmSpaceCacheKey(uuid),
       load: (key) => _vault.loadEncryptedValue(key, session),
       save: (key, value) => _vault.saveEncryptedValue(key, value, session),
+      flush: _vault.flush,
     ).write(KmCache(deleted: cache.deleted.without(live), lost: cache.lost, extra: cache.extra));
     return state;
   }

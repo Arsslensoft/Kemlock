@@ -25,8 +25,8 @@ import '../../vault/vault_store.dart' show VaultSession;
 import '../duplicates/duplicate_sites.dart';
 import 'attachment_sync.dart';
 import 'kemlock/km_api.dart';
-import 'kemlock/km_cache.dart' show KmCacheStore;
 import 'kemlock/km_dedup.dart';
+import 'kemlock/km_host.dart' show kmCacheStore;
 import 'kemlock/km_models.dart';
 import 'kemlock/km_move.dart';
 import 'kemlock/km_move_end.dart';
@@ -34,7 +34,6 @@ import 'kemlock/km_move_old_store.dart';
 import 'kemlock/km_move_record.dart';
 import 'kemlock/km_move_server.dart';
 import 'kemlock/km_move_source.dart';
-import 'kemlock/km_session.dart' show keyKemlockCache;
 import 'kemlock_host_factory.dart';
 import 'kemlock_matching.dart' show kemlockVaultOwner;
 import 'removal_guard.dart';
@@ -485,7 +484,7 @@ Future<KmMoveOutcome> runKmMove(
         final outcome = await kmAgainWhenEdited(() => runner.run(choice: choice));
         // The first Kemlock sync starts from what the check read back, instead of reading everything again
         if (outcome.cache case final cache?) {
-          await KmCacheStore(keyKemlockCache, load: values.load, save: values.save).write(cache);
+          await kmCacheStore(values).write(cache);
         }
         return outcome;
       } finally {
