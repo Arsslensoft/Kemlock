@@ -126,7 +126,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(find.text(t('export.verify.button')));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // The files are opened in an isolate of their own
+      await Future<void>.delayed(const Duration(milliseconds: 800));
     });
     await tester.pumpAndSettle();
   }
