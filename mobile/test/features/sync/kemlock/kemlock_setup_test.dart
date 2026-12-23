@@ -3,27 +3,33 @@
 // fake server, the second step, what a refused address or downgrade says, and
 // that nothing is sent while offline mode is on.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/encoding.dart';
+import 'package:kemlock/crypto/account/sealed_box.dart';
+import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/browser_auth.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
-import 'package:material_ui/material_ui.dart' show ChoiceChip;
+import 'package:material_ui/material_ui.dart' show ChoiceChip, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
@@ -39,6 +45,53 @@ const _email = 'me@example.com';
 const _address = 'https://kem.example.com';
 
 late KmTestAccount _account;
+
+final _words = parseWordList(File('assets/data/eff_large_wordlist.txt').readAsStringSync());
+
+/// A browser sheet where the person signs in at once.
+class _Browser implements KmBrowserAuth {
+  @override
+  Future<Uri?> authenticate(Uri url, {required String state}) async => Uri.parse('kemlock://sso?code=code-1&state=$state');
+
+  @override
+  Future<void> cancel() async {}
+}
+
+/// Signs in with SSO on a phone with no trusted copy, asks the other devices, and has one approve. The sheet is left
+/// on whatever follows the answer.
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester) async {
+  final server = await _opaqueServer();
+  server
+    ..approvalWords = _words
+    ..methods = {
+      'methods': ['sso'],
+      'sso': {'providerName': 'Example Co'},
+    };
+  final kit = await _open(
+    tester,
+    server,
+    overrides: [
+      browserAuthProvider.overrideWithValue(_Browser()),
+      wordListProvider.overrideWith((ref) => _words),
+    ],
+  );
+  await _connect(tester);
+  await tapButton(tester, t('kemlock.ways.sso', {'provider': 'Example Co'}));
+  await tester.tap(find.text(t('kemlock.open.approval')));
+  await tester.pump(const Duration(seconds: 1));
+
+  final request = server.approvals.values.single;
+  final sealed = await tester.runAsync(
+    () => sealBox(request.publicKey, _account.root, context: SealContext.deviceApproval, aad: approvalAad(_account.userId, request.id)),
+  );
+  request
+    ..status = 'approved'
+    ..sealedKey = sealed;
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(seconds: 1));
+  }
+  return (kit: kit, server: server);
+}
 
 Future<FakeKemlockAccountServer> _opaqueServer() async {
   final server = FakeKemlockAccountServer(userId: _account.userId);
@@ -90,6 +143,32 @@ Future<void> _connect(WidgetTester tester, {String address = _address}) async {
 void main() {
   setUpAll(() async {
     _account = await KmTestAccount.create('00000000-0000-4000-8000-000000000001');
+  });
+
+  testWidgets('an approved phone keeps nothing until the digits of the fingerprint are typed', (tester) async {
+    final (:kit, server: _) = await _approved(tester);
+
+    expect(find.byKey(const ValueKey('kemlock-compare-digits')), findsOneWidget);
+    expect(kit.settings?.kemlock, isNull);
+    expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
+
+    await tester.enterText(find.byKey(const ValueKey('kemlock-compare-digits')), _account.bundle.fingerprintDigits.split(' ').last);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.continue'));
+
+    expect(kit.settings?.kemlock, isNotNull);
+    expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNotNull);
+  });
+
+  testWidgets('an approval whose fingerprint does not match is dropped and its session ended', (tester) async {
+    final (:kit, :server) = await _approved(tester);
+
+    await tapButton(tester, t('kemlock.compare.differ'));
+
+    expect(find.text(t('kemlock.compare.rejected')), findsOneWidget);
+    expect(server.signedOut, hasLength(1));
+    expect(kit.settings?.kemlock, isNull);
+    expect(await kit.vaultStore.loadEncryptedValue(keyKemlockAccount, kit.session), isNull);
   });
 
   testWidgets('signs in with the master password, seals the session and turns sync on', (tester) async {
