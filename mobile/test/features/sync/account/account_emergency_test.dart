@@ -24,7 +24,7 @@ class _KeptHost extends KmHostHolder {
   void set(KmHost? host) {}
 }
 
-Map<String, Object?> _grant(String id, String state, {String kind = 'view', int wait = 7, String? due}) => {
+Map<String, Object?> _grant(String id, String state, {String kind = 'view', int wait = 7, String? due, bool? told}) => {
   'id': id,
   'grantorId': accountUserId,
   'granteeEmail': 'friend@example.com',
@@ -32,6 +32,7 @@ Map<String, Object?> _grant(String id, String state, {String kind = 'view', int 
   'waitDays': wait,
   'state': state,
   'dueAt': due,
+  'ownerTold': ?told,
 };
 
 Map<String, Object?> _view(Map<String, Object?> grant, {String? grantorEmail}) => {'grant': grant, 'grantorEmail': ?grantorEmail};
@@ -170,6 +171,17 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('emergency-email')), 'friend@example.com');
     await tester.pump();
     expect(button(tester, t('kemlock.acct.emergency.invite')).onPressed, isNotNull);
+  });
+
+  testWidgets('as the contact: an ended wait with no warning delivered says what access still needs', (tester) async {
+    final over = DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String();
+    final routes = _routes(
+      grantors: [_view(_grant('g-1', 'recovery-initiated', due: over, told: false), grantorEmail: 'boss@example.com')],
+    );
+    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+
+    expect(find.textContaining(t('kemlock.acct.emergency.state.awaitingWarning')), findsOneWidget);
+    expect(find.textContaining(t('kemlock.acct.emergency.state.waiting', {'days': 0})), findsNothing);
   });
 
   testWidgets('a request in progress can be approved or refused by the grantor', (tester) async {

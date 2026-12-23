@@ -398,8 +398,10 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
       context.t(kind == 'takeover' ? 'kemlock.acct.emergency.kind.takeover' : 'kemlock.acct.emergency.kind.view');
 
   String _stateText(KmEmergencyGrant grant) {
-    final left = grant.daysLeft(ref.read(clockProvider)());
+    final now = ref.read(clockProvider)();
+    final left = grant.daysLeft(now);
     return switch (grant.state) {
+      'recovery-initiated' when grant.awaitsWarning(now) => context.t('kemlock.acct.emergency.state.awaitingWarning'),
       'recovery-initiated' when left != null => context.t('kemlock.acct.emergency.state.waiting', {'days': left}),
       'recovery-initiated' => context.t('kemlock.acct.emergency.state.recoveryInitiated'),
       final state => context.t('kemlock.acct.emergency.state.$state'),
