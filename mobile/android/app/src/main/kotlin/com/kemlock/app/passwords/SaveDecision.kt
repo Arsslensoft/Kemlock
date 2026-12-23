@@ -22,7 +22,8 @@ object SaveDecision {
     /**
      * The login to save from the [roots] of the form as it was sent, or null when no password was
      * typed. [appLabel] names a login saved in an app; [generated] says a password was one Kemlock
-     * suggested; [newId] gives a new login its id.
+     * suggested; [newId] gives a new login its id. [linked] are the sites whose asset links name
+     * the app, whose logins it filled and so updates.
      */
     fun <T> decide(
         roots: List<FieldNode<T>>,
@@ -35,13 +36,14 @@ object SaveDecision {
         at: Long,
         generated: (String) -> Boolean,
         newId: () -> String,
+        linked: Set<String> = emptySet(),
     ): Result? {
         val values = valuesOf(roots)
         val password = fields.newPasswords.firstNotNullOfOrNull { values[it]?.takeIf(String::isNotEmpty) }
             ?: fields.password?.let { values[it] }?.takeIf(String::isNotEmpty)
             ?: return null
         val username = fields.username?.let { values[it] }?.trim()?.takeIf(String::isNotEmpty)
-        val existing = existing(target, vault, username, logins, picks)
+        val existing = existing(target, vault, username, logins, picks, linked)
         val site = (target as? Target.Web)?.host
         val name = existing?.name ?: site?.removePrefix("www.") ?: appLabel
         val app = (target as? Target.App)?.let { InboxApp(it.packageName, it.certificate) }
@@ -50,15 +52,15 @@ object SaveDecision {
     }
 
     /** [vault]'s login for [target] whose username is [username], whatever its case; null when it has none. */
-    fun existing(target: Target, vault: String, username: String?, logins: List<LoginEntry>, picks: List<Pick>): LoginEntry? {
+    fun existing(target: Target, vault: String, username: String?, logins: List<LoginEntry>, picks: List<Pick>, linked: Set<String> = emptySet()): LoginEntry? {
         val wanted = username?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
-        return Matching.matching(target, logins.filter { it.vault == vault }, picks, { it.vault }, { it.id }, { it.domains })
+        return Matching.matching(target, logins.filter { it.vault == vault }, picks, { it.vault }, { it.id }, { it.domains }, linked)
             .firstOrNull { it.username?.trim()?.lowercase()?.takeIf(String::isNotEmpty) == wanted }
     }
 
     /** The usernames of [vault]'s logins for [target], which a sent form updates rather than adds to. */
-    fun knownUsernames(target: Target, vault: String, logins: List<LoginEntry>, picks: List<Pick>): List<String> =
-        Matching.matching(target, logins.filter { it.vault == vault }, picks, { it.vault }, { it.id }, { it.domains })
+    fun knownUsernames(target: Target, vault: String, logins: List<LoginEntry>, picks: List<Pick>, linked: Set<String> = emptySet()): List<String> =
+        Matching.matching(target, logins.filter { it.vault == vault }, picks, { it.vault }, { it.id }, { it.domains }, linked)
             .mapNotNull { it.username?.trim()?.takeIf(String::isNotEmpty) }.distinct()
 
     /** Each text field's value under [roots], by its id. */

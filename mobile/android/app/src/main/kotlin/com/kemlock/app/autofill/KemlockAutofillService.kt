@@ -129,6 +129,7 @@ class KemlockAutofillService : AutofillService() {
             System.currentTimeMillis(),
             { GeneratedPasswords.wasGenerated(this, it) },
             { UUID.randomUUID().toString() },
+            state.getStringArray(STATE_LINKED)?.toSet().orEmpty(),
         ) ?: return
         PasskeyStore(this).saveLogin(vault, result.record)
         if (target is Target.App && !result.update) {
@@ -216,10 +217,11 @@ class KemlockAutofillService : AutofillService() {
         var position = 0
         val suggestFirst = suggests && (login.focused == LoginRole.NEW_PASSWORD || !signsIn)
         if (suggestFirst) response.addDataset(suggestDataset(request, login, target, position++))
+        // The logins of the sites linked to the app: what it fills, and what a sent form updates
+        val linked = if (signsIn || saving != null) linkedHosts(target, packageName, store.indexLogins().flatMap { it.domains }) else emptySet()
         if (signsIn) {
             val (_, picks) = store.suggestions()
             val indexed = store.indexLogins()
-            val linked = linkedHosts(target, packageName, indexed.flatMap { it.domains })
             val matches = Matching.matching(target, indexed, picks, { it.vault }, { it.id }, { it.domains }, linked)
             val room = limit - position - 1 - (if (suggests && !suggestFirst) 1 else 0)
             val shown = matches.take(minOf(MAX_SUGGESTIONS, room).coerceAtLeast(0))
@@ -229,10 +231,11 @@ class KemlockAutofillService : AutofillService() {
         }
         if (suggests && !suggestFirst) response.addDataset(suggestDataset(request, login, target, position))
         if (saving != null && target != null) {
-            response.setSaveInfo(saveInfo(login, target, saving, store))
+            response.setSaveInfo(saveInfo(login, target, saving, store, linked))
             response.setClientState(
                 Bundle().apply {
                     putString(STATE_TARGET, target.toString())
+                    putStringArray(STATE_LINKED, linked.toTypedArray())
                     putString(STATE_VAULT, saving)
                     putParcelable(STATE_USERNAME, login.username)
                     putParcelable(STATE_PASSWORD, login.password)
@@ -249,7 +252,7 @@ class KemlockAutofillService : AutofillService() {
      * prompt names the site or app, the username typed and the vault, and reads "Update in
      * Kemlock?" when the vault holds a login for that site and username.
      */
-    private fun saveInfo(login: LoginFields<AutofillId>, target: Target, vault: String, store: AutofillStore): SaveInfo {
+    private fun saveInfo(login: LoginFields<AutofillId>, target: Target, vault: String, store: AutofillStore, linked: Set<String>): SaveInfo {
         val required = login.newPasswords.firstOrNull() ?: login.password!!
         val optional = (listOfNotNull(login.username, login.password) + login.newPasswords).filter { it != required }
         val type = SaveInfo.SAVE_DATA_TYPE_PASSWORD or (if (login.username != null) SaveInfo.SAVE_DATA_TYPE_USERNAME else 0)
@@ -261,7 +264,7 @@ class KemlockAutofillService : AutofillService() {
         if (optional.isNotEmpty()) builder.setOptionalIds(optional.toTypedArray())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val (_, picks) = store.suggestions()
-            val known = SaveDecision.knownUsernames(target, vault, store.indexLogins(), picks)
+            val known = SaveDecision.knownUsernames(target, vault, store.indexLogins(), picks, linked)
             builder.setCustomDescription(saveDescription(login.username, where, vaultName, known))
         }
         return builder.build()
@@ -591,6 +594,7 @@ class KemlockAutofillService : AutofillService() {
         private const val STATE_FORM_KINDS = "com.kemlock.app.autofill.FORM_KINDS"
         private val IDENTITY_REQUIRED = setOf(FormKind.NAME_FULL, FormKind.NAME_GIVEN, FormKind.EMAIL, FormKind.ADDRESS_LINE1, FormKind.ADDRESS_STREET)
         private const val STATE_TARGET = "com.kemlock.app.autofill.TARGET"
+        private const val STATE_LINKED = "com.kemlock.app.autofill.LINKED_HOSTS"
         private const val STATE_VAULT = "com.kemlock.app.autofill.VAULT"
         private const val STATE_USERNAME = "com.kemlock.app.autofill.USERNAME"
         private const val STATE_PASSWORD = "com.kemlock.app.autofill.PASSWORD"

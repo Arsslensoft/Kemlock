@@ -66,11 +66,12 @@ object PasswordCredentials {
         picks: List<Pick>,
         appLabel: String,
         at: Long,
+        linked: Set<String> = emptySet(),
         newId: () -> String,
     ): SaveDecision.Result? {
         if (password.isEmpty()) return null
         val user = username?.trim()?.takeIf(String::isNotEmpty)
-        val existing = SaveDecision.existing(target, vault, user, logins, picks)
+        val existing = SaveDecision.existing(target, vault, user, logins, picks, linked)
         val site = (target as? Target.Web)?.host
         val name = existing?.name ?: site?.removePrefix("www.") ?: appLabel
         val app = (target as? Target.App)?.let { InboxApp(it.packageName, it.certificate) }

@@ -73,6 +73,15 @@ class PasswordCredentialsTest {
     }
 
     @Test
+    fun updatesTheLoginOfASiteTheAppIsLinkedTo() {
+        val bank = Target.App("com.bank.app", "aa11")
+        val saved = PasswordCredentials.record(bank, "v1", "ada", "pw", logins, emptyList(), "x", 5L, linked = setOf("github.com")) { "new" }!!
+        assertTrue(saved.update)
+        assertEquals("gh", (saved.record as LoginRecord.Saved).id)
+        assertFalse(PasswordCredentials.record(bank, "v1", "ada", "pw", logins, emptyList(), "x", 5L) { "new" }!!.update)
+    }
+
+    @Test
     fun addsANewLoginNamedAfterTheSite() {
         val result = PasswordCredentials.record(Target.web("www.example.org"), "v1", "ada", "pw", logins, emptyList(), "x", 5L) { "new" }!!
         assertFalse(result.update)

@@ -13,6 +13,7 @@ import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.provider.PendingIntentHandler
 import com.kemlock.app.R
+import com.kemlock.app.autofill.AppLinks
 import com.kemlock.app.autofill.AutofillStore
 import com.kemlock.app.autofill.KemlockAutofillService
 import com.kemlock.app.autofill.Pick
@@ -49,9 +50,22 @@ class PasswordCreateActivity : PasskeyActivity() {
         background({
             val (_, picks) = autofill.suggestions()
             val label = (target as? Target.Web)?.host ?: KemlockAutofillService.appLabel(this, target)
+            val logins = autofill.indexLogins()
+            // An app filled from a site it is linked to updates that login, by the answers filling kept
+            val linked = if (target is Target.App) {
+                val hosts = AppLinks.candidates(caller.packageName, logins.flatMap { it.domains })
+                try {
+                    if (hosts.isEmpty()) emptySet() else AppLinks.forContext(this).cached(caller, hosts)
+                } catch (_: Exception) {
+                    emptySet()
+                }
+            } else {
+                emptySet()
+            }
             val result = PasswordCredentials.record(
-                target, vault, request.id, request.password, autofill.indexLogins(), picks, label, System.currentTimeMillis(),
-            ) { UUID.randomUUID().toString() } ?: throw IllegalArgumentException("No password")
+                target, vault, request.id, request.password, logins, picks, label, System.currentTimeMillis(),
+                newId = { UUID.randomUUID().toString() }, linked = linked,
+            ) ?: throw IllegalArgumentException("No password")
             store.saveLogin(vault, result.record)
             // A login saved in an app is picked for it, so it is suggested by name next time
             if (target is Target.App && !result.update) {
