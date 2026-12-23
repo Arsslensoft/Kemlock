@@ -2358,6 +2358,7 @@
   "securityKeys.openpgp.move.incomplete": "Le déplacement n’a pas abouti. La clé de ce coffre est restée telle quelle.",
   "securityKeys.openpgp.move.done": "{name} est maintenant sur la clé de sécurité.",
   "securityKeys.openpgp.move.copied": "{name} est sur la clé de sécurité, et toujours dans ce coffre.",
+  "securityKeys.openpgp.move.partsStay": "Cette clé de sécurité ne prend que certaines parties de cette clé. Les autres seraient perdues sans copie : la clé entière reste donc dans ce coffre.",
   "accounts.section.inVault": "Dans ce coffre",
   "accounts.section.onKey": "Sur votre {key}",
   "accounts.section.onKeyUnnamed": "Sur votre clé de sécurité",

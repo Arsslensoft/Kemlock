@@ -168,4 +168,34 @@ void main() {
     expect(vault.keys.single.isOnCard, isTrue);
     expect(vault.keys.single.id, before.id);
   });
+
+  testWidgets('a key with a part no place takes is only ever copied, and says why', (tester) async {
+    final secret = b64(File('test/fixtures/keys/gnupg/card/subkeys.secret.gpg').readAsBytesSync());
+    final before = VaultKey(
+      id: 'k-subkeys',
+      name: 'Offline primary',
+      kind: KeyKind.pgp,
+      algorithm: 'pgp',
+      privateKey: secret,
+      publicKey: secret,
+      origin: KeyOrigin.imported,
+      addedAt: 1000,
+    );
+    final card = FakeOpenPgpCard();
+    final (rig, vault) = await openWithCard(tester, card: card, vault: CardVault([before]));
+    await openMove(tester, rig);
+
+    // The certify-only primary and the expired subkey stay: nothing but a copy is offered
+    expect(find.byKey(const ValueKey('card-move-parts-stay')), findsOneWidget);
+    expect(find.byKey(const ValueKey('card-move-warning')), findsNothing);
+    final keep = tester.widget<AppSwitch>(find.descendant(of: find.byKey(const ValueKey('card-move-keep')), matching: find.byType(AppSwitch)));
+    expect(keep.value, isTrue);
+    expect(keep.onChanged, isNull);
+
+    await tapMove(tester);
+    await givePins(tester);
+
+    expect(vault.keys.single.toJson(), before.toJson());
+    expect(card.fingerprints.length, 3);
+  });
 }

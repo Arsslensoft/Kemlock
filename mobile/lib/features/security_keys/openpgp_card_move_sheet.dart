@@ -59,6 +59,16 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
       if (key.kind == KeyKind.pgp && !key.isOnCard) key,
   ];
 
+  /// Whether a move of [key] by [plan] without a copy would destroy a secret
+  /// part no place of the card takes. A key that can't be read counts.
+  bool _leavesBehind(VaultKey key, CardMovePlan plan) {
+    try {
+      return cardMoveLeftBehind(unb64(key.privateKey), plan).isNotEmpty;
+    } on Object {
+      return true;
+    }
+  }
+
   CardMovePlan? _plan(VaultKey key) {
     final snapshot = widget.card.snapshot;
     if (snapshot == null) return null;
@@ -76,6 +86,8 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     final route = ModalRoute.of(context);
     final messages = context.messages;
     final secretKey = unb64(key.privateKey);
+    // Never dropped: a part no place takes keeps the whole key in the vault
+    final keep = _keep || _leavesBehind(key, plan);
     // A key that keeps its own passphrase is opened first: a wrong one sends nothing to the card
     CardMoveSecrets? secrets;
     String? passphraseError;
@@ -126,7 +138,7 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     }
     final snapshot = widget.card.snapshot;
     if (!mounted || snapshot == null) return;
-    if (!_keep) {
+    if (!keep) {
       // The entry becomes the card key under the same id, last of all, once the card was proved
       final moved = key.movedToCard(
         stub: b64(cardMovedStub(unb64(key.publicKey!), snapshot.aid.bytes, plan)),
@@ -135,7 +147,7 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
       );
       if (!await ref.read(vaultControllerProvider.notifier).updateKey(moved) || !mounted) return;
     }
-    showToast(context, messages.t(_keep ? 'securityKeys.openpgp.move.copied' : 'securityKeys.openpgp.move.done', {'name': key.name}));
+    showToast(context, messages.t(keep ? 'securityKeys.openpgp.move.copied' : 'securityKeys.openpgp.move.done', {'name': key.name}));
     Navigator.of(context).pop();
   }
 
@@ -152,6 +164,8 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     final keys = _movable(ref.watch(vaultControllerProvider.select((state) => state.keys)));
     final key = keys.firstWhereOrNull((k) => k.id == _keyId) ?? keys.firstOrNull;
     final plan = key == null ? null : _plan(key);
+    final mustKeep = key != null && plan != null && plan.fits && _leavesBehind(key, plan);
+    final keep = _keep || mustKeep;
     final primaryFingerprint = key == null || key.publicKey == null ? null : readPgpKeyInfo(unb64(key.publicKey!)).primary.fingerprintHex;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -220,11 +234,19 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
                         key: const ValueKey('card-move-keep'),
                         first: true,
                         primary: context.t('securityKeys.openpgp.move.keep'),
-                        control: AppSwitch(value: _keep, onChanged: _working ? null : (keep) => setState(() => _keep = keep)),
+                        control: AppSwitch(value: keep, onChanged: _working || mustKeep ? null : (value) => setState(() => _keep = value)),
                       ),
                     ],
                   ),
-                  if (!_keep) ...[
+                  if (mustKeep) ...[
+                    const SizedBox(height: 12),
+                    AppAlert(
+                      key: const ValueKey('card-move-parts-stay'),
+                      severity: AlertSeverity.info,
+                      child: Text(context.t('securityKeys.openpgp.move.partsStay')),
+                    ),
+                  ],
+                  if (!keep) ...[
                     const SizedBox(height: 12),
                     AppAlert(
                       key: const ValueKey('card-move-warning'),
@@ -243,7 +265,7 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
                     key: const ValueKey('card-move-button'),
                     style: largeButtonStyle,
                     onPressed: plan == null || !plan.fits || _working ? null : () => unawaited(_move(key, plan)),
-                    child: Text(context.t(_keep ? 'securityKeys.openpgp.move.copyButton' : 'securityKeys.openpgp.move.button')),
+                    child: Text(context.t(keep ? 'securityKeys.openpgp.move.copyButton' : 'securityKeys.openpgp.move.button')),
                   ),
                 ],
               ],

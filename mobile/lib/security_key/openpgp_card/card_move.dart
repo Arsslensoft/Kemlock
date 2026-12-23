@@ -206,6 +206,26 @@ Map<CardPlace, String> cardMovePlaces(CardMovePlan plan) => {
   for (final MapEntry(key: place, value: (packet, _)) in plan.parts.entries) place: cardHex(packet.fingerprint),
 };
 
+/// The key packets of [transferableSecretKey] that hold a secret and are
+/// not among the parts of [plan]: a certify-only primary, an older or
+/// expired subkey. A move without a copy would destroy them, since no place
+/// of the card takes them.
+List<KeyPacket> cardMoveLeftBehind(Uint8List transferableSecretKey, CardMovePlan plan) {
+  final moved = {for (final (packet, _) in plan.parts.values) cardHex(packet.fingerprint)};
+  return [
+    for (final packet in readPackets(transferableSecretKey))
+      if (packet.tag == PgpTag.secretKey || packet.tag == PgpTag.secretSubkey)
+        if (parseKeyPacket(packet) case final key when !moved.contains(cardHex(key.fingerprint)) && !_hasNoSecret(key)) key,
+  ];
+}
+
+/// Whether the secret packet of [key] is GnuPG's stub, which holds no secret
+/// here: usage 254 or 255, S2K type 101 and "GNU".
+bool _hasNoSecret(KeyPacket key) {
+  final rest = Uint8List.sublistView(key.packet.body, key.publicBody.length);
+  return rest.length >= 8 && (rest[0] == 0xfe || rest[0] == 0xff) && rest[2] == 0x65 && rest[4] == 0x47 && rest[5] == 0x4e && rest[6] == 0x55;
+}
+
 /// GnuPG's stub of [transferablePublicKey] once [plan] is on the card
 /// whose application identifier is [aid]: what the vault keeps in place
 /// of the private half of a key moved without a copy.
