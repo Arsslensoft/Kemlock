@@ -28,6 +28,7 @@ import '../lock/password_strength.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'code_picker.dart';
@@ -93,6 +94,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   /// The row added last, which takes the focus.
   WebsiteRuleController? _fresh;
   late var _tags = <String>[...?widget.login?.tags];
+  late var _spaceId = widget.login?.spaceId;
 
   /// The custom fields, as the editor last gave them.
   late var _fields = <CustomField>[...?widget.login?.fields];
@@ -174,6 +176,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
       note: text(_note) ?? unset,
       tags: _tags.isEmpty ? unset : [..._tags],
       accountId: _accountId(found) ?? unset,
+      spaceId: _spaceId ?? unset,
       fields: _fields,
     );
     // A hidden password is never touched; any other is kept as typed, spaces too
@@ -420,6 +423,8 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                   onChanged: (next) => setState(() => _fields = next),
                   hideSecrets: hidden,
                 ),
+                // Not offered for a password that is hidden from them: moved out of the space it would be theirs to read
+                if (!hidden) SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 // The sweep marks the main button of the new-login form, once there is something to save
                 Sheen(

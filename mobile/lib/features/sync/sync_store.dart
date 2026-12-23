@@ -379,6 +379,30 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     );
   }
 
+  /// The collection picked for items put in a server space, by space and item, until a run has saved it.
+  final placedIds = <String, Map<String, String>>{};
+
+  /// Records that the items [ids] (each with its collection) were put in the space [space].
+  Future<void> placeInScope(String space, Map<String, String> ids, VaultSession session) async {
+    (placedIds[space] ??= {}).addAll(ids);
+    final states = await loadScopeStates(session);
+    if (!states.containsKey(space)) return;
+    await saveScopeStates(withPlaced(states), session);
+  }
+
+  /// [states] with what [placedIds] says of each scope's items.
+  Map<String, ScopeState> withPlaced(Map<String, ScopeState> states) => {
+    for (final MapEntry(:key, value: held) in states.entries)
+      key: placedIds[key] == null
+          ? held
+          : ScopeState(
+              known: held.known,
+              lastSyncAt: held.lastSyncAt,
+              extra: withSpaceCollections(held.extra, {...spaceCollectionsOf(held.extra), ...placedIds[key]!}),
+              deletedAt: held.deletedAt,
+            ),
+  };
+
   /// The ids of the entries the server space [space] is known to have had, or null when that can't be told. An entry of the
   /// space that isn't among them was never written there: this phone holds its only copy.
   Future<Set<String>?> sentToSpace(String space, VaultSession session) async {

@@ -9,6 +9,7 @@ import '../features/duplicates/duplicate_sites.dart';
 import '../features/security/change_password_requests.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStoreProvider;
+import '../features/spaces/space_choices.dart';
 import '../features/spaces/space_policies_provider.dart';
 import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
 import '../features/sync/attachment_downloads.dart';
@@ -67,6 +68,13 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     }, fireImmediately: true);
     ref.listenManual(vaultControllerProvider.select((s) => s.revision), (previous, revision) {
       if (revision > (previous ?? 0)) _scheduler?.userChanged();
+    });
+    // An item put in a server space goes in the collection picked for it, before a run puts it in the space's first
+    ref.listenManual(vaultControllerProvider, (_, vault) {
+      final session = vault.session;
+      if (session == null || ref.read(pickedCollectionProvider) == null) return;
+      final placed = ref.read(pickedCollectionProvider.notifier).take(vault.lists);
+      if (placed != null) unawaited(ref.read(syncProvider.notifier).placeInScope(placed.space, placed.ids, session));
     });
     ref.listenManual(syncProvider.select((s) => s.running), (previous, running) {
       if (previous == true && !running) {

@@ -262,7 +262,7 @@ class SyncScheduler {
       store.renamedIds.clear();
       // The lists before the states: an item given a new id has its collection in the states by the time it is in the lists
       final base = getLists();
-      final states = await store.loadScopeStates(session);
+      final states = store.withPlaced(await store.loadScopeStates(session));
       var lists = base;
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
@@ -476,9 +476,13 @@ class SyncScheduler {
       // A scope started over while this run went (an item taken home) stays so, not as the run read it before
       states.addAll(store.restartedScopes);
       // And ids given anew while it went keep their collections
+      final placed = [for (final MapEntry(:key, :value) in store.placedIds.entries) (space: key, ids: [...value.keys])];
       await store.saveScopeStates({
-        for (final MapEntry(:key, :value) in states.entries) key: SyncNotifier.withNewIdsIn(value, store.renamedIds),
+        for (final MapEntry(:key, :value) in store.withPlaced(states).entries) key: SyncNotifier.withNewIdsIn(value, store.renamedIds),
       }, session);
+      for (final (:space, :ids) in placed) {
+        ids.forEach((id) => store.placedIds[space]?.remove(id));
+      }
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
       _restarted.forEach(store.clearMissingFileChoice);
