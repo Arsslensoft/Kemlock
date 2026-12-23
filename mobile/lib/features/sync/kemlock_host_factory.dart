@@ -9,6 +9,7 @@ import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/vault_store.dart';
 import '../duplicates/duplicate_normalise.dart' show SiteResolver;
 import '../spaces/space_head_store.dart';
+import 'kemlock_nonces.dart';
 import 'kemlock/km_api.dart';
 import 'kemlock/km_auth_api.dart' show KmPushToken;
 import 'kemlock/km_dedup_api.dart' show KmHints;
@@ -74,7 +75,7 @@ class VaultKmValues implements KmVaultValues {
 /// sealed with the session). Null when the phone lost the key.
 Future<KmProofs?> kmProofsFor(DeviceKeys keys, KmSession session) async {
   final choice = await openDeviceKey(keys, session.deviceKey);
-  return choice == null ? null : KmDpop(choice.key);
+  return choice == null ? null : kmServerNonces.proofs(choice.key);
 }
 
 /// Makes the Kemlock Server sync of the open vault: the host the scheduler runs and "Turn off" signs out through.

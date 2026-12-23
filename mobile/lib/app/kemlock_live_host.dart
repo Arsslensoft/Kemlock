@@ -8,6 +8,7 @@ import '../features/sync/kemlock/km_host.dart';
 import '../features/sync/kemlock/km_live.dart';
 import '../features/sync/kemlock/km_models.dart';
 import '../features/sync/kemlock_approval.dart';
+import '../features/sync/kemlock_nonces.dart';
 import '../features/sync/sync_store.dart';
 import '../platform/network.dart';
 
@@ -76,7 +77,13 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       _liveHome = target.home.url;
       _live = KmLive(
         upgrade: () => host.liveUpgrade(_currentTarget(target)),
-        connect: ref.read(liveSocketConnectorProvider),
+        connect: (url, {headers = const {}, pin}) => connectWithServerNonce(
+          ref.read(liveSocketConnectorProvider),
+          url,
+          headers: headers,
+          pin: pin,
+          resign: () => host.liveUpgrade(_currentTarget(target)),
+        ),
         onFrame: _frame,
         clock: ref.read(clockProvider),
       )..start();
