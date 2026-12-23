@@ -73,6 +73,7 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
     // The card the plan was made for: its places are written over, and no other card's
     final shown = widget.card.snapshot;
     if (_working || shown == null) return;
+    final route = ModalRoute.of(context);
     final messages = context.messages;
     final secretKey = unb64(key.privateKey);
     // A key that keeps its own passphrase is opened first: a wrong one sends nothing to the card
@@ -107,7 +108,11 @@ class _CardMoveSheetState extends ConsumerState<CardMoveSheet> {
       _error = null;
     });
     try {
-      await widget.card.run((session) => cardImportPlan(session, plan, secrets!.of), only: shown);
+      await whileSheetOpen(
+        route,
+        widget.card.keys,
+        (open) => widget.card.run((session) => cardImportPlan(session, plan, secrets!.of), only: shown, wanted: open),
+      );
     } on CardIncompleteMove {
       if (mounted) setState(() => _error = messages.t('securityKeys.openpgp.move.incomplete'));
       return;

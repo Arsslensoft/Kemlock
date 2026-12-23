@@ -18,6 +18,8 @@ import 'piv_controller.dart';
 Future<void> startPivReset(BuildContext context, PivController piv, {bool finishing = false}) async {
   final state = piv.state;
   if (state == null || !state.makerCommands) return;
+  // The sheet the reset is asked from: closed, it takes the reset with it
+  final route = ModalRoute.of(context);
   final bool go;
   if (finishing) {
     go = await showConfirmDialog(
@@ -37,7 +39,7 @@ Future<void> startPivReset(BuildContext context, PivController piv, {bool finish
   final keyId = state.keyId;
   try {
     // Only on the key the warning was read for: a key read while it was up is not that one
-    await piv.run(pivReset, shown: state);
+    await whileSheetOpen(route, piv.keys, (open) => piv.run(pivReset, shown: state, wanted: open));
   } on SecurityKeyCancelled {
     return;
   } catch (error) {

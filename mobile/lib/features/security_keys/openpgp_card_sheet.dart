@@ -249,11 +249,12 @@ class _OpenPgpCardSheetState extends ConsumerState<OpenPgpCardSheet> {
     // The card the warning is about: the reset runs on it and on no other
     final shown = card.snapshot;
     if (shown == null) return;
+    final route = ModalRoute.of(context);
     final word = context.t('securityKeys.openpgp.reset.word');
     final sure = await showAppDialog<bool>(context, builder: (_) => _ResetConfirm(word: word));
     if (sure != true || !mounted) return;
     try {
-      await card.run((session) => session.factoryReset(), only: shown);
+      await whileSheetOpen(route, card.keys, (open) => card.run((session) => session.factoryReset(), only: shown, wanted: open));
       if (mounted) showToast(context, context.t('securityKeys.openpgp.reset.done'));
     } on SecurityKeyCancelled {
       return;
@@ -264,9 +265,13 @@ class _OpenPgpCardSheetState extends ConsumerState<OpenPgpCardSheet> {
 
   Future<void> _finishReset() async {
     try {
-      await card.run((session) async {
-        if (session.terminated) await session.finishReset();
-      });
+      await whileSheetOpen(
+        ModalRoute.of(context),
+        card.keys,
+        (open) => card.run((session) async {
+          if (session.terminated) await session.finishReset();
+        }, wanted: open),
+      );
       if (mounted) showToast(context, context.t('securityKeys.openpgp.reset.done'));
     } on SecurityKeyCancelled {
       return;

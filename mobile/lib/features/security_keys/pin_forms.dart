@@ -55,6 +55,8 @@ Future<T?> runWithKeyPin<T>(
   required int permission,
   required Future<T> Function(KeySession session, PinToken token) action,
 }) async {
+  // The sheet that asks: closed, nothing it asked for reaches a key
+  final route = ModalRoute.of(context);
   PinWrong? wrong;
   while (true) {
     if (!context.mounted) return null;
@@ -81,14 +83,18 @@ Future<T?> runWithKeyPin<T>(
       controller.rememberPin(typed);
     }
     try {
-      return await controller.run((session) async {
-        final pin = controller.pin;
-        // Another key than the PIN was typed for: the sheet forgot the PIN on meeting it.
-        if (pin == null) throw const _OtherKey();
-        if (session.info.forcePinChange) throw const _OtherKey();
-        final token = await session.clientPin.token(pin, permissions: permission);
-        return action(session, token);
-      });
+      return await whileSheetOpen(
+        route,
+        controller,
+        (open) => controller.run((session) async {
+          final pin = controller.pin;
+          // Another key than the PIN was typed for: the sheet forgot the PIN on meeting it.
+          if (pin == null) throw const _OtherKey();
+          if (session.info.forcePinChange) throw const _OtherKey();
+          final token = await session.clientPin.token(pin, permissions: permission);
+          return action(session, token);
+        }, wanted: open),
+      );
     } on _OtherKey {
       wrong = null;
     } on PinWrong catch (error) {
@@ -339,17 +345,22 @@ class _KeyPinFormState extends State<KeyPinForm> {
       return;
     }
     final current = _utf8(_current.text);
+    final route = ModalRoute.of(context);
     setState(() => _sending = true);
     try {
-      await controller.run((session) async {
-        if (session.info.pin == KeyPinState.set) {
-          await session.clientPin.changePin(current, next);
-        } else {
-          await session.clientPin.setPin(next);
-        }
-        controller.rememberPin(next);
-        await controller.refresh(session);
-      });
+      await whileSheetOpen(
+        route,
+        controller,
+        (open) => controller.run((session) async {
+          if (session.info.pin == KeyPinState.set) {
+            await session.clientPin.changePin(current, next);
+          } else {
+            await session.clientPin.setPin(next);
+          }
+          controller.rememberPin(next);
+          await controller.refresh(session);
+        }, wanted: open),
+      );
       if (!mounted) return;
       showToast(context, context.t(widget.change ? 'securityKeys.pin.done.changed' : 'securityKeys.pin.done.set'));
       Navigator.of(context).pop(true);
