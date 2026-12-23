@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/providers.dart' show clockProvider;
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
 import '../../ui/ui.dart';
@@ -12,11 +13,13 @@ import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import '../spaces/server_spaces.dart' show spaceCacheForRestored;
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import 'account/account_emergency_access.dart';
 import 'account/account_sheet.dart';
 import 'account/kemlock_secret_keys.dart';
 import 'kemlock/km_api.dart';
+import 'kemlock/km_cache.dart' show KmCache;
 import 'kemlock/km_failover.dart';
 import 'kemlock/km_models.dart';
 import 'kemlock/km_session.dart';
@@ -105,8 +108,14 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
         if (scope == kemlockScope) {
           await host.acceptRestored();
         } else if (serverSpaceUuidOrNull(scope) case final uuid?) {
-          // A space's cache is the app's to drop
-          host.values.remove(kmSpaceCacheKey(uuid));
+          // A space's cache is the app's to change. What it saw deleted stays, or the backup's copies would come back to
+          // every member; the scope's state stays as it is
+          final key = kmSpaceCacheKey(uuid);
+          final stored = await host.values.load(key);
+          if (stored != null) {
+            final now = ref.read(clockProvider)().millisecondsSinceEpoch;
+            await host.values.save(key, spaceCacheForRestored(KmCache.fromJson(stored), now: now).toJson());
+          }
         }
       }
     } on Object {

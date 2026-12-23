@@ -3,6 +3,7 @@
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart' show kmSpaceCacheKey;
+import 'package:kemlock/features/sync/kemlock/km_cache.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_move_record.dart';
@@ -47,9 +48,16 @@ class _HeldHost extends Fake implements KmHost {
 
 class _Values extends Fake implements KmVaultValues {
   final removed = <String>[];
+  final stored = <String, Object?>{};
 
   @override
   void remove(String key) => removed.add(key);
+
+  @override
+  Future<Object?> load(String key) async => stored[key];
+
+  @override
+  Future<void> save(String key, Object? value) async => stored[key] = value;
 }
 
 class _RestoredHost extends Fake implements KmHost {
@@ -191,10 +199,15 @@ void main() {
       expect(host.accepted, [kemlockScope]);
     });
 
-    testWidgets('of a space, drops that space’s cache and nothing else', (tester) async {
+    testWidgets('of a space, keeps what that space’s cache saw deleted and nothing else of it', (tester) async {
       const space = '5a5a5a5a-0000-4000-8000-000000000001';
+      const item = '00000000-0000-4000-8000-0000000000aa';
       final kit = await _open(tester);
       final host = _RestoredHost();
+      host.values.stored[kmSpaceCacheKey(space)] = KmCache(
+        cursor: '7',
+        items: {item: const KmCachedItem(revision: 3, kind: 'otp', keyVersion: 1, hash: '', deletedAt: 1000)},
+      ).toJson();
       kit.container.read(kemlockHostProvider.notifier).set(host);
       kit.sync.setScopeStatus(space, const ScopeStatus(problem: SyncProblem.kemlockOlder));
       await tester.pumpAndSettle();
@@ -202,7 +215,11 @@ void main() {
       await tapButton(tester, t('kemlock.restored.choose'));
       await tapButton(tester, t('kemlock.restored.confirm'));
 
-      expect(host.values.removed, [kmSpaceCacheKey(space)]);
+      final kept = KmCache.fromJson(host.values.stored[kmSpaceCacheKey(space)]);
+      expect(kept.cursor, isNull);
+      expect(kept.items, isEmpty);
+      expect(kept.restoredDeletions, {item: 1000});
+      expect(host.values.removed, isEmpty);
       expect(host.accepted, isEmpty);
     });
 
