@@ -21,6 +21,11 @@ class PushReadingTest {
     }
 
     @Test
+    fun aRequestThatSeemsToEndHoursAwayStandsForItsWholeTimeOnly() {
+        assertEquals(now + 15 * 60 * 1000, read("""{"type":"approval","exp":1900021600}"""))
+    }
+
+    @Test
     fun anApprovalThatIsOverIsASync() {
         assertNull(read("""{"type":"approval","exp":1900000000}"""))
         assertNull(read("""{"type":"approval","exp":1}"""))
