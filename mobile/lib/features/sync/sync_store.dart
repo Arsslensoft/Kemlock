@@ -274,21 +274,28 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
         if (next != null) await _writeScopeStates(next, session);
       });
 
-  /// Saves the states a run ends with, [states], with what happened while it went: scopes started over ([restartedScopes],
-  /// put into [states] too), items put in a space ([placedIds]) and ids given anew ([renamedIds]).
-  Future<void> saveRunStates(Map<String, ScopeState> states, VaultSession session) => _inTurn(() async {
-    states.addAll(restartedScopes);
+  /// Saves [ran], the states of the scopes a run went through, over what is stored now: the other scopes stay as they were
+  /// written while it went, and one forgotten meanwhile ([forgottenScopes]) stays gone. With what else happened: scopes
+  /// started over ([restartedScopes]), items put in a space ([placedIds]) and ids given anew ([renamedIds]). Answers with
+  /// what is stored then.
+  Future<Map<String, ScopeState>> saveRunStates(Map<String, ScopeState> ran, VaultSession session) => _inTurn(() async {
+    final states = {
+      ...await _readScopeStates(session),
+      for (final MapEntry(:key, :value) in ran.entries)
+        if (!forgottenScopes.contains(key)) key: value,
+      ...restartedScopes,
+    };
     final placed = [
       for (final MapEntry(:key, :value) in placedIds.entries) (space: key, ids: [...value.keys]),
     ];
-    await _writeScopeStates({
-      for (final MapEntry(:key, :value) in withPlaced(states).entries) key: withNewIdsIn(value, renamedIds),
-    }, session);
+    final next = {for (final MapEntry(:key, :value) in withPlaced(states).entries) key: withNewIdsIn(value, renamedIds)};
+    await _writeScopeStates(next, session);
     for (final (:space, :ids) in placed) {
       for (final id in ids) {
         placedIds[space]?.remove(id);
       }
     }
+    return next;
   });
 
   Future<Map<String, ScopeState>> _readScopeStates(VaultSession session) async {
@@ -379,13 +386,20 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   /// Drops the remembered state of a scope that is gone, so rejoining starts fresh.
   Future<void> forgetScope(String scope, VaultSession session) async {
-    await changeScopeStates((states) => states..remove(scope), session);
+    await changeScopeStates((states) {
+      forgottenScopes.add(scope);
+      restartedScopes.remove(scope);
+      return states..remove(scope);
+    }, session);
     if (!ref.mounted) return;
     _update(state._with(status: {...state.status}..remove(scope), leftSpaces: {...state.leftSpaces}..remove(scope)));
   }
 
   /// The states [restartScope] set since the scheduler's run began, which that run must not write over.
   final restartedScopes = <String, ScopeState>{};
+
+  /// The scopes [forgetScope] dropped since the run under way began, which that run must not write back.
+  final forgottenScopes = <String>{};
 
   /// Makes the next run of the server space [space] a first sync, for a space the server stopped listing and for one an
   /// item was taken home from: what the scope held goes, and the cache of its items, so what is missing on this phone is

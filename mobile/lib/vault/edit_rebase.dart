@@ -5,11 +5,15 @@ library;
 
 import 'dart:math' show min;
 
+import 'package:collection/collection.dart' show mergeSort;
+import 'package:kemlock_core/models/item_history.dart' show versionsOf, withVersions;
+import 'package:kemlock_core/models/json.dart' show unset;
 import 'package:kemlock_core/models/report_settings.dart';
 
 import '../features/duplicates/duplicate_merge.dart' show mergeItemOf, mergeKindOf;
 import '../features/sync/sync_merge.dart' show canonical;
 import '../models/key_account.dart';
+import '../models/login.dart';
 import '../models/vault_entry.dart';
 
 /// [edited], what the form gives now, over [current], the vault's item: the members that differ from [opened], what the form gave
@@ -40,7 +44,21 @@ List<T> takenBack<T extends VaultEntry<T>>(List<T> before, List<T> written, List
     if (item is KeyAccount || item is ReportSettings) return item;
     final json = old.toJson()..remove('updatedAt');
     if (mine.toJson()['updatedAt'] case final time?) json['updatedAt'] = time;
-    return rebasedEdit(original: mine, opened: mine, edited: mergeItemOf(mergeKindOf(old), json)! as T, current: item);
+    final target = _revertible((mergeItemOf(mergeKindOf(old), json)! as T).toJson(), mine.toJson(), item.toJson());
+    var reverted = mergeItemOf(mergeKindOf(item), _rebaseMap(mine.toJson(), target, item.toJson()))! as T;
+    // Versions and replaced passwords are lists a sync adds to: only what the failed change added goes, and what it took comes back
+    reverted = withVersions(reverted, _undone(versionsOf(old), versionsOf(mine), versionsOf(item), (v) => v.toJson(), (v) => v.at));
+    if ((old, mine, item, reverted) case (final Login old, final Login mine, final Login item, final Login login)) {
+      final passwords = _undone(
+        [...?old.previousPasswords],
+        [...?mine.previousPasswords],
+        [...?item.previousPasswords],
+        (p) => p.toJson(),
+        (p) => p.until,
+      ).take(previousPasswordsKept).toList();
+      return login.copyWith(previousPasswords: passwords.isEmpty ? unset : passwords) as T;
+    }
+    return reverted;
   }
 
   final out = [for (final item in now) ?back(item)];
@@ -52,6 +70,42 @@ List<T> takenBack<T extends VaultEntry<T>>(List<T> before, List<T> written, List
 }
 
 bool _same(Object? a, Object? b) => identical(a, b) || canonical(a) == canonical(b);
+
+/// [old] but for the members [held] no longer has as [mine] wrote them: those were changed again since, and stay. Tags,
+/// documents and files are added and removed one by one as it is ([_rebaseValue]).
+Map<String, Object?> _revertible(Map<String, Object?> old, Map<String, Object?> mine, Map<String, Object?> held) {
+  final out = {...old};
+  const websites = {'websites', 'uris'};
+  final sitesMoved = websites.any((key) => !_same(mine[key], held[key]));
+  for (final key in {...old.keys, ...mine.keys}) {
+    if (const {'tags', 'documents', 'attachments'}.contains(key)) continue;
+    if ((old[key], mine[key], held[key]) case (
+      final Map<String, Object?> was,
+      final Map<String, Object?> wrote,
+      final Map<String, Object?> now,
+    ) when key == 'address') {
+      out[key] = _revertible(was, wrote, now);
+    } else if (websites.contains(key) ? sitesMoved : !_same(mine[key], held[key])) {
+      mine.containsKey(key) ? out[key] = mine[key] : out.remove(key);
+    }
+  }
+  return out;
+}
+
+/// [held], a list newest first, without what a change that made [wrote] of [was] added, and with what it took out.
+List<E> _undone<E>(List<E> was, List<E> wrote, List<E> held, Object? Function(E) body, int Function(E) time) {
+  final before = {for (final element in was) canonical(body(element))};
+  final after = {for (final element in wrote) canonical(body(element))};
+  final there = {for (final element in held) canonical(body(element))};
+  final out = [
+    for (final element in held)
+      if (before.contains(canonical(body(element))) || !after.contains(canonical(body(element)))) element,
+    for (final element in was)
+      if (!after.contains(canonical(body(element))) && !there.contains(canonical(body(element)))) element,
+  ];
+  mergeSort(out, compare: (a, b) => time(b).compareTo(time(a)));
+  return out;
+}
 
 /// [held] with the members that differ between [was] and [now] taken from [now].
 Map<String, Object?> _rebaseMap(Map<String, Object?> was, Map<String, Object?> now, Map<String, Object?> held) {

@@ -935,8 +935,18 @@ class VaultController extends Notifier<VaultState> {
   /// Takes what a failed save put into [kind]'s list, which made [written] of [before], back out of the list as it is by now
   /// ([takenBack]). Counted as a change, so a sync that read the list meanwhile does not write it in again.
   void _takeBack<T extends VaultEntry<T>>(_ItemList<T> kind, List<T> before, List<T> written) {
-    state = kind.write(state, takenBack(before, written, kind.read(state)));
+    final now = kind.read(state);
+    state = kind.write(state, takenBack(before, written, now));
     _bump();
+    final session = state.session;
+    if (session == null || identical(now, written)) return;
+    // Changed since the failed change went in: whatever saved the list meanwhile, a sync among them, stored that change with
+    // it. Stored again without it, best effort, after any sync that is writing
+    _applying = _applying
+        .then((_) async {
+          if (identical(state.session, session)) await kind.save(kind.read(state), session);
+        })
+        .catchError((Object _) {});
   }
 
   /// Says the person changed what the vault holds, in a way [applySynced] doesn't count: a sync that runs now is
@@ -2174,7 +2184,8 @@ class VaultController extends Notifier<VaultState> {
         return false;
       }
     }
-    final next = _stamp([...kind.read(state), item], kind.read(state));
+    final list = kind.read(state);
+    final next = _stamp([...list, item], list);
     state = kind.write(state, next);
     _bump();
     try {
@@ -2183,12 +2194,7 @@ class VaultController extends Notifier<VaultState> {
       return true;
     } catch (_) {
       // Only the new one goes: what else changed meanwhile stays
-      if (identical(state.session, session)) {
-        state = kind.write(state, [
-          for (final other in kind.read(state))
-            if (other.id != item.id) other,
-        ]);
-      }
+      if (identical(state.session, session)) _takeBack(kind, list, next);
       _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
       return false;
     }
@@ -2511,9 +2517,13 @@ class VaultController extends Notifier<VaultState> {
     final session = state.session;
     if (session == null) return;
     final change = state.trash.purgeExpired(_now);
-    if (change.isEmpty) return;
-    await _removeFromTrash(session, change, null);
+    if (change.isEmpty || identical(session, _purgeFailedIn)) return;
+    if (!await _removeFromTrash(session, change, null)) _purgeFailedIn = session;
   }
+
+  /// The session whose purge could not be saved. A failed save counts as a change, which starts a sync, which purges again:
+  /// it is left to the next unlock.
+  VaultSession? _purgeFailedIn;
 
   Future<bool> _removeFromTrash(VaultSession session, TrashChange change, String? message) async {
     if (change.removed.isEmpty) return true;

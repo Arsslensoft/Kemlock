@@ -393,8 +393,9 @@ void main() {
 
       expect(await controller().takeLoginRecords([saved('first')]), isNull);
       expect(state().logins, isEmpty);
-      // Counted before the save, so a sync that ran meanwhile is dropped; the one that follows finds nothing to do
-      expect(state().revision, 1);
+      // Counted before the save and again as it is taken back, so a sync that read the failed change is dropped. Both fall
+      // within one settle: the one sync that follows finds nothing to do
+      expect(state().revision, 2);
     });
   });
 

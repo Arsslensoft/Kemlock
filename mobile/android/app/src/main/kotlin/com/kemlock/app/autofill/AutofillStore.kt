@@ -201,7 +201,8 @@ class AutofillStore internal constructor(private val dir: File) {
 
     /**
      * Every vault's copy and picks, opened with [dek], compacting any duplicate or oversized `.picks` files, and saying in
-     * them the new ids of items given one.
+     * them the new ids of items given one. A copy that won't open is left out; when none of them decrypts, the key doesn't
+     * open them and its error is thrown.
      */
     fun openWith(dek: AutofillDek): Opened {
         val accounts = mutableListOf<CopyAccount>()
@@ -209,12 +210,30 @@ class AutofillStore internal constructor(private val dir: File) {
         val picks = mutableListOf<Pick>()
         val cards = mutableListOf<CardEntry>()
         val identities = mutableListOf<IdentityEntry>()
+        var decrypted = false
+        var failure: Exception? = null
         for (vault in vaults()) {
-            val copy = String(dek.open(file(vault, COPY).readText()))
-            accounts += CopyFormat.parseCopy(copy)
-            logins += CopyFormat.parseLogins(copy)
-            cards += FormFormat.parseCards(copy)
-            identities += FormFormat.parseIdentities(copy)
+            // One vault's damaged copy mustn't stop AutoFill for the others
+            val copy = try {
+                String(dek.open(file(vault, COPY).readText()))
+            } catch (e: Exception) {
+                failure = e
+                continue
+            }
+            decrypted = true
+            try {
+                // All read before any is added, so a copy that fails halfway adds nothing
+                val codes = CopyFormat.parseCopy(copy)
+                val passwords = CopyFormat.parseLogins(copy)
+                val payments = FormFormat.parseCards(copy)
+                val people = FormFormat.parseIdentities(copy)
+                accounts += codes
+                logins += passwords
+                cards += payments
+                identities += people
+            } catch (_: Exception) {
+                continue
+            }
             val sealed = file(vault, PICKS)
             if (sealed.exists()) {
                 val rawLines = sealed.readLines().filter { it.isNotBlank() }
@@ -242,6 +261,7 @@ class AutofillStore internal constructor(private val dir: File) {
                 }
             }
         }
+        if (!decrypted) failure?.let { throw it }
         return Opened(accounts, logins, picks, cards, identities)
     }
 

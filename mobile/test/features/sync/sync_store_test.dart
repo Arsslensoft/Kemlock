@@ -252,6 +252,40 @@ void main() {
     expect(spaceCollectionsOf(held.extra), {item: collection});
   });
 
+  test('a run writes back the scopes it went through alone, over what is stored by then', () async {
+    final sync = store();
+    await sync.load(session);
+    await sync.saveScopeStates({
+      'ran': const ScopeState(known: ['before']),
+      'moved': const ScopeState(known: ['before']),
+      'gone': const ScopeState(known: ['before']),
+    }, session);
+
+    // While the run goes: one scope is written by a move, another is dropped by it, and the run's own "gone" is turned off
+    await sync.changeScopeStates(
+      (states) => states
+        ..['moved'] = const ScopeState(known: ['by the move'])
+        ..['new'] = const ScopeState(known: ['by the move']),
+      session,
+    );
+    await sync.forgetScope('gone', session);
+    final kept = await sync.saveRunStates({
+      'ran': const ScopeState(known: ['after']),
+      'gone': const ScopeState(known: ['after']),
+    }, session);
+
+    final held = await sync.loadScopeStates(session);
+    expect(
+      {for (final MapEntry(:key, :value) in held.entries) key: value.known},
+      {
+        'ran': ['after'],
+        'moved': ['by the move'],
+        'new': ['by the move'],
+      },
+    );
+    expect(kept.keys, held.keys);
+  });
+
   test('reads stored state that is not what it expects as none', () async {
     await vault().saveEncryptedValue('backmycodes_sync_state', [1, 2], session);
     expect(await store().loadScopeStates(session), isEmpty);
