@@ -100,7 +100,8 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
     vault,
     inServerSpace: inServerSpace,
     blockedSpaces: blockedSpaces,
-    spaceName: (id) => spaceName(settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id),
+    spaceName: (id) =>
+        spaceName(settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id) ?? ref.read(syncProvider).spaceNames.spaces[id],
     hidesPassword: hidden.hides,
     hidesKey: (passkey) => !hidden.canExportPasskeyKey(passkey),
     isTrashed: ref.read(exportItemTrashedProvider),

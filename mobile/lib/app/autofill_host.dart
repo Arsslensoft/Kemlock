@@ -292,11 +292,12 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
               if (access.canUsePasskey(passkey)) passkey,
           ]
         : const <Passkey>[];
-    final settings = ref.read(syncProvider).settings;
+    final SyncSnapshot(:settings, spaceNames: kept) = ref.read(syncProvider);
     final policies = ref.read(spacePoliciesProvider);
     final spaceNames = {
       for (final passkey in passkeys)
-        if (passkey.spaceId case final id? when id.isNotEmpty) id: spaceName(settings, id) ?? policies.nameOf(id) ?? shortSpaceId(id),
+        if (passkey.spaceId case final id? when id.isNotEmpty)
+          id: spaceName(settings, id) ?? policies.nameOf(id) ?? kept.spaces[id] ?? shortSpaceId(id),
     };
     // The account a login is linked to, whose code the phone copies after filling it, while that is on
     AutofillEntry? linkedCode(Login login) {

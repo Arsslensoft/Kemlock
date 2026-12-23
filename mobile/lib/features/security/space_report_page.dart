@@ -31,6 +31,7 @@ import '../logins/login_sheet.dart';
 import '../settings/offline_alert.dart';
 import '../spaces/space_overview.dart' show shortId;
 import '../sync/kemlock/km_api.dart' show KmError;
+import '../sync/sync_store.dart' show syncProvider;
 import '../vault/vault_items.dart' show VaultItemKind;
 import 'change_password_request_widgets.dart';
 import 'change_password_requests.dart';
@@ -454,7 +455,10 @@ class _SpaceReportPageState extends ConsumerState<SpaceReportPage> {
                 onPressed: () => context.go(securityPath),
               ),
             ),
-            PageTitle(title: target?.name ?? shortId(space), subtitle: context.t('security.space.subtitle')),
+            PageTitle(
+              title: target?.name ?? ref.watch(syncProvider.select((sync) => sync.spaceNames.spaces[space])) ?? shortId(space),
+              subtitle: context.t('security.space.subtitle'),
+            ),
             const SizedBox(height: 16),
             if (target == null)
               EmptyState(

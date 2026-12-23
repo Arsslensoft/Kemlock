@@ -89,7 +89,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     final holds = {...?ref.watch(storedSpaceHoldsProvider).value, ...ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces))};
     final writable = writableCollections(holds);
     if (spaces.isEmpty && writable.isEmpty && current == null) return const SizedBox.shrink();
-    final names = writable.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value;
+    final names = writable.isEmpty ? null : ref.watch(serverSpaceNamesProvider);
 
     // A WebDAV space moved to the server keeps its id on this phone; it is offered by its collections
     final moved = {for (final space in spaces) ?serverSpaceUuidOrNull(space.id): space};

@@ -30,6 +30,7 @@ import '../../vault/lock_safe_vault_store.dart' show SessionWipedError;
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
+import '../spaces/kept_space_names.dart';
 import '../spaces/km_server_spaces.dart' show kmSpaceCacheKey;
 import '../spaces/space_scope.dart'
     show serverSpaceUuidOrNull, spaceCollectionsOf, spaceExtraWithNewIds, spaceSeenCollectionsOf, withSpaceCollections;
@@ -96,7 +97,14 @@ class ScopeStatus {
 /// Sync as the screens see it.
 @immutable
 class SyncSnapshot {
-  const SyncSnapshot({this.settings, this.status = const {}, this.running = false, this.leftSpaces = const {}, this.listedSpaces});
+  const SyncSnapshot({
+    this.settings,
+    this.status = const {},
+    this.running = false,
+    this.leftSpaces = const {},
+    this.listedSpaces,
+    this.spaceNames = const KeptSpaceNames(),
+  });
 
   /// null while the vault is locked or the settings are loading.
   final SyncSettings? settings;
@@ -113,18 +121,24 @@ class SyncSnapshot {
   /// The server spaces the account was in when the server last listed them, kept with the settings; null until it has once.
   final Set<String>? listedSpaces;
 
+  /// The names of the server spaces and their collections as last read, for when the server can't be asked. They are the
+  /// vault's secrets: never logged.
+  final KeptSpaceNames spaceNames;
+
   SyncSnapshot _with({
     Object? settings = _same,
     Map<String, ScopeStatus>? status,
     bool? running,
     Set<String>? leftSpaces,
     Set<String>? listedSpaces,
+    KeptSpaceNames? spaceNames,
   }) => SyncSnapshot(
     settings: identical(settings, _same) ? this.settings : settings as SyncSettings?,
     status: status ?? this.status,
     running: running ?? this.running,
     leftSpaces: leftSpaces ?? this.leftSpaces,
     listedSpaces: listedSpaces ?? this.listedSpaces,
+    spaceNames: spaceNames ?? this.spaceNames,
   );
 
   @override
@@ -339,6 +353,8 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     final states = await loadScopeStates(session);
     // A list that won't open leaves it unknown, which keeps every item of a space as it is
     final listed = await _vault.loadEncryptedValue(_keyListed, session).catchError((Object _) => null);
+    // Names that won't open are read from the server again
+    final names = await _vault.loadEncryptedValue(keySpaceNames, session).catchError((Object _) => null);
     if (generation != _generation) return;
     final held = settings == null ? noSync : SyncSettings.fromJson(settings);
     _keepCertificates(held);
@@ -346,6 +362,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
       SyncSnapshot(
         settings: held,
         listedSpaces: listed is List<Object?> ? {...listed.whereType<String>()} : null,
+        spaceNames: KeptSpaceNames.fromJson(names),
         status: {
           for (final MapEntry(:key, :value) in states.entries)
             key: ScopeStatus(lastSyncAt: value.lastSyncAt, unsent: kmUnsentFilesOf(value.extra).length),
@@ -368,10 +385,16 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   /// Stores new settings, then asks for a sync with them.
   Future<void> saveSettings(SyncSettings next, VaultSession session) async {
+    final account = snapshot.settings?.kemlock?.accountId;
     await _vault.saveEncryptedValue(_keySettings, next.toJson(), session);
     if (!ref.mounted) return;
     _keepCertificates(next);
     _update(state._with(settings: next));
+    // Signed out, or in as another account: the names kept are of the spaces of the one before
+    if (account != null && account != next.kemlock?.accountId && !session.wiped) {
+      _vault.removeEncryptedValue(keySpaceNames);
+      _update(state._with(spaceNames: const KeptSpaceNames()));
+    }
     requestSync();
   }
 
@@ -379,9 +402,35 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// said nothing yet (`HiddenPasswords.spaceGone`), offline too.
   Future<void> keepListedSpaces(Iterable<String> spaces, VaultSession session) async {
     final next = {...spaces};
+    // The name of a space the account left doesn't stay behind, whether or not a picker is opened again
+    await keepSpaceNames(session, account: snapshot.settings?.kemlock?.accountId, listed: next);
     if (setEquals(snapshot.listedSpaces, next)) return;
     await _vault.saveEncryptedValue(_keyListed, [...next], session);
     if (ref.mounted) _update(state._with(listedSpaces: next));
+  }
+
+  /// Keeps the names of server spaces and collections just read by [account] ([KeptSpaceNames.after]). Nothing is taken
+  /// once the vault of [session] locked, or once another account is signed in than the one that read them. [state] has the
+  /// names before this waits for anything. A save that fails is left: they are labels, which the next read brings again.
+  Future<void> keepSpaceNames(
+    VaultSession session, {
+    required String? account,
+    Set<String>? listed,
+    Map<String, String> spaces = const {},
+    Map<String, Map<String, String>> collections = const {},
+  }) async {
+    if (!ref.mounted || session.wiped) return;
+    // Nothing is known of what is stored until the settings loaded, which a write would replace
+    final settings = state.settings;
+    if (settings == null || settings.kemlock?.accountId != account) return;
+    final next = state.spaceNames.after(listed: listed, spaces: spaces, collections: collections);
+    if (next == state.spaceNames) return;
+    _update(state._with(spaceNames: next));
+    try {
+      await _vault.saveEncryptedValue(keySpaceNames, next.toJson(), session);
+    } catch (_) {
+      // Held until the vault locks
+    }
   }
 
   /// Drops the remembered state of a scope that is gone, so rejoining starts fresh.

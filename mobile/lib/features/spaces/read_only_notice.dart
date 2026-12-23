@@ -80,7 +80,7 @@ class SpaceLine extends ConsumerWidget {
     final name =
         spaceName(ref.watch(syncProvider.select((sync) => sync.settings)), space) ??
         ref.watch(spacePoliciesProvider).nameOf(space) ??
-        ref.watch(serverSpaceNamesProvider).value?.spaces[space] ??
+        ref.watch(serverSpaceNamesProvider).spaces[space] ??
         shortSpaceId(space);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

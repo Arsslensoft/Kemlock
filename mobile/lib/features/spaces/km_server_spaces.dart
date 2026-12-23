@@ -40,6 +40,7 @@ import '../../core/ids.dart';
 import '../../crypto/account/bundle.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart' show vaultControllerProvider;
 import '../settings/auto_lock.dart' show autoLockHoldsProvider;
 import '../settings/prefs.dart' show prefsProvider;
 import '../sync/kemlock/km_account.dart';
@@ -658,8 +659,13 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   bool get _unanswered => widget.entry.status == 'invited';
 
   Future<void> _read() async {
+    // Closed during a wait of the caller: nothing is left to show
+    if (!mounted) return;
     final source = widget.source;
     final space = widget.entry.id;
+    final sync = ref.read(syncProvider.notifier);
+    final session = ref.read(vaultControllerProvider).session;
+    final account = sync.snapshot.settings?.kemlock?.accountId;
     try {
       // First contact is the record that a fingerprint was compared, never the presence of an anchor
       final compared = await source.isCompared(space);
@@ -709,9 +715,14 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       if (first == null) {
         try {
           collectionNames = await source.collectionNames(space, state);
+          if (session != null) {
+            unawaited(sync.keepSpaceNames(session, account: account, collections: {space: collectionNames}));
+          }
         } catch (_) {
           collectionNames = const {};
         }
+        // One that couldn't be read now shows as it was last read
+        collectionNames = {...?sync.snapshot.spaceNames.collections[space], ...collectionNames};
       }
       // The record that turned server matching on, which a notice shown once is remembered by
       final since = state.flagSince('duplicateMatching');

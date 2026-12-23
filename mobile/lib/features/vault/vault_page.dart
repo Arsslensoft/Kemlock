@@ -402,8 +402,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     };
     final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
     final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
-    // The server's spaces are named by the server, read only while there is a space to filter by
-    final serverNames = spaces.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value?.spaces;
+    // The server's spaces are named by the server, asked only while there is a space to filter by
+    final serverNames = spaces.isEmpty ? null : ref.watch(serverSpaceNamesProvider).spaces;
     final filter = ref.watch(shownVaultFilterProvider);
     final searching = _searched.trim().isNotEmpty;
     final items = shownVaultItems(

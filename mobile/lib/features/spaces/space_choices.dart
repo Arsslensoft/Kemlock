@@ -1,9 +1,12 @@
 // The server spaces and collections an item may be put in from this phone, and the collection picked for it.
 //
 // What may be written comes from the chains the runs verified (`hiddenPasswordsProvider`); the names are read from the
-// server while a picker shows. A space puts an item it has no collection for in its first one, which more members may
+// server while a picker shows, and the last ones read are kept in the vault for when it can't answer
+// (`kept_space_names.dart`). A space puts an item it has no collection for in its first one, which more members may
 // read, so the form holds the collection picked ([CollectionPick]) and passes it with the save of its one item, and the
 // vault records it before the item is in the space. Nothing waits for an item to turn up.
+
+import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,8 +16,10 @@ import '../../vault/vault_providers.dart';
 import '../sync/kemlock/km_cache.dart' show KmCache;
 import '../sync/sync_store.dart';
 import 'hidden_passwords.dart';
+import 'kept_space_names.dart';
 import 'km_server_spaces.dart' show KmServerSpaces, kmSpaceCacheKey;
-import 'server_spaces_list.dart' show serverSpacesSourceProvider;
+import 'server_spaces_list.dart' show ServerSpaceEntry, serverSpacesSourceProvider;
+import 'space_overview.dart' show shortId;
 import 'space_scope.dart' show serverSpaceUuidOrNull, spaceCollectionsOf;
 import 'space_state.dart';
 
@@ -71,27 +76,89 @@ final hasSpacesToPickProvider = Provider.autoDispose<bool>((ref) {
   return writableCollections(holds).isNotEmpty;
 });
 
-/// The names of the server spaces and their collections, by id. One that can't be read is left out.
+/// The names of the server spaces and their collections, by id. One never read is left out, or stands as the start of its
+/// id for a space the server just listed.
 typedef SpaceNamesRead = ({Map<String, String> spaces, Map<String, String> collections});
 
-final serverSpaceNamesProvider = FutureProvider.autoDispose<SpaceNamesRead>((ref) async {
-  final spaces = <String, String>{};
-  final collections = <String, String>{};
+/// How long after a read that failed the server is asked again, while the names still show.
+const spaceNamesRetry = Duration(seconds: 15);
+
+/// What one read of the server gave, and the vault it was read for.
+typedef _ServerAnswer = ({String vault, List<ServerSpaceEntry> entries, Map<String, String> collections});
+
+/// Asks the server for the names while something shows them, and keeps what it answered in the vault.
+final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) async {
   final source = ref.watch(serverSpacesSourceProvider);
   final reported = ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces.keys.join(' ')));
-  final stored = ref.watch(storedSpaceHoldsProvider).value ?? const <String, SpaceHold>{};
-  if (source == null || (reported.isEmpty && stored.isEmpty)) return (spaces: spaces, collections: collections);
+  final stored = ref.watch(storedSpaceHoldsProvider.future);
+  final (vault, session) = ref.watch(vaultControllerProvider.select((state) => (state.vault.id, state.session)));
+  var entries = const <ServerSpaceEntry>[];
+  final collections = <String, String>{};
+  _ServerAnswer answer() => (vault: vault, entries: entries, collections: collections);
+  if (source == null) return answer();
+  // Taken before the first wait: what was read is kept also when the picker closed meanwhile
+  final sync = ref.read(syncProvider.notifier);
+  final account = sync.snapshot.settings?.kemlock?.accountId;
+  // Waited for, so the server isn't asked once before they are read and again after, which it may refuse
+  var offered = const <String, SpaceHold>{};
   try {
-    for (final entry in await source.load()) {
-      spaces[entry.id] = entry.name;
-    }
-    if (source is KmServerSpaces && ref.mounted) {
-      for (final MapEntry(:key, :value) in {...stored, ...ref.read(hiddenPasswordsProvider).spaces}.entries) {
-        collections.addAll(await source.collectionNames(key, value.chain));
+    offered = await stored;
+  } catch (_) {
+    // What the runs reported still names its spaces
+  }
+  if (!ref.mounted || (reported.isEmpty && offered.isEmpty)) return answer();
+  var failed = false;
+  try {
+    entries = await source.load();
+    final listed = {for (final entry in entries) entry.id};
+    // Kept before the collections are read, which may fail on their own
+    if (session != null) await sync.keepSpaceNames(session, account: account, listed: listed, spaces: openedNames(entries));
+    if (ref.mounted) {
+      final holds = {...offered, ...ref.read(hiddenPasswordsProvider).spaces};
+      // A listed space whose name didn't open and was never read would show as an id: worth asking again
+      final kept = sync.snapshot.spaceNames.spaces;
+      failed = entries.any((entry) => holds.containsKey(entry.id) && entry.name == shortId(entry.id) && !kept.containsKey(entry.id));
+      if (source is KmServerSpaces) {
+        for (final MapEntry(:key, :value) in holds.entries) {
+          if (!listed.contains(key)) continue;
+          try {
+            final names = await source.collectionNames(key, value.chain);
+            collections.addAll(names);
+            if (session != null) await sync.keepSpaceNames(session, account: account, collections: {key: names});
+          } catch (_) {
+            // One space that can't be read hides no other's names
+            failed = true;
+          }
+        }
       }
     }
   } catch (_) {
-    // The ids' starts stand in for what wasn't read
+    failed = true;
   }
-  return (spaces: spaces, collections: collections);
+  // Cancelled with the provider, so nothing is asked once no picker shows
+  if (failed && ref.mounted) {
+    final again = Timer(spaceNamesRetry, ref.invalidateSelf);
+    ref.onDispose(again.cancel);
+  }
+  return answer();
+});
+
+/// The names a screen shows: what the server answered while it shows, over what was last read and kept in the vault, which
+/// stands while the server hasn't answered or can't be asked.
+final serverSpaceNamesProvider = Provider.autoDispose<SpaceNamesRead>((ref) {
+  final kept = ref.watch(syncProvider.select((sync) => sync.spaceNames));
+  final vault = ref.watch(vaultControllerProvider.select((state) => state.vault.id));
+  final last = ref.watch(_serverAnswerProvider).value;
+  // While the next read runs the last answer is still held, which may be another vault's
+  final read = last?.vault == vault ? last : null;
+  final entries = read?.entries ?? const <ServerSpaceEntry>[];
+  return (
+    spaces: {
+      // The start of an id, for a name that didn't open, stands only where none was read before
+      for (final entry in entries) entry.id: entry.name,
+      ...kept.spaces,
+      ...openedNames(entries),
+    },
+    collections: {for (final names in kept.collections.values) ...names, ...?read?.collections},
+  );
 });

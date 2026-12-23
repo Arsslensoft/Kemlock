@@ -100,7 +100,10 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
 
   /// What to call the space [id]: its name, or the start of its id.
   String _spaceLabel(String id) =>
-      spaceName(ref.read(syncProvider).settings, id) ?? ref.read(spacePoliciesProvider).nameOf(id) ?? shortSpaceId(id);
+      spaceName(ref.read(syncProvider).settings, id) ??
+      ref.read(spacePoliciesProvider).nameOf(id) ??
+      ref.read(syncProvider).spaceNames.spaces[id] ??
+      shortSpaceId(id);
 
   /// Whether the verified chain of the space [id] has `noPasskeyUse` on: nobody signs in with its passkeys, so one moved into it
   /// could never be used. A space whose chain isn't read here (a WebDAV space has none) is not refused.
