@@ -259,9 +259,38 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
   return (newAccounts: newAccounts, duplicates: preview.accounts.length - newAccounts, newServices: newServices);
 }
 
+/// Whether [entry] stays when the vault's entries are replaced by an import's: a shared space's entry is every member's, not this
+/// person's to replace, and one in the Trash is out of the vault already.
+bool _outsideReplace<T extends Trashable<T>>(T entry) => (entry.spaceId ?? '').isNotEmpty || entry.isTrashed;
+
+/// [incoming] replacing the vault's own live entries of [current]: what is [_outsideReplace] stays. An entry of the Trash that the
+/// import brings again comes back in its place, and an imported one with the id of a space's entry is left out.
+List<T> _replacing<T extends Trashable<T>>(List<T> current, List<T> incoming) {
+  final shared = {
+    for (final entry in current)
+      if ((entry.spaceId ?? '').isNotEmpty) entry.id,
+  };
+  final brought = [
+    for (final entry in incoming)
+      if (!shared.contains(entry.id)) entry,
+  ];
+  final ids = {for (final entry in brought) entry.id};
+  return [
+    ...brought,
+    for (final entry in current)
+      if (_outsideReplace(entry) && !ids.contains(entry.id)) entry,
+  ];
+}
+
+/// Whether replacing with [preview] would wipe the codes with nothing: it brings no code while the vault has live codes of its own
+/// ([accounts] is every account), or it brings neither codes nor backup-code lists.
+bool replacesWithNothing(ImportPreview preview, List<OtpAccount> accounts) =>
+    preview.accounts.isEmpty && (preview.backupServices.isEmpty || accounts.any((account) => !_outsideReplace(account)));
+
 /// The vault's lists after the import: in [ImportMode.replace], the
 /// import's accounts and services (the vault's own services when
-/// [keepServices], as another app's backup holds none); in
+/// [keepServices], as another app's backup holds none) in place of the
+/// vault's own, with every shared space's entry and the Trash kept; in
 /// [ImportMode.merge], the vault's entries followed by the imported ones it
 /// doesn't have. Accounts match by their secret, so a held HOTP code takes
 /// the import's counter when that is higher, and services by id or by the
@@ -281,7 +310,11 @@ bool _isHeldList(BackupService service, List<BackupService> services) => service
   String Function()? newId,
 }) {
   if (mode == ImportMode.replace) {
-    return (accounts: preview.accounts, backupServices: keepServices ? services : preview.backupServices, accountIds: const {});
+    return (
+      accounts: _replacing(accounts, preview.accounts),
+      backupServices: keepServices ? services : _replacing(services, preview.backupServices),
+      accountIds: const {},
+    );
   }
   final held = [...accounts];
   final index = <String, int>{};
