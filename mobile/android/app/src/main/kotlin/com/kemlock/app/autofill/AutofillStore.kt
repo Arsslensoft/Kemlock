@@ -61,6 +61,12 @@ class AutofillStore internal constructor(private val dir: File) {
         index.exists() && CopyFormat.holdsLogins(index.readText())
     }
 
+    /**
+     * Whether a login form is worth reading: a vault fills passwords, or saves the ones forms send or
+     * suggests new ones, which a vault with no login yet does too, or it could never take its first.
+     */
+    fun readsLoginForms(): Boolean = fillsLogins() || vaults().any { takesLogins(it) || suggestsPasswords(it) }
+
     /** Whether any vault's index holds cards to offer on payment forms. */
     fun fillsCards(): Boolean = vaults().any { vault ->
         val index = file(vault, INDEX)

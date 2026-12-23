@@ -149,13 +149,14 @@ class KemlockAutofillService : AutofillService() {
         val store = AutofillStore(this)
         // A vault whose copy holds passkeys alone has neither a code nor a login to offer
         val codes = store.fillsCodes()
-        val logins = store.fillsLogins()
         // Cards and identities: to fill, or to save from a form that is sent
         val forms = store.fillsCards() || store.fillsIdentities() || SavingVaults.forms(this).isNotEmpty()
-        if (!codes && !logins && !forms) return null
-        val roots = (0 until structure.windowNodeCount).map { ViewNodeField(structure.getWindowNodeAt(it).rootViewNode, packageName) }
         // Asked for from a field's menu: that field is filled even when nothing says it wants a code
         val manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0
+        // Without a login to fill there is still one to save; but asked for by hand, a code is what can be filled
+        val logins = store.fillsLogins() || (store.readsLoginForms() && !(manual && codes))
+        if (!codes && !logins && !forms) return null
+        val roots = (0 until structure.windowNodeCount).map { ViewNodeField(structure.getWindowNodeAt(it).rootViewNode, packageName) }
         val compat = request.flags and COMPAT_FLAG != 0
         val login = if (logins) FieldFinder.findLogin(roots, compat) else null
         val found = if (codes) FieldFinder.find(roots, manual, compat) else FoundFields(emptyList(), null)
@@ -199,10 +200,11 @@ class KemlockAutofillService : AutofillService() {
      * A login form's suggestions: each login that matches the site or app, by name, and one more
      * for any login once biometrics pass; on a sign-up or change-password form, with suggesting
      * on, "Suggest a strong password" too, first when the new password is the focused field. A
-     * sign-up form, with no current password to fill, gets no login.
+     * sign-up form, with no current password to fill, gets no login, and nor does any form while no
+     * vault holds one: what is typed into it is offered for saving alone.
      */
     private fun loginResponse(request: FillRequest, store: AutofillStore, login: LoginFields<AutofillId>, packageName: String, compat: Boolean, page: Boolean): FillResponse? {
-        val signsIn = login.password != null || (login.username != null && !login.asksNewPassword)
+        val signsIn = store.fillsLogins() && (login.password != null || (login.username != null && !login.asksNewPassword))
         val suggests = login.asksNewPassword && store.vaults().any(store::suggestsPasswords)
         // As for codes: a site not loaded over https is no target, so no login by name, no pick and no save
         val caller = signers(this, packageName)

@@ -36,6 +36,31 @@ class AutofillStoreTest {
     }
 
     @Test
+    fun aVaultWithNoLoginYetStillReadsLoginForms() {
+        val dir = Files.createTempDirectory("autofill").toFile()
+        try {
+            File(dir, "main.copy").writeText("sealed")
+            File(dir, "main.index.json").writeText("""{"v":1,"vault":"main","accounts":[]}""")
+            val store = AutofillStore(dir)
+            assertEquals(false, store.readsLoginForms())
+
+            // Saving on: the first login is saved from a form, though there is none to fill
+            val takes = File(dir, "main.takes.json")
+            takes.writeText("""{"v":1,"passkeys":false,"logins":true}""")
+            assertEquals(false, store.fillsLogins())
+            assertEquals(true, store.readsLoginForms())
+
+            // So with suggesting alone, and not with passkeys alone
+            takes.writeText("""{"v":1,"passkeys":false,"suggest":true}""")
+            assertEquals(true, store.readsLoginForms())
+            takes.writeText("""{"v":1,"passkeys":true}""")
+            assertEquals(false, store.readsLoginForms())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun picksSayANewIdOnceAndAPickForTheOldOneMadeLaterIsItsOwn() {
         val pair = P256.newKeyPair()
         val point = P256.point(pair.public)
