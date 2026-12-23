@@ -14,6 +14,7 @@ import 'core/storage/preferences_backend.dart';
 import 'features/lock/password_strength.dart' show loadStrengthData;
 import 'features/mail/mail_service.dart';
 import 'features/pgp/pgp_files.dart';
+import 'features/settings/native_licenses.dart';
 import 'i18n/messages.dart';
 import 'platform/network.dart';
 import 'platform/scratch.dart';
@@ -23,6 +24,7 @@ import 'vault/vault_providers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  registerNativeLicences();
 
   // A decrypted file that a killed app left waiting to be saved is gone before the lock screen shows.
   await sweepPgpTempAtStart();

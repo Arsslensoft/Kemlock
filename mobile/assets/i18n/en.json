@@ -2912,6 +2912,7 @@
   "about.build.free": "Free software build: no Google libraries",
   "about.build.store": "Store build",
   "about.build.check": "Check this build",
+  "about.licences": "Open-source licences",
   "coverage.title": "Recovery-code coverage",
   "coverage.summary": "Recovery codes saved for {covered} of {total} accounts",
   "coverage.add": "Add codes",

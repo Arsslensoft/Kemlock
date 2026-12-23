@@ -2912,6 +2912,7 @@
   "about.build.free": "Version logiciel libre : sans bibliothèque Google",
   "about.build.store": "Version des boutiques",
   "about.build.check": "Vérifier cette version",
+  "about.licences": "Licences des logiciels libres",
   "coverage.title": "Couverture des codes de récupération",
   "coverage.summary": "Codes de récupération enregistrés pour {covered} comptes sur {total}",
   "coverage.add": "Ajouter",

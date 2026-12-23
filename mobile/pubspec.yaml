@@ -82,6 +82,7 @@ flutter:
     - assets/data/
     - assets/data/reports/
     - assets/i18n/
+    - assets/licenses/
 
   fonts:
     - family: Geist

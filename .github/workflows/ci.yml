@@ -243,6 +243,14 @@ jobs:
       - name: Build the ${{ matrix.build }} build
         run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --debug
 
+      # The libraries the release build ships, held to licences an AGPL-3.0-only program may carry.
+      - name: Check the Android libraries' licences
+        working-directory: mobile/android
+        run: |
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew -q --dependency-verification strict \
+            :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
+          node ../../tool/ci/check_gradle_licenses.mjs "$RUNNER_TEMP/android-dependencies.txt"
+
       # No class of ML Kit, Play services or a store, and no stray native library, in it.
       - name: Check the free build is free
         if: matrix.build == 'free'

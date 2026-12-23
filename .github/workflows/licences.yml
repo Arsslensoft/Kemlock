@@ -6,9 +6,8 @@ name: Licences
 #   Licences  every Dart package the app depends on, for the store build and for the free build,
 #             has a licence an AGPL-3.0-only program may use (tool/ci/check_licenses.mjs; the
 #             list is in its header, and reviewed exceptions in tool/ci/license-overrides.json).
-#             The Android side (Gradle dependencies) has no licence check of its own: adding a
-#             Gradle licence plugin would add a build dependency, so dependency review's licence
-#             check (dependency-review.yml) is the one for those.
+#             The Android side (Gradle dependencies) is checked where it is built, in ci.yml
+#             (tool/ci/check_gradle_licenses.mjs).
 #   REUSE     every file has its licence and copyright declared (REUSE.toml, LICENSES/) and every
 #             licence used has its text in LICENSES/ (https://reuse.software).
 
