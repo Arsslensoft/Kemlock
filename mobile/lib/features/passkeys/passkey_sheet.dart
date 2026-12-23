@@ -60,6 +60,9 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
   late var _tags = <String>[...?_initial?.tags];
   late String? _spaceId = _initial?.spaceId;
 
+  /// The collection picked in [_spaceId], passed with the save of this passkey alone.
+  CollectionPick? _collection;
+
   /// Why the passkey can't be saved as it is, when it can't.
   String? _error;
 
@@ -136,7 +139,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
       );
       if (!confirmed || !mounted) return;
     }
-    final saved = await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey), from: _initial, opened: _opened);
+    final saved = await ref.read(vaultControllerProvider.notifier).updatePasskey(_edited(passkey), from: _initial, opened: _opened, collection: _collection);
     if (saved && mounted) Navigator.of(context).pop();
   }
 
@@ -273,8 +276,10 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                   SpacePicker(
                     entryId: _id,
                     value: _spaceId,
-                    onChanged: (id) => setState(() {
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
                       _spaceId = id;
+                      _collection = picked;
                       _error = null;
                     }),
                   ),

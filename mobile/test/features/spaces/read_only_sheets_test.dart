@@ -102,7 +102,7 @@ void main() {
   testWidgets('a code', (tester) async {
     final app = await open(tester);
     final account = app.state.accounts.single;
-    await expectGated(tester, app, (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_) {}), [
+    await expectGated(tester, app, (context) => showAccountSheet(context, account: account, onDelete: (_) {}, onUpdate: (_, {collection}) {}), [
       'accountSheet.edit',
       'accountSheet.pin',
       'accountCard.tooltip.remove',
@@ -137,7 +137,7 @@ void main() {
         tester.element(find.byType(Scaffold).first),
         account: app.state.accounts.single,
         onDelete: (_) {},
-        onUpdate: (changed) => unawaited(vault.updateAccount(changed)),
+        onUpdate: (changed, {collection}) => unawaited(vault.updateAccount(changed, collection: collection)),
       ),
     );
     await tester.pumpAndSettle();

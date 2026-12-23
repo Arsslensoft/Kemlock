@@ -129,6 +129,9 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   late var _tags = <String>[...?widget.identity?.tags];
   late var _spaceId = widget.identity?.spaceId;
 
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
+
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?widget.identity?.fields];
   var _saving = false;
@@ -235,8 +238,8 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
     final saved = widget.identity == null
-        ? await controller.addIdentity(draft)
-        : await controller.updateIdentity(draft, from: widget.identity, opened: _opened);
+        ? await controller.addIdentity(draft, collection: _collection)
+        : await controller.updateIdentity(draft, from: widget.identity, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -465,7 +468,16 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
                   hideSecrets: hidesSecretsOf(ref, widget.identity),
                 ),
                 // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
-                if (!hidesSecretsOf(ref, widget.identity)) SpacePicker(entryId: widget.identity?.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                if (!hidesSecretsOf(ref, widget.identity))
+                  SpacePicker(
+                    entryId: widget.identity?.id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

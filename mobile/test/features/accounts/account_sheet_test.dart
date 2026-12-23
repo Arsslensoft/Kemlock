@@ -59,7 +59,7 @@ Future<_Calls> _open(
               account: account,
               allTags: allTags,
               onDelete: calls.deleted.add,
-              onUpdate: calls.updated.add,
+              onUpdate: (updated, {collection}) => calls.updated.add(updated),
               onCopied: calls.copied.add,
             ),
             child: const Text('open'),

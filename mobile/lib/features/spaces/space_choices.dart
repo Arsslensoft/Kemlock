@@ -2,17 +2,15 @@
 //
 // What may be written comes from the chains the runs verified (`hiddenPasswordsProvider`); the names are read from the
 // server while a picker shows. A space puts an item it has no collection for in its first one, which more members may
-// read, so the collection picked is recorded in the space's scope state once the item is in the space.
+// read, so the form holds the collection picked ([CollectionPick]) and passes it with the save of its one item, and the
+// vault records it before the item is in the space. Nothing waits for an item to turn up.
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/vault_entry.dart';
-import '../../vault/item_links.dart' show entriesOf;
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../sync/kemlock/km_cache.dart' show KmCache;
-import '../sync/sync_merge.dart' show Lists;
 import '../sync/sync_store.dart';
 import 'hidden_passwords.dart';
 import 'km_server_spaces.dart' show KmServerSpaces, kmSpaceCacheKey;
@@ -100,47 +98,3 @@ final serverSpaceNamesProvider = FutureProvider.autoDispose<SpaceNamesRead>((ref
   }
   return (spaces: spaces, collections: collections);
 });
-
-/// The space and collection picked last.
-final pickedCollectionProvider = NotifierProvider<PickedCollection, SpacePlace?>(PickedCollection.new);
-
-class PickedCollection extends Notifier<SpacePlace?> {
-  @override
-  SpacePlace? build() {
-    ref.watch(vaultControllerProvider.select((state) => state.session));
-    return null;
-  }
-
-  void pick(String space, String collection) => _set((
-    space: space,
-    collection: collection,
-    before: {
-      for (final VaultEntry<Object?> entry in entriesOf(ref.read(vaultControllerProvider).lists))
-        if (entry.spaceId == space) entry.id,
-    },
-  ));
-
-  void clear() => _set(null);
-
-  /// Told to the rights the vault checks too: an item being put there may be written by the collection picked for it.
-  void _set(SpacePlace? place) {
-    state = place;
-    ref.read(hiddenPasswordsProvider.notifier).pick(place);
-  }
-
-  /// The items put in the picked space since it was picked, each with the collection; null when there is none yet. The
-  /// pick is used once.
-  ({String space, Map<String, String> ids})? take(Lists lists) {
-    final pick = state;
-    if (pick == null) return null;
-    final ids = {
-      for (final entry in entriesOf(lists))
-        if (entry.spaceId == pick.space && !pick.before.contains(entry.id)) entry.id: pick.collection,
-    };
-    if (ids.isEmpty) return null;
-    // Kept with the space's items before the pick is let go, so the rights stay checked against it
-    ref.read(hiddenPasswordsProvider.notifier).place(pick.space, ids);
-    _set(null);
-    return (space: pick.space, ids: ids);
-  }
-}

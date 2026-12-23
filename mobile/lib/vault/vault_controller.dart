@@ -890,15 +890,17 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves an edited account; on failure the list goes back as it was.
-  Future<void> updateAccount(OtpAccount updated) async {
+  Future<void> updateAccount(OtpAccount updated, {CollectionPick? collection}) async {
     final session = state.session;
     if (session == null) return;
     updated = _followed(updated);
+    final held = state.allAccounts.firstWhereOrNull((a) => a.id == updated.id);
+    if (!await _placeEdit(updated, held, collection, failed: 'app.snack.accountUpdateFailed')) return;
     final previous = state.allAccounts;
     final before = previous.firstWhereOrNull((a) => a.id == updated.id);
     // The next code of a counter is how the account is used, not a change to it: a member who may only view still takes it
     final used = before != null && _sameBut(updated.toJson(), before.toJson(), 'counter');
-    if (!used && (_refusesWrite(updated) || (before != null && _refusesWrite(before)))) return;
+    if (!used && (_refusesWrite(updated, pick: collection) || (before != null && _refusesWrite(before)))) return;
     final back = before != null && _inTrash(before);
     final written = back ? _outOfTrash(updated) : updated;
     final next = _touchAccounts([for (final a in previous) a.id == written.id ? _keepingLinks(written, a) : a]);
@@ -1105,10 +1107,12 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves an edited service; on failure the list goes back as it was.
-  Future<void> updateBackupService(BackupService updated) async {
+  Future<void> updateBackupService(BackupService updated, {CollectionPick? collection}) async {
     final session = state.session;
     if (session == null) return;
     updated = _followed(updated);
+    final held = state.allBackupServices.firstWhereOrNull((s) => s.id == updated.id);
+    if (!await _placeEdit(updated, held, collection, failed: 'app.snack.backupUpdateFailed')) return;
     final previous = state.allBackupServices;
     final before = previous.firstWhereOrNull((s) => s.id == updated.id);
     // Crossing a code off as used is how the list is used, not a change to it: a member who may only view still does
@@ -1116,7 +1120,7 @@ class VaultController extends Notifier<VaultState> {
         before != null &&
         const ListEquality<String>().equals([for (final c in updated.codes) c.code], [for (final c in before.codes) c.code]) &&
         _sameBut(updated.toJson(), before.toJson(), 'codes');
-    if (!used && (_refusesWrite(updated) || (before != null && _refusesWrite(before)))) return;
+    if (!used && (_refusesWrite(updated, pick: collection) || (before != null && _refusesWrite(before)))) return;
     final back = before != null && _inTrash(before);
     final written = back ? _outOfTrash(updated) : updated;
     final next = _touchServices([for (final s in previous) s.id == written.id ? _keepingLinks(written, s) : s]);
@@ -1265,11 +1269,14 @@ class VaultController extends Notifier<VaultState> {
     ),
   );
 
-  /// Adds a new note, as of now; true once it is saved.
-  Future<bool> addNote(SecureNote note) => _addItem(_notes, note.copyWith(addedAt: _now, updatedAt: unset));
+  /// Adds a new note, as of now; true once it is saved. [collection] is what the form picked for it, as for every add and
+  /// update here ([_place]).
+  Future<bool> addNote(SecureNote note, {CollectionPick? collection}) =>
+      _addItem(_notes, note.copyWith(addedAt: _now, updatedAt: unset), collection: collection);
 
   /// Saves an edited note; on failure the list goes back as it was, and false.
-  Future<bool> updateNote(SecureNote note, {SecureNote? from, SecureNote? opened}) => _updateItem(_notes, note, from: from, opened: opened);
+  Future<bool> updateNote(SecureNote note, {SecureNote? from, SecureNote? opened, CollectionPick? collection}) =>
+      _updateItem(_notes, note, from: from, opened: opened, collection: collection);
 
   /// Moves a note to the Trash, with Undo in the toast for a few seconds.
   Future<void> deleteNote(SecureNote note) => _trashItem(_notes, note);
@@ -1289,9 +1296,10 @@ class VaultController extends Notifier<VaultState> {
   );
 
   /// Adds a new login, as of now, its password changed now too; true once it is saved.
-  Future<bool> addLogin(Login login) => _addItem(
+  Future<bool> addLogin(Login login, {CollectionPick? collection}) => _addItem(
     _logins,
     login.copyWith(addedAt: _now, updatedAt: unset, passwordChangedAt: (login.password?.isNotEmpty ?? false) ? _now : unset),
+    collection: collection,
   );
 
   /// Saves an edited login. A changed password keeps the one it replaces
@@ -1299,7 +1307,9 @@ class VaultController extends Notifier<VaultState> {
   /// and false. With [from], the copy the form opened on, only what the person
   /// changed is applied over the login as the vault holds it now ([rebasedEdit];
   /// [opened] is what the form gave as it opened).
-  Future<bool> updateLogin(Login edited, {Login? from, Login? opened}) {
+  Future<bool> updateLogin(Login edited, {Login? from, Login? opened, CollectionPick? collection}) {
+    // Before it is looked up: a form's copy may have the id the login had when it opened, and the pick goes by this one
+    edited = _followed(edited);
     final current = state.allLogins.firstWhereOrNull((login) => login.id == edited.id);
     var next = edited;
     if (current != null && from != null) {
@@ -1308,7 +1318,7 @@ class VaultController extends Notifier<VaultState> {
     if (current != null && current.password != next.password) {
       next = next.copyWith(password: current.password ?? unset).withPassword(next.password, _now);
     }
-    return _updateItem(_logins, next);
+    return _updateItem(_logins, next, collection: collection);
   }
 
   /// Saves [changed], logins already in the vault, in one save of the list: a security finding's dismissal on every login of a reuse
@@ -1368,11 +1378,12 @@ class VaultController extends Notifier<VaultState> {
   );
 
   /// Adds a new card, as of now; true once it is saved.
-  Future<bool> addCard(PaymentCard card) => _addItem(_cards, card.copyWith(addedAt: _now, updatedAt: unset));
+  Future<bool> addCard(PaymentCard card, {CollectionPick? collection}) =>
+      _addItem(_cards, card.copyWith(addedAt: _now, updatedAt: unset), collection: collection);
 
   /// Saves an edited card; on failure the list goes back as it was, and false.
-  Future<bool> updateCard(PaymentCard card, {PaymentCard? from, PaymentCard? opened}) =>
-      _updateItem(_cards, card, from: from, opened: opened);
+  Future<bool> updateCard(PaymentCard card, {PaymentCard? from, PaymentCard? opened, CollectionPick? collection}) =>
+      _updateItem(_cards, card, from: from, opened: opened, collection: collection);
 
   /// Removes a card, with Undo in the toast for a few seconds.
   Future<void> deleteCard(PaymentCard card) => _trashItem(_cards, card);
@@ -1392,11 +1403,12 @@ class VaultController extends Notifier<VaultState> {
   );
 
   /// Adds a new identity, as of now; true once it is saved.
-  Future<bool> addIdentity(Identity identity) => _addItem(_identities, identity.copyWith(addedAt: _now, updatedAt: unset));
+  Future<bool> addIdentity(Identity identity, {CollectionPick? collection}) =>
+      _addItem(_identities, identity.copyWith(addedAt: _now, updatedAt: unset), collection: collection);
 
   /// Saves an edited identity; on failure the list goes back as it was, and false.
-  Future<bool> updateIdentity(Identity identity, {Identity? from, Identity? opened}) =>
-      _updateItem(_identities, identity, from: from, opened: opened);
+  Future<bool> updateIdentity(Identity identity, {Identity? from, Identity? opened, CollectionPick? collection}) =>
+      _updateItem(_identities, identity, from: from, opened: opened, collection: collection);
 
   /// Removes an identity, with Undo in the toast for a few seconds.
   Future<void> deleteIdentity(Identity identity) => _trashItem(_identities, identity);
@@ -1464,7 +1476,8 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> addFile(VaultFile file) => _addItem(_files, file);
 
   /// Saves an edited File item; on failure the list goes back as it was, and false.
-  Future<bool> updateFile(VaultFile file, {VaultFile? from, VaultFile? opened}) => _updateItem(_files, file, from: from, opened: opened);
+  Future<bool> updateFile(VaultFile file, {VaultFile? from, VaultFile? opened, CollectionPick? collection}) =>
+      _updateItem(_files, file, from: from, opened: opened, collection: collection);
 
   /// Removes a File item, with Undo in the toast for a few seconds. Its stored file stays until the sweep at unlock finds that no
   /// item names it, as the file of a removed note attachment does, so Undo still has it.
@@ -1637,7 +1650,8 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves a key's new name, note or tags; on failure the list goes back as it was, and false.
-  Future<bool> updateKey(VaultKey key, {VaultKey? from, VaultKey? opened}) => _updateItem(_keys, key, from: from, opened: opened);
+  Future<bool> updateKey(VaultKey key, {VaultKey? from, VaultKey? opened, CollectionPick? collection}) =>
+      _updateItem(_keys, key, from: from, opened: opened, collection: collection);
 
   /// Saves the PGP key [key] with the new halves [private] and [public] of a
   /// change to it or of a merge with another copy (openspec:
@@ -1759,8 +1773,8 @@ class VaultController extends Notifier<VaultState> {
   }
 
   /// Saves an edited passkey; on failure the list goes back as it was, and false.
-  Future<bool> updatePasskey(Passkey passkey, {Passkey? from, Passkey? opened}) =>
-      _updateItem(_passkeys, passkey, from: from, opened: opened);
+  Future<bool> updatePasskey(Passkey passkey, {Passkey? from, Passkey? opened, CollectionPick? collection}) =>
+      _updateItem(_passkeys, passkey, from: from, opened: opened, collection: collection);
 
   /// Moves a passkey to the Trash, with Undo in the toast for a few seconds.
   Future<void> deletePasskey(Passkey passkey) => _trashItem(_passkeys, passkey);
@@ -2014,12 +2028,19 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  Future<bool> _addItem<T extends VaultEntry<T>>(_ItemList<T> kind, T item) async {
+  Future<bool> _addItem<T extends VaultEntry<T>>(_ItemList<T> kind, T item, {CollectionPick? collection}) async {
     final session = state.session;
     if (session == null) return false;
     if (ref.read(hiddenPasswordsProvider).writesNothingIn(item.spaceId)) {
       _toast('space.item.readOnly', const {}, ToastSeverity.error);
       return false;
+    }
+    if (collection != null && collection.space == item.spaceId) {
+      if (_refusesWrite(item, pick: collection)) return false;
+      if (!await _place(item.id, collection, session)) {
+        if (identical(state.session, session)) _toast(kind.messages.addFailed, const {}, ToastSeverity.error);
+        return false;
+      }
     }
     final next = _stamp([...kind.read(state), item], kind.read(state));
     state = kind.write(state, next);
@@ -2045,7 +2066,14 @@ class VaultController extends Notifier<VaultState> {
   /// held, unless it is [restore]: a restored version sets the history itself. With [from], the copy a form opened on, only what
   /// the person changed since it gave [opened] goes over the vault's item ([rebasedEdit]). False, with a toast, when the vault no
   /// longer holds the item, so the form keeps what was typed.
-  Future<bool> _updateItem<T extends VaultEntry<T>>(_ItemList<T> kind, T updated, {bool restore = false, T? from, T? opened}) async {
+  Future<bool> _updateItem<T extends VaultEntry<T>>(
+    _ItemList<T> kind,
+    T updated, {
+    bool restore = false,
+    T? from,
+    T? opened,
+    CollectionPick? collection,
+  }) async {
     final session = state.session;
     if (session == null) return false;
     updated = _followed(updated);
@@ -2058,6 +2086,8 @@ class VaultController extends Notifier<VaultState> {
       }
       if (state.session != session) return false;
     }
+    final held = kind.read(state).firstWhereOrNull((item) => item.id == updated.id);
+    if (!await _placeEdit(updated, held, collection, failed: kind.messages.updateFailed)) return false;
     final previous = kind.read(state);
     final before = previous.firstWhereOrNull((item) => item.id == updated.id);
     if (before == null) {
@@ -2065,7 +2095,7 @@ class VaultController extends Notifier<VaultState> {
       return false;
     }
     // Both ends of a move between spaces: leaving one and entering another are each a write
-    if (_refusesWrite(updated) || _refusesWrite(before)) return false;
+    if (_refusesWrite(updated, pick: collection) || _refusesWrite(before)) return false;
     if (from != null) updated = rebasedEdit(original: from, opened: opened ?? from, edited: updated, current: before);
     // Another device may have moved the item to the Trash while the person had it open: saved in there, what they typed would
     // be seen by nobody and purged with it. A restored version is left where it is, the Trash's own page restores those
@@ -2086,6 +2116,34 @@ class VaultController extends Notifier<VaultState> {
       _toast(kind.messages.updateFailed, const {}, ToastSeverity.error);
       return false;
     }
+  }
+
+  /// Records the collection [pick] a form chose for the one item [id] it saves, before the item is in the pick's space: a
+  /// space puts an item it has no collection for in its first one, which more members may read. False when it can't be
+  /// stored or the vault locked meanwhile: the item must not be saved then.
+  Future<bool> _place(String id, CollectionPick pick, VaultSession session) async {
+    try {
+      await ref.read(syncProvider.notifier).placeInScope(pick.space, {id: pick.collection}, session);
+    } catch (_) {
+      return false;
+    }
+    if (!identical(state.session, session)) return false;
+    // The rights are checked against it until a run reports the item; a moved space's chain reports under its UUID
+    ref.read(hiddenPasswordsProvider.notifier).place(serverSpaceUuidOrNull(pick.space) ?? pick.space, {id: pick.collection});
+    return true;
+  }
+
+  /// [_place] for a change of [held] into [updated], when the form picked a collection of the space [updated] goes to.
+  /// Nothing is recorded for a change that is refused, or for an item the vault no longer holds. False, saying why, when
+  /// the change must not be saved.
+  Future<bool> _placeEdit(VaultEntry<Object?> updated, VaultEntry<Object?>? held, CollectionPick? pick, {required String failed}) async {
+    final session = state.session;
+    if (session == null) return false;
+    if (pick == null || pick.space != updated.spaceId || held == null) return true;
+    if (_refusesWrite(updated, pick: pick) || _refusesWrite(held)) return false;
+    if (await _place(updated.id, pick, session)) return true;
+    if (identical(state.session, session)) _toast(failed, const {}, ToastSeverity.error);
+    return false;
   }
 
   /// Says that the change of an item which was in the Trash brought it back.
@@ -2605,8 +2663,8 @@ class VaultController extends Notifier<VaultState> {
   bool _mayWrite(VaultEntry<Object?> entry) => ref.read(hiddenPasswordsProvider).canEdit(entry);
 
   /// [HiddenPasswords.refusesWrite] for [entry], saying so when it does.
-  bool _refusesWrite(VaultEntry<Object?> entry) {
-    if (!ref.read(hiddenPasswordsProvider).refusesWrite(entry)) return false;
+  bool _refusesWrite(VaultEntry<Object?> entry, {CollectionPick? pick}) {
+    if (!ref.read(hiddenPasswordsProvider).refusesWrite(entry, pick: pick)) return false;
     _toast('space.item.readOnly', const {}, ToastSeverity.error);
     return true;
   }

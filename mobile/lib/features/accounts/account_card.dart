@@ -29,7 +29,7 @@ class AccountCard extends ConsumerStatefulWidget {
 
   final OtpAccount account;
   final ValueChanged<String> onDelete;
-  final ValueChanged<OtpAccount> onUpdate;
+  final AccountUpdate onUpdate;
 
   /// Called after the code lands on the clipboard.
   final ValueChanged<OtpAccount>? onCopied;

@@ -100,6 +100,9 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   late var _customFields = <CustomField>[...?_initial?.fields];
   late String? _spaceId = _initial?.spaceId;
 
+  /// The collection picked in [_spaceId], passed with the save of this key alone.
+  CollectionPick? _collection;
+
   /// A change was saved while the sheet is open (openspec: add-pgp-key-editing).
   var _changed = false;
   String? _refusalFor;
@@ -338,7 +341,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   }
 
   Future<void> _save(VaultKey key) async {
-    final saved = await ref.read(vaultControllerProvider.notifier).updateKey(_edited(key), from: _initial, opened: _opened);
+    final saved = await ref.read(vaultControllerProvider.notifier).updateKey(_edited(key), from: _initial, opened: _opened, collection: _collection);
     if (saved && mounted) Navigator.of(context).pop();
   }
 
@@ -595,7 +598,15 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 // A space's members get the key, private half and all, as they get an account
                 if (!readOnly && (hasSpaces || _spaceId != null)) ...[
                   const SizedBox(height: 14),
-                  SpacePicker(entryId: _id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                  SpacePicker(
+                    entryId: _id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 ],
                 LinkedItemsSection(entry: key),
                 if (!readOnly) ...[

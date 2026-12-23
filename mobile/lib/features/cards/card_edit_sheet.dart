@@ -68,6 +68,9 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
   late var _tags = <String>[...?widget.card?.tags];
   late var _spaceId = widget.card?.spaceId;
 
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
+
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?widget.card?.fields];
 
@@ -149,8 +152,8 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
     final saved = widget.card == null
-        ? await controller.addCard(draft)
-        : await controller.updateCard(draft, from: widget.card, opened: _opened);
+        ? await controller.addCard(draft, collection: _collection)
+        : await controller.updateCard(draft, from: widget.card, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -310,7 +313,16 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                   hideSecrets: hidesSecretsOf(ref, widget.card),
                 ),
                 // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
-                if (!hidesSecretsOf(ref, widget.card)) SpacePicker(entryId: widget.card?.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                if (!hidesSecretsOf(ref, widget.card))
+                  SpacePicker(
+                    entryId: widget.card?.id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

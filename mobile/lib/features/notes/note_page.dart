@@ -79,6 +79,9 @@ class _NotePageState extends ConsumerState<NotePage> {
   var _tags = <String>[];
   var _pinned = false;
   String? _spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this note alone.
+  CollectionPick? _collection;
   var _titleError = false;
   var _saving = false;
   var _files = <NoteAttachment>[];
@@ -172,14 +175,16 @@ class _NotePageState extends ConsumerState<NotePage> {
     final draft = _draft;
     // One in the Trash is held: a save brings it back rather than add a second note with its id
     final saved = _isNew && !ref.read(vaultControllerProvider).allNotes.any((note) => note.id == draft.id)
-        ? await vault.addNote(draft)
-        : await vault.updateNote(draft, from: _saved, opened: _opened);
+        ? await vault.addNote(draft, collection: _collection)
+        : await vault.updateNote(draft, from: _saved, opened: _opened, collection: _collection);
     if (!mounted) return saved;
     // The Vault tab under the page lists the notes, for the new one to be seen
     if (saved && _isNew) ref.read(shownVaultFilterProvider.notifier).showAdded(VaultFilter.notes);
     setState(() {
       _saving = false;
       if (saved) {
+        // Recorded: a later save must not put the note back there over a move made since
+        _collection = null;
         final id = ref.read(newIdsProvider.notifier).current(draft.id);
         _saved = ref.read(vaultControllerProvider).notes.firstWhereOrNull((note) => note.id == id) ?? draft;
         _opened = _draft;
@@ -563,7 +568,17 @@ class _NotePageState extends ConsumerState<NotePage> {
                         // Shared with a space's members, files and all, as an account is
                         if (!readOnly && (hasSpaces || _spaceId != null)) ...[
                           const SizedBox(height: 14),
-                          SpacePicker(entryId: _id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                          SpacePicker(
+                            // Anew once the note is saved in another space: its collections are then moved between as a saved item's
+                            key: ValueKey('note-space-${_saved.spaceId}'),
+                            entryId: _id,
+                            value: _spaceId,
+                            picked: _collection,
+                            onChanged: (id, picked) => setState(() {
+                              _spaceId = id;
+                              _collection = picked;
+                            }),
+                          ),
                         ],
                         NoteFiles(
                           files: _files,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_choices.dart';
+import 'package:kemlock/features/spaces/space_scope.dart' show spaceCollectionsOf;
 import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -55,8 +56,82 @@ void main() {
     const none = HiddenPasswords({}, {});
 
     expect(none.canEdit(card), isFalse);
-    expect(none.picking((space: space, collection: finance, before: {})).canEdit(card), isTrue);
-    expect(none.picking((space: space, collection: finance, before: {})).hides(card), isTrue);
+    expect(none.canEdit(card, pick: (space: space, collection: finance)), isTrue);
+    expect(none.canEdit(card, pick: (space: uuid(0x5b), collection: finance)), isFalse, reason: 'a pick for another space');
+    expect(none.hides(card), isTrue);
+  });
+
+  /// An unlocked vault holding one card of its own, over a space where Bob edits "Finance" alone.
+  Future<TestApp> withOwnCard(WidgetTester tester) async {
+    final app = await startApp(tester, TestApp());
+    await createVault(tester);
+    await app.container.read(vaultControllerProvider.notifier).addCard(PaymentCard(id: 'c1', name: 'Own Visa', addedAt: 0));
+    await tester.pump(const Duration(seconds: 10));
+    app.container.read(hiddenPasswordsProvider.notifier).remember(space, hold());
+    return app;
+  }
+
+  /// Opens the card's form and picks "Finance" in the space, without saving.
+  Future<void> pickFinance(WidgetTester tester, TestApp app) async {
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t('cards.edit')));
+    await tapOn(tester, find.text(t('spaces.picker.mine')));
+    await tester.tap(find.text('${space.substring(0, 8)} · ${finance.substring(0, 8)}').last);
+    await tester.pumpAndSettle();
+  }
+
+  /// A sync that brings a card another member put in the space.
+  Future<void> syncBringsAnother(WidgetTester tester, TestApp app) async {
+    final theirs = PaymentCard(id: 'z1', name: 'Their Visa', spaceId: space, addedAt: 0);
+    final lists = app.state.lists;
+    expect(await app.container.read(vaultControllerProvider.notifier).applySynced(Lists(cards: [...lists.cards, theirs])), isTrue);
+    await tester.pumpAndSettle();
+  }
+
+  /// The collections the space's saved state holds, by item.
+  Future<Map<String, String>> stored(TestApp app) async {
+    final states = await app.container.read(syncProvider.notifier).loadScopeStates(app.state.session!);
+    return spaceCollectionsOf(states[space]?.extra ?? const {});
+  }
+
+  testWidgets('a pick whose form was closed is not applied to what a sync brings in', (tester) async {
+    final app = await withOwnCard(tester);
+    await pickFinance(tester, app);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t('app.unsaved.discard')));
+
+    await syncBringsAnother(tester, app);
+
+    expect(app.container.read(syncProvider.notifier).placedIds, isEmpty);
+    expect(await stored(app), isEmpty);
+  });
+
+  testWidgets('a sync while the form is open leaves the pick to the item being saved', (tester) async {
+    final app = await withOwnCard(tester);
+    await pickFinance(tester, app);
+
+    await syncBringsAnother(tester, app);
+    expect(app.container.read(syncProvider.notifier).placedIds, isEmpty);
+    await tapOn(tester, find.text(t('cards.save')));
+
+    expect(app.state.cards.firstWhere((card) => card.id == 'c1').spaceId, space);
+    expect(app.container.read(syncProvider.notifier).placedIds[space], {'c1': finance});
+    // Saved although no run of the space has made its state yet
+    expect(await stored(app), {'c1': finance});
+    expect(app.container.read(syncProvider.notifier).withPlaced(const {}).keys, [space]);
+  });
+
+  testWidgets('a new item is recorded in its collection before it is in the space, and only where it may be written', (tester) async {
+    final app = await withOwnCard(tester);
+    final vault = app.container.read(vaultControllerProvider.notifier);
+    final card = PaymentCard(id: 'c2', name: 'Team Visa', spaceId: space, addedAt: 0);
+
+    expect(await vault.addCard(card, collection: (space: space, collection: everyone)), isFalse);
+    expect(await stored(app), isEmpty);
+    expect(await vault.addCard(card, collection: (space: space, collection: finance)), isTrue);
+    expect(await stored(app), {'c2': finance});
   });
 
   testWidgets('a card is put in the collection picked for it, not the space’s first', (tester) async {

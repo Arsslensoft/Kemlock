@@ -348,7 +348,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                   index: offset + i,
                   divider: i > 0,
                   onDelete: (id) => unawaited(_delete(id)),
-                  onUpdate: (updated) => unawaited(_vault.updateAccount(updated)),
+                  onUpdate: (updated, {collection}) => unawaited(_vault.updateAccount(updated, collection: collection)),
                   onCopied: _copied,
                   allTags: allTags,
                 ),
