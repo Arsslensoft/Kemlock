@@ -48,13 +48,14 @@ class _Server extends KmServerSpaces {
 
   /// The space's name, or null for one that didn't open, which the listing gives as the start of its id.
   String? spaceName = 'Harbour team';
+  String status = 'member';
   var loads = 0;
 
   @override
   Future<List<ServerSpaceEntry>> load() async {
     loads++;
     if (failure case final failure?) throw failure;
-    return [(id: uuid(0x5a), name: spaceName ?? uuid(0x5a).substring(0, 8), status: 'member')];
+    return [(id: uuid(0x5a), name: spaceName ?? uuid(0x5a).substring(0, 8), status: status)];
   }
 
   @override
@@ -188,6 +189,34 @@ void main() {
     final asked = server.loads;
     await tester.pump(spaceNamesRetry * 3);
     expect(server.loads, asked, reason: 'there is a name to show');
+    await close(tester, shown);
+  });
+
+  testWidgets('a space that waits for its comparison is not asked for again and again', (tester) async {
+    final server = _Server()
+      ..spaceName = null
+      ..status = 'compare';
+    final app = await startWith(tester, server);
+    final shown = await show(tester, app);
+    final asked = server.loads;
+    await tester.pump(spaceNamesRetry * 10);
+    await tester.pumpAndSettle();
+    expect(server.loads, asked);
+    await close(tester, shown);
+  });
+
+  testWidgets('reads that go on failing are made less and less often', (tester) async {
+    final server = _Server()..failure = refused;
+    final app = await startWith(tester, server);
+    final shown = await show(tester, app);
+    for (final times in [1, 2, 4]) {
+      final asked = server.loads;
+      await tester.pump(spaceNamesRetry * times - const Duration(seconds: 1));
+      expect(server.loads, asked, reason: 'not before ${spaceNamesRetry * times}');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(server.loads, asked + 1);
+    }
     await close(tester, shown);
   });
 

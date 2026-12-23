@@ -80,8 +80,22 @@ final hasSpacesToPickProvider = Provider.autoDispose<bool>((ref) {
 /// id for a space the server just listed.
 typedef SpaceNamesRead = ({Map<String, String> spaces, Map<String, String> collections});
 
-/// How long after a read that failed the server is asked again, while the names still show.
+/// How long after a read that failed the server is asked again, while the names still show; twice as long after each more that
+/// failed, up to [spaceNamesRetryMost].
 const spaceNamesRetry = Duration(seconds: 15);
+const spaceNamesRetryMost = Duration(minutes: 5);
+
+/// The reads that failed in a row while something shows the names.
+class _FailedReads {
+  int count = 0;
+
+  Duration get pause {
+    final next = spaceNamesRetry * (1 << count.clamp(0, 10));
+    return next < spaceNamesRetryMost ? next : spaceNamesRetryMost;
+  }
+}
+
+final _failedReadsProvider = Provider.autoDispose<_FailedReads>((ref) => _FailedReads());
 
 /// What one read of the server gave, and the vault it was read for.
 typedef _ServerAnswer = ({String vault, List<ServerSpaceEntry> entries, Map<String, String> collections});
@@ -89,6 +103,7 @@ typedef _ServerAnswer = ({String vault, List<ServerSpaceEntry> entries, Map<Stri
 /// Asks the server for the names while something shows them, and keeps what it answered in the vault.
 final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) async {
   final source = ref.watch(serverSpacesSourceProvider);
+  final failedReads = ref.watch(_failedReadsProvider);
   final reported = ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces.keys.join(' ')));
   final stored = ref.watch(storedSpaceHoldsProvider.future);
   final (vault, session) = ref.watch(vaultControllerProvider.select((state) => (state.vault.id, state.session)));
@@ -115,9 +130,13 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
     if (session != null) await sync.keepSpaceNames(session, account: account, listed: listed, spaces: openedNames(entries));
     if (ref.mounted) {
       final holds = {...offered, ...ref.read(hiddenPasswordsProvider).spaces};
-      // A listed space whose name didn't open and was never read would show as an id: worth asking again
+      // A listed space whose name didn't open and was never read would show as an id: worth asking again, unless it waits
+      // for the person to compare its fingerprint, which no read brings about
       final kept = sync.snapshot.spaceNames.spaces;
-      failed = entries.any((entry) => holds.containsKey(entry.id) && entry.name == shortId(entry.id) && !kept.containsKey(entry.id));
+      failed = entries.any(
+        (entry) =>
+            entry.status != 'compare' && holds.containsKey(entry.id) && entry.name == shortId(entry.id) && !kept.containsKey(entry.id),
+      );
       if (source is KmServerSpaces) {
         for (final MapEntry(:key, :value) in holds.entries) {
           if (!listed.contains(key)) continue;
@@ -136,8 +155,11 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
     failed = true;
   }
   // Cancelled with the provider, so nothing is asked once no picker shows
-  if (failed && ref.mounted) {
-    final again = Timer(spaceNamesRetry, ref.invalidateSelf);
+  if (!failed) {
+    failedReads.count = 0;
+  } else if (ref.mounted) {
+    final again = Timer(failedReads.pause, ref.invalidateSelf);
+    failedReads.count++;
     ref.onDispose(again.cancel);
   }
   return answer();
@@ -148,6 +170,8 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
 final serverSpaceNamesProvider = Provider.autoDispose<SpaceNamesRead>((ref) {
   final kept = ref.watch(syncProvider.select((sync) => sync.spaceNames));
   final vault = ref.watch(vaultControllerProvider.select((state) => state.vault.id));
+  // Held here too, so the count outlives each read
+  ref.watch(_failedReadsProvider);
   final last = ref.watch(_serverAnswerProvider).value;
   // While the next read runs the last answer is still held, which may be another vault's
   final read = last?.vault == vault ? last : null;
