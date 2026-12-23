@@ -85,7 +85,7 @@ class _CertificateTrustState extends ConsumerState<CertificateTrust> {
     if (widget.keep case final keep?) {
       keep(offered);
     } else {
-      ref.read(certificatePinsProvider).trust(server, offered);
+      ref.read(syncProvider.notifier).trustCertificate(server, offered);
     }
     setState(() => _offered = null);
     widget.onTrusted();

@@ -315,6 +315,15 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     ref.read(certificatePinsProvider).keep(vaults.active, servers.map(Uri.tryParse).nonNulls, vaults: vaults.allVaultIds());
   }
 
+  /// Trusts [fingerprint] for [server], on the person's own tap. Where a saved connection of the open vault uses that
+  /// server, the certificate is recorded as the vault's at once: one that no vault uses goes at the next start, as one
+  /// trusted in a setup that was then left does.
+  void trustCertificate(Uri server, String fingerprint) {
+    ref.read(certificatePinsProvider).trust(server, fingerprint);
+    // Null while no vault is open
+    if (state.settings case final settings?) _keepCertificates(settings);
+  }
+
   /// Reads the open vault's sync settings; called when it unlocks. Throws
   /// when they can't be read, after which the caller unloads.
   Future<void> load(VaultSession session) async {

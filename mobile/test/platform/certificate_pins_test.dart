@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kemlock/crypto/bytes.dart' show b64, randomBytes;
 import 'package:kemlock/features/sync/attachment_downloads.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
+import 'package:kemlock/features/sync/spaces_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
@@ -23,6 +25,7 @@ import '../features/sync/account/account_kit.dart' show accountTarget, accountUs
 import '../features/sync/kemlock/fake_kemlock_server.dart';
 import '../features/sync/kemlock/km_signed_in_vault.dart';
 import '../features/sync/sync_screen_kit.dart';
+import '../helpers/test_app.dart' show t;
 
 void main() {
   test('each server is reached with its own certificate, one trusted later over the saved one', () async {
@@ -165,16 +168,10 @@ void main() {
     final pins = kit.container.read(certificatePinsProvider)
       ..trust(Uri.parse(folder), 'DAV')
       ..trust(Uri.parse(_spaceFolder), 'SPACE');
-    SyncTarget target(String url, String file) => SyncTarget(
-      dav: DavAccount(url: url, username: 'me', password: 'app-pw'),
-      file: file,
-      key: b64(randomBytes(32)),
-    );
-
     await kit.save(
       SyncSettings(
-        personal: target(folder, syncFile),
-        spaces: [Space(id: 'team', name: 'Team', target: target(_spaceFolder, 'team.json'), joinedAt: 1)],
+        personal: _target(folder, syncFile),
+        spaces: [Space(id: 'team', name: 'Team', target: _target(_spaceFolder, 'team.json'), joinedAt: 1)],
       ),
     );
     await _until(tester, () => net.to('dav.example.com').isNotEmpty && net.to('spaces.example.com').isNotEmpty);
@@ -219,6 +216,34 @@ void main() {
     expect(kit.live.current!.pin, isNull);
   });
 
+  // The offers a saved connection makes, then a new start: what the person trusted there stays
+  testWidgets('a certificate trusted on the sync sheet, for the saved folder, is still trusted at the next start', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.save(SyncSettings(personal: _target(folder, syncFile)));
+    await kit.open(tester);
+    kit.sync.setScopeStatus(personalScope, const ScopeStatus(problem: SyncProblem.network));
+    await tester.pumpAndSettle();
+    expect(CertificatePins(kit.kv).pinFor(Uri.parse(folder)), isNull);
+
+    await tapButton(tester, t('kemlock.cert.trust'));
+
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(folder)), 'AB12');
+  });
+
+  testWidgets('a certificate trusted on a saved space’s card is still trusted at the next start', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSpacesSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    await kit.save(SyncSettings(spaces: [Space(id: 'team', name: 'Team', target: _target(_spaceFolder, 'team.json'), joinedAt: 1)]));
+    await kit.open(tester);
+    kit.sync.setScopeStatus('team', const ScopeStatus(problem: SyncProblem.network));
+    await tester.pumpAndSettle();
+
+    await tapButton(tester, t('kemlock.cert.trust'));
+
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(_spaceFolder)), 'AB12');
+  });
+
   test('what talks to a person’s server takes its client from the providers that hold its certificate', () {
     final unpinned = RegExp(r'\b(gatedClientProvider|plainClientProvider)\b|(^|[^\w.])WebDav\(');
     final found = [
@@ -233,6 +258,9 @@ void main() {
 }
 
 const _spaceFolder = 'https://spaces.example.com/files/me/Team/';
+
+SyncTarget _target(String url, String file) =>
+    SyncTarget(dav: DavAccount(url: url, username: 'me', password: 'app-pw'), file: file, key: b64(randomBytes(32)));
 
 /// Lets the app's own work go on until [done], for a few seconds at most.
 Future<void> _until(WidgetTester tester, bool Function() done) async {

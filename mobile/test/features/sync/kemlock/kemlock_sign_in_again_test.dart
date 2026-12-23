@@ -1,16 +1,22 @@
 // "Sign in again" after the session ended, from the button of the sync sheet: it renews the sign-in of the account the
 // vault syncs with. Any other account that signs in is ended, and nothing of it is kept: its session would be sent
 // everything the vault holds.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart' show kemlockCertificateProbeProvider;
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/browser_auth.dart';
 import 'package:kemlock/platform/device_keys.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:material_ui/material_ui.dart' show ValueKey;
 
@@ -50,7 +56,13 @@ KemlockTarget _target(String accountId) => KemlockTarget(
 Map<String, Object?> _kept(String accountId, String what) => {'accountId': accountId, 'what': what};
 
 /// The sync sheet of a vault that syncs as [accountId], its session ended, after "Sign in again" and Continue.
-Future<SyncSheetKit> _signInAgain(WidgetTester tester, FakeKemlockAccountServer server, String accountId) async {
+/// With [clientFor], the clients are those, and the server's certificate is one the probe calls `AB12`.
+Future<SyncSheetKit> _signInAgain(
+  WidgetTester tester,
+  FakeKemlockAccountServer server,
+  String accountId, {
+  http.Client Function(String? pin)? clientFor,
+}) async {
   final kit = SyncSheetKit();
   await kit.pump(
     tester,
@@ -60,7 +72,8 @@ Future<SyncSheetKit> _signInAgain(WidgetTester tester, FakeKemlockAccountServer 
     overrides: [
       pushTokensProvider.overrideWithValue(FakePushTokens.none()),
       browserAuthProvider.overrideWithValue(_Browser()),
-      kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
+      kemlockClientFactoryProvider.overrideWithValue(clientFor ?? ((pin) => server.client)),
+      if (clientFor != null) kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12'),
       deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
       kemlockSetupPartsProvider.overrideWithValue(
         KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
@@ -128,6 +141,18 @@ void main() {
     // The sync sheet again, not the sign-in's last step
     expect(find.text(t('sync.now')), findsOneWidget);
     expect(find.text(t('kemlock.signIn')), findsNothing);
+  });
+
+  testWidgets('a certificate trusted while signing in again is still trusted at the next start, the sign-in left there', (tester) async {
+    final fake = await server();
+    final refused = MockClient((request) async => throw const HandshakeException('CERTIFICATE_VERIFY_FAILED'));
+    final kit = await _signInAgain(tester, fake, _signsIn, clientFor: (pin) => pin == 'AB12' ? fake.client : refused);
+    final url = Uri.parse('https://kem.example.com');
+    expect(CertificatePins(kit.kv).pinFor(url), isNull);
+
+    await tapButton(tester, t('kemlock.cert.trust'));
+
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(url), 'AB12');
   });
 
   testWidgets('another account that signs in with a password is ended, and nothing of it is kept', (tester) async {

@@ -9,6 +9,7 @@ import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
@@ -45,6 +46,8 @@ void main() {
     await tapButton(tester, t('kemlock.cert.trust'));
 
     expect(kit.container.read(certificatePinsProvider).pinFor(Uri.parse('https://kem.example.com')), 'AB12');
+    // The server is a saved connection's, so the certificate is still there at the next start
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse('https://kem.example.com')), 'AB12');
   });
 
   testWidgets('on the home, nothing is said of a home that is away', (tester) async {

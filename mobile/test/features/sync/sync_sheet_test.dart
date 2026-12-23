@@ -13,6 +13,7 @@ import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
 import 'package:kemlock/features/sync/webdav.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -150,6 +151,8 @@ void main() {
     await tapButton(tester, t('kemlock.cert.trust'));
     expect(pins.pinFor(Uri.parse(folder)), 'AB12');
     expect(pins.pinFor(Uri.parse('https://other.example.com/')), isNull);
+    // Nothing was saved, as when the setup is left here: the certificate goes at the next start
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(folder)), isNull);
   });
 
   testWidgets('a trusted certificate is shown with the connection, and can be taken back there', (tester) async {
