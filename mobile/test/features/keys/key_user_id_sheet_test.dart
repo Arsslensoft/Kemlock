@@ -38,6 +38,18 @@ void main() {
     expect(keys.changes, isEmpty);
   });
 
+  testWidgets('text that is no email address is refused', (tester) async {
+    final keys = await open(tester);
+
+    await tester.enterText(field('keys.generate.pgp.name'), 'Ada');
+    await tester.enterText(field('keys.generate.pgp.email'), 'not-an-email');
+    await tester.pump();
+    await keys.tap(add());
+
+    expect(find.text(t('keys.generate.pgp.emailInvalid')), findsOneWidget);
+    expect(keys.changes, isEmpty);
+  });
+
   testWidgets('a user ID the key has is refused under the form', (tester) async {
     final keys = await open(tester);
 
