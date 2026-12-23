@@ -18,7 +18,9 @@ void main() {
       tester,
       (context) => showDialog<void>(
         context: context,
-        builder: (_) => const Dialog(child: KemlockMoveCertificate(error: DavError(DavProblem.network))),
+        builder: (_) => const Dialog(
+          child: SingleChildScrollView(child: KemlockMoveCertificate(error: DavError(DavProblem.network))),
+        ),
       ),
       overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')],
     );

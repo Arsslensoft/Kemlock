@@ -179,6 +179,8 @@ void main() {
     final kit = await _open(tester);
     expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, t('kemlock.push'))).value, isTrue);
 
+    await tester.ensureVisible(find.text(t('kemlock.push')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(t('kemlock.push')));
     await tester.pumpAndSettle();
 

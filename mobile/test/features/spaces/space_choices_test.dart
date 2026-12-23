@@ -65,7 +65,9 @@ void main() {
   Future<TestApp> withOwnCard(WidgetTester tester) async {
     final app = await startApp(tester, TestApp());
     await createVault(tester);
-    await app.container.read(vaultControllerProvider.notifier).addCard(PaymentCard(id: 'c1', name: 'Own Visa', addedAt: 0));
+    await app.container
+        .read(vaultControllerProvider.notifier)
+        .addCard(PaymentCard(id: 'c1', name: 'Own Visa', cardholder: 'Bob', addedAt: 0));
     await tester.pump(const Duration(seconds: 10));
     app.container.read(hiddenPasswordsProvider.notifier).remember(space, hold());
     return app;
@@ -152,7 +154,7 @@ void main() {
     final app = await startApp(tester, TestApp());
     await createVault(tester);
     final vault = app.container.read(vaultControllerProvider.notifier);
-    await vault.addCard(PaymentCard(id: 'c1', name: 'Own Visa', addedAt: 0));
+    await vault.addCard(PaymentCard(id: 'c1', name: 'Own Visa', cardholder: 'Bob', addedAt: 0));
     await tester.pump(const Duration(seconds: 10));
     app.container.read(hiddenPasswordsProvider.notifier).remember(space, hold());
 
