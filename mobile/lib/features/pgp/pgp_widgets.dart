@@ -6,13 +6,14 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/providers.dart';
+import '../../core/toasts.dart';
 import '../../crypto/bytes.dart';
 import '../../crypto/keys/pgp.dart' as pgp;
 import '../../i18n/messages.dart';
@@ -26,6 +27,16 @@ import '../keys/key_standing.dart';
 import 'pgp_controller.dart';
 import 'pgp_job.dart';
 import 'pgp_people.dart';
+
+/// The clipboard's text, or null after a message that it holds none: a Paste button must not seem to do nothing.
+Future<String?> pastedText(BuildContext context, WidgetRef ref) async {
+  final empty = context.t('pgp.paste.empty');
+  final toasts = ref.read(toastsProvider.notifier);
+  final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+  if (text != null && text.trim().isNotEmpty) return text;
+  toasts.show(empty, severity: ToastSeverity.error);
+  return null;
+}
 
 /// Closes the sheet or dialog a state belongs to when the vault locks,
 /// whatever is open above it: call [closeOnLock] from `initState`. What

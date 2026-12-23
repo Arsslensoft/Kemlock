@@ -84,6 +84,10 @@ void main() {
     expect(find.text(t('recovery.piece.error.format')), findsOneWidget);
     // A refused piece stays in the field, to be corrected
     expect(tester.widget<TextField>(_field).controller!.text, 'hello');
+    // and what was wrong with it goes as soon as it is
+    await tester.enterText(_field, 'hell');
+    await tester.pump();
+    expect(find.text(t('recovery.piece.error.format')), findsNothing);
 
     await _addPiece(tester, _typo(kit.pieces[0]));
     expect(find.text(t('recovery.piece.error.checksum')), findsOneWidget);

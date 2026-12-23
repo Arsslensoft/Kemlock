@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../platform/autofill.dart';
+import '../../platform/biometric_name.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../settings/auto_lock.dart';
@@ -292,7 +293,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
     final prefs = ref.watch(prefsProvider);
     final hidden = ref.watch(vaultControllerProvider.select((state) => state.vault.hidden));
     final status = ref.watch(autofillStatusProvider).value;
-    final label = context.t(_ios ? 'enableBiometric.platform.ios.label' : 'enableBiometric.platform.android.label');
+    final label = context.t(ref.watch(biometricLabelProvider).value ?? defaultBiometricLabel);
 
     final List<Widget> body;
     if (status == null) {

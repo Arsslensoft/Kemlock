@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
 import '../accounts/add_account_sheet.dart';
 import '../backup/add_backup_service_sheet.dart';
 import '../cards/card_edit_sheet.dart';
@@ -15,6 +17,7 @@ import '../identities/identity_edit_sheet.dart';
 import '../keys/generate_key_sheet.dart';
 import '../keys/import_key_sheet.dart';
 import '../logins/login_edit_sheet.dart';
+import 'shown_filter.dart';
 import 'vault_items.dart';
 
 /// The "Add" sheet, which the + button opens on every tab: one row per thing
@@ -27,6 +30,28 @@ Future<void> showAddToVaultSheet(BuildContext context, {VaultFilter lead = Vault
       label: context.t('vault.add.title'),
       builder: (_) => AddToVaultSheet(lead: lead, codesFirst: codesFirst),
     );
+
+/// Opens [show]'s sheet, which adds an item of [kind]. Once it has, the Vault tab turns to that kind, unless what it shows
+/// holds the item already: a card saved while it lists the logins would be nowhere to be seen.
+Future<void> _addAndShow(BuildContext context, Future<void> Function(BuildContext) show, VaultFilter kind) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  int count() {
+    final vault = container.read(vaultControllerProvider);
+    return switch (kind) {
+      VaultFilter.logins => vault.logins.length,
+      VaultFilter.cards => vault.cards.length,
+      VaultFilter.identities => vault.identities.length,
+      VaultFilter.files => vault.files.length,
+      // Other people's keys are listed with the vault's own
+      VaultFilter.keys => vault.keys.length + vault.contacts.length,
+      VaultFilter.all || VaultFilter.notes || VaultFilter.passkeys => 0,
+    };
+  }
+
+  final before = count();
+  await show(context);
+  if (count() > before) container.read(shownVaultFilterProvider.notifier).showAdded(kind);
+}
 
 /// The rows of the vault's own kinds, in the order they are listed when none leads.
 enum _VaultRow { login, card, identity, note, file, passkey, keys }
@@ -46,21 +71,31 @@ class AddToVaultSheet extends StatelessWidget {
     // The page the sheet was opened from, which stays once the sheet closes
     final router = GoRouter.of(context);
     // Closes this sheet and opens [show]'s over the app
-    void open(Future<void> Function(BuildContext) show) {
+    void open(Future<void> Function(BuildContext) show, [VaultFilter? adds]) {
       final root = Navigator.of(context, rootNavigator: true).context;
       Navigator.of(context).pop();
-      unawaited(show(root));
+      unawaited(adds == null ? show(root) : _addAndShow(root, show, adds));
     }
 
     GroupRow row(_VaultRow entry, {required bool first, required bool accent}) {
       final (IconData icon, String title, String body, VoidCallback onTap) = switch (entry) {
-        _VaultRow.login => (VaultItemKind.login.icon, 'vault.add.login', 'vault.add.login.body', () => open(showLoginEditSheet)),
-        _VaultRow.card => (VaultItemKind.card.icon, 'vault.add.card', 'vault.add.card.body', () => open(showCardEditSheet)),
+        _VaultRow.login => (
+          VaultItemKind.login.icon,
+          'vault.add.login',
+          'vault.add.login.body',
+          () => open(showLoginEditSheet, VaultFilter.logins),
+        ),
+        _VaultRow.card => (
+          VaultItemKind.card.icon,
+          'vault.add.card',
+          'vault.add.card.body',
+          () => open(showCardEditSheet, VaultFilter.cards),
+        ),
         _VaultRow.identity => (
           VaultItemKind.identity.icon,
           'vault.add.identity',
           'vault.add.identity.body',
-          () => open(showIdentityEditSheet),
+          () => open(showIdentityEditSheet, VaultFilter.identities),
         ),
         _VaultRow.note => (
           VaultItemKind.note.icon,
@@ -77,7 +112,7 @@ class AddToVaultSheet extends StatelessWidget {
             }
           },
         ),
-        _VaultRow.file => (VaultItemKind.file.icon, 'files.add', 'files.add.body', () => open(addFileItem)),
+        _VaultRow.file => (VaultItemKind.file.icon, 'files.add', 'files.add.body', () => open(addFileItem, VaultFilter.files)),
         _VaultRow.passkey => (VaultItemKind.passkey.icon, 'vault.add.passkey', 'vault.add.passkey.body', () => open(showPasskeyHelpSheet)),
         _VaultRow.keys => (VaultItemKind.key.icon, 'vault.add.keys', 'vault.add.keys.body', () => open(showAddKeysAndPeopleSheet)),
       };
@@ -142,7 +177,7 @@ class AddKeysAndPeopleSheet extends StatelessWidget {
     void open(Future<void> Function(BuildContext) show) {
       final root = Navigator.of(context, rootNavigator: true).context;
       Navigator.of(context).pop();
-      unawaited(show(root));
+      unawaited(_addAndShow(root, show, VaultFilter.keys));
     }
 
     return _AddList(

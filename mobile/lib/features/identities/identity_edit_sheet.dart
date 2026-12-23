@@ -400,7 +400,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
         ),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,

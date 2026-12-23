@@ -174,7 +174,7 @@ class _KeySearchSheetState extends ConsumerState<KeySearchSheet> {
         DialogHeading(icon: const Icon(Icons.alternate_email_rounded), title: context.t('contacts.lookup.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

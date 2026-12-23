@@ -210,8 +210,8 @@ class SettingsPage extends ConsumerWidget {
               primary: context.t('unlockMethod.title'),
               // "Password and security key" wraps rather than pushing the row off the screen
               value: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(unlockModeLabel(context, opens), textAlign: TextAlign.end),
+                constraints: BoxConstraints(maxWidth: rowStacks(context) ? double.infinity : 120),
+                child: Text(unlockModeLabel(context, opens), textAlign: rowStacks(context) ? TextAlign.start : TextAlign.end),
               ),
               onTap: () => unawaited(showUnlockMethodSheet(context)),
             ),
@@ -256,7 +256,10 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.keyboard_alt_outlined),
               primary: context.t('settings.autofill'),
               secondary: context.t('settings.autofill.hint'),
-              value: onOff(prefs.autofill && !hidden),
+              // Codes, logins, passkeys, cards and identities are each turned on alone
+              value: onOff(
+                !hidden && (prefs.autofill || prefs.passwords || prefs.passkeys || prefs.autofillCards || prefs.autofillIdentities),
+              ),
               onTap: () => unawaited(showAutofillSheet(context)),
             ),
             _AutoLockRow(minutes: prefs.autoLockMinutes),
@@ -344,7 +347,7 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.inventory_2_outlined),
               primary: context.t('vaults.title'),
               value: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
+                constraints: BoxConstraints(maxWidth: rowStacks(context) ? double.infinity : 140),
                 child: Text(vaultLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               onTap: () => unawaited(showVaultsSheet(context)),
@@ -440,12 +443,12 @@ class SettingsPage extends ConsumerWidget {
               first: true,
               icon: const Icon(Icons.info_outline_rounded),
               primary: context.t('settings.about'),
-              onTap: () => context.go('/about'),
+              onTap: () => context.go('/settings/about'),
             ),
             GroupRow(
               icon: const Icon(Icons.description_outlined),
               primary: context.t('app.terms.title'),
-              onTap: () => context.go('/terms'),
+              onTap: () => context.go('/settings/terms'),
             ),
           ],
         ),

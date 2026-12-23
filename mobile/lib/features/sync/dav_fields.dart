@@ -95,6 +95,8 @@ class _DavFieldsState extends State<DavFields> {
           controller: _password,
           enabled: widget.enabled,
           obscureText: true,
+          // The passphrase, or whatever the sheet asks next
+          textInputAction: TextInputAction.next,
           autocorrect: false,
           enableSuggestions: false,
           autofillHints: const [AutofillHints.password],

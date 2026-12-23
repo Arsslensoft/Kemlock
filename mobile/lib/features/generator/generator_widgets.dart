@@ -6,13 +6,13 @@ import '../../ui/ui.dart';
 /// Under a result on the Generator tab: a bar of five that shows how strong it is, what that is in words, and how many characters
 /// it has.
 class ResultMeter extends StatelessWidget {
-  const ResultMeter({super.key, required this.value, required this.bars, required this.label, required this.color});
+  const ResultMeter({super.key, required this.value, this.bars, required this.label, required this.color});
 
   /// The password or username shown.
   final String value;
 
-  /// How much of the bar is filled, out of five.
-  final int bars;
+  /// How much of the bar is filled, out of five; null for no bar.
+  final int? bars;
 
   /// What the bar says in words, written in [color].
   final String label;
@@ -23,15 +23,16 @@ class ResultMeter extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 8,
     children: [
-      ProgressBar(value: bars, total: 5, semanticsLabel: label),
+      if (bars case final bars?) ProgressBar(value: bars, total: 5, semanticsLabel: label),
       // Onto a second line rather than off the card, with large text
       Wrap(
         alignment: WrapAlignment.spaceBetween,
         spacing: 12,
         runSpacing: 2,
         children: [
-          // The bar says it already
+          // A bar says it already
           ExcludeSemantics(
+            excluding: bars != null,
             child: Text(label, style: AppType.caption.copyWith(color: color)),
           ),
           if (value.isNotEmpty)

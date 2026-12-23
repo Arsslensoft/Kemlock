@@ -106,6 +106,18 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   Timer? _keyTimer;
   AppLifecycleListener? _lifecycle;
 
+  /// Whether something was said over the field at the last build.
+  var _noticed = false;
+
+  /// Scrolls the field being typed in back above the keyboard, once something said over it has pushed it down.
+  void _keepFieldInView() {
+    if (!mounted) return;
+    final focus = _pinFocus.hasFocus ? _pinFocus : _focus;
+    final box = focus.hasFocus ? focus.context?.findRenderObject() : null;
+    // With the field's border, and some room under it
+    if (box is RenderBox && box.hasSize) box.showOnScreen(rect: (Offset.zero & box.size).inflate(28));
+  }
+
   bool get _atKey => _keyVault != null;
 
   @override
@@ -506,6 +518,17 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _Phase.quick => context.t('unlock.passkey.waitingBiometric'),
       _Phase.idle || _Phase.key => context.t('lock.sub.locked'),
     };
+
+    // Whether something is said over the password field, which would push it down
+    final noticed =
+        _quickError != null ||
+        _notice != null ||
+        ref.watch(mailFrontProvider) != null ||
+        sharedItemWaits(ref) ||
+        credentialExchangeWaits(ref) ||
+        exportRequestWaits(ref);
+    if (noticed && !_noticed) WidgetsBinding.instance.addPostFrameCallback((_) => _keepFieldInView());
+    _noticed = noticed;
 
     return Scaffold(
       backgroundColor: p.background,

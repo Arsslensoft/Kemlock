@@ -17,7 +17,9 @@ import Security
 /// - `<vault>.passkeys/<credential id>`: a passkey the extension made, its site
 ///   and user name in the clear and its record sealed to [AutofillKey], so it
 ///   signs in before the app has moved it into the vault (see `MadePasskey`);
-/// - `key.state`: the biometrics the key was made with, to tell when it stopped opening anything.
+/// - `key.state`: the biometrics the key was made with, as the app reads them, to tell when it stopped opening anything;
+/// - `key.extension.state`: the same as the extension reads them, once the key has opened a copy there. iOS mixes the
+///   bundle id into what it says of the biometrics, so neither may be compared with the other's.
 ///
 /// Beside `Autofill/`, `inbox/<vault>/<credential id>.json` holds each passkey
 /// the extension made, sealed to the vault's inbox key (`PasskeyInbox`), until
@@ -65,6 +67,7 @@ struct AutofillStore {
   func madeURL(_ vault: String, credentialId: Data) -> URL { madeFolder(vault).appendingPathComponent(credentialId.base64URL) }
   func passkeyVaultURL(_ vault: String) -> URL { folder.appendingPathComponent("\(vault).passkeys.json") }
   var stateURL: URL { folder.appendingPathComponent("key.state") }
+  var extensionStateURL: URL { folder.appendingPathComponent("key.extension.state") }
 
   /// The breach list for the warning before a fill, beside the folder like the inbox: public data
   /// the app hands over once per list, which a reset of the key must not take with it.
@@ -237,10 +240,32 @@ struct AutofillStore {
   /// The domains of the sites a breach took passwords from, as the app last wrote them; none before it did.
   func breachedSites() -> BreachedSites { BreachedSites.read(breachedURL) }
 
-  /// Whether the key still opens the copies: it exists, and biometrics are as they were when it was made.
-  func keyIsCurrent() -> Bool {
-    guard let saved = read(stateURL), AutofillKey.find() != nil else { return false }
-    return AutofillKey.biometricState() == saved
+  /// Whether the key still opens the copies, as far as can be told without using it: it exists, and
+  /// biometrics are as they were when it last opened one here. The app's `key.state` is no help: iOS
+  /// gives each bundle id a fingerprint of its own for the same faces and fingers. A key the
+  /// extension hasn't used yet is therefore tried ([confirmKey]), and the Keychain itself refuses
+  /// one whose biometrics changed (`.biometryCurrentSet`).
+  func keyIsCurrent(state: Data? = AutofillKey.biometricState()) -> Bool {
+    guard read(stateURL) != nil, AutofillKey.find() != nil, let state else { return false }
+    guard let seen = read(extensionStateURL) else { return true }
+    return seen == state
+  }
+
+  /// After Face ID or Touch ID: whether the key [context] unlocked opens the copies. The first time
+  /// it does, the biometrics are kept as the extension reads them, for [keyIsCurrent] to compare
+  /// from then on; after that nothing is decrypted here.
+  func confirmKey(context: LAContext) -> Bool {
+    if read(extensionStateURL) != nil { return true }
+    guard let key = AutofillKey.find(context: context) else { return false }
+    return confirmKey(with: key, state: AutofillKey.biometricState())
+  }
+
+  func confirmKey(with key: SecKey, state: Data?) -> Bool {
+    if read(extensionStateURL) != nil { return true }
+    guard (try? openCopies(with: key)) != nil else { return false }
+    // With no copy yet, nothing has shown that the key works
+    if let state, !vaults().isEmpty { try? write(state, to: extensionStateURL) }
+    return true
   }
 
   /// Whether the key is here but biometrics can't be read to compare, because Face ID or Touch

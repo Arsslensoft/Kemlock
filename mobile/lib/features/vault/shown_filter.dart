@@ -11,4 +11,9 @@ class ShownVaultFilter extends Notifier<VaultFilter> {
   VaultFilter build() => VaultFilter.logins;
 
   void show(VaultFilter filter) => state = filter;
+
+  /// Turns to [kind], of which an item was just added, unless every kind is on show.
+  void showAdded(VaultFilter kind) {
+    if (state != VaultFilter.all) state = kind;
+  }
 }

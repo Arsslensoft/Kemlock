@@ -227,9 +227,8 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
               children: [
                 if (widget.page) ...[
                   ConstrainedBox(constraints: const BoxConstraints(minHeight: 70), child: shown),
-                  // A username has no strength to speak of: the bar is full, as it is made at random
-                  if (_value.isNotEmpty)
-                    ResultMeter(value: _value, bars: 5, label: context.t('generator.madeAtRandom'), color: p.textSecondary),
+                  // A username has no strength to speak of, so there is no bar: a full one called a plain word strong
+                  if (_value.isNotEmpty) ResultMeter(value: _value, label: context.t('generator.madeAtRandom'), color: p.textSecondary),
                 ] else ...[
                   shown,
                   Row(

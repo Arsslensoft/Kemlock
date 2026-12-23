@@ -18,12 +18,37 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   /// with their passwords.
   private var listIsOpen = false
 
+  /// Whether the extension's screen is up, and what waits for it: see [onceShown].
+  private var isShown = false
+  private var whenShown: (() -> Void)?
+
   override func viewDidLoad() {
     super.viewDidLoad()
     let center = NotificationCenter.default
     center.addObserver(self, selector: #selector(hostLeft), name: NSNotification.Name.NSExtensionHostDidEnterBackground, object: nil)
     // Again on the way back, should the extension have been suspended before it heard the first
     center.addObserver(self, selector: #selector(hostLeft), name: NSNotification.Name.NSExtensionHostWillEnterForeground, object: nil)
+  }
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    isShown = true
+    let waiting = whenShown
+    whenShown = nil
+    waiting?()
+  }
+
+  override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    isShown = false
+    whenShown = nil
+  }
+
+  /// Runs [action] once the extension's screen is up, or now when it is. iOS calls the `prepare`
+  /// methods before it shows the screen, and refuses a Face ID or Touch ID prompt asked for then
+  /// ("Caller is not running foreground"), which ended every fill as if the person had cancelled it.
+  private func onceShown(_ action: @escaping () -> Void) {
+    if isShown { action() } else { whenShown = action }
   }
 
   /// The app the list was opened in went to the background, as it does when the phone locks. The
@@ -539,11 +564,15 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       if AutofillKey.isLockout(error) { return show(message: Text("lockedOut.body")) }
       return show(message: Text("noBiometrics.body"))
     }
-    context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: purpose.reason) { [weak self] ok, _ in
-      DispatchQueue.main.async {
-        guard let self else { return }
-        guard ok else { return self.cancel(.userCanceled) }
-        then(context)
+    onceShown {
+      context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: purpose.reason) { [weak self] ok, _ in
+        DispatchQueue.main.async {
+          guard let self else { return }
+          guard ok else { return self.cancel(.userCanceled) }
+          // A key never used here may be older than the biometrics: Kemlock makes a new one when it is opened
+          guard self.store.confirmKey(context: context) else { return self.show(message: Text(purpose.stale)) }
+          then(context)
+        }
       }
     }
   }

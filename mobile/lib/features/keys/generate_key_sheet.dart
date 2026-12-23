@@ -248,6 +248,7 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
                   controller: _name,
                   enabled: !working,
                   textCapitalization: _pgp ? TextCapitalization.words : TextCapitalization.none,
+                  textInputAction: _pgp ? TextInputAction.next : TextInputAction.done,
                   decoration: InputDecoration(
                     labelText: context.t(_pgp ? 'keys.generate.pgp.name' : 'keys.generate.name'),
                     hintText: context.t(_pgp ? 'keys.generate.pgp.namePlaceholder' : 'keys.generate.namePlaceholder'),

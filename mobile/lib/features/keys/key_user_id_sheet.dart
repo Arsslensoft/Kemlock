@@ -98,7 +98,7 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
         DialogHeading(icon: const Icon(Icons.person_add_alt_outlined), title: context.t('keys.change.userId.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            padding: const EdgeInsets.fromLTRB(24, floatingLabelRoom, 24, 16),
             child: Rise(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

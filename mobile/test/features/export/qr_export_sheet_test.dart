@@ -219,4 +219,14 @@ void main() {
     await pumpUntilFound(tester, find.text(t('qrExport.ready', {'total': 1})));
     expect(check.reasons, hasLength(3));
   });
+
+  testWidgets('one code is spoken of as one, and the sheet then closes with Done', (tester) async {
+    await _open(tester);
+    expect(find.text(t('qrExport.done')), findsNothing);
+    await _makePlain(tester);
+
+    expect(find.text(t('qrExport.hint.one')), findsOneWidget);
+    await tapOn(tester, find.text(t('qrExport.done')));
+    expect(find.text(t('qrExport.hint.one')), findsNothing);
+  });
 }

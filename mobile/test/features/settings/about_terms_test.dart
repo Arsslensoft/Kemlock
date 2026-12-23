@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/build_kind.dart';
@@ -138,6 +139,29 @@ void main() {
     });
   });
 
+  testWidgets('the addresses they had beside Settings lead to them', (tester) async {
+    await _open(tester, '/about');
+    expect(find.byType(AboutPage), findsOneWidget);
+    await _open(tester, '/terms');
+    expect(find.byType(TermsPage), findsOneWidget);
+  });
+
+  testWidgets('on an iPhone a swipe from the left edge goes back to Settings', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await _open(tester, '/settings/about');
+      expect(find.byType(AboutPage), findsOneWidget);
+
+      await tester.dragFrom(const Offset(5, 600), const Offset(700, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AboutPage), findsNothing);
+      expect(find.byType(SettingsPage), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   group('Terms', () {
     testWidgets('shows every section of the terms and the privacy policy', (tester) async {
       await _open(tester, '/terms');
@@ -249,7 +273,7 @@ void main() {
     final about = shown();
     final app = await _open(tester, '/terms');
     final terms = shown();
-    expect(app.container.read(routerProvider).state.uri.path, '/terms');
+    expect(app.container.read(routerProvider).state.uri.path, '/settings/terms');
 
     for (final (page, text) in [('About', about), ('Terms and Privacy', terms)]) {
       for (final word in ['App Store', 'Google Play', 'StoreKit', 'subscription', 'Premium']) {

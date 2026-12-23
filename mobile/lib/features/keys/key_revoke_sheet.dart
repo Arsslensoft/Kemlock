@@ -207,7 +207,7 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
         DialogHeading(icon: const Icon(Icons.gpp_maybe_outlined), title: context.t('keys.change.revoke.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            padding: const EdgeInsets.fromLTRB(24, floatingLabelRoom, 24, 16),
             child: Rise(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -245,13 +245,17 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(
                         children: [
-                          CodeDigits(
-                            code: code,
-                            style: TextStyle(fontSize: 52, letterSpacing: 0.78, color: urgent ? p.warning : p.text),
+                          // Smaller rather than clipped: eight digits, large text, a narrow phone
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: CodeDigits(
+                              code: code,
+                              style: TextStyle(fontSize: 52, letterSpacing: 0.78, color: urgent ? p.warning : p.text),
+                            ),
                           ),
                           const SizedBox(height: 6),
                           SizedBox(
-                            height: 18,
+                            height: MediaQuery.textScalerOf(context).scale(18),
                             child: ValueListenableBuilder<bool>(
                               valueListenable: _copied,
                               builder: (context, copied, _) => _CrossFade(
@@ -294,10 +298,13 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 36,
-                    child: Text(
-                      context.t('accountSheet.secondsShort', {'seconds': remaining}),
-                      textAlign: TextAlign.right,
-                      style: AppType.mono(fontSize: 13, fontWeight: FontWeight.w600, color: urgent ? p.warning : b.accentText),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        context.t('accountSheet.secondsShort', {'seconds': remaining}),
+                        style: AppType.mono(fontSize: 13, fontWeight: FontWeight.w600, color: urgent ? p.warning : b.accentText),
+                      ),
                     ),
                   ),
                 ],
@@ -307,23 +314,35 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
             // Up next
             Container(
               margin: const EdgeInsets.only(top: 14),
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              constraints: const BoxConstraints(minHeight: 52),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: p.divider),
               ),
-              child: Row(
+              // Large text puts the code under its label
+              child: OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(context.t('accountSheet.upNext'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                  Text(context.t('accountSheet.upNext'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatCode(codeAt(account, nowSec, 1)),
+                          style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w500, color: p.textSecondary),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          context.t('accountCard.nextCodes.in', {'seconds': remaining}),
+                          style: AppType.caption.copyWith(color: b.faint),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    formatCode(codeAt(account, nowSec, 1)),
-                    style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w500, color: p.textSecondary),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(context.t('accountCard.nextCodes.in', {'seconds': remaining}), style: AppType.caption.copyWith(color: b.faint)),
                 ],
               ),
             ),
@@ -573,6 +592,8 @@ class _ActionTile extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     label,
+                    // The three tiles share the width, so their labels stop growing before they are cut off
+                    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: fontSans, fontSize: 12.5, fontWeight: FontWeight.w500, color: foreground),
@@ -621,20 +642,17 @@ class _HotpCounter extends StatelessWidget {
     final p = context.palette;
     return Container(
       margin: const EdgeInsets.only(top: 14),
-      height: 52,
+      constraints: const BoxConstraints(minHeight: 52),
+      alignment: Alignment.center,
       padding: const EdgeInsets.only(left: 16, right: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.divider),
       ),
-      child: Row(
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
-            child: Text(
-              context.t('accountSheet.counter', {'counter': account.counter ?? 0}),
-              style: AppType.body2.copyWith(color: p.textSecondary),
-            ),
-          ),
+          Text(context.t('accountSheet.counter', {'counter': account.counter ?? 0}), style: AppType.body2.copyWith(color: p.textSecondary)),
           Semantics(
             container: true,
             button: true,
@@ -771,29 +789,45 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final name = Text(label, style: AppType.body2.copyWith(color: p.textSecondary));
     return Semantics(
       container: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 46),
-        child: Row(
-          children: [
-            Text(label, style: AppType.body2.copyWith(color: p.textSecondary)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Padding(
+        // Large text puts the value under its label
+        child: MediaQuery.textScalerOf(context).scale(10) > 13
+            ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: DefaultTextStyle.merge(
-                    style: AppType.body2.copyWith(color: p.text),
-                    textAlign: TextAlign.right,
-                    child: value,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    name,
+                    DefaultTextStyle.merge(
+                      style: AppType.body2.copyWith(color: p.text),
+                      child: value,
+                    ),
+                  ],
                 ),
+              )
+            : Row(
+                children: [
+                  name,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: DefaultTextStyle.merge(
+                          style: AppType.body2.copyWith(color: p.text),
+                          textAlign: TextAlign.right,
+                          child: value,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1159,15 +1193,17 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            // One under the other when the text is too large for both on a line
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 8,
               children: [
                 TextButton(
                   onPressed: widget.onCancel,
                   style: TextButton.styleFrom(foregroundColor: p.text),
                   child: Text(context.t('addAccount.cancel')),
                 ),
-                const SizedBox(width: 8),
                 FilledButton(onPressed: _valid ? _save : null, child: Text(context.t('accountSheet.save'))),
               ],
             ),
