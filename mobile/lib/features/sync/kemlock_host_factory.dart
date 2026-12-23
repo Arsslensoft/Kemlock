@@ -20,6 +20,7 @@ import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
 import 'kemlock/km_session.dart';
 import 'kemlock/km_sync.dart' show KmAnchors;
+import 'one_renewal_client.dart';
 
 /// The open vault's sealed values, as [KmHost] reads and writes them: the session, the account and the cache.
 class VaultKmValues implements KmVaultValues {
@@ -117,7 +118,7 @@ KmHost makeKmHost({
   final host = KmHost(
   values: VaultKmValues(vault, session, sameVault: sameVault, earlier: () => kmSettled(earlier)),
   flush: flush,
-  clientFor: clientFor,
+  clientFor: (pin) => OneRenewalClient(clientFor(pin)),
   proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
   fileStore: files,
   anchors: anchors,
