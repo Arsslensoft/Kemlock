@@ -98,7 +98,7 @@ void main() {
     await verify(pgp, fixtureText('pgp/gnupg/clearsigned-rsa.asc'));
     expect(banners(tester), [AlertSeverity.success]);
     expect(find.text(t('pgp.decrypted.signedBy', {'name': 'Rosalind Franklin'})), findsOneWidget);
-    expect(find.text(t('pgp.signature.matchesChecked', {'date': '3 October'})), findsOneWidget);
+    expect(find.text(t('pgp.signature.matchesChecked', {'date': 'October 3'})), findsOneWidget);
     expect(find.text(_rsaGrouped), findsOneWidget);
     expect(find.text(t('pgp.signature.giveKey')), findsNothing);
 

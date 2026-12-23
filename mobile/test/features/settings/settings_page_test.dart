@@ -1013,8 +1013,8 @@ void main() {
       await open(tester, apps: apps);
       expect(find.text(t('settings.section.mailApps').toUpperCase()), findsOneWidget);
       expect(find.widgetWithText(GroupRow, 'Thunderbird'), findsOneWidget);
-      expect(find.text('Uses Fixture Ed25519 · allowed 2 November'), findsOneWidget);
-      expect(find.text('Uses Fixture Ed25519 · allowed 9 November'), findsOneWidget);
+      expect(find.text('Uses Fixture Ed25519 · allowed November 2'), findsOneWidget);
+      expect(find.text('Uses Fixture Ed25519 · allowed November 9'), findsOneWidget);
       expect(find.text('Th'), findsOneWidget);
       expect(find.text('Fe'), findsOneWidget);
       expect(find.text(t('settings.mailApps.note')), findsOneWidget);
@@ -1040,8 +1040,8 @@ void main() {
           mailApp('eu.faircode.email', 'FairEmail', november9, ['pgp-gone']),
         ],
       );
-      expect(find.text('Uses 2 keys · allowed 2 November'), findsOneWidget);
-      expect(find.text('Uses no key · allowed 9 November'), findsOneWidget);
+      expect(find.text('Uses 2 keys · allowed November 2'), findsOneWidget);
+      expect(find.text('Uses no key · allowed November 9'), findsOneWidget);
     });
 
     testWidgets('Remove deletes the approval, says so, and leaves the other row', (tester) async {

@@ -36,7 +36,7 @@ void main() {
   testWidgets('shows the check, the key, where it came from, the fingerprint, the names on it and its subkeys', (tester) async {
     await open(tester, contactOf(grace1, checkedAt: checkedAt, source: ContactSource.file));
 
-    expect(checkLine(tester), 'Checked on 3 November');
+    expect(checkLine(tester), 'Checked on November 3');
     expect(find.text('Ed25519'), findsOneWidget);
     expect(find.text(DateFormat('d MMM y', 'en').format(DateTime.fromMillisecondsSinceEpoch(1826420030 * 1000))), findsOneWidget);
     expect(find.text(t('contacts.source.file')), findsOneWidget);

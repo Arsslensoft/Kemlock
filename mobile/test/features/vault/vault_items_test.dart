@@ -470,8 +470,8 @@ void main() {
         contactOf(signOnly, id: 'c3', name: 'Old Friend', checkedAt: lastYear),
       ]);
 
-      expect(find.text('Checked on 3 November'), findsOneWidget);
-      expect(find.text('Checked on 3 November 2025'), findsOneWidget);
+      expect(find.text('Checked on November 3'), findsOneWidget);
+      expect(find.text('Checked on November 3, 2025'), findsOneWidget);
       final unchecked = tester.widget<Text>(find.text(t('contacts.notChecked')));
       expect(unchecked.style!.color, tester.element(find.text(t('contacts.notChecked'))).palette.warning);
       // By name, each with its initials on the tile
