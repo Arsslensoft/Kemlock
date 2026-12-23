@@ -78,6 +78,36 @@ final class AutofillTests: XCTestCase {
     XCTAssertTrue(HostMatch.matches(host: "acme.okta.com", domains: ["=acme.okta.com", "=okta.com"]))
   }
 
+  func testFillsAnIPv6AddressHoweverItIsWritten() {
+    for host in ["[fd00::1]", "fd00::1", "[FD00::1]", "fd00:0:0:0:0:0:0:1", "FD00:0000::0000:0001"] {
+      XCTAssertTrue(HostMatch.matches(host: host, domain: "=[fd00::1]"), host)
+    }
+    XCTAssertFalse(HostMatch.matches(host: "fd00::2", domain: "=[fd00::1]"))
+    XCTAssertFalse(HostMatch.matches(host: "fd00::1:0", domain: "=[fd00::1]"))
+  }
+
+  func testWritesZeroRunsAndMappedAddressesAsTheAppDoes() {
+    XCTAssertEqual(HostMatch.canonicalIPv6("0:0:0:0:0:0:0:0"), "[::]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("::0001"), "[::1]")
+    // The first of two runs as long, and never a run of one
+    XCTAssertEqual(HostMatch.canonicalIPv6("2001:0:0:0:1:0:0:1"), "[2001::1:0:0:1]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("2001:db8:0:0:1:0:0:1"), "[2001:db8::1:0:0:1]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("2001:db8:0:1:1:1:1:1"), "[2001:db8:0:1:1:1:1:1]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("::FFFF:192.168.0.1"), "[::ffff:c0a8:1]")
+    XCTAssertTrue(HostMatch.matches(host: "::ffff:192.168.0.1", domain: "=[::ffff:c0a8:1]"))
+    // IPv4 itself is another host than its mapped form
+    XCTAssertFalse(HostMatch.matches(host: "192.168.0.1", domain: "=[::ffff:c0a8:1]"))
+  }
+
+  func testNeverFillsAZoneIdOrWhatIsNoAddress() {
+    for host in ["fe80::1%eth0", "[fe80::1%25eth0]", "[fe80::1", "fe80:::1", "1::2::3", "nas:5000", "[::1]:80"] {
+      XCTAssertFalse(HostMatch.matches(host: host, domain: "=[fe80::1]"), host)
+    }
+    XCTAssertNil(HostMatch.canonicalIPv6("example.com"))
+    XCTAssertNil(HostMatch.canonicalIPv6("1:2:3:4:5:6:7:8:9"))
+    XCTAssertNil(HostMatch.canonicalIPv6("::1.2.3.04"))
+  }
+
   func testFillsASuggestionOnlyOnAHostTheRecordsRulesRegister() {
     XCTAssertTrue(HostMatch.suggestedOn(host: "gist.github.com", domains: ["github.com"]))
     XCTAssertTrue(HostMatch.suggestedOn(host: "github.com", domains: ["=okta.com", "github.com"]))
