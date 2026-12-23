@@ -78,7 +78,10 @@ Future<_Member> _member(FakeWebDav server, {bool personal = false}) async {
     webDav: container.read(webDavProvider),
     session: session,
     getLists: () => member.lists,
-    applySynced: (lists) async => member.lists = lists,
+    applySynced: (lists, _) async {
+      member.lists = lists;
+      return true;
+    },
     files: AttachmentSync(webDav: container.read(webDavProvider), store: attachments, vaultId: 'main'),
     fetchFiles: (dav, files) => member.fetched.add((dav: dav, ids: [for (final file in files) file.id])),
     startTimer: (_, _) => _NoTimer(),

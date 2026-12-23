@@ -119,7 +119,10 @@ Future<_Setup> _setup({SyncSettings? settings, List<OtpAccount> local = const []
       webDav: container.read(webDavProvider),
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (lists) async => s.lists = lists,
+      applySynced: (lists, _) async {
+        s.lists = lists;
+        return true;
+      },
       kemlock: backend,
       startTimer: (delay, callback) {
         final timer = _Timer(callback);

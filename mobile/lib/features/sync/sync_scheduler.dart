@@ -83,8 +83,9 @@ class SyncScheduler {
   /// The vault's latest accounts and backup services.
   final Lists Function() getLists;
 
-  /// Stores lists that sync merged, without counting them as a user change.
-  final Future<void> Function(Lists lists) applySynced;
+  /// Stores lists that sync merged over [base], the lists the run read, without counting them as a user change. False when
+  /// nothing of them was taken, the vault's lists no longer being [base] or its session replaced: nothing of the run is kept then.
+  final Future<bool> Function(Lists lists, Lists base) applySynced;
 
   /// Syncs with Kemlock Server, when the settings say so.
   final KemlockBackend? kemlock;
@@ -248,7 +249,8 @@ class SyncScheduler {
     try {
       final revision = _revision;
       final states = await store.loadScopeStates(session);
-      var lists = getLists();
+      final base = getLists();
+      var lists = base;
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
       _restarted.clear();
@@ -412,7 +414,13 @@ class SyncScheduler {
         _again = true;
         return;
       }
-      if (!sameLists(lists, getLists())) await applySynced(lists);
+      if (!sameLists(lists, getLists()) && !await applySynced(lists, base)) {
+        // The ids this run would hold must not be kept: entries it brought, missing here, would read as deleted
+        _again = true;
+        return;
+      }
+      // Disposed while the lists were written, as when the key pair is replaced
+      if (_disposed) return;
       await store.saveScopeStates(states, session);
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision

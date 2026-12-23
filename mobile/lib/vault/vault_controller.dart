@@ -2702,27 +2702,60 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
-  /// Takes what sync merged; not a user change, so it doesn't start another
-  /// sync. Keys, notes, passkeys, on-key accounts, contacts, logins, cards, identities and files are
-  /// saved only when sync changed them. A change of the person's made while this saves goes over what
-  /// sync merged, and is saved with it.
-  Future<void> applySynced(Lists lists) async {
+  /// The last write of synced lists asked for. Each waits for the one before, so none is worked out from lists another is still
+  /// writing, and none puts older lists over another's.
+  Future<void> _applying = Future.value();
+
+  /// Takes what sync merged; not a user change, so it doesn't start another sync. With [base], the lists the merge read, nothing is
+  /// taken when the vault's lists are no longer those. False when nothing was taken, the vault having locked, its session been
+  /// replaced or its lists changed: what goes with the merge (the ids it holds, a cache) must then not be kept, or the next run
+  /// would read the entries this one brought as deleted here.
+  Future<bool> applySynced(Lists lists, [Lists? base]) => applyChange((current) => base == null || _sameEntries(current, base) ? lists : null);
+
+  /// Takes [change] of the lists as they are when its turn comes, as [applySynced] takes a merge; a null from it takes nothing.
+  Future<bool> applyChange(Lists? Function(Lists current) change) {
     final session = state.session;
+    if (session == null) return Future.value(false);
+    final done = _applying.then((_) => _applyChange(session, change));
+    _applying = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  // The same entries need no comparing: building both sides of a large list stalls the screen
+  static bool _differs(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> other) =>
+      !identical(next, other) &&
+      (next.length != other.length ||
+          Iterable<int>.generate(next.length)
+              .any((i) => !identical(next[i], other[i]) && canonical(next[i].toJson()) != canonical(other[i].toJson())));
+
+  static bool _sameEntries(Lists a, Lists b) =>
+      !_differs(a.accounts, b.accounts) &&
+      !_differs(a.backupServices, b.backupServices) &&
+      !_differs(a.keys, b.keys) &&
+      !_differs(a.notes, b.notes) &&
+      !_differs(a.passkeys, b.passkeys) &&
+      !_differs(a.keyAccounts, b.keyAccounts) &&
+      !_differs(a.contacts, b.contacts) &&
+      !_differs(a.logins, b.logins) &&
+      !_differs(a.cards, b.cards) &&
+      !_differs(a.identities, b.identities) &&
+      !_differs(a.files, b.files) &&
+      !_differs(a.settings, b.settings);
+
+  /// Keys, notes, passkeys, on-key accounts, contacts, logins, cards, identities and files are saved only when the change
+  /// touched them. A change of the person's made while this saves goes over it, and is saved with it.
+  Future<bool> _applyChange(VaultSession session, Lists? Function(Lists current) change) async {
     // A lock while the lists are written stops the writing with a [SessionWipedError]; the next sync merges them again
-    if (session == null) return;
+    if (!identical(state.session, session)) return false;
     final opened = state;
     var seen = state;
-    var merged = lists;
+    final asked = change(state.lists);
+    if (asked == null) return false;
+    var merged = asked;
     Lists? written;
-    // The same entries need no comparing: building both sides of a large list stalls the screen
-    bool differs(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> other) =>
-        !identical(next, other) &&
-        (next.length != other.length ||
-            Iterable<int>.generate(next.length)
-                .any((i) => !identical(next[i], other[i]) && canonical(next[i].toJson()) != canonical(other[i].toJson())));
     // A second pass also writes what no longer is what the first one wrote
     bool writes(List<VaultEntry<Object?>> next, List<VaultEntry<Object?>> before, List<VaultEntry<Object?>>? last) =>
-        differs(next, before) || (last != null && differs(next, last));
+        _differs(next, before) || (last != null && _differs(next, last));
     while (true) {
       final revision = state.revision;
       if (writes(merged.accounts, opened.allAccounts, written?.accounts)) await _store.saveAccounts(merged.accounts, session);
@@ -2742,7 +2775,7 @@ class VaultController extends Notifier<VaultState> {
       if (writes(merged.files, opened.allFiles, written?.files)) await _store.saveFiles(merged.files, session);
       if (writes(merged.settings, opened.reportSettings, written?.settings)) await _store.saveSettings(merged.settings, session);
       // Locked, or another vault, meanwhile: nothing of this goes into the state
-      if (!identical(state.session, session)) return;
+      if (!identical(state.session, session)) return false;
       if (state.revision == revision) break;
       written = merged;
       merged = _withChanges(merged, from: seen, to: state);
@@ -2762,6 +2795,7 @@ class VaultController extends Notifier<VaultState> {
       files: merged.files,
       reportSettings: merged.settings,
     );
+    return true;
   }
 
   /// [lists], which sync merged, with what the person changed between the states [from] and [to] over it: the entries they added

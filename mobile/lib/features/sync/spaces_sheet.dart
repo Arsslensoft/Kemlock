@@ -246,8 +246,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     // The space's entries of every kind go; the vault's own and other spaces' stay. A sync under way still has
     // them, so it is dropped: the change is marked first, with the settings already without the space
     controller.markChanged();
-    final lists = ref.read(vaultControllerProvider).lists;
-    await controller.applySynced(applyScope(lists, space.id, const Lists()));
+    await controller.applyChange((lists) => applyScope(lists, space.id, const Lists()));
     await store.forgetScope(space.id, session);
   }
 

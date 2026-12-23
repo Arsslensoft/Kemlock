@@ -124,8 +124,11 @@ class KmMoveVault {
     final current = read().lists;
     final handed = _handed;
     if (handed != null && !sameLists(scopeLists(current, null), handed)) throw const KmMoveEdited();
-    await controller.applySynced(applyScope(current, null, doc));
+    // A sync under way read the lists as they were before this, so it is dropped
+    controller.markChanged();
+    final applied = await controller.applySynced(applyScope(current, null, doc), current);
     check();
+    if (!applied) throw const KmMoveEdited();
   }
 }
 

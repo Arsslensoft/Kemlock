@@ -189,7 +189,10 @@ Future<_Setup> _setup({
       webDav: container.read(webDavProvider),
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (lists) async => s.lists = lists,
+      applySynced: (lists, _) async {
+        s.lists = lists;
+        return true;
+      },
       kemlock: backend,
       serverSpaces: spaces,
       ownEntriesPaused: () => s.moving,

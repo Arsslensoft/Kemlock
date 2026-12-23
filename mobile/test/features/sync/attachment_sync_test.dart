@@ -78,7 +78,10 @@ Future<_Phone> _phone(FakeWebDav server, {String? key}) async {
     webDav: container.read(webDavProvider),
     session: session,
     getLists: () => phone.lists,
-    applySynced: (lists) async => phone.lists = lists,
+    applySynced: (lists, _) async {
+      phone.lists = lists;
+      return true;
+    },
     files: AttachmentSync(webDav: container.read(webDavProvider), store: attachments, vaultId: 'main'),
     fetchFiles: (_, files) => phone.fetched.add([for (final file in files) file.id]),
     startTimer: (_, _) => _NoTimer(),
