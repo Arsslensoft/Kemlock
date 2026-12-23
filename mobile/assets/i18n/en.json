@@ -485,7 +485,8 @@
   "backupCard.directory.docs": "Get new codes",
   "backupCard.directory.recovery": "Lost access?",
 
-  "qrScanner.error.denied": "Camera access denied. Please allow camera permissions.",
+  "qrScanner.error.denied": "Camera access denied. Allow the camera in your phone’s settings, or add it another way.",
+  "qrScanner.retry": "Try again",
   "qrScanner.error.notFound": "No QR code found in the image. Try a clearer image.",
   "qrScanner.flip": "Flip camera",
   "qrScanner.start": "Start Camera",

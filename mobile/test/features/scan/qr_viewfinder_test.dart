@@ -48,6 +48,18 @@ void main() {
     expect(find.byIcon(Icons.flashlight_on_rounded), findsNothing);
   });
 
+  testWidgets('starts the camera again from Try again after it was refused', (tester) async {
+    final scanner = FakeScanner()..deny();
+    await pumpOnPage(tester, QrViewfinder(onScan: (_) {}), overrides: [scanner.asOverride]);
+
+    await tester.tap(find.text(t('qrScanner.retry')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(scanner.current.starts, 2);
+    expect(scanner.isScanning, isTrue);
+  });
+
   testWidgets('reports each code it reads once', (tester) async {
     final scanner = FakeScanner();
     final scanned = <String>[];
