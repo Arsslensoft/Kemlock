@@ -331,7 +331,7 @@ class _CheckChip extends StatelessWidget {
       checked: passed,
       child: AnimatedContainer(
         duration: duration,
-        height: 30,
+        constraints: const BoxConstraints(minHeight: 30),
         padding: const EdgeInsets.only(left: 7, right: 11),
         decoration: BoxDecoration(color: passed ? b.accentSoft : p.paper, borderRadius: BorderRadius.circular(15)),
         child: Row(
@@ -506,7 +506,8 @@ class _StepRow extends StatelessWidget {
     final lit = done || active;
     final duration = Motion.reduced(context) ? Duration.zero : const Duration(milliseconds: 300);
     return Container(
-      height: 66,
+      constraints: const BoxConstraints(minHeight: 66),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: p.divider)),
       ),
