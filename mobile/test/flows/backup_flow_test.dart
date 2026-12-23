@@ -56,7 +56,7 @@ void main() {
     final importOne = find.text(t('import.button.merge', {'count': 1}));
     await pumpUntil(tester, importOne);
     await tapOn(tester, importOne);
-    expect(find.text(t('app.snack.importSuccess', {'count': 1})), findsOneWidget);
+    expect(find.text(t('app.snack.importedItems', {'count': 1})), findsOneWidget);
 
     // The account is back, with the same code
     await tapOn(tester, tab('nav.codes'));

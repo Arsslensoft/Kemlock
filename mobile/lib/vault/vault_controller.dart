@@ -883,6 +883,7 @@ class VaultController extends Notifier<VaultState> {
   }) async {
     final session = state.session;
     if (session == null) return;
+    final held = {for (final entry in entriesOf(state.lists)) entry.id};
     try {
       final nextAccounts = _touchAccounts(accounts);
       final nextServices = _touchServices(services);
@@ -932,7 +933,8 @@ class VaultController extends Notifier<VaultState> {
         for (final item in files)
           if (heldFiles.add(item.id)) item,
       ], session);
-      _toast('app.snack.importSuccess', {'count': accounts.length});
+      // What the import added, of every kind: the lists it was given hold what the vault had too
+      _toast('app.snack.importedItems', {'count': entriesOf(state.lists).where((entry) => !held.contains(entry.id)).length});
     } catch (_) {
       _toast('app.snack.importFailed', const {}, ToastSeverity.error);
     }

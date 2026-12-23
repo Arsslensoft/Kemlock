@@ -29,6 +29,7 @@
   "app.snack.accountRemoveFailed": "Failed to remove account.",
   "app.snack.passwordChanged": "Master password changed successfully.",
   "app.snack.importSuccess": "Vault updated — {count, plural, one {# account} other {# accounts}} loaded.",
+  "app.snack.importedItems": "Vault updated. Items added: {count}.",
   "app.snack.importFailed": "Import failed: could not save accounts.",
   "app.snack.backupSaved": "Recovery codes for \"{name}\" saved.",
   "app.snack.backupSaveFailed": "Failed to save backup service.",

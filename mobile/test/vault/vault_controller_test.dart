@@ -604,7 +604,8 @@ void main() {
 
     expect(await vaultStore.loadAccounts(session), hasLength(2));
     expect(await vaultStore.loadBackupServices(session), hasLength(1));
-    expect(toast()?.message, t('app.snack.importSuccess', {'count': 2}));
+    // Two accounts and one service of backup codes
+    expect(toast()?.message, t('app.snack.importedItems', {'count': 3}));
   });
 
   test("saves what sync merged without counting it as the user's change", () async {
