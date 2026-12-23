@@ -16,6 +16,7 @@ import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_store.dart';
@@ -285,6 +286,8 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
     final p = context.palette;
     final total = _service.codes.length;
     final note = _service.note;
+    // A change the space would not take is not offered: it would stay on this phone alone. Crossing a code off still works
+    final readOnly = refusesWriteOf(ref, _service);
     final docs = entry?.docs;
     final recovery = entry?.recovery;
 
@@ -318,7 +321,7 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                   ],
                 ),
               ),
-            if (_editingNote)
+            if (_editingNote && !readOnly)
               _noteEditor(context)
             else if (note != null && note.isNotEmpty)
               Padding(
@@ -332,12 +335,14 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
               )
             else
               Padding(padding: const EdgeInsets.only(top: 12), child: _codeGrid(context)),
-            if (_editingFields)
+            if (_editingFields && !readOnly)
               _fieldsEditor(context)
             else
               CustomFieldsView(fields: _service.fields, hideSecrets: hidesSecretsOf(ref, _service)),
-            if (_adding) _addForm(context) else _actions(context),
-            if (!_editingFields)
+            if (_adding && !readOnly) _addForm(context) else _actions(context, readOnly: readOnly),
+            if (readOnly)
+              const Padding(padding: EdgeInsets.only(top: 12), child: SpaceReadOnlyNotice())
+            else if (!_editingFields)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
@@ -350,10 +355,11 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                   label: Text(context.t('fields.edit')),
                 ),
               ),
-            _SpaceRow(
-              value: _service.spaceId,
-              onChanged: (spaceId) => widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset)),
-            ),
+            if (!readOnly)
+              _SpaceRow(
+                value: _service.spaceId,
+                onChanged: (spaceId) => widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset)),
+              ),
             LinkedItemsSection(entry: _service),
           ],
         ),
@@ -568,7 +574,7 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
     );
   }
 
-  Widget _actions(BuildContext context) {
+  Widget _actions(BuildContext context, {required bool readOnly}) {
     final p = context.palette;
     final b = context.bmc;
     final unused = _service.codes.where((code) => !code.used).length;
@@ -596,41 +602,43 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.sticky_note_2_outlined,
-            tooltip: context.t('backupCard.noteButton'),
-            background: b.raised,
-            foreground: hasNote ? b.accentText : p.text,
-            onPressed: () {
-              _noteDraft.text = _service.note ?? '';
-              setState(() => _editingNote = true);
-            },
-          ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.edit_outlined,
-            tooltip: context.t('accounts.backup.details'),
-            background: b.raised,
-            foreground: (_service.name?.isNotEmpty ?? false) || (_service.websites?.isNotEmpty ?? false) ? b.accentText : p.text,
-            onPressed: () => unawaited(showBackupDetailsSheet(context, _service, widget.onUpdate)),
-          ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.add_rounded,
-            tooltip: context.t('backupCard.addButton'),
-            background: b.raised,
-            foreground: p.text,
-            onPressed: () => setState(() => _adding = true),
-          ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.delete_outline_rounded,
-            label: context.t('backupCard.tooltip.delete'),
-            background: b.dangerSoft,
-            foreground: p.error,
-            onPressed: () => unawaited(_delete()),
-          ),
+          if (!readOnly) ...[
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.sticky_note_2_outlined,
+              tooltip: context.t('backupCard.noteButton'),
+              background: b.raised,
+              foreground: hasNote ? b.accentText : p.text,
+              onPressed: () {
+                _noteDraft.text = _service.note ?? '';
+                setState(() => _editingNote = true);
+              },
+            ),
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.edit_outlined,
+              tooltip: context.t('accounts.backup.details'),
+              background: b.raised,
+              foreground: (_service.name?.isNotEmpty ?? false) || (_service.websites?.isNotEmpty ?? false) ? b.accentText : p.text,
+              onPressed: () => unawaited(showBackupDetailsSheet(context, _service, widget.onUpdate)),
+            ),
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.add_rounded,
+              tooltip: context.t('backupCard.addButton'),
+              background: b.raised,
+              foreground: p.text,
+              onPressed: () => setState(() => _adding = true),
+            ),
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.delete_outline_rounded,
+              label: context.t('backupCard.tooltip.delete'),
+              background: b.dangerSoft,
+              foreground: p.error,
+              onPressed: () => unawaited(_delete()),
+            ),
+          ],
         ],
       ),
     );

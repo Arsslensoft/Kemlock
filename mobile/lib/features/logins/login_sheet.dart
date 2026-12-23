@@ -35,6 +35,7 @@ import '../security/security_report.dart';
 import '../sends/new_send_sheet.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'code_picker.dart';
@@ -190,6 +191,8 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     final password = login.password;
     // A grant of "passwords hidden" in a server space: no Show and no Copy, and AutoFill still fills it
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(login)));
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, login);
     final domains = loginDomains(login, suffixes: ref.watch(publicSuffixListProvider).value);
     final fills = ref.watch(fillsLoginsProvider);
     final mono = AppType.mono();
@@ -361,10 +364,11 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                                 onPressed: () => unawaited(showAddAccountSheet(context)),
                                 child: Text(context.t('health.login.addCode')),
                               ),
-                              TextButton(
-                                onPressed: () => unawaited(_stopCodeWarning(login)),
-                                child: Text(context.t('health.login.noWarn')),
-                              ),
+                              if (!readOnly)
+                                TextButton(
+                                  onPressed: () => unawaited(_stopCodeWarning(login)),
+                                  child: Text(context.t('health.login.noWarn')),
+                                ),
                             ],
                           ),
                         ],
@@ -373,7 +377,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                   ),
                 if (account != null)
                   _LinkedCode(account: account, loginName: login.name, onCopy: (code) => unawaited(_copy(code, 'logins.copied.code')))
-                else
+                else if (!readOnly)
                   Group(
                     children: [
                       GroupRow(
@@ -441,11 +445,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                                 RevealPasswordButton(shown: _shownPrevious.contains(old), onPressed: () => unawaited(_togglePrevious(old))),
                                 copyPasswordButton(old.password, shown: _shownPrevious.contains(old)),
                               ],
-                              IconButton(
-                                tooltip: context.t('logins.previous.delete'),
-                                icon: Icon(Icons.delete_outline_rounded, size: 20, color: p.error),
-                                onPressed: () => unawaited(_deletePrevious(login, old)),
-                              ),
+                              if (!readOnly)
+                                IconButton(
+                                  tooltip: context.t('logins.previous.delete'),
+                                  icon: Icon(Icons.delete_outline_rounded, size: 20, color: p.error),
+                                  onPressed: () => unawaited(_deletePrevious(login, old)),
+                                ),
                             ],
                           ),
                         ),
@@ -456,23 +461,27 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                 LinkedItemsSection(entry: login),
                 ItemHistorySection(entry: login),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showLoginEditSheet(context, login: login)),
-                  child: Text(context.t('logins.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('logins.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(login)),
-                    ),
-                  ],
-                ),
+                if (readOnly)
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showLoginEditSheet(context, login: login)),
+                    child: Text(context.t('logins.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('logins.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(login)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

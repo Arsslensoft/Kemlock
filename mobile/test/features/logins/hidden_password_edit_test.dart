@@ -58,7 +58,8 @@ void main() {
     return app;
   }
 
-  for (final permission in [CollectionPermission.viewHidePasswords, CollectionPermission.editHidePasswords]) {
+  // A grant that only views has no Edit to tap (read_only_sheets_test.dart)
+  for (final permission in [CollectionPermission.editHidePasswords]) {
     testWidgets('the edit sheet of a login granted ${permission.wire} shows no password and saves it unchanged', (tester) async {
       final app = await openEdit(tester, permission);
 

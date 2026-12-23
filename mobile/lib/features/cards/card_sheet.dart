@@ -17,6 +17,7 @@ import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'card_edit_sheet.dart';
@@ -222,23 +223,28 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                 LinkedItemsSection(entry: card),
                 ItemHistorySection(entry: card),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showCardEditSheet(context, card: card)),
-                  child: Text(context.t('cards.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('cards.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(card)),
-                    ),
-                  ],
-                ),
+                // A change the space would not take is not offered: it would stay on this phone alone
+                if (refusesWriteOf(ref, card))
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showCardEditSheet(context, card: card)),
+                    child: Text(context.t('cards.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('cards.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(card)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

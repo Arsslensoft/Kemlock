@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/backup/backup_service_card.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/webdav.dart';
@@ -268,7 +269,12 @@ void main() {
   });
 
   testWidgets('lets a service in a space be taken home', (tester) async {
-    final calls = await setup(tester, service: github.copyWith(spaceId: 'gone'));
+    // A space the settings don't list, that the account may still write
+    final calls = await setup(
+      tester,
+      service: github.copyWith(spaceId: 'gone'),
+      overrides: [hiddenPasswordsProvider.overrideWith(_Writes.new)],
+    );
 
     expect(find.text(t('spaces.picker.left')), findsOneWidget);
     await tester.tap(find.text(t('spaces.picker.left')));
@@ -279,4 +285,22 @@ void main() {
     expect(calls.updates.single.spaceId, isNull);
     expect(calls.updates.single.toJson().containsKey('spaceId'), isFalse);
   });
+
+  testWidgets('a list of a space the account may not write offers only the use of its codes', (tester) async {
+    final calls = await setup(tester, service: github.copyWith(spaceId: 'gone'));
+
+    expect(find.byKey(const ValueKey('space-read-only')), findsOneWidget);
+    expect(find.text(t('spaces.picker.label')), findsNothing);
+    expect(find.byTooltip(t('backupCard.addButton')), findsNothing);
+    expect(find.byTooltip(t('accounts.backup.details')), findsNothing);
+    expect(find.byKey(const ValueKey('fields-edit')), findsNothing);
+    expect(find.text(t('backupCard.useNext')), findsOneWidget);
+    expect(calls.updates, isEmpty);
+  });
+}
+
+/// The reports of a member who may write the space "gone".
+class _Writes extends HiddenPasswordsNotifier {
+  @override
+  HiddenPasswords build() => const HiddenPasswords({}, {'gone'});
 }

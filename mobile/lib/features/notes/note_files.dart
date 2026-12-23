@@ -60,7 +60,9 @@ class NoteFiles extends StatelessWidget {
 
   /// A file is being encrypted and stored.
   final bool busy;
-  final ValueChanged<AttachSource> onAttach;
+
+  /// Null for a note that can't be changed: there is no Attach button then.
+  final ValueChanged<AttachSource>? onAttach;
   final ValueChanged<NoteAttachment>? onOpen;
 
   /// A picture, decrypted, at [size]: shown above the list and in its row.
@@ -120,30 +122,32 @@ class NoteFiles extends StatelessWidget {
                 ),
             ],
           ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: MenuAnchor(
-            menuChildren: [
-              for (final source in AttachSource.values)
-                MenuItemButton(
-                  leadingIcon: Icon(source.icon, color: p.textSecondary),
-                  onPressed: () => onAttach(source),
-                  child: Text(context.t(source.labelId)),
-                ),
-            ],
-            builder: (context, controller, _) => OutlinedButton.icon(
-              onPressed: busy || files.length >= attachmentsPerNote
-                  ? null
-                  : () => controller.isOpen ? controller.close() : controller.open(),
-              icon: busy ? const Spinner(size: 16) : const Icon(Icons.attach_file_rounded),
-              label: Text(context.t(busy ? 'notes.attach.busy' : 'notes.attach')),
+        if (onAttach case final attach?) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: MenuAnchor(
+              menuChildren: [
+                for (final source in AttachSource.values)
+                  MenuItemButton(
+                    leadingIcon: Icon(source.icon, color: p.textSecondary),
+                    onPressed: () => attach(source),
+                    child: Text(context.t(source.labelId)),
+                  ),
+              ],
+              builder: (context, controller, _) => OutlinedButton.icon(
+                onPressed: busy || files.length >= attachmentsPerNote
+                    ? null
+                    : () => controller.isOpen ? controller.close() : controller.open(),
+                icon: busy ? const Spinner(size: 16) : const Icon(Icons.attach_file_rounded),
+                label: Text(context.t(busy ? 'notes.attach.busy' : 'notes.attach')),
+              ),
             ),
           ),
-        ),
-        if (files.length >= attachmentsPerNote) ...[
-          const SizedBox(height: 6),
-          Text(context.t('notes.attach.full', {'count': attachmentsPerNote}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          if (files.length >= attachmentsPerNote) ...[
+            const SizedBox(height: 6),
+            Text(context.t('notes.attach.full', {'count': attachmentsPerNote}), style: AppType.caption.copyWith(color: p.textSecondary)),
+          ],
         ],
       ],
     );
