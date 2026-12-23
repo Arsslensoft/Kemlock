@@ -422,10 +422,15 @@ void main() {
         expect(find.text(messages.t('space.invite.reviewKeys')), findsOneWidget);
         expect(calls, isEmpty);
 
+        // The space has one collection: it is chosen beforehand, to read only
+        expect(find.byKey(const ValueKey('space-invite-collection')), findsOneWidget);
+        expect(find.text('Everyone'), findsOneWidget);
+        expect(find.text(messages.t('space.pending.permission', {'permission': 'view'})), findsOneWidget);
         await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
 
         expect(calls, ['invite']);
         expect(chain.member(newcomer.id)!.status, MemberStatus.invited);
+        expect(chain.accessOf(newcomer.id, everyone)?.edit ?? false, isFalse);
         // Dave replaced his key pair, so he awaits a seal to his new bundle: the chain entitles him. The invited
         // newcomer is entitled to no key, and nothing awaits them, until a confirm.
         expect(chain.entitled(const KeyRef.space()), isNot(contains(newcomer.id)));
@@ -460,6 +465,21 @@ void main() {
           expect(calls, isEmpty);
         });
       }
+
+      testWidgets('an invitation with no collection chosen grants none', (tester) async {
+        await pumpScreen(tester, sheet(alice), locale: locale);
+        await tester.pump(const Duration(seconds: 10));
+
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite')));
+        await tester.enterText(find.byKey(const ValueKey('space-invite-email')), 'new@example.com');
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-send')));
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-collection')));
+        await _tapOn(tester, find.text(messages.t('space.invite.noCollection')).last);
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
+
+        expect(calls, ['invite']);
+        expect(chain.accessOf(newcomer.id, everyone), isNull);
+      });
 
       testWidgets('going back from the review makes nothing', (tester) async {
         await pumpScreen(tester, sheet(alice), locale: locale);

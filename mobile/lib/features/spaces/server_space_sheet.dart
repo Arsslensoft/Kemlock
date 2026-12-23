@@ -385,6 +385,10 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   final _email = TextEditingController();
   SpaceRole _inviteRole = SpaceRole.member;
 
+  /// The collection an invitation grants, or null for none, and with which right. Both are shown before it is sent.
+  String? _inviteCollection;
+  var _invitePermission = CollectionPermission.view;
+
   @override
   void dispose() {
     _email.dispose();
@@ -500,20 +504,23 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       _working = false;
       _found = found;
       _foundEmail = email;
+      // A space with one collection is where a new member is wanted; with more, the person chooses
+      _inviteCollection = _state.collections.length == 1 ? _state.collections.keys.single : null;
+      _invitePermission = CollectionPermission.view;
       _view = _View.inviteReview;
     });
   }
 
-  /// Makes the `invite` record for the account the lookup found. It grants and seals no key: the fingerprint is compared
-  /// later, when the member has accepted and is confirmed.
+  /// Makes the `invite` record for the account the lookup found, with the grant chosen on the review. It seals no key:
+  /// the fingerprint is compared later, when the member has accepted and is confirmed.
   Future<void> _sendInvite() async {
     final actions = widget.actions;
     final found = _found;
     if (actions == null || found == null) {
       return;
     }
-    // "Everyone" goes with the invitation, as the first collection of a space nobody configures
-    final grants = {for (final id in _state.collections.keys.take(1)) id: CollectionPermission.edit};
+    final collection = _inviteCollection;
+    final grants = {if (collection != null && _state.collections.containsKey(collection)) collection: _invitePermission};
     if (await _make(() => actions.invite(found.account, _inviteRole, grants: grants))) {
       _back();
     }
@@ -941,6 +948,33 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
                   'role': context.t('space.pending.role', {'role': _inviteRole.wire}),
                   'account': shortId(found.account),
                 }),
+              ),
+            DropdownButtonFormField<String?>(
+              key: const ValueKey('space-invite-collection'),
+              initialValue: _inviteCollection,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: context.t('space.invite.collection')),
+              items: [
+                DropdownMenuItem(child: Text(context.t('space.invite.noCollection'))),
+                for (final id in _state.collections.keys.toList()..sort())
+                  DropdownMenuItem(value: id, child: Text(widget.data.collection(id), overflow: TextOverflow.ellipsis)),
+              ],
+              onChanged: _working ? null : (id) => setState(() => _inviteCollection = id),
+            ),
+            if (_inviteCollection != null)
+              DropdownButtonFormField<CollectionPermission>(
+                key: const ValueKey('space-invite-permission'),
+                initialValue: _invitePermission,
+                decoration: InputDecoration(labelText: context.t('space.invite.permission')),
+                items: [
+                  // A right that hides passwords closes the WebDAV copy, which the collection's own menu warns about
+                  for (final permission in const [CollectionPermission.view, CollectionPermission.edit])
+                    DropdownMenuItem(
+                      value: permission,
+                      child: Text(context.t('space.pending.permission', {'permission': permission.name})),
+                    ),
+                ],
+                onChanged: _working ? null : (permission) => setState(() => _invitePermission = permission ?? CollectionPermission.view),
               ),
             SheetText(context.t('space.invite.reviewKeys')),
             if (_problem != null) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.error', {'problem': _problem!}))),
