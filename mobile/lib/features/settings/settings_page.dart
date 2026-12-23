@@ -208,8 +208,8 @@ class SettingsPage extends ConsumerWidget {
               primary: context.t('unlockMethod.title'),
               // "Password and security key" wraps rather than pushing the row off the screen
               value: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(unlockModeLabel(context, opens), textAlign: TextAlign.end),
+                constraints: BoxConstraints(maxWidth: rowStacks(context) ? double.infinity : 120),
+                child: Text(unlockModeLabel(context, opens), textAlign: rowStacks(context) ? TextAlign.start : TextAlign.end),
               ),
               onTap: () => unawaited(showUnlockMethodSheet(context)),
             ),
@@ -345,7 +345,7 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.inventory_2_outlined),
               primary: context.t('vaults.title'),
               value: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
+                constraints: BoxConstraints(maxWidth: rowStacks(context) ? double.infinity : 140),
                 child: Text(vaultLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               onTap: () => unawaited(showVaultsSheet(context)),

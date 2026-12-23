@@ -64,6 +64,9 @@ class Group extends StatelessWidget {
   );
 }
 
+/// Whether the phone's text is at one of its accessibility sizes, where a row puts its value or button under its texts.
+bool rowStacks(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 15;
+
 /// A row in a [Group]: an optional [icon] in a small tile, the [primary]
 /// text with a [secondary] line under it, then a [value] or a [control] on
 /// the right. With [onTap] and no control the whole row is a button with a
@@ -155,6 +158,14 @@ class GroupRow extends StatelessWidget {
     final p = context.palette;
     final b = context.bmc;
     final tappable = onTap != null && control == null;
+    // From the phone's accessibility text sizes, what stands at the right would leave the texts a letter a line: it goes under them
+    final below = rowStacks(context);
+    final shownValue = value == null
+        ? null
+        : DefaultTextStyle.merge(
+            style: AppType.body2.copyWith(color: p.textSecondary),
+            child: value!,
+          );
     final tileInk = danger
         ? p.error
         : warning
@@ -202,7 +213,7 @@ class GroupRow extends StatelessWidget {
             ],
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: secondary != null ? 8 : 0),
+                padding: EdgeInsets.symmetric(vertical: secondary != null || below ? 8 : 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -232,18 +243,14 @@ class GroupRow extends StatelessWidget {
                                 .merge(secondaryStyle),
                       ),
                     if (tag != null && tagBelow) Padding(padding: const EdgeInsets.only(top: 4), child: tag),
+                    if (below)
+                      for (final part in [?shownValue, ?control]) Padding(padding: const EdgeInsets.only(top: 4), child: part),
                   ],
                 ),
               ),
             ),
-            if (value != null) ...[
-              const SizedBox(width: 14),
-              DefaultTextStyle.merge(
-                style: AppType.body2.copyWith(color: p.textSecondary),
-                child: value!,
-              ),
-            ],
-            if (control != null) ...[const SizedBox(width: 14), control!],
+            if (!below)
+              for (final part in [?shownValue, ?control]) ...[const SizedBox(width: 14), part],
             // A long tag wraps within two fifths of the screen, so the texts keep their room on a narrow phone
             if (tag != null && !tagBelow) ...[
               const SizedBox(width: 14),

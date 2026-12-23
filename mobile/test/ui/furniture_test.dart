@@ -537,6 +537,37 @@ void main() {
     );
   });
 
+  testWidgets('a row’s button goes under its text at the largest size, and stays beside it at the usual one', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    Future<(Rect, Rect)> at(double scale) async {
+      await pumpOnPage(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
+            child: Center(
+              child: SizedBox(
+                width: 340,
+                child: GroupRow(
+                  icon: const Icon(Icons.public),
+                  primary: 'example.com',
+                  control: TextButton(onPressed: () {}, child: const Text('Remove')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return (tester.getRect(find.text('example.com')), tester.getRect(find.byType(TextButton)));
+    }
+
+    final (text, button) = await at(1);
+    expect(button.left, greaterThanOrEqualTo(text.right));
+    final (largeText, largeButton) = await at(3.1);
+    expect(largeButton.top, greaterThanOrEqualTo(largeText.bottom));
+    expect(largeText.width, greaterThan(200));
+  });
+
   testWidgets('the search field and a segmented control hold their text at the largest size', (tester) async {
     await tester.runAsync(loadAppFonts);
     final controller = TextEditingController(text: 'larkspur');

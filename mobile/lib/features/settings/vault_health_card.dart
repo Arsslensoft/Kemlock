@@ -212,6 +212,18 @@ class _HealthLine extends StatelessWidget {
     final b = context.bmc;
     final ok = item.ok;
     final action = item.action;
+    final stacked = rowStacks(context);
+    final button = (ok && !item.actionWhenOk) || action == null
+        ? null
+        : PressScale(
+            child: FilledButton(
+              style: smallButtonStyle.copyWith(
+                shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+              ),
+              onPressed: action.onPressed,
+              child: Text(action.label),
+            ),
+          );
     return Container(
       constraints: const BoxConstraints(minHeight: 50),
       decoration: BoxDecoration(
@@ -245,22 +257,12 @@ class _HealthLine extends StatelessWidget {
                       style: AppType.body2.copyWith(fontWeight: FontWeight.w500, color: p.text),
                     ),
                     Text(item.detail, style: AppType.caption.copyWith(color: ok ? p.textSecondary : p.warning)),
+                    if (stacked && button != null) Padding(padding: const EdgeInsets.only(top: 6), child: button),
                   ],
                 ),
               ),
             ),
-            if ((!ok || item.actionWhenOk) && action != null) ...[
-              const SizedBox(width: 12),
-              PressScale(
-                child: FilledButton(
-                  style: smallButtonStyle.copyWith(
-                    shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
-                  ),
-                  onPressed: action.onPressed,
-                  child: Text(action.label),
-                ),
-              ),
-            ],
+            if (!stacked && button != null) ...[const SizedBox(width: 12), button],
           ],
         ),
       ),
