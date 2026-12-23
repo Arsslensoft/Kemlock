@@ -302,6 +302,12 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
         }
       } on SpaceSyncError {
         state = null;
+      } on KmError catch (e) {
+        // A failure of one space alone shows as that row; one that holds for every space ends the load
+        if (_holdsForEverySpace(e)) {
+          rethrow;
+        }
+        state = null;
       }
       if (name != null) {
         onName?.call(listed.id, name);
@@ -314,6 +320,13 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     }
     return entries;
   });
+
+  static bool _holdsForEverySpace(KmError e) => switch (e.problem) {
+    KmProblem.network || KmProblem.sessionEnded || KmProblem.ssoRequired || KmProblem.rateLimited || KmProblem.unsupported => true,
+    // A 403 is about this space, as when the account was just taken out of it
+    KmProblem.auth => e.status != 403,
+    _ => false,
+  };
 
   @override
   Future<ServerSpaceEntry> make(String name) async {

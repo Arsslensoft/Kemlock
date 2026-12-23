@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kemlock/crypto/account/kx1.dart';
 import 'package:kemlock/crypto/account/sig1.dart';
@@ -33,10 +34,15 @@ void main() {
     );
     final server = FakeSpaceServer(uuid(0x5a), ChainBuilder(uuid(0x5a)));
     final seen = <String>[];
+    // The space whose chain the server fails to give
+    String? broken;
     final connection = KmConnection(
       api: KmApi(
         MockClient((request) async {
           seen.add('${request.method} ${request.url.path}');
+          if (broken != null && request.url.path.contains('/spaces/$broken/chain')) {
+            return http.Response('{}', 500);
+          }
           return server.handle(request);
         }),
       ),
@@ -90,6 +96,10 @@ void main() {
     expect(listed.single.name, 'Example Co');
     final names = await sourceOf().collectionNames(made.id, await sourceOf().readChain(made.id));
     expect(names.values, ['Everyone'], reason: 'the sheet names the collections it gives access to');
+
+    broken = made.id;
+    final rows = await sourceOf().load();
+    expect([for (final row in rows) row.status], ['cantBeChecked'], reason: 'one space that can’t be read hides no other');
     expect(listed.single.status, 'owner');
   });
 
