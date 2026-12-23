@@ -168,11 +168,12 @@ jobs:
           (cd .. && flutter pub get --enforce-lockfile && flutter build apk --config-only --debug)
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --write-verification-metadata sha256 \
-            :app:testDebugUnitTest :app:lintDebug :credential_transfer:testDebugUnitTest :unified_push:testDebugUnitTest :app:assembleDebug
+            :app:testDebugUnitTest :app:lintDebug :credential_transfer:testDebugUnitTest :unified_push:testDebugUnitTest :app:assembleDebug \
+            :app:bundleRelease
           cd ..
           tool/build/use_free.sh
           flutter pub get --enforce-lockfile
-          (cd android && ./gradlew --write-verification-metadata sha256 :app:assembleDebug)
+          (cd android && ./gradlew --write-verification-metadata sha256 :app:assembleDebug :app:assembleRelease)
           rm -f pubspec_overrides.yaml
           git checkout -- pubspec.lock
           git add android/gradle/verification-metadata.xml

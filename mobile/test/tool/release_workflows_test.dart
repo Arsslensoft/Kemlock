@@ -36,6 +36,14 @@ void main() {
     });
   });
 
+  test('CI makes the release builds, and a failed iOS job fails the gate unless turned off', () {
+    final ci = _code(_repo('.github/workflows/ci.yml'));
+    expect(ci, contains('flutter build appbundle --release'));
+    expect(ci, contains('flutter build apk --release --split-per-abi'));
+    expect(ci, contains('xcodebuild archive'));
+    expect(ci, contains(r'[ "$REQUIRE_IOS" = false ]'));
+  });
+
   test('the licence check runs no package fetched unpinned from PyPI', () {
     final licences = _code(_repo('.github/workflows/licences.yml'));
     expect(licences, isNot(matches(RegExp(r'\b(pipx|pip|pip3|uvx)\b'))));
