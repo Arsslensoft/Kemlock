@@ -116,12 +116,20 @@ void main() {
     await controller.addCard(PaymentCard(id: 'c2', name: 'Never sent', spaceId: space, addedAt: 0));
     await vaultStore.saveEncryptedValue(
       kmSpaceCacheKey(space),
-      KmCache(items: {uuid(0x11): const KmCachedItem(revision: 1, kind: 'card', keyVersion: 1, hash: 'h', entryId: 'c1')}).toJson(),
+      KmCache(
+        items: {uuid(0x11): const KmCachedItem(revision: 1, kind: 'card', keyVersion: 1, hash: 'h', entryId: 'c1')},
+      ).toJson(),
       session,
     );
     // A run puts in `known` what it could not write too
     await sync.saveScopeStates({
-      space: const ScopeState(known: ['c1', 'c2'], lastSyncAt: 5, extra: {'unsentFiles': ['f1']}),
+      space: const ScopeState(
+        known: ['c1', 'c2'],
+        lastSyncAt: 5,
+        extra: {
+          'unsentFiles': ['f1'],
+        },
+      ),
     }, session);
 
     await sync.restartScope(space, session);

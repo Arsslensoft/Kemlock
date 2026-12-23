@@ -1365,8 +1365,7 @@ class _HeldTile extends StatelessWidget {
               context.t('space.held.item', {'named': name == null ? 'no' : 'yes', 'name': name ?? ''}),
               style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
             ),
-            if (!item.canKeep && content == null)
-              Text(context.t(onShow != null && !looked ? 'space.held.unseen' : 'space.held.cantKeep')),
+            if (!item.canKeep && content == null) Text(context.t(onShow != null && !looked ? 'space.held.unseen' : 'space.held.cantKeep')),
             if (content case final content?) HeldContentView(content: content, writer: writer, hidden: hidden, mayReveal: mayReveal),
             if (!item.canKeep && !looked)
               if (onShow case final onShow?)

@@ -29,10 +29,7 @@ bool sessionWiped(VaultSession session) => session.secretKey.every((byte) => byt
 /// - Nothing is sealed with a key that was already overwritten: the save
 ///   fails instead.
 class LockSafeVaultStore extends VaultStore {
-  LockSafeVaultStore(KeyValueStore store, VaultRegistry vaults, {super.deriveKey, super.unlockKeys, super.clock})
-    : _marks = store,
-      _made = vaults,
-      super(store, vaults);
+  LockSafeVaultStore(super.store, super.vaults, {super.deriveKey, super.unlockKeys, super.clock}) : _marks = store, _made = vaults;
 
   final KeyValueStore _marks;
   final VaultRegistry _made;

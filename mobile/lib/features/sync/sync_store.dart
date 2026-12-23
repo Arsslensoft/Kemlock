@@ -24,6 +24,7 @@ import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../platform/device_keys.dart';
 import '../../platform/network.dart';
 import '../../platform/pinned_http.dart';
+import '../../vault/lock_safe_vault_store.dart' show SessionWipedError;
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
@@ -302,7 +303,10 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
         known: const [],
         extra: {
           if (!readable || held.extra[_sentUnknown] == true) _sentUnknown: true,
-          if (readable) _sent: [...{..._recorded(held), ..._cached(cache)}],
+          if (readable)
+            _sent: [
+              ...{..._recorded(held), ..._cached(cache)},
+            ],
           // The files that never went up are still only here
           if (held.extra[kmUnsentFilesKey] case final Object unsent) kmUnsentFilesKey: unsent,
         },
@@ -343,9 +347,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   static const _sent = 'sentIds';
   static const _sentUnknown = 'sentIdsUnknown';
 
-  static List<String> _recorded(ScopeState state) => [
-    if (state.extra[_sent] case final List<Object?> ids) ...ids.whereType<String>(),
-  ];
+  static List<String> _recorded(ScopeState state) => [if (state.extra[_sent] case final List<Object?> ids) ...ids.whereType<String>()];
 
   static Iterable<String> _cached(KmCache cache) => [for (final item in cache.items.values) ?item.entryId];
 

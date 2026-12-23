@@ -1037,9 +1037,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       deleteHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).deleteHeld(id, now: source._millis)),
       heldContent: (id) =>
           source.run((connection, account) => source._sync(space, connection, account).heldContent(id, now: source._millis)),
-      keepSeen: (id, seen) => source.run(
-        (connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis, seen: seen),
-      ),
+      keepSeen: (id, seen) =>
+          source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis, seen: seen)),
       mayReveal: () async {
         if (!ref.read(prefsProvider).askBeforeSecret) return true;
         final reason = context.t('history.reveal.confirm');

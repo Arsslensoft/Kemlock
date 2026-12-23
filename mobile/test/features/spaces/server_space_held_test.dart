@@ -32,33 +32,34 @@ void main() {
         refuse = null;
       });
 
-      Widget sheet({Future<HeldSpaceContent?> Function(String id)? heldContent, Future<void> Function(String id, String seen)? keepSeen}) => Scaffold(
-        body: ServerSpaceSheet(
-          state: chain.state,
-          account: alice.id,
-          load: () async => const [],
-          approve: (change, record) async {},
-          drop: (change) async {},
-          sign: (entry) async => throw StateError('nothing is signed here'),
-          reloadState: () async => chain.state,
-          now: () => 1700000100,
-          loadHeld: () async => [...held],
-          keepHeld: (id) async {
-            final problem = refuse;
-            if (problem != null) {
-              throw HeldItemError(problem);
-            }
-            kept.add(id);
-            held.removeWhere((entry) => entry.id == id);
-          },
-          deleteHeld: (id) async {
-            deleted.add(id);
-            held.removeWhere((entry) => entry.id == id);
-          },
-          heldContent: heldContent,
-          keepSeen: keepSeen,
-        ),
-      );
+      Widget sheet({Future<HeldSpaceContent?> Function(String id)? heldContent, Future<void> Function(String id, String seen)? keepSeen}) =>
+          Scaffold(
+            body: ServerSpaceSheet(
+              state: chain.state,
+              account: alice.id,
+              load: () async => const [],
+              approve: (change, record) async {},
+              drop: (change) async {},
+              sign: (entry) async => throw StateError('nothing is signed here'),
+              reloadState: () async => chain.state,
+              now: () => 1700000100,
+              loadHeld: () async => [...held],
+              keepHeld: (id) async {
+                final problem = refuse;
+                if (problem != null) {
+                  throw HeldItemError(problem);
+                }
+                kept.add(id);
+                held.removeWhere((entry) => entry.id == id);
+              },
+              deleteHeld: (id) async {
+                deleted.add(id);
+                held.removeWhere((entry) => entry.id == id);
+              },
+              heldContent: heldContent,
+              keepSeen: keepSeen,
+            ),
+          );
 
       testWidgets('shows each held item, and Keep is only for one with an accepted copy', (tester) async {
         await pumpScreen(tester, sheet(), locale: locale);
@@ -119,7 +120,11 @@ void main() {
       });
 
       testWidgets('an item that can’t be opened can only be deleted', (tester) async {
-        await pumpScreen(tester, sheet(heldContent: (id) async => null, keepSeen: (id, digest) async {}), locale: locale);
+        await pumpScreen(
+          tester,
+          sheet(heldContent: (id) async => null, keepSeen: (id, digest) async {}),
+          locale: locale,
+        );
         await tester.pump(const Duration(seconds: 10));
 
         await _tapOn(tester, find.byKey(showHeldKey(uuid(0x12))));

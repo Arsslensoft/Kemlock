@@ -94,8 +94,7 @@ class _HeldContentViewState extends State<HeldContentView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (line.key case final key?)
-                        Text(fieldLabel(context, key), style: AppType.caption.copyWith(color: p.textSecondary)),
+                      if (line.key case final key?) Text(fieldLabel(context, key), style: AppType.caption.copyWith(color: p.textSecondary)),
                       Text(
                         line.secret && !_shown.contains(line.key) ? '••••••••••' : line.text,
                         style: (line.secret ? AppType.mono() : AppType.body2).copyWith(color: p.text),

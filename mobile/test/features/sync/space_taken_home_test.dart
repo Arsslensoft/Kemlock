@@ -68,8 +68,7 @@ void main() {
     final kept = (await phone.store.loadScopeStates(phone.session))[familyUuid]!;
     phone.lists = Lists(
       accounts: [
-        for (final account in phone.lists.accounts)
-          account.id == 'acc-3' ? account.copyWith(issuer: 'Unsent', updatedAt: 9000) : account,
+        for (final account in phone.lists.accounts) account.id == 'acc-3' ? account.copyWith(issuer: 'Unsent', updatedAt: 9000) : account,
         OtpAccount(id: 'acc-new', issuer: 'New', label: 'me', secret: 'JBSWY3DPEHPK3PXP', spaceId: familyUuid, addedAt: 9000),
       ],
       logins: phone.lists.logins,

@@ -59,7 +59,10 @@ class FingerprintView extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (numbered)
-                              Text('${row * fingerprintGroupsPerRow + column + 1}', style: AppType.mono(fontSize: 11, color: p.textSecondary)),
+                              Text(
+                                '${row * fingerprintGroupsPerRow + column + 1}',
+                                style: AppType.mono(fontSize: 11, color: p.textSecondary),
+                              ),
                             Text(
                               rows[row][column],
                               key: fingerprintGroupKey(row * fingerprintGroupsPerRow + column),
