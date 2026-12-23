@@ -305,6 +305,8 @@ void main() {
     await rig.openCertificates();
     await rig.addTo(PivSlot.authentication);
     expect(find.text(t('piv.generate.mayHold')), findsOneWidget);
+    // Reading a card without metadata tries the factory management key once: only what comes after counts
+    rig.card.log.clear();
 
     await _fill(rig, PivSlot.authentication);
 
