@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/platform/autofill.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 
@@ -76,6 +77,20 @@ void main() {
     await app.controller.deleteAccount(app.state.accounts.firstWhere((a) => a.issuer == 'GitHub'));
     await tester.pumpAndSettle();
     expect([for (final a in app.autofill.copies[mainVault]!['accounts']! as List<Object?>) (a! as Json)['issuer']], ['Google']);
+  });
+
+  testWidgets('a change of something else and back to a wiped copy still writes', (tester) async {
+    await setUp(tester);
+    await app.unlock(tester, 'pw');
+    app.autofill.calls.clear();
+
+    await app.controller.addNote(const SecureNote(id: 'n1', title: 'Note', addedAt: 1));
+    await tester.pumpAndSettle();
+    expect(app.autofill.calls, isEmpty, reason: 'a note is no part of the copy');
+
+    await app.controller.addAccount(account('a2', issuer: 'Google'));
+    await tester.pumpAndSettle();
+    expect(app.autofill.calls, ['write $mainVault']);
   });
 
   testWidgets('writes what sync merged, which bumps no revision', (tester) async {

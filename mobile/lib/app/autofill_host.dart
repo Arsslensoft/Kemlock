@@ -56,6 +56,10 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
   /// What was last handed to the phone, so an unchanged copy isn't written again.
   String? _last;
 
+  /// What [_last] was made of, so a change of anything else in the vault doesn't build the copy again: it holds every login,
+  /// and making it stalls the screen of a large vault.
+  List<Object?>? _madeOf;
+
   /// Writes run one after another, so the last state wins.
   Future<void> _queue = Future.value();
 
@@ -247,6 +251,7 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
       final removed = 'removed:${vault.id}';
       if (_last == removed) return;
       _last = removed;
+      _madeOf = null;
       try {
         await platform.removeVault(vault.id);
         _inboxHanded = false;
@@ -269,10 +274,36 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final now = ref.read(vaultControllerProvider);
     if (!now.isUnlocked || now.vault.id != vault.id) return;
     final current = ref.read(prefsProvider);
+    final access = ref.read(hiddenPasswordsProvider);
+    final SyncSnapshot(:settings, spaceNames: kept) = ref.read(syncProvider);
+    final policies = ref.read(spacePoliciesProvider);
+    final owner = ref.read(linkAccountProvider);
+    // The inbox key, made when passkeys or saving logins were turned on, lets the phone save new ones
+    final inbox = _takesInbox(current) ? await ref.read(vaultControllerProvider.notifier).passkeyInbox() : null;
+    if (!mounted) return;
+    final inboxKey = inbox == null ? null : b64(inbox.point);
+    // Lists that didn't change are the same objects
+    final madeOf = <Object?>[
+      vault.id,
+      now.allAccounts,
+      now.allLogins,
+      now.allPasskeys,
+      now.allCards,
+      now.allIdentities,
+      current,
+      access,
+      settings,
+      kept,
+      policies,
+      owner,
+      directory,
+      suffixes,
+      inboxKey,
+    ];
+    if (_last != null && _same(_madeOf, madeOf)) return;
     // A login's domains count for the account linked to it, so its code is offered on the page after the password
     final linkedDomains = <String, List<String>>{};
     // The code that goes with each login, however the two are linked
-    final owner = ref.read(linkAccountProvider);
     final codes = {for (final login in now.logins) login.id: codeOfLogin(login, now.accounts, account: owner)};
     for (final login in now.logins) {
       if (codes[login.id]?.id case final accountId?) {
@@ -285,15 +316,12 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     // The passkeys the member may sign in with: their own, and a space's only where its verified chain lets them use it (read-only
     // and hidden-password members included, but not while the space closed its passkeys), so the phone never holds one it shouldn't
     // offer. A space whose chain isn't known yet is left out until it is, failing closed.
-    final access = ref.read(hiddenPasswordsProvider);
     final passkeys = current.passkeys
         ? [
             for (final passkey in now.passkeys)
               if (access.canUsePasskey(passkey)) passkey,
           ]
         : const <Passkey>[];
-    final SyncSnapshot(:settings, spaceNames: kept) = ref.read(syncProvider);
-    final policies = ref.read(spacePoliciesProvider);
     final spaceNames = {
       for (final passkey in passkeys)
         if (passkey.spaceId case final id? when id.isNotEmpty)
@@ -322,9 +350,6 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     final identities = current.autofillIdentities
         ? [for (final identity in now.identities) AutofillIdentity.of(identity)]
         : const <AutofillIdentity>[];
-    // The inbox key, made when passkeys or saving logins were turned on, lets the phone save new ones
-    final inbox = _takesInbox(current) ? await ref.read(vaultControllerProvider.notifier).passkeyInbox() : null;
-    if (!mounted) return;
     final copy = jsonEncode(
       autofillCopy(vault.id, entries, passkeys: passkeys, logins: logins, cards: cards, identities: identities, spaceNames: spaceNames),
     );
@@ -342,7 +367,6 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
             ),
           )
         : null;
-    final inboxKey = inbox == null ? null : b64(inbox.point);
     final takes = VaultTakes(
       passkeys: current.passkeys && inboxKey != null,
       logins: current.passwords && current.passwordSaving && inboxKey != null,
@@ -353,6 +377,7 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
     );
     // Keep only a SHA-256 digest of the last payload so plaintext secrets are not duplicated in memory.
     final digest = hash.sha256.convert(utf8.encode('${vault.id}\n$copy\n$index\n$inboxKey\n$takes')).toString();
+    _madeOf = madeOf;
     if (_last == digest) return;
     _last = digest;
     try {
@@ -362,6 +387,15 @@ class _AutofillHostState extends ConsumerState<AutofillHost> {
       // Written again on the next change or unlock; Settings shows why it can't.
       _last = null;
     }
+  }
+
+  static bool _same(List<Object?>? a, List<Object?> b) {
+    if (a == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      // The key is a new text each time it is read
+      if (!identical(a[i], b[i]) && !(a[i] is String && a[i] == b[i])) return false;
+    }
+    return true;
   }
 
   /// Whether the phone needs the vault's inbox key: to save passkeys, logins, or cards and identities.
