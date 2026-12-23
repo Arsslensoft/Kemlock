@@ -16,12 +16,19 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../contacts/contact_keys.dart';
 import '../contacts/contact_review_sheet.dart';
+import '../fields/unsaved_guard.dart';
 import 'key_bridge.dart';
 import 'key_widgets.dart';
 
 /// Brings a private key into the vault from a file or pasted text.
 Future<void> showImportKeySheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('keys.import.title'), builder: (_) => const ImportKeySheet());
+    showAppBottomSheet<void>(
+      context,
+      label: context.t('keys.import.title'),
+      // A drag would close it without asking about what was typed
+      enableDrag: false,
+      builder: (_) => const ImportKeySheet(),
+    );
 
 /// Reads a key off the UI isolate; tests replace it with one that needs no isolate.
 final keyReaderProvider = Provider<Future<crypto.ParsedKey> Function(Object input, {String? passphrase})>((ref) => readKeyInBackground);
@@ -226,8 +233,13 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
     if (added && mounted) Navigator.of(context).pop();
   }
 
+  /// Whether anything was typed: a file picked was not.
+  bool _typed() => _paste.text.isNotEmpty || _passphrase.text.isNotEmpty;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final parsed = _parsed;
     final error = _error;
