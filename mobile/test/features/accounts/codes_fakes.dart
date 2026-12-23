@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart' show CollectionPick;
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/key_account.dart';
@@ -58,7 +59,7 @@ class FakeVaultController extends VaultController {
   VaultState build() => initial;
 
   @override
-  Future<void> updateAccount(OtpAccount updated) async {
+  Future<void> updateAccount(OtpAccount updated, {CollectionPick? collection}) async {
     this.updated.add(updated);
     if (apply) state = state.copyWith(accounts: [for (final a in state.accounts) a.id == updated.id ? updated : a]);
   }

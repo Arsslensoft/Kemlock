@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/pgp.dart' as pgp;
 import 'package:kemlock/features/pgp/pgp_people.dart';
 import 'package:kemlock/features/security_keys/card_pin_forms.dart';
+import 'package:kemlock/features/spaces/hidden_passwords.dart' show CollectionPick;
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/security_keys.dart';
 import 'package:kemlock/ui/ui.dart';
@@ -44,7 +45,7 @@ class CardVault extends VaultController {
   }
 
   @override
-  Future<bool> updateKey(VaultKey key, {VaultKey? from, VaultKey? opened}) async {
+  Future<bool> updateKey(VaultKey key, {VaultKey? from, VaultKey? opened, CollectionPick? collection}) async {
     state = state.copyWith(keys: [for (final k in state.keys) k.id == key.id ? key : k]);
     return true;
   }
