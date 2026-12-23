@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/space_choices.dart';
 import '../spaces/space_overview.dart' show shortId;
@@ -30,7 +33,10 @@ const _at = '|';
 /// SpacePicker(value: account.spaceId, onChanged: (id) => setState(() => _spaceId = id))
 /// ```
 class SpacePicker extends ConsumerStatefulWidget {
-  const SpacePicker({super.key, required this.value, required this.onChanged, this.small = false});
+  const SpacePicker({super.key, required this.value, required this.onChanged, this.entryId, this.small = false});
+
+  /// The item being edited, null for one being added: a saved item of a server space may be moved between its collections.
+  final String? entryId;
 
   /// The entry's space id, or null when it's the vault's own.
   final String? value;
@@ -47,6 +53,13 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
   /// Where the item was as the form opened: it isn't moved between the collections of that space here.
   String? _original;
 
+  /// What the menu showed last, by value.
+  var _labels = const <String, String>{};
+  var _selected = _mine;
+
+  /// Starts the field again, as after a move that was cancelled.
+  var _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -58,7 +71,12 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     final settings = ref.watch(syncProvider.select((sync) => sync.settings));
     final spaces = settings?.spaces ?? const <Space>[];
     final current = widget.value == null || widget.value!.isEmpty ? null : widget.value;
-    final writable = writableCollections(ref.watch(hiddenPasswordsProvider));
+    // What a run of this unlock reported, over what the last ones stored
+    final holds = {
+      ...?ref.watch(storedSpaceHoldsProvider).value,
+      ...ref.watch(hiddenPasswordsProvider.select((hidden) => hidden.spaces)),
+    };
+    final writable = writableCollections(holds);
     if (spaces.isEmpty && writable.isEmpty && current == null) return const SizedBox.shrink();
     final names = writable.isEmpty ? null : ref.watch(serverSpaceNamesProvider).value;
     final pick = ref.watch(pickedCollectionProvider);
@@ -81,7 +99,21 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
               : '${nameOf(id)} · ${names?.collections[choice.collection] ?? shortId(choice.collection)}',
     };
     var selected = current ?? _mine;
-    if (current != null) {
+    // A saved item of a server space: the other collections of that space it may be moved to, with edit on both
+    final entryId = widget.entryId;
+    if (current != null && current == _original && entryId != null) {
+      final uuid = serverSpaceUuidOrNull(current);
+      final at = holds[uuid]?.collections[entryId];
+      final here = [for (final choice in writable) if (choice.space == uuid) choice.collection];
+      if (at != null && here.contains(at) && here.length > 1) {
+        String labelOf(String collection) => '${nameOf(current)} · ${names?.collections[collection] ?? shortId(collection)}';
+        selected = '$current$_at$at';
+        for (final collection in here) {
+          options['$current$_at$collection'] = labelOf(collection);
+        }
+      }
+    }
+    if (current != null && selected == current) {
       final picked = pick != null && pick.space == current ? '$current$_at${pick.collection}' : null;
       if (picked != null && options.containsKey(picked)) {
         selected = picked;
@@ -89,6 +121,8 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
         options[current] = nameOf(current);
       }
     }
+    _labels = options;
+    _selected = selected;
     final left = current != null && selected == current && !options.containsKey(current);
 
     final p = context.palette;
@@ -99,7 +133,7 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
       alignedDropdown: true,
       child: DropdownButtonFormField<String>(
         // The field keeps its own selection; a new value from outside starts it again.
-        key: ValueKey(selected),
+        key: ValueKey((selected, _generation)),
         initialValue: selected,
         isExpanded: true,
         // As tall as the text, so the field is as tall as a text field
@@ -123,7 +157,41 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
     );
   }
 
+  /// Moves the saved item to [collection] of its space, once the person says so: at once, as who can see it follows.
+  Future<void> _move(String space, String collection, String name) async {
+    final entryId = widget.entryId!;
+    final sync = ref.read(syncProvider.notifier);
+    final hidden = ref.read(hiddenPasswordsProvider.notifier);
+    final session = ref.read(vaultControllerProvider).session;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(context.t('spaces.picker.moveBody', {'name': name})),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(context.t('addAccount.cancel'))),
+          TextButton(
+            key: const ValueKey('space-move-collection'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(context.t('spaces.picker.move')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (sure != true || session == null) {
+      setState(() => _generation++);
+      return;
+    }
+    await sync.placeInScope(space, {entryId: collection}, session);
+    hidden.place(serverSpaceUuidOrNull(space) ?? space, {entryId: collection});
+    if (!mounted) return;
+    ref.invalidate(storedSpaceHoldsProvider);
+    sync.requestSync();
+    setState(() => _generation++);
+  }
+
   void _picked(String? picked) {
+    if (picked == _selected) return;
     final collections = ref.read(pickedCollectionProvider.notifier);
     if (picked == null || picked == _mine) {
       collections.clear();
@@ -137,7 +205,19 @@ class _SpacePickerState extends ConsumerState<SpacePicker> {
       return;
     }
     final space = picked.substring(0, at);
-    collections.pick(space, picked.substring(at + 1));
+    final collection = picked.substring(at + 1);
+    if (space == _original && widget.entryId != null) {
+      if (widget.value == _original) {
+        final label = _labels[picked] ?? space;
+        unawaited(_move(space, collection, label));
+        return;
+      }
+      // Back from another choice before saving: it stays where it is
+      collections.clear();
+      widget.onChanged(space);
+      return;
+    }
+    collections.pick(space, collection);
     widget.onChanged(space);
   }
 }

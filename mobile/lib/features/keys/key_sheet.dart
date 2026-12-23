@@ -31,6 +31,7 @@ import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/read_only_notice.dart';
+import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
@@ -369,7 +370,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
     final pem = crypto.publicKeyPem(parsed);
     final changed = _edited(key) != key;
     final allTags = {for (final other in ref.watch(vaultControllerProvider.select((state) => state.keys))) ...?other.tags}.toList()..sort();
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
 
     // A PGP key too long for one code shows its fingerprint there instead (openspec: add-pgp-contacts)
     Widget publicRow(String label, String text, String extension, {String? fingerprint}) => Padding(
@@ -588,7 +589,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 // A space's members get the key, private half and all, as they get an account
                 if (!readOnly && (hasSpaces || _spaceId != null)) ...[
                   const SizedBox(height: 14),
-                  SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                  SpacePicker(entryId: _id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 ],
                 LinkedItemsSection(entry: key),
                 if (!readOnly) ...[

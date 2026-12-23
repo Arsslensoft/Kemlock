@@ -2990,6 +2990,8 @@
   "coverage.none.label": "{name} ne fournit pas de codes de récupération",
   "coverage.showAll": "Tout afficher ({count})",
   "coverage.showLess": "Afficher moins",
+  "spaces.picker.move": "Déplacer",
+  "spaces.picker.moveBody": "Déplacer cet élément vers {name} maintenant ? Les personnes qui peuvent le voir dépendent de cette collection.",
   "spaces.picker.label": "Espace",
   "spaces.picker.mine": "Moi seul (non partagé)",
   "spaces.picker.left": "Un espace quitté",

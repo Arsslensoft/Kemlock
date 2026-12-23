@@ -310,7 +310,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
                   hideSecrets: hidesSecretsOf(ref, widget.card),
                 ),
                 // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
-                if (!hidesSecretsOf(ref, widget.card)) SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                if (!hidesSecretsOf(ref, widget.card)) SpacePicker(entryId: widget.card?.id, value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

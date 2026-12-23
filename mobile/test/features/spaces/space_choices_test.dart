@@ -6,7 +6,9 @@ import 'package:kemlock/features/cards/card_sheet.dart';
 import 'package:kemlock/features/spaces/hidden_passwords.dart';
 import 'package:kemlock/features/spaces/space_choices.dart';
 import 'package:kemlock/features/spaces/space_types.dart';
+import 'package:kemlock/features/sync/sync_merge.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/models/contact.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,9 +35,28 @@ void main() {
   }
 
   test('only the collections the account may edit are offered', () {
-    final writable = writableCollections(HiddenPasswords({space: hold()}));
+    final writable = writableCollections({space: hold()});
 
     expect(writable, [(space: space, collection: finance, alone: false)]);
+  });
+
+  // A space can't hold them: core's models give them no `spaceId`, and only the vault's own lists carry them
+  // (`scopeLists`, sync_merge.dart), so their sheets have no picker
+  test('contacts and on-key accounts are never in a space', () {
+    final contact = Contact(id: 'k1', name: 'Grace', source: ContactSource.manual, addedAt: 0);
+
+    expect(contact.spaceId, isNull);
+    expect(scopeLists(Lists(contacts: [contact]), space).contacts, isEmpty);
+    expect(scopeLists(Lists(contacts: [contact]), null).contacts, [contact]);
+  });
+
+  test('an item picked for a space no run has reported yet may be put there', () {
+    final card = PaymentCard(id: 'c1', name: 'Visa', spaceId: space, addedAt: 0);
+    const none = HiddenPasswords({}, {});
+
+    expect(none.canEdit(card), isFalse);
+    expect(none.picking((space: space, collection: finance, before: {})).canEdit(card), isTrue);
+    expect(none.picking((space: space, collection: finance, before: {})).hides(card), isTrue);
   });
 
   testWidgets('a card is put in the collection picked for it, not the space’s first', (tester) async {
@@ -65,5 +86,33 @@ void main() {
     final next = uuid(0xc9);
     await app.container.read(syncProvider.notifier).renameInScopes({saved.id: next}, app.state.session!);
     expect(app.container.read(syncProvider.notifier).placedIds[space]?[next], finance);
+  });
+
+  testWidgets('a saved card moves to another collection of its space once the person says so', (tester) async {
+    final app = await startApp(tester, TestApp());
+    await createVault(tester);
+    final other = uuid(0xe2);
+    final vault = app.container.read(vaultControllerProvider.notifier);
+    await vault.addCard(PaymentCard(id: 'c1', name: 'Shared Visa', spaceId: space, addedAt: 0));
+    await tester.pump(const Duration(seconds: 10));
+    final chain = ChainBuilder(space)
+      ..create(alice, collection: everyone)
+      ..invite(alice, bob, grants: {everyone: CollectionPermission.view})
+      ..collection(alice, finance, grants: {bob.id: CollectionPermission.edit})
+      ..collection(alice, other, grants: {bob.id: CollectionPermission.edit});
+    app.container
+        .read(hiddenPasswordsProvider.notifier)
+        .remember(space, SpaceHold(chain: chain.state, account: bob.id, collections: {'c1': finance}));
+
+    unawaited(showCardSheet(tester.element(find.byType(Scaffold).first), app.state.cards.single));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t('cards.edit')));
+    final name = space.substring(0, 8);
+    await tapOn(tester, find.text('$name · ${finance.substring(0, 8)}'));
+    await tester.tap(find.text('$name · ${other.substring(0, 8)}').last);
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.byKey(const ValueKey('space-move-collection')));
+
+    expect(app.container.read(syncProvider.notifier).placedIds[space], {'c1': other});
   });
 }

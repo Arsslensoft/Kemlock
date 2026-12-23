@@ -271,6 +271,7 @@ class _PasskeySheetState extends ConsumerState<PasskeySheet> {
                 if (editable && access.canExportPasskeyKey(passkey)) ...[
                   const SizedBox(height: 14),
                   SpacePicker(
+                    entryId: _id,
                     value: _spaceId,
                     onChanged: (id) => setState(() {
                       _spaceId = id;

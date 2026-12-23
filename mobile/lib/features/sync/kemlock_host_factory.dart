@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show base64Encode;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -19,10 +20,14 @@ import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
 import 'kemlock/km_session.dart';
 import 'kemlock/km_sync.dart' show KmAnchors;
+import 'one_renewal_client.dart';
 
 /// The open vault's sealed values, as [KmHost] reads and writes them: the session, the account and the cache.
 class VaultKmValues implements KmVaultValues {
-  VaultKmValues(this.vault, this.session, {this.sameVault});
+  VaultKmValues(this.vault, this.session, {this.sameVault, this.earlier});
+
+  /// Completes once no earlier host of this vault is renewing the session ([makeKmHost]).
+  final Future<void> Function()? earlier;
 
   final VaultStore vault;
   final VaultSession session;
@@ -57,7 +62,11 @@ class VaultKmValues implements KmVaultValues {
   }
 
   @override
-  Future<Object?> load(String key) => vault.loadEncryptedValue(key, _for(key));
+  Future<Object?> load(String key) async {
+    // What an earlier host is renewing is read once it is saved, rather than renewed a second time
+    if (key == keyKemlockSession) await earlier?.call();
+    return vault.loadEncryptedValue(key, _for(key));
+  }
 
   @override
   Future<void> save(String key, Object? value) => vault.saveEncryptedValue(key, value, _for(key));
@@ -77,7 +86,15 @@ Future<KmProofs?> kmProofsFor(DeviceKeys keys, KmSession session) async {
   return choice == null ? null : KmDpop(choice.key);
 }
 
-/// Makes the Kemlock Server sync of the open vault: the host the scheduler runs and "Turn off" signs out through.
+/// The last hosts made for each vault, by its public key, which a lock and unlock keep. A vault signs in to one account
+/// on one server, so this is that account's renewal.
+final _hosts = <String, List<KmHost>>{};
+
+/// Completes once none of [earlier] is renewing a session; never throws.
+Future<void> kmSettled(List<KmHost> earlier) => Future.wait([for (final host in earlier) host.settle()]);
+
+/// Makes the Kemlock Server sync of the open vault: the host the scheduler runs and "Turn off" signs out through. A host
+/// that replaces another (a lock and unlock, offline mode) reads the session only once the other's renewal is saved.
 KmHost makeKmHost({
   required VaultStore vault,
   required VaultSession session,
@@ -94,10 +111,14 @@ KmHost makeKmHost({
   void Function(bool enabled)? onMatching,
   bool Function()? sameVault,
   Future<void> Function()? flush,
-}) => KmHost(
-  values: VaultKmValues(vault, session, sameVault: sameVault),
+}) {
+  final made = _hosts.putIfAbsent(base64Encode(session.publicKey), () => []);
+  // Only those made before this one are waited for, so that two never wait for each other
+  final earlier = [...made];
+  final host = KmHost(
+  values: VaultKmValues(vault, session, sameVault: sameVault, earlier: () => kmSettled(earlier)),
   flush: flush,
-  clientFor: clientFor,
+  clientFor: (pin) => OneRenewalClient(clientFor(pin)),
   proofsFor: (stored) => kmProofsFor(deviceKeys, stored),
   fileStore: files,
   anchors: anchors,
@@ -108,7 +129,11 @@ KmHost makeKmHost({
   dedupSites: dedupSites,
   onHints: onHints,
   onMatching: onMatching,
-);
+  );
+  made.add(host);
+  if (made.length > 3) made.removeAt(0);
+  return host;
+}
 
 /// [KmFileStore] over the app's attachment store, for one vault.
 class VaultKmFiles implements KmFileStore {

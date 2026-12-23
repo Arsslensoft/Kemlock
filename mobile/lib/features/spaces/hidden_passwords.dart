@@ -59,6 +59,11 @@ class HiddenPasswords {
   /// The collection the person picked for what they are putting in a space, until it is there (`pickedCollectionProvider`).
   final SpacePlace? picked;
 
+  bool _isPicked(VaultEntry<Object?> entry) {
+    final picked = this.picked;
+    return picked != null && entry.spaceId == picked.space && !picked.before.contains(entry.id);
+  }
+
   /// The collection of [entry] in [hold]: the one a run found it in, else the one picked for it as it is put there.
   String? _collectionOf(SpaceHold hold, VaultEntry<Object?> entry) {
     final known = hold.collections[entry.id];
@@ -139,7 +144,8 @@ class HiddenPasswords {
     }
     final hold = spaces[space] ?? _heldUnderUuid(space);
     if (hold == null) {
-      return (webDavSpaces?.contains(space) ?? false) || spaceGone(space);
+      // Picked from the chain stored on the phone, before a run reported it
+      return (webDavSpaces?.contains(space) ?? false) || spaceGone(space) || _isPicked(entry);
     }
     final collection = _collectionOf(hold, entry);
     if (collection != null) {

@@ -17,6 +17,7 @@ import '../fields/custom_fields_view.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../spaces/read_only_notice.dart';
+import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
 import '../sync/sync_store.dart';
@@ -361,6 +362,7 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
               ),
             if (!readOnly)
               _SpaceRow(
+                entryId: _service.id,
                 value: _service.spaceId,
                 onChanged: (spaceId) => widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset)),
               ),
@@ -838,18 +840,20 @@ class _DirectoryLink extends ConsumerWidget {
 /// The space the service lives in. The picker shows only when there's a
 /// space to pick or the service is in one, and so does its gap.
 class _SpaceRow extends ConsumerWidget {
-  const _SpaceRow({required this.value, required this.onChanged});
+  const _SpaceRow({required this.entryId, required this.value, required this.onChanged});
+
+  final String entryId;
 
   final String? value;
   final ValueChanged<String?> onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
     if (!hasSpaces && (value == null || value!.isEmpty)) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: SpacePicker(small: true, value: value, onChanged: onChanged),
+      child: SpacePicker(small: true, entryId: entryId, value: value, onChanged: onChanged),
     );
   }
 }

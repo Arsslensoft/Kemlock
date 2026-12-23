@@ -150,6 +150,14 @@ final class AutofillChannel {
         store.clearInbox(vault, names: names)
         DispatchQueue.main.async { result(nil) }
       }
+    case "renameIds":
+      guard let vault = arguments["vault"] as? String, AutofillStore.isVaultId(vault), let ids = arguments["ids"] as? [String: String]
+      else { return result(nil) }
+      let store = self.store
+      queue.async {
+        store.renameIds(vault, ids: ids)
+        DispatchQueue.main.async { result(nil) }
+      }
     case "removeVault":
       guard let vault = arguments["vault"] as? String, AutofillStore.isVaultId(vault) else { return result(nil) }
       let store = self.store

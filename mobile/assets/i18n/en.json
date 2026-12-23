@@ -2990,6 +2990,8 @@
   "coverage.none.label": "{name} doesn’t give recovery codes",
   "coverage.showAll": "Show all {count}",
   "coverage.showLess": "Show fewer",
+  "spaces.picker.move": "Move",
+  "spaces.picker.moveBody": "Move this item to {name} now? Who can see it follows that collection.",
   "spaces.picker.label": "Space",
   "spaces.picker.mine": "Just me (not shared)",
   "spaces.picker.left": "A space you left",
