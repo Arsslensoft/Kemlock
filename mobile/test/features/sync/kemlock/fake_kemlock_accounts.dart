@@ -224,6 +224,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
 
   /// What `GET /devices` lists, as the server's contract words each device.
   var deviceList = <Map<String, Object?>>[];
+
+  /// The devices that are signed out already, which signing out again answers 404 for.
+  final goneDevices = <String>{};
   final ssoStarts = <Map<String, Object?>>[];
 
   /// Approval requests by id, and the answers posted for them.
@@ -593,7 +596,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
       case 'POST /account/keys/enrol':
         return _enrolKeys(request);
       case 'POST /devices/sign-out':
-        signedOut.add((jsonDecode(request.body) as Map<String, Object?>)['deviceId']! as String);
+        final id = (jsonDecode(request.body) as Map<String, Object?>)['deviceId']! as String;
+        if (goneDevices.contains(id)) return answer({'type': 'urn:kemlock:problem:not-found'}, status: 404);
+        signedOut.add(id);
         return answer({}, status: 204);
     }
     return null;

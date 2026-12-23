@@ -120,6 +120,15 @@ void main() {
     expect(opened.server.signedOut, ['dev-2', 'dev-3']);
   });
 
+  testWidgets('a device that is already signed out doesn’t keep the others signed in', (tester) async {
+    final opened = await _open(tester, [_phone, _extension, _laptop]);
+    opened.server.goneDevices.add('dev-2');
+
+    await tapButton(tester, t('kemlock.devices.signOutOthers'));
+
+    expect(opened.server.signedOut, ['dev-3']);
+  });
+
   testWidgets('removing trust deletes the hardware key and the copy on the server', (tester) async {
     final opened = await _open(tester, [
       {..._phone, 'trusted': true},
