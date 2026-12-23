@@ -97,7 +97,7 @@ class SettingsPage extends ConsumerWidget {
     final spaceCount = sync?.spaces.length ?? 0;
 
     final lastBackupAt = prefs.lastBackupAt;
-    final unbacked = entriesSince(state.accounts, state.backupServices, lastBackupAt);
+    final unbacked = entriesSince(addedTimes(state), lastBackupAt);
     final lastBackup = lastBackupAt == null
         ? ''
         : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(DateTime.fromMillisecondsSinceEpoch(lastBackupAt));
