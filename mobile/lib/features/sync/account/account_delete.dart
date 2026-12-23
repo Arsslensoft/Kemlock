@@ -83,6 +83,10 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
     final target = kemlockTargetOf(ref);
     final session = ref.read(vaultControllerProvider).session;
     if (keys == null || target == null || session == null) return;
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final vault = ref.read(vaultStoreProvider);
+    final store = ref.read(syncProvider.notifier);
+    final move = ref.read(kemlockMoveProvider.notifier);
     final bool? erased;
     if (_profile.hasPassword) {
       final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
@@ -102,17 +106,16 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
       setState(() => _signInFirst = false);
       erased = await run(_deleteWithoutPassword);
     }
-    if (erased != true) return;
-    // The account is gone (or scheduled to go): this phone forgets the sign-in, as "Turn off" does, with no request to make
-    final vault = ref.read(vaultStoreProvider);
+    // The account is gone (or scheduled to go): this phone forgets the sign-in, as "Turn off" does, with no request to
+    // make. Not if the vault locked meanwhile: what is removed below would be whichever vault is open now
+    if (erased != true || !controller.stillOpen(session)) return;
     for (final key in const [keyKemlockSession, keyKemlockAccount, keyKemlockCache, keyKemlockSecretKeys]) {
       vault.removeEncryptedValue(key);
     }
     keys.clearKeys();
-    final store = ref.read(syncProvider.notifier);
     await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
     // An unfinished move goes with the account, or the vault's own entries would wait for it for ever
-    ref.read(kemlockMoveProvider.notifier).forget();
+    move.forget();
     await store.forgetScope(kemlockScope, session);
     if (mounted) Navigator.of(context).maybePop();
   }

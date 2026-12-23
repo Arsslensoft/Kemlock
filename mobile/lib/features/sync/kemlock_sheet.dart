@@ -58,19 +58,23 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
   Future<void> _turnOff() async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final vault = ref.read(vaultStoreProvider);
+    final store = ref.read(syncProvider.notifier);
+    final move = ref.read(kemlockMoveProvider.notifier);
     setState(() => _busy = true);
     try {
       // The server can't be reached: the phone signs out anyway, and the device stays listed there until it is removed
       await ref.read(kemlockSignOutProvider)(_target).catchError((Object _) {});
-      final vault = ref.read(vaultStoreProvider);
+      // Locked meanwhile: what is removed below would be whichever vault is open now
+      if (!controller.stillOpen(session)) return;
       // The Secret Keys go with the account's keys; the downgrade pins stay
       for (final key in const [keyKemlockSession, keyKemlockAccount, keyKemlockCache, keyKemlockSecretKeys]) {
         vault.removeEncryptedValue(key);
       }
-      final store = ref.read(syncProvider.notifier);
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: null), session);
       // An unfinished move goes with the sign-in, or the vault's own entries would wait for it for ever
-      ref.read(kemlockMoveProvider.notifier).forget();
+      move.forget();
       await store.forgetScope(kemlockScope, session);
     } finally {
       if (mounted) setState(() => _busy = false);

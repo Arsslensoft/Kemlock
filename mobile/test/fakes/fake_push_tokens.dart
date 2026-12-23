@@ -44,6 +44,9 @@ class FakePushTokens implements PushTokens {
   /// What [start] and [change] answer.
   bool startAnswer;
 
+  /// Runs while the system's screen for choosing a distributor would be up.
+  void Function()? onStart;
+
   /// What was asked, in order: `pushToken`, `start`, `change`, `stop`.
   final calls = <String>[];
 
@@ -71,6 +74,7 @@ class FakePushTokens implements PushTokens {
   @override
   Future<bool> start() async {
     calls.add('start');
+    onStart?.call();
     if (startAnswer && installed.isNotEmpty) inUse ??= installed.first;
     return startAnswer;
   }
