@@ -2390,6 +2390,8 @@ class VaultController extends Notifier<VaultState> {
     try {
       // Before the items change their ids, so no run finds a new one without its collection and puts it in the space's first
       await ref.read(syncProvider.notifier).renameInScopes(renamed, session);
+      // What may be written is checked by the new ids, which are in the same collections
+      ref.read(hiddenPasswordsProvider.notifier).follow(renamed);
       saved = await applyChange(
         (lists) => withNewIds(_unnamingFiles(lists, renamed.keys.toSet(), here), renamed, now: _now, mayWrite: _mayWrite),
       );

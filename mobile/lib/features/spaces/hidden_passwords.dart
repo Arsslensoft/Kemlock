@@ -273,6 +273,17 @@ class HiddenPasswordsNotifier extends Notifier<HiddenPasswords> {
     remember(space, SpaceHold(chain: hold.chain, account: hold.account, collections: {...hold.collections, ...ids}));
   }
 
+  /// Says of each new id in [renamed] the collection known of its old one, until a run reports it.
+  void follow(Map<String, String> renamed) {
+    for (final MapEntry(key: space, value: hold) in state.spaces.entries.toList()) {
+      final ids = <String, String>{
+        for (final MapEntry(key: old, value: next) in renamed.entries)
+          if (hold.collections[old] case final collection?) next: collection,
+      };
+      if (ids.isNotEmpty) place(space, ids);
+    }
+  }
+
   /// Takes what a run of [space] found: its verified chain and the collection of each entry.
   void remember(String space, SpaceHold hold) => state = state.remembering(space, hold);
 

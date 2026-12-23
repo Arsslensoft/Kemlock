@@ -61,5 +61,9 @@ void main() {
     final saved = app.state.cards.single;
     expect(saved.spaceId, space);
     expect(app.container.read(syncProvider.notifier).placedIds[space], {saved.id: finance});
+    // An id given anew keeps the collection
+    final next = uuid(0xc9);
+    await app.container.read(syncProvider.notifier).renameInScopes({saved.id: next}, app.state.session!);
+    expect(app.container.read(syncProvider.notifier).placedIds[space]?[next], finance);
   });
 }
