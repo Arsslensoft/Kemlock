@@ -935,8 +935,18 @@ class VaultController extends Notifier<VaultState> {
   /// Takes what a failed save put into [kind]'s list, which made [written] of [before], back out of the list as it is by now
   /// ([takenBack]). Counted as a change, so a sync that read the list meanwhile does not write it in again.
   void _takeBack<T extends VaultEntry<T>>(_ItemList<T> kind, List<T> before, List<T> written) {
-    state = kind.write(state, takenBack(before, written, kind.read(state)));
+    final now = kind.read(state);
+    state = kind.write(state, takenBack(before, written, now));
     _bump();
+    final session = state.session;
+    if (session == null || identical(now, written)) return;
+    // Changed since the failed change went in: whatever saved the list meanwhile, a sync among them, stored that change with
+    // it. Stored again without it, best effort, after any sync that is writing
+    _applying = _applying
+        .then((_) async {
+          if (identical(state.session, session)) await kind.save(kind.read(state), session);
+        })
+        .catchError((Object _) {});
   }
 
   /// Says the person changed what the vault holds, in a way [applySynced] doesn't count: a sync that runs now is

@@ -149,6 +149,23 @@ void main() {
     expect(state().revision, counted + 1);
   });
 
+  test('a change a sync stored before its save failed is taken out of storage too', () async {
+    final (controller, state, store) = await unlocked();
+    await controller.addLogin(const Login(id: 'l', name: 'Bank', addedAt: 0));
+    final mine = state().logins.single;
+
+    final gate = store.logins = Completer<void>();
+    final saving = controller.updateLogin(mine.copyWith(name: 'Bank, edited'), from: mine);
+    await pumpEventQueue();
+    expect(await controller.applySynced(Lists(logins: [...state().allLogins, remote])), isTrue);
+    gate.complete();
+    expect(await saving, isFalse);
+    await pumpEventQueue();
+
+    final stored = await store.loadLogins(state().session!);
+    expect({for (final held in stored) held.id: held.name}, {'l': 'Bank', 'r': 'Remote'});
+  });
+
   test('what a failed change took out goes back in its place, and what changed since stays', () {
     const a = Login(id: 'a', name: 'A', addedAt: 0);
     const b = Login(id: 'b', name: 'B', addedAt: 0);
