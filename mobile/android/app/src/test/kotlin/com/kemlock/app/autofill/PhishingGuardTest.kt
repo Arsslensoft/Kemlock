@@ -47,7 +47,10 @@ class PhishingGuardTest {
     fun aHostTheVaultHoldsALoginForIsNotAskedAbout() {
         val host = java.net.IDN.toASCII("аpple.com")
         assertEquals(emptyList<WarningKind>(), kinds(host, listOf(host)))
-        assertEquals(emptyList<WarningKind>(), kinds("www.$host", listOf("=$host")))
+        assertEquals(emptyList<WarningKind>(), kinds(host, listOf("=$host")))
+        assertEquals(emptyList<WarningKind>(), kinds("www.$host", listOf(host)))
+        // A login for that host alone says nothing of what is under it
+        assertEquals(listOf(WarningKind.MIXED_SCRIPT), kinds("www.$host", listOf("=$host")))
     }
 
     @Test
