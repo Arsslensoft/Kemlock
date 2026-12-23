@@ -101,6 +101,30 @@ void main() {
     expect(routes.count('POST /auth/opaque/start'), 0);
   });
 
+  testWidgets('a wrong code while turning the authenticator on is not called a wrong email or password', (tester) async {
+    final routes = _routes()
+      ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})
+      ..on(
+        'POST /account/two-factor/totp/confirm',
+        http.Response(
+          jsonEncode({'type': 'urn:kemlock:problem:unauthorized', 'title': 'unauthorized', 'status': 401}),
+          401,
+          headers: {'content-type': 'application/problem+json'},
+        ),
+      );
+    await answerPasswordProof(routes);
+    await openAccountWidget(tester, routes, () => const KemlockTwoStepSheet());
+
+    await tester.tap(find.byKey(const ValueKey('twostep-totp-on')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('twostep-code')), '000000');
+    await _enterPassword(tester);
+    await tapButton(tester, t('kemlock.acct.twoStep.confirm'));
+
+    expect(find.text(t('kemlock.acct.problem.notAccepted')), findsOneWidget);
+    expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
+  });
+
   testWidgets('a proof the server refuses is said in plain words', (tester) async {
     final routes = _routes()
       ..on('POST /account/two-factor/totp', {'secret': 'JBSWY3DPEHPK3PXP', 'uri': 'otpauth://totp/Kemlock:me?secret=JBSWY3DPEHPK3PXP'})

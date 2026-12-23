@@ -88,6 +88,9 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   ),
   KmError(status: 400, :final message?) when _proofRefusal(message) != null => context.t('kemlock.acct.problem.${_proofRefusal(message)}'),
   KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('kemlock.acct.problem.${_refusalSlugs[slug]}'),
+  // A step of an account that is signed in: a 401 is the code or password given for it, a mistyped authenticator code
+  // above all, never the sign-in's email and password
+  KmError(problem: KmProblem.auth, status: 401) => context.t('kemlock.acct.problem.notAccepted'),
   KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) => context.t(
     'kemlock.acct.problem.refused',
   ),
