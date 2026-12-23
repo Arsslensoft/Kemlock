@@ -537,7 +537,12 @@ class FakeSpaceServer {
           more: {if (spaceKey != null) 'sealedSpaceKey': spaceKey['box'], if (spaceKey != null) 'keyVersion': spaceKey['version']},
         ),
         'collections': [
-          for (final collection in made.state.collections.values) {'id': collection.id, 'keyVersion': collection.keyVersion, 'name': ''},
+          for (final collection in made.state.collections.values)
+            {
+              'id': collection.id,
+              'keyVersion': collection.keyVersion,
+              'name': b64urlEncode(made.names['collection:${collection.id}'] ?? Uint8List(0)),
+            },
         ],
         'collectionKeys': [
           for (final raw in mine)
