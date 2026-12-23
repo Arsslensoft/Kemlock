@@ -28,6 +28,7 @@ import '../features/lock/unlock_attempts.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/spaces/hidden_passwords.dart';
+import '../features/sync/kemlock/km_files.dart' show kmServerFileId;
 import '../features/sync/kemlock/km_trust.dart' show kmTrustTag;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/sync_merge.dart';
@@ -2472,8 +2473,10 @@ class VaultController extends Notifier<VaultState> {
   Future<bool> mergeDuplicates(MergeChoices choices) async {
     final session = state.session;
     if (session == null) return false;
-    final merged = choices.merged(_now);
     final gone = [for (final item in choices.removed) item.item];
+    var merged = choices.merged(_now);
+    // A subkey or a secret only a copy that goes holds stays with the key that is kept
+    if (merged is VaultKey) merged = await keepingKeyHalves(merged, gone.whereType<VaultKey>());
     final goneIds = {for (final item in choices.removed) item.id};
     // The item that stays keeps the links the vault holds for it now, whatever the merge sheet was opened with
     final current = _held(merged as VaultEntry<Object?>);
@@ -2485,6 +2488,11 @@ class VaultController extends Notifier<VaultState> {
       _toast('vault.snack.duplicatesMergeFailed', const {}, ToastSeverity.error);
       return false;
     }
+    if (!await _hasTakenFiles(result, gone)) {
+      _toast('vault.snack.mergeNeedsFiles', const {}, ToastSeverity.error);
+      return false;
+    }
+    if (state.session != session) return false;
     // The items linked to the ones that go are linked to the one that stays, and a code's login too (the core's relinkForMerge)
     MergeRelink relinkOf() => relinkForMerge(
       state.lists,
@@ -2547,7 +2555,8 @@ class VaultController extends Notifier<VaultState> {
           ),
         );
       }
-      undo.add(await _applyKind(session, put: [relinked.kept], remove: gone));
+      // The copies that go are moved to the Trash, not deleted
+      undo.add(await _applyKind(session, put: [relinked.kept, for (final item in gone) (item as Trashable).movedToTrash(_now)]));
       ref
           .read(toastsProvider.notifier)
           .show(
@@ -2567,6 +2576,24 @@ class VaultController extends Notifier<VaultState> {
       _toast('vault.snack.duplicatesMergeFailed', const {}, ToastSeverity.error);
       return false;
     }
+  }
+
+  /// Whether this phone has every file [result] takes from the items that go. Such a file no longer names the server file it
+  /// had, which goes with its item, so it is sent again from here: one this phone never fetched would be lost.
+  Future<bool> _hasTakenFiles(Object result, List<Object> gone) async {
+    if (result is! SecureNote) return true;
+    final unnamed = {
+      for (final file in result.files)
+        if (kmServerFileId(file) == null) file.id,
+    };
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = state.vault.id;
+    for (final note in gone.whereType<SecureNote>()) {
+      for (final file in note.files) {
+        if (unnamed.contains(file.id) && kmServerFileId(file) != null && !await store.exists(vaultId, file.id)) return false;
+      }
+    }
+    return true;
   }
 
   /// Puts back the items of the merge with [recordId] as they were, in the vault it was made in and
