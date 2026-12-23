@@ -76,6 +76,34 @@ void main() {
     expect(find.text(t('kemlock.acct.emergency.rejected')), findsOneWidget);
   });
 
+  testWidgets('approving before the wait ends asks again and sends a fresh proof', (tester) async {
+    final routes =
+        _routes(trusted: [_view(_grant('g-1', 'recovery-initiated', due: DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String()))])
+          ..on('GET /account/two-step', {
+            'methods': [
+              {'method': 'totp', 'enabled': true},
+            ],
+          })
+          ..on('GET /account/passkeys', {'passkeys': <Object?>[]})
+          ..on('GET /account/profile', profileJson({'twoStep': true}))
+          ..on('POST /emergency/grants/g-1/approve', _grant('g-1', 'approved'));
+    await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());
+
+    await tester.tap(find.byKey(const ValueKey('emergency-approve-g-1')));
+    await tester.pumpAndSettle();
+    expect(routes.count('POST /emergency/grants/g-1/approve'), 0);
+    expect(find.text(t('kemlock.acct.emergency.approveNow', {'email': 'friend@example.com'})), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const ValueKey('account-proof')));
+    await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('emergency-approve-confirm')));
+    await tester.tap(find.byKey(const ValueKey('emergency-approve-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(routes.bodies['POST /emergency/grants/g-1/approve'], {'proof': '123456'});
+  });
+
   testWidgets('a contact is removed by its grant id', (tester) async {
     final routes = _routes(trusted: [_view(_grant('g-1', 'invited'))])..on('DELETE /emergency/grants/g-1', <String, Object?>{});
     await openAccountWidget(tester, routes, () => const KemlockEmergencySheet());

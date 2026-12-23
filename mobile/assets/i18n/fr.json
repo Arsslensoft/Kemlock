@@ -3211,6 +3211,7 @@
   "kemlock.acct.emergency.confirm": "Confirmer le contact",
   "kemlock.acct.emergency.confirmed": "Le contact a été confirmé.",
   "kemlock.acct.emergency.approve": "Approuver maintenant",
+  "kemlock.acct.emergency.approveNow": "{email} obtient l’accès maintenant, sans attendre la fin du délai. Une fois que cette personne a lu ce que le compte conserve, on ne peut plus revenir en arrière.",
   "kemlock.acct.emergency.approved": "L’accès a été approuvé.",
   "kemlock.acct.emergency.reject": "Refuser",
   "kemlock.acct.emergency.rejected": "L’accès a été refusé.",
