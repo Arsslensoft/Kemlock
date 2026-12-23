@@ -108,7 +108,7 @@ enum ExportKind {
 }
 
 /// What the vault holds that has no Credential Exchange type, by how it is told to the person.
-enum ExportNotCarried { backupServices, contacts, onKey, files }
+enum ExportNotCarried { backupServices, contacts, onKey, files, attachments }
 
 /// What an export of the open vault could hold, and what it could not.
 class CredentialExportPlan {
@@ -250,6 +250,8 @@ CredentialExportPlan planCredentialExport(
       ExportNotCarried.contacts: vault.contacts.length,
       ExportNotCarried.onKey: vault.keyAccounts.length,
       ExportNotCarried.files: allowed<VaultFile>(vault.files, (item) => item.spaceId).length,
+      // A note goes without the files attached to it: counted once per note
+      ExportNotCarried.attachments: all.notes.where((note) => note.files.isNotEmpty).length,
     },
     asked: asked,
   );

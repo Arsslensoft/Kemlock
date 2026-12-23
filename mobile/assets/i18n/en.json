@@ -3325,6 +3325,7 @@
   "export.cxf.leftOut.contacts": "{count, select, 1 {1 key of someone else} other {{count} keys of other people}}",
   "export.cxf.leftOut.onKey": "{count, select, 1 {1 account on your security key} other {{count} accounts on your security key}}",
   "export.cxf.leftOut.files": "{count, select, 1 {1 File item} other {{count} File items}}",
+  "export.cxf.leftOut.attachments": "{count, select, 1 {The files attached to 1 note} other {The files attached to {count} notes}}",
   "export.cxf.leftOut.notSshKey": "{count, select, 1 {1 key that isn’t an SSH key} other {{count} keys that aren’t SSH keys}}",
   "export.cxf.leftOut.protectedKey": "{count, select, 1 {1 SSH key under a passphrase} other {{count} SSH keys under a passphrase}}",
   "export.cxf.leftOut.notTotp": "{count, select, 1 {1 code that isn’t time-based} other {{count} codes that aren’t time-based}}",
