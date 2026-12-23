@@ -249,7 +249,16 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
             ),
           ),
         ),
-        if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
+        if (_error != null)
+          AppAlert(
+            // Nothing typed yet is no mistake: the message says what to type
+            severity: switch (settings.type) {
+              UsernameType.plusAddress when settings.baseEmail.isEmpty => AlertSeverity.info,
+              UsernameType.catchAll when settings.catchAllDomain.isEmpty => AlertSeverity.info,
+              _ => AlertSeverity.error,
+            },
+            child: Text(_error!),
+          ),
         if (widget.page)
           PageActions(onSave: _value.isEmpty ? null : _use, againIcon: againIcon, againLabel: againLabel, onAgain: onAgain, onCopy: onCopy),
         SegmentedControl<UsernameType>(
