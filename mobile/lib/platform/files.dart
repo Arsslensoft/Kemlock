@@ -200,8 +200,13 @@ class PlatformFileService implements FileService {
   Future<SaveResult> saveFileFrom(String path, String fileName, {String mimeType = 'application/octet-stream'}) =>
       _holds.withHeld(() async {
         if (Platform.isAndroid) {
-          // The system's save dialog takes the content itself
-          final uri = await FilePicker.saveFile(fileName: fileName, bytes: await File(path).readAsBytes(), mimeType: mimeType);
+          // The system's save dialog takes the content itself, a chunk at a time: a backup with its attached files can be larger
+          // than the app may hold
+          final uri = await FilePicker.saveFileFromStream(
+            fileName: fileName,
+            data: File(path).openRead().map((chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk)),
+            mimeType: mimeType,
+          );
           return uri == null ? const SaveCancelled() : Saved(_displayName(uri, fileName));
         }
         final result = await _sharePath(path, fileName, mimeType);
