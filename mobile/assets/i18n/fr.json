@@ -3015,6 +3015,8 @@
   "kemlock.held.failed": "L’élément n’a pas pu être modifié. Réessayez après la prochaine synchronisation.",
   "kemlock.on.left": "Entrées laissées telles quelles pour l’instant : {count}. Elles sont d’un type que cette version ne lit pas, ou aucune liste signée ne les nomme encore.",
   "kemlock.on.signInAgain": "Se reconnecter",
+  "kemlock.resume.other": "Connexion au compte {email} sur {host}, alors que ce coffre se synchronise avec {ownEmail} sur {ownHost}. Rien n’a été modifié et cette connexion a été fermée. Pour synchroniser un autre compte, désactivez d’abord la synchronisation.",
+  "kemlock.resume.otherUnnamed": "Cette connexion concernait un autre compte sur {host}, alors que ce coffre se synchronise avec {ownEmail} sur {ownHost}. Rien n’a été modifié et cette connexion a été fermée. Pour synchroniser un autre compte, désactivez d’abord la synchronisation.",
   "kemlock.on.hint": "Désactiver la synchro déconnecte ce téléphone et supprime sa session ici. Vos entrées restent. Si vous avez fait confiance à ce téléphone, sa clé matérielle reste jusqu’à ce que vous retiriez cette confiance.",
   "kemlock.push": "Réveiller ce téléphone pour les changements et les approbations",
   "kemlock.push.hint": "Le relais de notifications ne voit que le jeton de ce téléphone et l’heure de ses alertes. Sans lui, les changements arrivent quand Kemlock est ouvert.",

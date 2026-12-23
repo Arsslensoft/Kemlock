@@ -3015,6 +3015,8 @@
   "kemlock.held.failed": "The item couldn’t be changed. Try again after the next sync.",
   "kemlock.on.left": "Entries left as they are for now: {count}. They are of a kind this version doesn’t read, or no signed list names them yet.",
   "kemlock.on.signInAgain": "Sign in again",
+  "kemlock.resume.other": "Signed in as {email} on {host}, but this vault syncs with {ownEmail} on {ownHost}. Nothing was changed, and that sign-in was ended. To sync with another account, turn sync off first.",
+  "kemlock.resume.otherUnnamed": "That sign-in was for another account on {host}, but this vault syncs with {ownEmail} on {ownHost}. Nothing was changed, and that sign-in was ended. To sync with another account, turn sync off first.",
   "kemlock.on.hint": "Turning sync off signs this phone out and deletes its session here. Your entries stay. If you trusted this phone, its hardware key stays until you remove trust.",
   "kemlock.push": "Wake this phone for changes and approvals",
   "kemlock.push.hint": "The push relay sees only this phone’s token and the times of its nudges. Without it, changes arrive while Kemlock is open.",

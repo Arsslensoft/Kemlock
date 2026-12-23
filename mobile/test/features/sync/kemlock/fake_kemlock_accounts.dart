@@ -225,6 +225,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   /// What `GET /devices` lists, as the server's contract words each device.
   var deviceList = <Map<String, Object?>>[];
 
+  /// The address `GET /account/profile` names for the account.
+  var profileEmail = 'me@example.com';
+
   /// The devices that are signed out already, which signing out again answers 404 for.
   final goneDevices = <String>{};
   final ssoStarts = <Map<String, Object?>>[];
@@ -568,6 +571,8 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
         });
       case 'GET /devices':
         return answer({'devices': deviceList});
+      case 'GET /account/profile':
+        return answer({'userId': userId, 'email': profileEmail});
       case 'GET /account/passkeys':
         return answer({
           'passkeys': [

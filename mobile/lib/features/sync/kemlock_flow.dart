@@ -278,6 +278,20 @@ class KmSetupFlow {
     }
   }
 
+  /// The address [session]'s account signs in with, or null when the server doesn't say. It is asked of the account
+  /// rather than taken from what was typed: a browser may have signed someone else in.
+  Future<String?> emailOf(KmSession session) async {
+    final signIn = _signIn;
+    if (signIn == null) return null;
+    try {
+      final answer = await signIn.api.call('GET', signIn.server, '/account/profile', token: session.tokens.access);
+      final email = answer?['email'];
+      return email is String && email.isNotEmpty ? email : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Stores the Secret Key the person gave for the account that just signed in, by its server and id.
   Future<void> _keepSecretKey(KmSession session) async {
     final entry = _entry;
