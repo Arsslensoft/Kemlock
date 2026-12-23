@@ -30,7 +30,7 @@ import '../features/lock/unlock_attempts.dart';
 import '../features/logins/login_inbox.dart';
 import '../features/logins/login_sites.dart';
 import '../features/spaces/hidden_passwords.dart';
-import '../features/sync/kemlock/km_files.dart' show kmServerFileId;
+import '../features/sync/kemlock/km_files.dart' show kmServerFileId, kmUnnamedFile;
 import '../features/sync/kemlock/km_trust.dart' show kmTrustTag, kmTrustTags;
 import '../features/sync/kemlock_flow.dart' show kmDeviceKeyTag;
 import '../features/sync/sync_merge.dart';
@@ -2302,29 +2302,55 @@ class VaultController extends Notifier<VaultState> {
   /// does not sync to a server.
   Owner? get _linkAccount => ref.read(linkAccountProvider);
 
-  /// Takes [entry], whose space is gone (`HiddenPasswords.spaceGone`), back to the person's own items. False when its space
-  /// is not gone or the save failed.
+  /// Takes [entry], whose space is gone (`HiddenPasswords.spaceGone`), back to the person's own items, as a new item: the
+  /// server holds its id as the space's still, would refuse it from the vault, and if the space is listed again the other
+  /// members' copy and this one are two items. False when its space is not gone or the save failed.
   Future<bool> moveToJustMe(VaultEntry<Object?> entry) async {
     final held = _held(entry);
     final space = held.spaceId;
     final session = state.session;
     if (space == null || session == null || !ref.read(hiddenPasswordsProvider).spaceGone(space)) return false;
-    VaultEntry<Object?> home(VaultEntry<Object?> item) =>
-        mergeItemOf(mergeKindOf(item), item.toJson()..remove('spaceId'))! as VaultEntry<Object?>;
-    // Before the item leaves: the space must not read it as deleted if it is listed again
-    var restarted = true;
+    // A sync under way read the scope before it is started over, so it is dropped
+    markChanged();
+    VaultEntry<Object?>? copy;
     try {
+      // Before the item leaves: the space must not read it as deleted if it is listed again
       await ref.read(syncProvider.notifier).restartScope(space, session);
+      final made = await _asHomeCopy(held);
+      if (await saveEntries([made], remove: [held])) copy = made;
     } catch (_) {
-      restarted = false;
+      // Said below
     }
-    if (!restarted || !await _saveEdits([_Edit(held, home)])) {
+    if (copy == null) {
       _toast('space.item.moveHomeFailed', const {}, ToastSeverity.error);
       return false;
     }
-    // Its item id may change with its owner: what names it follows
-    await _relinkAfterMove(held, _held(held));
+    // What names it follows: the links, and the logins that name a code by its id
+    await _relinkAfterMove(held, copy);
+    final id = copy.id;
+    await _saveEdits([
+      for (final login in state.allLogins)
+        if (login.accountId == held.id && held is OtpAccount && _mayWrite(login))
+          _Edit(login, (current) => (current as Login).copyWith(accountId: id)),
+    ]);
     return true;
+  }
+
+  /// [entry] as the person's own, under a new id. A file this phone has names no server file any more, so it is sent again
+  /// from here; one it never fetched keeps naming the server's, which is all there is of it.
+  Future<VaultEntry<Object?>> _asHomeCopy(VaultEntry<Object?> entry) async {
+    final json = {...entry.toJson(), 'id': newUuid()}..remove('spaceId');
+    final made = mergeItemOf(mergeKindOf(entry), json)! as VaultEntry<Object?>;
+    final copy = made.stamped(_now)! as VaultEntry<Object?>;
+    final store = ref.read(attachmentStoreProvider);
+    final vaultId = state.vault.id;
+    Future<NoteAttachment> own(NoteAttachment file) async =>
+        kmServerFileId(file) != null && await store.exists(vaultId, file.id) ? kmUnnamedFile(file) : file;
+    if (copy is SecureNote && copy.files.isNotEmpty) {
+      return copy.copyWith(attachments: [for (final file in copy.files) await own(file)]);
+    }
+    if (copy is VaultFile) return copy.copyWith(file: await own(copy.file));
+    return copy;
   }
 
   /// Makes the entries of [space] with an id in [ids] the person's own, before the space's entries are taken off this

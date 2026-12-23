@@ -22,9 +22,24 @@ class SpaceReadOnlyNotice extends StatelessWidget {
 /// Says that the space [entry] is in is gone (`HiddenPasswords.spaceGone`), and takes the item back to the person's own.
 /// Takes no room for any other item.
 class SpaceGoneNotice extends ConsumerWidget {
-  const SpaceGoneNotice({super.key, required this.entry});
+  const SpaceGoneNotice({super.key, required this.entry, this.closes = true, this.save});
 
   final VaultEntry<Object?> entry;
+
+  /// Whether the sheet or page this is on shows [entry] alone, and closes once it is taken home under its new id.
+  final bool closes;
+
+  /// Saves what is typed and not saved yet, before the item is taken home; false stops that.
+  final Future<bool> Function()? save;
+
+  Future<void> _takeHome(BuildContext context, WidgetRef ref) async {
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    final notifier = ref.read(vaultControllerProvider.notifier);
+    if (save != null && !await save!()) return;
+    final moved = await notifier.moveToJustMe(entry);
+    if (moved && closes && route != null && route.isCurrent && !route.isFirst) navigator.pop();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +55,7 @@ class SpaceGoneNotice extends ConsumerWidget {
             Text(context.t('space.item.gone')),
             TextButton(
               key: const ValueKey('space-gone-home'),
-              onPressed: () => unawaited(ref.read(vaultControllerProvider.notifier).moveToJustMe(entry)),
+              onPressed: () => unawaited(_takeHome(context, ref)),
               child: Text(context.t('space.item.moveHome')),
             ),
           ],

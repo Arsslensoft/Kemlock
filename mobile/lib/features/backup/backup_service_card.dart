@@ -340,7 +340,7 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
             else
               CustomFieldsView(fields: _service.fields, hideSecrets: hidesSecretsOf(ref, _service)),
             if (_adding && !readOnly) _addForm(context) else _actions(context, readOnly: readOnly),
-            SpaceGoneNotice(entry: _service),
+            SpaceGoneNotice(entry: _service, closes: false),
             if (readOnly)
               const Padding(padding: EdgeInsets.only(top: 12), child: SpaceReadOnlyNotice())
             else if (!_editingFields)
