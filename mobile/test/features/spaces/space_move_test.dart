@@ -239,7 +239,15 @@ void main() {
       final local = familyLists();
       await sourceOn(server, sam, {}).moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds);
       // Another phone of the account adds an entry on the server, which the file never held
-      final theirs = Login(id: uuid(0x2000), name: 'Theirs', username: 'me', password: 'pw', spaceId: familyUuid, addedAt: 9000, updatedAt: 9000);
+      final theirs = Login(
+        id: uuid(0x2000),
+        name: 'Theirs',
+        username: 'me',
+        password: 'pw',
+        spaceId: familyUuid,
+        addedAt: 9000,
+        updatedAt: 9000,
+      );
       final onServer = rescopedTo(local, familyUuid);
       await (await anchoredSourceOn(server, sam, {})).syncSpace(
         familyUuid,

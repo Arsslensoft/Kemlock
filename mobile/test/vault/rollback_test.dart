@@ -194,7 +194,13 @@ void main() {
     final written = old.withPassword('p1', 2000);
     ItemVersion version(int at, String name) => ItemVersion(at: at, data: {'name': name});
     final synced = withVersions(
-      written.copyWith(note: 'theirs', previousPasswords: [...written.previousPasswords!, const PreviousPassword(password: 'x', until: 1)]),
+      written.copyWith(
+        note: 'theirs',
+        previousPasswords: [
+          ...written.previousPasswords!,
+          const PreviousPassword(password: 'x', until: 1),
+        ],
+      ),
       [version(1000, 'Older bank')],
     );
 

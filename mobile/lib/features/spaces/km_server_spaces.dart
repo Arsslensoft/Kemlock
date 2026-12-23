@@ -375,7 +375,13 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     if (lost != null && lost.name == name && await _isMade(connection, account, lost.space, lost.signed)) {
       space = lost.space;
     } else {
-      await _mover.createSpace(connection, account, space, name, onNoAnswer: (signed) => _lost = (name: name, space: space, signed: signed));
+      await _mover.createSpace(
+        connection,
+        account,
+        space,
+        name,
+        onNoAnswer: (signed) => _lost = (name: name, space: space, signed: signed),
+      );
     }
     _lost = null;
     final state = await _sync(space, connection, account).chainState();

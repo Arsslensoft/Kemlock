@@ -79,11 +79,8 @@ Map<String, Object?> _revertible(Map<String, Object?> old, Map<String, Object?> 
   final sitesMoved = websites.any((key) => !_same(mine[key], held[key]));
   for (final key in {...old.keys, ...mine.keys}) {
     if (const {'tags', 'documents', 'attachments'}.contains(key)) continue;
-    if ((old[key], mine[key], held[key]) case (
-      final Map<String, Object?> was,
-      final Map<String, Object?> wrote,
-      final Map<String, Object?> now,
-    ) when key == 'address') {
+    if ((old[key], mine[key], held[key])
+        case (final Map<String, Object?> was, final Map<String, Object?> wrote, final Map<String, Object?> now) when key == 'address') {
       out[key] = _revertible(was, wrote, now);
     } else if (websites.contains(key) ? sitesMoved : !_same(mine[key], held[key])) {
       mine.containsKey(key) ? out[key] = mine[key] : out.remove(key);
