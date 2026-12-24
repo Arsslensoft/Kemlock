@@ -392,8 +392,15 @@ void main() {
       final token = server.issueTokens('jkt')['accessToken']! as String;
 
       expect(await auth.devices(_server, token), hasLength(1));
-      await auth.registerPushToken(_server, token, (kind: 'apns', token: 'push-token-1'));
-      await auth.registerPushToken(_server, token, (kind: 'unifiedpush', token: 'https://ntfy.example/upAbC123?up=1'));
+      await auth.registerPushToken(_server, token, (kind: 'apns', token: 'push-token-1', keys: null));
+      await auth.registerPushToken(_server, token, (
+        kind: 'unifiedpush',
+        token: 'https://ntfy.example/upAbC123?up=1',
+        keys: (
+          p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+          auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+        ),
+      ));
       await auth.unregisterPushToken(_server, token);
       await auth.signOutDevice(_server, token, FakeKemlockServer.deviceId);
       final keys = {...account.material()}..remove('keyVersion');
@@ -862,6 +869,8 @@ void main() {
       ('POST', '/account/opaque-epoch/start', 'km_auth_api.dart, KmAuthApi.opaqueEpochStart'),
       ('PUT', '/account/opaque-epoch/finish', 'km_auth_api.dart, KmAuthApi.opaqueEpochFinish'),
       ('DELETE', '/account/password', 'km_auth_api.dart, KmAuthApi.removePassword'),
+      ('POST', '/account/password/first/start', 'km_account_changes.dart, KmAccountChanges.setFirstPassword'),
+      ('POST', '/account/password/first', 'km_account_changes.dart, KmAccountChanges.setFirstPassword'),
       ('POST', '/accounts/register/start', 'km_register.dart, registerKmAccount'),
       ('POST', '/accounts/register/finish', 'km_register.dart, registerKmAccount'),
       ('POST', '/accounts/confirm-email/resend', 'km_register.dart, resendKmConfirmation'),

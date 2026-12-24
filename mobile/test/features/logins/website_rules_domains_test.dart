@@ -109,6 +109,23 @@ void main() {
     });
   });
 
+  group('a suffix anyone can open a site under', () {
+    test('is filled on itself alone, from a login’s rule, an account’s issuer and an account’s rule', () {
+      const pair = ['=pythonanywhere.com', '=www.pythonanywhere.com'];
+      const rules = [WebsiteRule('https://www.pythonanywhere.com/login/')];
+
+      expect(loginDomains(_login(rules), suffixes: bundledSuffixes), pair);
+      expect(autofillDomains('pythonanywhere.com', suffixes: bundledSuffixes), pair);
+      expect(autofillDomains('Hosting', suffixes: bundledSuffixes, rules: rules), pair);
+    });
+
+    test('a Host rule on a www host stays on that host', () {
+      const rules = [WebsiteRule('www.example.co.uk', match: WebsiteMatch.host)];
+
+      expect(autofillDomains('Shop', suffixes: bundledSuffixes, rules: rules), ['=www.example.co.uk']);
+    });
+  });
+
   group('a Never website does not link a code (task 6.4)', () {
     test('a code whose only website is on Never is not offered to a new login for that website', () {
       final code = _account('Example Co', const [WebsiteRule('example.co', match: WebsiteMatch.never)]);

@@ -193,7 +193,7 @@ void main() {
                   account: account,
                   allTags: const ['Work', 'Dev', 'Personal', 'Bank'],
                   onDelete: (_) {},
-                  onUpdate: (_) {},
+                  onUpdate: (_, {collection, from}) {},
                 ),
                 child: const Text('open'),
               ),

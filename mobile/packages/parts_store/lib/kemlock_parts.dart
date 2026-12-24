@@ -1,6 +1,7 @@
 /// The store build's parts (openspec: add-fdroid-release, design decision
 /// 1): QR codes through `mobile_scanner` (ML Kit on Android, Vision on iOS),
-/// text in pictures through ML Kit, and text in PDFs through pdfrx (PDFium).
+/// text in pictures through `picture_text` (ML Kit on Android, Vision on iOS), and text
+/// in PDFs through pdfrx (PDFium).
 /// The free build's `kemlock_parts`, in `packages/parts_free`, exports the
 /// same names; the app reads them as the default values of its providers and
 /// imports nothing else of either.
@@ -30,7 +31,7 @@ ScannerSource newScannerSource() => MobileScannerSource();
 QrImageReader newQrImageReader() => MobileScannerImageReader();
 
 /// Finds the text in a picture.
-const ImageTextReader imageTextReader = MlKitImageTextReader();
+const ImageTextReader imageTextReader = DeviceImageTextReader();
 
 /// Finds the text in a PDF.
 const PdfTextReader pdfTextReader = PdfrxTextReader();

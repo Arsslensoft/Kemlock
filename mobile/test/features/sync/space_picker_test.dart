@@ -42,7 +42,7 @@ class _HostState extends State<_Host> {
       const Text('Above'),
       SpacePicker(
         value: _value,
-        onChanged: (id) {
+        onChanged: (id, _) {
           widget.changes.add(id);
           setState(() => _value = id);
         },

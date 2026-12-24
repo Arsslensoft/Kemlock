@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/backup/add_backup_service_sheet.dart';
+import 'package:kemlock/features/cards/card_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/notes/note_page.dart';
 import 'package:kemlock/features/vault/add_to_vault_sheet.dart';
+import 'package:kemlock/features/vault/shown_filter.dart';
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/ui/ui.dart';
@@ -131,6 +133,28 @@ void main() {
 
     expect(find.byType(NotePage), findsNothing);
     expect(location(app), '/settings');
+  });
+
+  testWidgets('shows the kind of what was just added, and leaves the filter alone when nothing was', (tester) async {
+    final app = await openVault(tester);
+    VaultFilter shown() => app.container.read(shownVaultFilterProvider);
+
+    await add(tester);
+    await tapOn(tester, find.text(t('vault.add.card')));
+    Navigator.of(tester.element(find.byType(CardEditSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(shown(), VaultFilter.logins);
+
+    await add(tester);
+    await tapOn(tester, find.text(t('vault.add.card')));
+    await tester.enterText(field(t('cards.field.name')), 'Everyday');
+    await tester.enterText(field(t('cards.field.number')), '4111111111111111');
+    await tester.pump();
+    await tapOn(tester, find.descendant(of: find.byType(CardEditSheet), matching: find.text(t('cards.save'))));
+    await tester.pumpAndSettle();
+    expect(app.state.cards, hasLength(1));
+    expect(shown(), VaultFilter.cards);
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('keeps keys and people behind one row, on a second sheet', (tester) async {

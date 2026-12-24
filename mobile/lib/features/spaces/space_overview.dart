@@ -9,6 +9,7 @@
 
 import 'dart:typed_data';
 
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../../crypto/account/bundle.dart';
@@ -53,6 +54,18 @@ class SpaceSheetData {
 
   /// By `seq`, the time the record was made, to date a key.
   final Map<int, int> recordTimes;
+
+  /// This data with [names] for the accounts the server has given none.
+  SpaceSheetData naming(Map<String, String> names) => names.isEmpty
+      ? this
+      : SpaceSheetData(
+          spaceName: spaceName,
+          collectionNames: collectionNames,
+          memberNames: {...names, ...memberNames},
+          offers: offers,
+          reconfirm: reconfirm,
+          recordTimes: recordTimes,
+        );
 
   String member(String account) => memberNames[account] ?? shortId(account);
 
@@ -402,6 +415,7 @@ class KeysSection extends StatelessWidget {
     required this.onReplace,
     required this.replacing,
     required this.progress,
+    this.underOld = 0,
   });
 
   final SpaceState state;
@@ -412,11 +426,16 @@ class KeysSection extends StatelessWidget {
   final bool replacing;
   final String? progress;
 
+  /// Items a replacement that stopped left under an old key.
+  final int underOld;
+
   @override
   Widget build(BuildContext context) {
     final seq = state.commitmentsOf(const KeyRef.space()).isEmpty ? null : state.commitmentsOf(const KeyRef.space()).last.seq;
     final at = seq == null ? null : data.recordTimes[seq];
-    final date = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true).toIso8601String().substring(0, 10);
+    final date = at == null
+        ? null
+        : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(DateTime.fromMillisecondsSinceEpoch(at * 1000));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -429,9 +448,11 @@ class KeysSection extends StatelessWidget {
           key: const ValueKey('space-key-version'),
         ),
         if (state.keysNeedReplacing) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.keys.need'))),
+        if (!state.keysNeedReplacing && underOld > 0)
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('space.keys.underOld'))),
         if (replacing) const LinearProgressIndicator(),
         if (progress != null) SheetText(progress!),
-        if (state.keysNeedReplacing && onReplace != null)
+        if ((state.keysNeedReplacing || underOld > 0) && onReplace != null)
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton(

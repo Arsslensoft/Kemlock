@@ -239,8 +239,8 @@ class _AdvancedToggle extends StatelessWidget {
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 46,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(

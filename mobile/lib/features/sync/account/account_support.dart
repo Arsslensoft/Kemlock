@@ -38,6 +38,7 @@ import '../kemlock_setup.dart' show kemlockProblemText;
 import '../sync_sheet_frame.dart' show SheetText;
 import '../sync_store.dart';
 import 'kemlock_secret_keys.dart';
+import 'refused_passkey.dart';
 
 export '../../../platform/secret_selection.dart' show SecretSelection, secretTextMenu;
 
@@ -57,6 +58,8 @@ const _refusalSlugs = {
   // An account with nothing to prove it with (no password, no step, no passkey), and a session too old to add its first passkey
   'add-passkey-first': 'addPasskeyFirst',
   'sign-in-again': 'signInAgain',
+  // A code typed while setting up a second step
+  'code-wrong': 'codeWrong',
 };
 
 /// The server's own words for a fresh proof it refused, as its 400 `detail` says them, and the end of the `kemlock.acct.problem.*`
@@ -77,6 +80,7 @@ String? _proofRefusal(String detail) {
 /// The words for what stopped an account step: the account's own refusals first, the sign-in and server problems as the
 /// sign-in sheet says them.
 String accountProblemText(BuildContext context, Object error) => switch (error) {
+  KmPasskeyNotAdded(:final cause) => context.t('kemlock.acct.passkeys.notAdded', {'reason': accountProblemText(context, cause)}),
   KmAccountError(:final issue) => context.t('kemlock.acct.problem.${issue.name}'),
   KmRegisterError(:final issue) => context.t('kemlock.acct.register.problem.${issue.name}'),
   KmEmergencyError(:final issue) => context.t('kemlock.acct.emergency.problem.${issue.name}'),
@@ -88,6 +92,9 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   ),
   KmError(status: 400, :final message?) when _proofRefusal(message) != null => context.t('kemlock.acct.problem.${_proofRefusal(message)}'),
   KmError(:final slug?) when _refusalSlugs.containsKey(slug) => context.t('kemlock.acct.problem.${_refusalSlugs[slug]}'),
+  // A step of an account that is signed in: a 401 is the code or password given for it, a mistyped authenticator code
+  // above all, never the sign-in's email and password
+  KmError(problem: KmProblem.auth, status: 401) => context.t('kemlock.acct.problem.notAccepted'),
   KmError(problem: KmProblem.server || KmProblem.stale || KmProblem.auth, status: 400 || 403 || 409 || 422) => context.t(
     'kemlock.acct.problem.refused',
   ),

@@ -204,13 +204,22 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
     final againLabel = forwarded ? create : context.t('generator.again');
     final onCopy = _value.isEmpty ? null : () => unawaited(_copy());
     final mono = AppType.mono().copyWith(fontSize: widget.page ? 24 : 20, height: widget.page ? 1.45 : 1.35, color: p.text);
-    final shown = Semantics(
-      liveRegion: true,
-      label: _value,
-      child: ExcludeSemantics(
-        child: _value.isEmpty
-            ? Text(forwarded && !_busy ? context.t('generator.username.placeholder') : '', style: AppType.body1.copyWith(color: b.faint))
-            : RollingText(text: _value, roll: _rolls, style: mono),
+    // Named, or a screen reader says only the made-up word, and nothing at all before there is one
+    final shown = MergeSemantics(
+      child: Semantics(
+        label: context.t('identities.field.username'),
+        child: Semantics(
+          liveRegion: true,
+          label: _value,
+          child: ExcludeSemantics(
+            child: _value.isEmpty
+                ? Text(
+                    forwarded && !_busy ? context.t('generator.username.placeholder') : '',
+                    style: AppType.body1.copyWith(color: b.faint),
+                  )
+                : RollingText(text: _value, roll: _rolls, style: mono),
+          ),
+        ),
       ),
     );
 
@@ -227,9 +236,8 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
               children: [
                 if (widget.page) ...[
                   ConstrainedBox(constraints: const BoxConstraints(minHeight: 70), child: shown),
-                  // A username has no strength to speak of: the bar is full, as it is made at random
-                  if (_value.isNotEmpty)
-                    ResultMeter(value: _value, bars: 5, label: context.t('generator.madeAtRandom'), color: p.textSecondary),
+                  // A username has no strength to speak of, so there is no bar: a full one called a plain word strong
+                  if (_value.isNotEmpty) ResultMeter(value: _value, label: context.t('generator.madeAtRandom'), color: p.textSecondary),
                 ] else ...[
                   shown,
                   Row(
@@ -244,7 +252,16 @@ class _UsernamePanelState extends ConsumerState<UsernamePanel> {
             ),
           ),
         ),
-        if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
+        if (_error != null)
+          AppAlert(
+            // Nothing typed yet is no mistake: the message says what to type
+            severity: switch (settings.type) {
+              UsernameType.plusAddress when settings.baseEmail.isEmpty => AlertSeverity.info,
+              UsernameType.catchAll when settings.catchAllDomain.isEmpty => AlertSeverity.info,
+              _ => AlertSeverity.error,
+            },
+            child: Text(_error!),
+          ),
         if (widget.page)
           PageActions(onSave: _value.isEmpty ? null : _use, againIcon: againIcon, againLabel: againLabel, onAgain: onAgain, onCopy: onCopy),
         SegmentedControl<UsernameType>(

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
+import '../../platform/app_settings.dart';
 import '../../platform/scanner_source.dart';
 import '../../ui/ui.dart';
 import '../settings/auto_lock.dart';
@@ -156,6 +157,16 @@ class _QrViewfinderState extends ConsumerState<QrViewfinder> with TickerProvider
     widget.onScan(value);
   }
 
+  /// Starts again after a failure: the camera may have been allowed since.
+  void _retry() {
+    _last = null;
+    unawaited(
+      _source.stop().then((_) async {
+        if (mounted && _wanted) await _holds.withHeld(_source.start);
+      }),
+    );
+  }
+
   void _flip() {
     _last = null;
     unawaited(_source.switchCamera());
@@ -250,6 +261,22 @@ class _QrViewfinderState extends ConsumerState<QrViewfinder> with TickerProvider
                       right: 16,
                       bottom: 18,
                       child: IgnorePointer(child: Center(child: _HintChip(hint))),
+                    ),
+                  if (!found && state.phase == ScannerPhase.failed)
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: [
+                          // The system asks only so often: after that the camera is given back in the settings alone
+                          if (state.failure?.kind == ScannerFailureKind.permissionDenied)
+                            FilledButton(
+                              onPressed: () => unawaited(ref.read(appSettingsProvider).open()),
+                              child: Text(context.t('qrScanner.openSettings')),
+                            ),
+                          FilledButton.tonal(onPressed: _retry, child: Text(context.t('qrScanner.retry'))),
+                        ],
+                      ),
                     ),
                   if (live && state.cameraCount > 1)
                     Positioned(

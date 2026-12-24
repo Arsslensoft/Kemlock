@@ -72,12 +72,28 @@ void main() {
   });
 
   group('with distributors installed', () {
+    testWidgets('a lock while a distributor is chosen leaves the sync settings as they were', (tester) async {
+      final push = FakePushTokens.unifiedPush(installed: [_ntfy]);
+      final kit = await _open(tester, push, target: _target.copyWith(push: false));
+      push.onStart = () => kit.vault.lock();
+
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
+      await tester.tap(find.text(t('kemlock.push.changes')));
+      await tester.pumpAndSettle();
+
+      final opened = (await tester.runAsync(() => kit.vaultStore.unlockVault('pw')))!;
+      await kit.sync.load(opened);
+      expect(kit.settings?.kemlock?.accountId, _target.accountId);
+      expect(kit.settings?.kemlock?.push, isFalse);
+    });
+
     testWidgets('turning the switch on asks the distributor to start, then saves it', (tester) async {
       final push = FakePushTokens.unifiedPush(installed: [_ntfy]);
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
       expect(_on(tester), isFalse);
       expect(find.text(t('kemlock.push.unifiedpush.hint')), findsOneWidget);
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -90,13 +106,14 @@ void main() {
     testWidgets('turning the switch on asks for a sync once it is saved, which registers an endpoint that came first', (tester) async {
       final push = FakePushTokens.unifiedPush(
         installed: [_ntfy],
-        token: (kind: pushKindUnifiedPush, token: 'https://ntfy.example.com/up1'),
+        token: (kind: pushKindUnifiedPush, token: 'https://ntfy.example.com/up1', keys: null),
       );
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
       var requests = 0;
       final stop = kit.sync.onSyncRequest(() => requests++);
       addTearDown(stop);
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -108,6 +125,7 @@ void main() {
       final push = FakePushTokens.unifiedPush(installed: [_ntfy, _nextPush])..startAnswer = false;
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
@@ -149,12 +167,29 @@ void main() {
       final push = FakePushTokens.unifiedPush(installed: [_ntfy], inUse: _ntfy);
       final kit = await _open(tester, push, taken: taken);
 
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
       await tester.tap(find.text(t('kemlock.push.changes')));
       await tester.pumpAndSettle();
 
       expect(kit.settings?.kemlock?.push, isFalse);
       expect(taken.map((target) => target.push), [false]);
       expect(push.calls, ['stop']);
+    });
+
+    testWidgets('turning it off leaves the registration to the phone’s other vaults', (tester) async {
+      final taken = <KemlockTarget>[];
+      final push = FakePushTokens.unifiedPush(installed: [_ntfy], inUse: _ntfy);
+      final kit = await _open(tester, push, taken: taken);
+      kit.kv.setItem('backmycodes_vault_config::other', '{}');
+
+      await tester.ensureVisible(find.text(t('kemlock.push.changes')));
+      await tester.tap(find.text(t('kemlock.push.changes')));
+      await tester.pumpAndSettle();
+
+      expect(kit.settings?.kemlock?.push, isFalse);
+      expect(taken, hasLength(1));
+      expect(push.calls, isNot(contains('stop')));
+      expect(_on(tester), isFalse);
     });
   });
 }

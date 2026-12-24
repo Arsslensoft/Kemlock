@@ -27,10 +27,14 @@ paths = [
 ]
 
 [[allowlists]]
-description = "Sample secrets in the tests: RFC 6238's SHA-1 test secret in base32, and values the tests make up"
+description = "Sample secrets in the tests: RFC 6238's SHA-1 test secret in base32, RFC 8291's example push key, and values the tests make up"
 regexes = [
   '''^GEZDGNBVGY3TQOJQ(GEZDGNBVGY3TQOJQ)?$''',
   '''^fixture-pass-\d+$''',
   '''^Xk9-news-generated$''',
   '''^SGVsbG8h3q2\+7w==$''',
+  '''^KRSXG5CTMVRXEZLU$''',
+  '''^Zm9vYmFyYmF6cXV4LV8wMTIzNDU2Nzg5$''',
+  '''^foobarbazqux-_0123456789$''',
+  '''^BTBZMqHH6r4Tts7J_aSIgg$''',
 ]

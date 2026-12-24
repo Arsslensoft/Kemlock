@@ -8,7 +8,9 @@ import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
+import 'generate_key_sheet.dart' show isKeyAddress;
 import 'key_bridge.dart';
 import 'key_edit_gate.dart';
 
@@ -35,6 +37,9 @@ class KeyUserIdSheet extends ConsumerStatefulWidget {
 }
 
 class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
+  /// The id the item was last found under. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.keyId;
+
   final _name = TextEditingController();
   final _email = TextEditingController();
   var _makePrimary = false;
@@ -57,6 +62,7 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
 
   bool get _nameMissing => _name.text.trim().isEmpty;
   bool get _emailMissing => _email.text.trim().isEmpty;
+  bool get _emailInvalid => !_emailMissing && !isKeyAddress(_email.text.trim());
 
   /// Whether [key] has the user ID the form makes.
   bool _held(VaultKey key) {
@@ -68,7 +74,7 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
 
   Future<void> _add(VaultKey key) async {
     setState(() => _tried = true);
-    if (_nameMissing || _emailMissing || _held(key)) return;
+    if (_nameMissing || _emailMissing || _emailInvalid || _held(key)) return;
     setState(() => _working = true);
     final outcome = await runPgpChange(
       context,
@@ -84,7 +90,10 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    ref.watch(newIdsProvider);
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final held = key != null && _held(key);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -93,7 +102,7 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
         DialogHeading(icon: const Icon(Icons.person_add_alt_outlined), title: context.t('keys.change.userId.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            padding: const EdgeInsets.fromLTRB(24, floatingLabelRoom, 24, 16),
             child: Rise(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,6 +130,8 @@ class _KeyUserIdSheetState extends ConsumerState<KeyUserIdSheet> {
                       hintText: 'ada@example.org',
                       errorText: _tried && _emailMissing
                           ? context.t('keys.generate.pgp.emailMissing')
+                          : _tried && _emailInvalid
+                          ? context.t('keys.generate.pgp.emailInvalid')
                           : held
                           ? context.t('keys.change.userId.duplicate')
                           : null,

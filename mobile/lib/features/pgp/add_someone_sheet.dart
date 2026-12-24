@@ -67,8 +67,12 @@ class _AddSomeoneSheetState extends ConsumerState<AddSomeoneSheet> with ClosesOn
   }
 
   Future<void> _pickFile() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit);
     if (picked == null || !mounted) return;
+    if (picked.bytes.length > keyFileLimit) {
+      setState(() => _error = context.t('files.tooLarge'));
+      return;
+    }
     await _read(picked.bytes);
   }
 

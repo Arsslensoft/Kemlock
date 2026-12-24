@@ -115,6 +115,9 @@ class Setup {
   /// Each set of lists the scheduler stored.
   final applied = <Lists>[];
 
+  /// Runs before the lists are stored; false takes nothing, as a vault whose lists changed meanwhile does.
+  bool Function()? onApply;
+
   SyncNotifier get store => container.read(syncProvider.notifier);
   SyncSnapshot get snapshot => container.read(syncProvider);
 
@@ -176,9 +179,11 @@ Future<Setup> setup({
     webDav: container.read(webDavProvider),
     session: session,
     getLists: () => s.lists,
-    applySynced: (lists) async {
+    applySynced: (lists, _) async {
+      if (s.onApply?.call() == false) return false;
       s.applied.add(lists);
       s.lists = lists;
+      return true;
     },
     deletions: deletions,
     afterSync: afterSync,
@@ -598,6 +603,43 @@ void main() {
       expect(most, 1);
       expect(s.gets, before + 2);
       expect(running, [true, false, true, false]);
+    });
+
+    test('keeps nothing of a run whose lists weren’t taken, and runs again', () async {
+      final s = await setup(start: false);
+      await s.otherDeviceWrites([acct('tablet')]);
+      Future<Map<String, ScopeState>>? held;
+      var refused = false;
+      s.onApply = () {
+        if (!refused) {
+          refused = true;
+          return false;
+        }
+        // What was kept of the refused run, read before this one is taken
+        held ??= s.store.loadScopeStates(s.session);
+        return true;
+      };
+
+      await s.scheduler.start();
+      await s.scheduler.idle;
+
+      expect(await held, isEmpty);
+      expect(ids(s.applied.single.accounts), ['phone', 'tablet']);
+    });
+
+    test('keeps nothing of a run whose scheduler was disposed while the lists were written', () async {
+      final s = await setup(start: false);
+      await s.otherDeviceWrites([acct('tablet')]);
+      s.onApply = () {
+        s.scheduler.dispose();
+        return true;
+      };
+
+      await s.scheduler.start();
+      await s.scheduler.idle;
+
+      expect(s.applied, hasLength(1));
+      expect(await s.store.loadScopeStates(s.session), isEmpty);
     });
 
     test('is dropped when the vault locks meanwhile', () async {

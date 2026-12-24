@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../models/json.dart';
+import '../../models/secure_note.dart' show attachmentSizeLimit;
 import '../../models/vault_file.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../fields/unsaved_guard.dart';
 import '../notes/note_files.dart';
+import '../spaces/hidden_passwords.dart' show CollectionPick;
 import '../sync/space_picker.dart';
 import '../sync/sync_merge.dart' show canonical;
 import 'new_file.dart';
@@ -18,6 +21,8 @@ import 'new_file.dart';
 Future<void> showFileEditSheet(BuildContext context, VaultFile file) => showAppBottomSheet<void>(
   context,
   label: context.t('files.edit.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => FileEditSheet(file: file),
 );
 
@@ -37,15 +42,22 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
   late final _notes = TextEditingController(text: widget.file.notes ?? '');
   late var _favorite = widget.file.favorite == true;
   late String? _spaceId = widget.file.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
   late var _entry = widget.file.file;
   var _busy = false;
   var _saving = false;
+
+  /// The item as the form gave it when it opened: only what the person changes from it is saved over the vault's item.
+  late final VaultFile _opened;
 
   @override
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
     _notes.addListener(() => setState(() {}));
+    _opened = _draft;
   }
 
   @override
@@ -70,7 +82,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
 
   Future<void> _replace() async {
     final container = ProviderScope.containerOf(context, listen: false);
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: attachmentSizeLimit);
     if (picked == null || !mounted) return;
     setState(() => _busy = true);
     final entry = await sealAndStoreFile(container, picked);
@@ -88,14 +100,20 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    final saved = await ref.read(vaultControllerProvider.notifier).updateFile(_draft);
+    final saved = await ref
+        .read(vaultControllerProvider.notifier)
+        .updateFile(_draft, from: widget.file, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving || _busy, child: _form(context));
+
+  bool _unsaved() => canonical(_draft.toJson()) != canonical(_opened.toJson());
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final named = _name.text.trim().isNotEmpty;
     return Column(
@@ -105,7 +123,7 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
         DialogHeading(icon: Icon(fileIcon(_entry)), title: context.t('files.edit.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
@@ -150,7 +168,15 @@ class _FileEditSheetState extends ConsumerState<FileEditSheet> {
                     ),
                   ],
                 ),
-                SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                SpacePicker(
+                  entryId: widget.file.id,
+                  value: _spaceId,
+                  picked: _collection,
+                  onChanged: (id, picked) => setState(() {
+                    _spaceId = id;
+                    _collection = picked;
+                  }),
+                ),
                 if (!named) Text(context.t('files.error.name'), style: AppType.caption.copyWith(color: p.textSecondary)),
                 FilledButton(
                   style: largeButtonStyle,

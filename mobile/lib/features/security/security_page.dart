@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
@@ -30,6 +31,7 @@ import '../breaches/hibp.dart';
 import '../cards/card_sheet.dart';
 import '../identities/identity_sheet.dart';
 import '../keys/key_sheet.dart';
+import '../links/link_account.dart';
 import '../lock/password_strength.dart';
 import '../logins/login_health.dart';
 import '../logins/login_listing.dart';
@@ -105,12 +107,19 @@ class SecurityPage extends ConsumerWidget {
     };
     final findings = result?.findings ?? const <Finding>[];
     final health = ref.watch(loginHealthProvider);
-    final accountIds = {for (final account in ref.watch(vaultControllerProvider.select((state) => state.accounts))) account.id};
+    final accounts = ref.watch(vaultControllerProvider.select((state) => state.accounts));
+    final owner = ref.watch(linkAccountProvider);
     final now = ref.watch(clockProvider)();
     final locale = Localizations.localeOf(context).toLanguageTag();
     final messages = context.messages;
-    LoginListing listingOf(Login login) =>
-        loginListing(messages, login, now: now, accountIds: accountIds, locale: locale, warnings: health.of(login.id));
+    LoginListing listingOf(Login login) => loginListing(
+      messages,
+      login,
+      now: now,
+      hasCode: codeOfLogin(login, accounts, account: owner) != null,
+      locale: locale,
+      warnings: health.of(login.id),
+    );
     final checking = answers.isLoading || result == null;
     final total = findings.length + alerts.length;
     final p = context.palette;
@@ -144,66 +153,68 @@ class SecurityPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: p.background,
-      body: ListView(
-        padding: ShellPage.padding(context),
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back_rounded),
-              onPressed: () => context.go('/vault'),
-            ),
-          ),
-          PageTitle(title: context.t('security.title'), subtitle: context.t('security.subtitle')),
-          const SizedBox(height: 16),
-          const LeakConfirmBanner(),
-          _ExposedNotice(check: check, failed: answers.value?.failed ?? 0),
-          if (result != null) ...[
-            Padding(
-              key: const ValueKey('security-score'),
-              padding: const EdgeInsets.only(bottom: 16),
-              child: SecurityScoreRing(score: result.score),
-            ),
-          ],
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    checking
-                        ? context.t('security.checking')
-                        : total == 0
-                        ? context.t('security.summary.good')
-                        : context.t('security.summary.some', {'count': total}),
-                    style: AppType.body1.copyWith(color: total == 0 && !checking ? context.bmc.accentText : p.text),
-                  ),
-                ),
+      body: StatusBarScrim(
+        child: ListView(
+          padding: ShellPage.padding(context),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => context.go('/vault'),
               ),
-              const SizedBox(width: 12),
-              OutlinedButton.icon(
-                onPressed: answers.isLoading ? null : () => unawaited(checkNow(ref)),
-                icon: const Icon(Icons.refresh_rounded),
-                label: Text(context.t('security.checkNow')),
+            ),
+            PageTitle(title: context.t('security.title'), subtitle: context.t('security.subtitle')),
+            const SizedBox(height: 16),
+            const LeakConfirmBanner(),
+            _ExposedNotice(check: check, failed: answers.value?.failed ?? 0),
+            if (result != null) ...[
+              Padding(
+                key: const ValueKey('security-score'),
+                padding: const EdgeInsets.only(bottom: 16),
+                child: SecurityScoreRing(score: result.score),
               ),
             ],
-          ),
-          if (logins.isEmpty && alerts.isEmpty && findings.isEmpty)
-            EmptyState(icon: const Icon(Icons.shield_outlined), title: context.t('security.noLogins'))
-          else if (!checking && total == 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: AppAlert(severity: AlertSeverity.success, child: Text(context.t('security.empty'))),
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      checking
+                          ? context.t('security.checking')
+                          : total == 0
+                          ? context.t('security.summary.good')
+                          : context.t('security.summary.some', {'count': total}),
+                      style: AppType.body1.copyWith(color: total == 0 && !checking ? context.bmc.accentText : p.text),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: answers.isLoading ? null : () => unawaited(checkNow(ref)),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(context.t('security.checkNow')),
+                ),
+              ],
             ),
-          ...sections,
-          const EmailBreachSection(),
-          const _SpaceReportsSection(),
-          const SizedBox(height: 24),
-          Text(context.t('security.note'), style: AppType.caption.copyWith(color: context.bmc.faint)),
-          const SizedBox(height: 8),
-          const _Credits(),
-        ],
+            if (logins.isEmpty && alerts.isEmpty && findings.isEmpty)
+              EmptyState(icon: const Icon(Icons.shield_outlined), title: context.t('security.noLogins'))
+            else if (!checking && total == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: AppAlert(severity: AlertSeverity.success, child: Text(context.t('security.empty'))),
+              ),
+            ...sections,
+            const EmailBreachSection(),
+            const _SpaceReportsSection(),
+            const SizedBox(height: 24),
+            Text(context.t('security.note'), style: AppType.caption.copyWith(color: context.bmc.faint)),
+            const SizedBox(height: 8),
+            const _Credits(),
+          ],
+        ),
       ),
     );
   }

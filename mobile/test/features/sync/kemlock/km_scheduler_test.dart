@@ -59,7 +59,7 @@ class _Backend implements KemlockBackend {
     states.add(state);
     await gate?.future;
     final doc = SyncDoc(accounts: [...local.accounts, ...add]);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'c$calls'}, skipped: 2);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'c$calls'}, skipped: 2, takenIds: const <String>[]);
   }
 
   @override
@@ -119,7 +119,10 @@ Future<_Setup> _setup({SyncSettings? settings, List<OtpAccount> local = const []
       webDav: container.read(webDavProvider),
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (lists) async => s.lists = lists,
+      applySynced: (lists, _) async {
+        s.lists = lists;
+        return true;
+      },
       kemlock: backend,
       startTimer: (delay, callback) {
         final timer = _Timer(callback);

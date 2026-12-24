@@ -20,13 +20,15 @@ import '../../ui/ui.dart';
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_view.dart';
-import 'server_spaces.dart' show HeldItemError, HeldItemProblem, HeldSpaceItem;
+import 'held_content_view.dart';
+import 'server_spaces.dart' show HeldItemError, HeldItemProblem, HeldSpaceContent, HeldSpaceItem;
 import 'space_actions.dart';
 import 'space_chain.dart';
 import 'space_invites.dart';
 import 'space_notices.dart';
 import 'space_overview.dart';
 import 'space_pending.dart';
+import 'space_replace.dart' show KeyReplacementError, KeyReplacementProblem;
 import 'space_state.dart';
 
 /// The key of the Approve button of the change with [id], for tests.
@@ -74,12 +76,17 @@ class ServerSpaceSheet extends StatefulWidget {
     this.loadHeld,
     this.keepHeld,
     this.deleteHeld,
+    this.heldContent,
+    this.keepSeen,
+    this.mayReveal,
     this.actions,
     this.data = const SpaceSheetData(),
     this.confirmMember,
     this.lookupAccount,
     this.resendInvite,
     this.replaceKeys,
+    this.nameItems,
+    this.loadUnderOldKey,
     this.itemCount,
     this.scan,
     this.homeDown,
@@ -93,6 +100,9 @@ class ServerSpaceSheet extends StatefulWidget {
     this.onLeft,
     this.openReport,
     this.copyOpen = false,
+    this.returned = const {},
+    this.keepReturned,
+    this.unchecked = const {},
   });
 
   /// The verified chain's state, and the account whose app this is.
@@ -119,6 +129,12 @@ class ServerSpaceSheet extends StatefulWidget {
   final Future<void> Function(String id)? keepHeld;
   final Future<void> Function(String id)? deleteHeld;
 
+  /// What a held item with no accepted copy holds ([KmSpaceSync.heldContent]), and the keep of the copy that was shown, by
+  /// its `seen`. [mayReveal] answers whether a secret of it may be shown; without it none is.
+  final Future<HeldSpaceContent?> Function(String id)? heldContent;
+  final Future<void> Function(String id, String seen)? keepSeen;
+  final Future<bool> Function()? mayReveal;
+
   /// What a member does here (`KmSpaceSync.actions`). Without it the sheet only shows the space.
   final SpaceActions? actions;
 
@@ -135,8 +151,18 @@ class ServerSpaceSheet extends StatefulWidget {
   final Future<InviteeLookup?> Function(String email)? lookupAccount;
   final Future<void> Function(String member)? resendInvite;
 
-  /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), reporting progress.
-  final Future<void> Function(void Function(String progress) onProgress)? replaceKeys;
+  /// Replaces the keys the chain marks (`KmSpaceSync.replaceKeys`), telling each batch of items sealed again. It also
+  /// carries on with a replacement that stopped. [left] counts the keys someone else has to replace, [held] the items
+  /// the server keeps back, and [reportStale] says the report settings are still under the old key. It throws a
+  /// [KeyReplacementError] that names the items nobody can open, and goes on when [holdUnreadable] names them.
+  final Future<({int left, int held, bool reportStale})> Function(void Function(int done, int total) onBatch, Set<String> holdUnreadable)?
+  replaceKeys;
+
+  /// What the items with these ids were called when this phone could open them, for the question about setting them aside.
+  final Future<Map<String, String>> Function(Set<String> ids)? nameItems;
+
+  /// How many items of [state] are under an old key and this account may seal again (`KmSpaceSync.itemsUnderOldKey`).
+  final Future<int> Function(SpaceState state)? loadUnderOldKey;
 
   /// How many items [collection] holds on this phone, for what a removed member could open.
   final int Function(String collection)? itemCount;
@@ -179,6 +205,14 @@ class ServerSpaceSheet extends StatefulWidget {
   /// or a grant that hides passwords closes it on every phone, so the sheet says so before it makes one.
   final bool copyOpen;
 
+  /// The members a restore of the server brought back after they had been removed: nothing is written until each is
+  /// removed again or kept with [keepReturned].
+  final Set<String> returned;
+  final Future<void> Function(String member)? keepReturned;
+
+  /// Those of [returned] the restore could not be told of whether they had been removed.
+  final Set<String> unchecked;
+
   @override
   State<ServerSpaceSheet> createState() => _ServerSpaceSheetState();
 }
@@ -197,6 +231,27 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   HeldItemProblem? _heldProblem;
   String? _heldBusy;
 
+  /// What was shown of the held items with no accepted copy, by id; null for one that could not be opened.
+  final _shown = <String, HeldSpaceContent?>{};
+
+  /// The members brought back by a restore whom the person kept here.
+  final _kept = <String>{};
+  String? _keeping;
+
+  Future<void> _keep(String member) async {
+    setState(() {
+      _keeping = member;
+      _problem = null;
+    });
+    try {
+      await widget.keepReturned!(member);
+      _kept.add(member);
+    } catch (_) {
+      _problem = 'other';
+    }
+    if (mounted) setState(() => _keeping = null);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -209,6 +264,26 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       unawaited(_readHeld());
     } else {
       _heldLoaded = true;
+    }
+    if (_confirmed) {
+      unawaited(_readUnderOld());
+    }
+  }
+
+  /// Items a replacement that stopped left under an old key. A read that fails counts none: it is asked again next time.
+  Future<void> _readUnderOld() async {
+    final load = widget.loadUnderOldKey;
+    if (load == null) {
+      return;
+    }
+    var count = 0;
+    try {
+      count = await load(_state);
+    } catch (_) {
+      count = 0;
+    }
+    if (mounted) {
+      setState(() => _underOld = count);
     }
   }
 
@@ -252,6 +327,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     });
     try {
       await widget.approve(plan.change, await approvePending(plan, widget.sign));
+      widget.onChanged?.call(_state);
     } catch (_) {
       if (mounted) {
         setState(() => _sendFailed = true);
@@ -293,6 +369,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (mounted) {
         setState(() {
           _held = items;
+          // What the server serves may have changed: an item is looked at again before it is kept
+          _shown.clear();
           _heldLoaded = true;
           _heldFailed = false;
         });
@@ -307,9 +385,37 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
   }
 
-  /// Keeps or deletes a held item, then reads the list again: the server releases it, or the problem is shown.
+  /// Reads what the held item [item] holds, for the person to see before they keep it.
+  Future<void> _show(HeldSpaceItem item) async {
+    setState(() {
+      _heldBusy = item.id;
+      _heldProblem = null;
+      _heldSendFailed = false;
+    });
+    try {
+      final content = await widget.heldContent!(item.id);
+      _shown[item.id] = content;
+    } catch (_) {
+      _heldSendFailed = true;
+    }
+    if (mounted) {
+      setState(() => _heldBusy = null);
+    }
+  }
+
+  /// Keeps or deletes a held item, then reads the list again: the server releases it, or the problem is shown. An item with
+  /// no accepted copy is kept only as it was shown.
   Future<void> _release(HeldSpaceItem item, {required bool keep}) async {
-    final action = keep ? widget.keepHeld : widget.deleteHeld;
+    final seen = keep && !item.canKeep ? _shown[item.id]?.seen : null;
+    final keepSeen = widget.keepSeen;
+    final Future<void> Function(String id)? action;
+    if (!keep) {
+      action = widget.deleteHeld;
+    } else if (item.canKeep) {
+      action = widget.keepHeld;
+    } else {
+      action = seen == null || keepSeen == null ? null : (id) => keepSeen(id, seen);
+    }
     if (action == null) {
       return;
     }
@@ -343,6 +449,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   var _working = false;
   var _replacing = false;
   String? _progress;
+  var _underOld = 0;
   var _resent = false;
   var _agreeing = false;
   var _agreeFailed = false;
@@ -352,10 +459,18 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   String? _lookupProblem;
   InviteeLookup? _found;
   String _foundEmail = '';
+
+  /// The address typed for each member invited from here, shown until the server's list of members names them.
+  final _typed = <String, String>{};
+  SpaceSheetData get _data => widget.data.naming(_typed);
   var _mismatch = false;
   var _unreadable = false;
   final _email = TextEditingController();
   SpaceRole _inviteRole = SpaceRole.member;
+
+  /// The collection an invitation grants, or null for none, and with which right. Both are shown before it is sent.
+  String? _inviteCollection;
+  var _invitePermission = CollectionPermission.view;
 
   @override
   void dispose() {
@@ -472,21 +587,26 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       _working = false;
       _found = found;
       _foundEmail = email;
+      // A space with one collection is where a new member is wanted; with more, the person chooses
+      _inviteCollection = _state.collections.length == 1 ? _state.collections.keys.single : null;
+      _invitePermission = CollectionPermission.view;
       _view = _View.inviteReview;
     });
   }
 
-  /// Makes the `invite` record for the account the lookup found. It grants and seals no key: the fingerprint is compared
-  /// later, when the member has accepted and is confirmed.
+  /// Makes the `invite` record for the account the lookup found, with the grant chosen on the review. It seals no key:
+  /// the fingerprint is compared later, when the member has accepted and is confirmed.
   Future<void> _sendInvite() async {
     final actions = widget.actions;
     final found = _found;
     if (actions == null || found == null) {
       return;
     }
-    // "Everyone" goes with the invitation, as the first collection of a space nobody configures
-    final grants = {for (final id in _state.collections.keys.take(1)) id: CollectionPermission.edit};
+    final collection = _inviteCollection;
+    final grants = {if (collection != null && _state.collections.containsKey(collection)) collection: _invitePermission};
+    final email = _foundEmail;
     if (await _make(() => actions.invite(found.account, _inviteRole, grants: grants))) {
+      _typed[found.account] = email;
       _back();
     }
   }
@@ -524,7 +644,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   Future<void> _confirmTarget() async {
     final member = _target;
     final confirm = widget.confirmMember;
-    final offer = member == null ? null : widget.data.offers[member];
+    final offer = member == null ? null : _data.offers[member];
     if (member == null || confirm == null || offer == null) {
       return;
     }
@@ -535,7 +655,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
 
   Future<void> _scanTarget() async {
     final scan = widget.scan;
-    final offer = _target == null ? null : widget.data.offers[_target!];
+    final offer = _target == null ? null : _data.offers[_target!];
     if (scan == null || offer == null) {
       return;
     }
@@ -617,38 +737,94 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     if (replace == null) {
       return;
     }
-    final replacing = context.t('space.keys.replacing');
-    final replaced = context.t('space.keys.replaced');
     setState(() {
       _replacing = true;
       _problem = null;
-      _progress = replacing;
+      _progress = context.t('space.keys.replacing');
     });
-    try {
-      await replace((progress) {
-        if (mounted) {
-          setState(() => _progress = progress);
+    ({int left, int held, bool reportStale})? done;
+    String? problem;
+    var aside = const <String>{};
+    while (true) {
+      try {
+        done = await replace((batch, total) {
+          if (mounted) {
+            setState(() => _progress = context.t('space.keys.progress', {'done': batch, 'total': total}));
+          }
+        }, aside);
+      } on KeyReplacementError catch (e) {
+        // Asked again for each item that wasn't named before, so a run never sets aside what the person didn't see
+        if (e.problem == KeyReplacementProblem.unreadable && !aside.containsAll(e.items) && await _setAside(e.items)) {
+          aside = {...aside, ...e.items};
+          continue;
         }
-      });
-      final next = await widget.reloadState();
-      if (mounted) {
-        setState(() {
-          _state = next;
-          _progress = replaced;
-        });
+        problem = switch (e.problem) {
+          KeyReplacementProblem.notAllowed => 'keysNotAllowed',
+          KeyReplacementProblem.unreadable => 'keysUnreadable',
+          _ => 'keys',
+        };
+      } catch (_) {
+        problem = 'keys';
       }
-      widget.onChanged?.call(next);
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _progress = null;
-          _problem = 'keys';
-        });
-      }
+      break;
     }
+    // Read again whatever happened: a run that stopped may have replaced the keys already, and the button then carries on
+    SpaceState? next;
+    try {
+      next = await widget.reloadState();
+    } catch (_) {
+      next = null;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _state = next ?? _state;
+      _problem = problem;
+      _progress = done == null
+          ? null
+          : [
+              context.t(done.left > 0 ? 'space.keys.replacedSome' : 'space.keys.replaced'),
+              if (done.held > 0) context.t('space.keys.held'),
+              if (done.reportStale) context.t('space.keys.reportStale'),
+            ].join(' ');
+    });
+    if (next != null) {
+      widget.onChanged?.call(next);
+    }
+    await _readUnderOld();
     if (mounted) {
       setState(() => _replacing = false);
     }
+  }
+
+  /// Whether the person agrees to replace the keys without the items [ids], which don't open: they are set aside, and
+  /// can then only be deleted.
+  Future<bool> _setAside(Set<String> ids) async {
+    var names = const <String, String>{};
+    try {
+      names = await widget.nameItems?.call(ids) ?? names;
+    } catch (_) {
+      // Listed by their ids
+    }
+    if (!mounted) {
+      return false;
+    }
+    return showConfirmDialog(
+      context,
+      title: context.t('space.keys.aside.title', {'count': ids.length}),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(context.t('space.keys.aside.body')),
+          for (final id in ids) Text(names[id] ?? context.t('space.keys.aside.unnamed', {'id': id.length > 8 ? id.substring(0, 8) : id})),
+        ],
+      ),
+      confirmLabel: context.t('space.keys.aside.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
   }
 
   /// What a member could open, for the words before a removal: each collection they have access to, with its items.
@@ -657,10 +833,10 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     final list = [
       for (final collection in _state.collectionsOf(member).toList()..sort())
         if (count == null)
-          widget.data.collection(collection)
+          _data.collection(collection)
         else
           context.t('space.remove.item', {
-            'name': widget.data.collection(collection),
+            'name': _data.collection(collection),
             'items': context.t('space.remove.items', {'form': count(collection) == 1 ? 'one' : 'other', 'items': count(collection)}),
           }),
     ];
@@ -694,10 +870,35 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (_problem != null)
         AppAlert(
           severity: AlertSeverity.error,
-          child: Text(_problem == 'keys' ? context.t('space.keys.failed') : context.t('space.error', {'problem': _problem!})),
+          child: Text(switch (_problem) {
+            'keys' => context.t('space.keys.failed'),
+            'keysNotAllowed' => context.t('space.keys.notAllowed'),
+            'keysUnreadable' => context.t('space.keys.unreadable'),
+            _ => context.t('space.error', {'problem': _problem!}),
+          }),
         ),
       if (_resent) AppAlert(severity: AlertSeverity.success, child: Text(context.t('space.member.resent'))),
       if (_working) const LinearProgressIndicator(),
+      for (final id in widget.returned)
+        if (!_kept.contains(id) && (_state.member(id)?.inSpace ?? false))
+          AppAlert(
+            severity: AlertSeverity.warning,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.t(widget.unchecked.contains(id) ? 'space.unchecked' : 'space.returned', {
+                    'name': _data.memberNames[id] ?? shortId(id),
+                  }),
+                ),
+                TextButton(
+                  key: ValueKey('space-returned-keep-$id'),
+                  onPressed: widget.keepReturned == null || _keeping != null ? null : () => unawaited(_keep(id)),
+                  child: Text(context.t('space.returned.keep')),
+                ),
+              ],
+            ),
+          ),
       if (!waiting) ...[
         if (widget.openReport != null && _confirmed)
           Align(
@@ -712,7 +913,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         MembersSection(
           state: _state,
           account: widget.account,
-          data: widget.data,
+          data: _data,
           enabled: _canAct,
           onInvite: mayInvite ? () => setState(() => _view = _View.invite) : null,
           onConfirm: (member) => setState(() {
@@ -729,7 +930,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         CollectionsSection(
           state: _state,
           account: widget.account,
-          data: widget.data,
+          data: _data,
           enabled: _canAct,
           onGrant: (collection, grantee, permission) => unawaited(_grant(collection, grantee, permission)),
           onUngrant: (collection, grantee) => unawaited(_make(() => widget.actions!.ungrant(collection, grantee))),
@@ -757,10 +958,11 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           ),
         KeysSection(
           state: _state,
-          data: widget.data,
+          data: _data,
           onReplace: mayReplace ? _replaceKeys : null,
           replacing: _replacing,
           progress: _progress,
+          underOld: _underOld,
         ),
       ],
       if (_state.member(widget.account)?.inSpace ?? false) ...[
@@ -805,6 +1007,16 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
           _HeldTile(
             item: item,
             busy: _heldBusy != null,
+            looked: _shown.containsKey(item.id),
+            content: _shown[item.id],
+            writer: switch (_shown[item.id]?.writer) {
+              final String writer => _data.memberNames[writer] ?? shortId(writer),
+              null => null,
+            },
+            // Secrets stay hidden where the person's grant on the collection hides passwords, or nothing says it doesn't
+            hidden: item.collection == null || (_state.accessOf(widget.account, item.collection!)?.hidePasswords ?? true),
+            mayReveal: widget.mayReveal,
+            onShow: widget.heldContent == null || widget.keepSeen == null ? null : (held) => unawaited(_show(held)),
             onKeep: (held) => _release(held, keep: true),
             onDelete: (held) => _release(held, keep: false),
           ),
@@ -815,8 +1027,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   @override
   Widget build(BuildContext context) {
     final close = FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('space.sheet.close')));
-    final name = _target == null ? '' : widget.data.member(_target!);
-    final offer = _target == null ? null : widget.data.offers[_target!];
+    final name = _target == null ? '' : _data.member(_target!);
+    final offer = _target == null ? null : _data.offers[_target!];
     final cancel = TextButton(
       key: const ValueKey('space-back'),
       onPressed: _working ? null : _back,
@@ -826,7 +1038,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       case _View.main:
         return SyncSheetFrame(
           icon: const Icon(Icons.groups_rounded),
-          title: widget.data.spaceName ?? context.t('space.title'),
+          title: _data.spaceName ?? context.t('space.title'),
           actions: [close],
           children: _mainChildren(context),
         );
@@ -894,6 +1106,36 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
                   'role': context.t('space.pending.role', {'role': _inviteRole.wire}),
                   'account': shortId(found.account),
                 }),
+              ),
+            DropdownButtonFormField<String?>(
+              key: const ValueKey('space-invite-collection'),
+              initialValue: _inviteCollection,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: context.t('space.invite.collection')),
+              items: [
+                DropdownMenuItem(child: Text(context.t('space.invite.noCollection'))),
+                for (final id in _state.collections.keys.toList()..sort())
+                  DropdownMenuItem(
+                    value: id,
+                    child: Text(_data.collection(id), overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _working ? null : (id) => setState(() => _inviteCollection = id),
+            ),
+            if (_inviteCollection != null)
+              DropdownButtonFormField<CollectionPermission>(
+                key: const ValueKey('space-invite-permission'),
+                initialValue: _invitePermission,
+                decoration: InputDecoration(labelText: context.t('space.invite.permission')),
+                items: [
+                  // A right that hides passwords closes the WebDAV copy, which the collection's own menu warns about
+                  for (final permission in const [CollectionPermission.view, CollectionPermission.edit])
+                    DropdownMenuItem(
+                      value: permission,
+                      child: Text(context.t('space.pending.permission', {'permission': permission.name})),
+                    ),
+                ],
+                onChanged: _working ? null : (permission) => setState(() => _invitePermission = permission ?? CollectionPermission.view),
               ),
             SheetText(context.t('space.invite.reviewKeys')),
             if (_problem != null) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.error', {'problem': _problem!}))),
@@ -1080,11 +1322,33 @@ ValueKey<String> keepKey(String id) => ValueKey('held-keep-$id');
 /// The key of the Delete button of the held item with [id], for tests.
 ValueKey<String> deleteKey(String id) => ValueKey('held-delete-$id');
 
+/// The key of the button that shows what the held item with [id] holds, for tests.
+ValueKey<String> showHeldKey(String id) => ValueKey('held-show-$id');
+
 class _HeldTile extends StatelessWidget {
-  const _HeldTile({required this.item, required this.busy, required this.onKeep, required this.onDelete});
+  const _HeldTile({
+    required this.item,
+    required this.busy,
+    required this.onKeep,
+    required this.onDelete,
+    required this.looked,
+    required this.content,
+    required this.writer,
+    required this.hidden,
+    required this.mayReveal,
+    required this.onShow,
+  });
 
   final HeldSpaceItem item;
   final bool busy;
+
+  /// Whether the person asked what an item with no accepted copy holds, and the answer: null when it could not be opened.
+  final bool looked;
+  final HeldSpaceContent? content;
+  final String? writer;
+  final bool hidden;
+  final Future<bool> Function()? mayReveal;
+  final void Function(HeldSpaceItem item)? onShow;
   final void Function(HeldSpaceItem item) onKeep;
   final void Function(HeldSpaceItem item) onDelete;
 
@@ -1107,7 +1371,18 @@ class _HeldTile extends StatelessWidget {
               context.t('space.held.item', {'named': name == null ? 'no' : 'yes', 'name': name ?? ''}),
               style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
             ),
-            if (!item.canKeep) Text(context.t('space.held.cantKeep')),
+            if (!item.canKeep && content == null) Text(context.t(onShow != null && !looked ? 'space.held.unseen' : 'space.held.cantKeep')),
+            if (content case final content?) HeldContentView(content: content, writer: writer, hidden: hidden, mayReveal: mayReveal),
+            if (!item.canKeep && !looked)
+              if (onShow case final onShow?)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    key: showHeldKey(item.id),
+                    onPressed: busy ? null : () => onShow(item),
+                    child: Text(context.t('space.held.show')),
+                  ),
+                ),
             OverflowBar(
               alignment: MainAxisAlignment.end,
               spacing: 8,
@@ -1120,7 +1395,7 @@ class _HeldTile extends StatelessWidget {
                 ),
                 FilledButton(
                   key: keepKey(item.id),
-                  onPressed: busy || !item.canKeep ? null : () => onKeep(item),
+                  onPressed: busy || !(item.canKeep || content != null) ? null : () => onKeep(item),
                   child: Text(context.t('space.held.keep')),
                 ),
               ],

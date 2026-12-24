@@ -111,6 +111,10 @@ void main() {
 
     await tester.tap(find.text(t('addBackup.cancel')));
     await tester.pumpAndSettle();
+    // Codes were typed: it asks before dropping them
+    expect(find.text(t('app.unsaved.title')), findsOneWidget);
+    await tester.tap(find.text(t('app.unsaved.discard')));
+    await tester.pumpAndSettle();
 
     expect(find.byType(AddBackupServiceSheet), findsNothing);
     expect(app.state.backupServices, isEmpty);

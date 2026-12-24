@@ -109,7 +109,8 @@ void main() {
       testWidgets('a member who can’t be enrolled from this phone is offered Leave, and no Agree', (tester) async {
         await show(tester, sheet(theo, chainOf()));
 
-        expect(find.text(messages.t('space.recovery.body')), findsOneWidget);
+        expect(find.text(messages.t('space.recovery.noAgreement')), findsOneWidget);
+        expect(find.text(messages.t('space.recovery.body')), findsNothing);
         expect(find.byKey(recoveryAgreeKey), findsNothing);
         expect(find.byKey(recoveryLeaveKey), findsOneWidget);
       });

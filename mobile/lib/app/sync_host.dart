@@ -10,8 +10,10 @@ import '../features/security/change_password_requests.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStoreProvider;
 import '../features/spaces/space_policies_provider.dart';
+import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
+import '../features/sync/kemlock/km_host.dart' show KmHost;
 import '../features/sync/kemlock_host_factory.dart';
 import '../features/sync/kemlock_matching.dart';
 import '../features/sync/kemlock_move.dart';
@@ -48,6 +50,12 @@ class SyncHost extends ConsumerStatefulWidget {
 class _SyncHostState extends ConsumerState<SyncHost> {
   SyncScheduler? _scheduler;
 
+  /// The host [_scheduler] runs, retired with it.
+  KmHost? _kemlock;
+
+  /// Takes back what [_restart] last asked a lock to call.
+  VoidCallback? _unhook;
+
   /// Whether the sync settings are loaded with no scheduler, because offline mode is on.
   bool _paused = false;
   late final AppLifecycleListener _lifecycle;
@@ -56,7 +64,11 @@ class _SyncHostState extends ConsumerState<SyncHost> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onShow: () => _scheduler?.setVisible(true), onHide: () => _scheduler?.setVisible(false));
-    ref.listenManual(vaultControllerProvider.select((s) => s.session), (_, session) => _restart(session), fireImmediately: true);
+    ref.listenManual(vaultControllerProvider.select((s) => s.session), (previous, session) {
+      // A lock or another vault: the files still to fetch go, with the folder's password and their keys
+      if (previous != null) ref.read(attachmentDownloadsProvider.notifier).clear();
+      _restart(session);
+    }, fireImmediately: true);
     ref.listenManual(vaultControllerProvider.select((s) => s.revision), (previous, revision) {
       if (revision > (previous ?? 0)) _scheduler?.userChanged();
     });
@@ -66,6 +78,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         unawaited(ref.read(kemlockMatchingNoticesProvider.notifier).refresh());
         // And the editors of a login are shown the requests to change its password that managers made since
         unawaited(ref.read(changePasswordRequestsProvider.notifier).refreshAll());
+        // And the person is shown a contact's request for emergency access, which the server's nudge only hints at
+        unawaited(ref.read(emergencyRequestsProvider.notifier).refresh());
       }
     });
     // A move that stopped resumes when the vault opens, once its sync settings are loaded
@@ -76,8 +90,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // the vault then has (openspec: replace-vault-key-pair, decision 6)
     ref.listenManual(vaultControllerProvider.select((s) => s.replacingKey), (_, replacing) {
       if (replacing) {
-        _scheduler?.dispose();
-        _scheduler = null;
+        _stop();
       } else if (_scheduler == null) {
         _restart(ref.read(vaultControllerProvider).session);
       }
@@ -88,8 +101,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       final session = ref.read(vaultControllerProvider).session;
       if (offline) {
         if (_scheduler == null) return;
-        _scheduler?.dispose(unload: false);
-        _scheduler = null;
+        _stop(unload: false);
         _paused = session != null;
       } else if (_scheduler == null) {
         _restart(session);
@@ -97,9 +109,22 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     });
   }
 
-  void _restart(VaultSession? session) {
-    _scheduler?.dispose();
+  /// Stops the run of the vault that was open, and lets go of its host: it holds the account's tokens.
+  void _stop({bool unload = true}) {
+    _scheduler?.dispose(unload: unload);
     _scheduler = null;
+    final unhook = _unhook;
+    _unhook = null;
+    final host = _kemlock;
+    _kemlock = null;
+    if (host == null) return;
+    // A lock while it still renews has to find the key kept for it, so what a lock calls for it stays until then
+    if (unhook != null) unawaited(host.settle().whenComplete(unhook));
+    kmRetire(host);
+  }
+
+  void _restart(VaultSession? session) {
+    _stop();
     if (_paused) {
       // No scheduler held the settings that were loaded while paused, so none forgot them
       _paused = false;
@@ -115,15 +140,20 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     final vaultId = ref.read(vaultControllerProvider).vault.id;
     // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Kemlock Server
     final anchors = ref.read(spaceAnchorStoreProvider);
+    final registry = ref.read(vaultRegistryProvider);
+    final pushToken = ref.read(kemlockPushTokenProvider);
     final kemlock = makeKmHost(
       vault: ref.read(vaultStoreProvider),
       session: session,
+      // A renewal of the server's token that is out when the vault locks still saves what it gets
+      sameVault: () => registry.active == vaultId,
+      flush: ref.read(keyValueStoreProvider).flush,
       clientFor: ref.read(kemlockClientFactoryProvider),
       deviceKeys: ref.read(deviceKeysProvider),
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
       anchors: kmAnchorsOf(anchors, session),
       clock: ref.read(clockProvider),
-      pushToken: ref.read(kemlockPushTokenProvider),
+      pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false), pushToken),
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it
         final settings = ref.read(syncProvider).settings;
@@ -153,6 +183,14 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         unawaited(ref.read(syncProvider.notifier).saveSettings(settings.copyWith(kemlock: current.copyWith(matching: false)), session));
       },
     );
+    _kemlock = kemlock;
+    final hooks = ref.read(beforeLockProvider);
+    void keep() {
+      if (kemlock.values case final VaultKmValues values) values.keepForRenewal(kemlock.settle());
+    }
+
+    hooks.add(keep);
+    _unhook = () => hooks.remove(keep);
     // The providers are set after this build, as they may not be changed while the tree builds
     scheduleMicrotask(() {
       if (mounted && _scheduler != null) ref.read(kemlockHostProvider.notifier).set(kemlock);
@@ -185,6 +223,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       anchors: anchors,
       deletions: ref.read(pendingDeletionsProvider),
       afterSync: controller.purgeTrash,
+      renewIds: (refused) => controller.renewRefused(refused, kemlock.copyKey),
       ownEntriesPaused: () => ref.read(kemlockMoveProvider).pausesSync,
       files: AttachmentSync(webDav: ref.read(webDavProvider), store: ref.read(attachmentStoreProvider), vaultId: vaultId),
       fetchFiles: (dav, files) => ref.read(attachmentDownloadsProvider.notifier).want(vaultId, dav, files),
@@ -211,6 +250,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     // security report the list-hit tracker listens to), and none may ask a rebuild while the tree is being taken down
     final scheduler = _scheduler;
     if (scheduler != null) scheduleMicrotask(scheduler.dispose);
+    if (_kemlock case final host?) kmRetire(host);
+    _unhook?.call();
     _lifecycle.dispose();
     super.dispose();
   }

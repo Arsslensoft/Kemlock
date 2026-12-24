@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers.dart' show clockProvider;
 import '../features/sync/kemlock_approval.dart';
 import '../features/sync/kemlock_push.dart';
 import '../features/sync/sync.dart';
@@ -10,6 +11,7 @@ import '../features/sync/sync_store.dart';
 import '../platform/push.dart';
 import '../platform/reminders.dart';
 import '../vault/vault_controller.dart';
+import 'app_closed_lock.dart' show appShownProvider;
 
 /// Root-level push-nudge and approval-notification bridge that stays alive across
 /// vault lock/unlock transitions (outside the unlocked `ShellRoute`), so an
@@ -18,11 +20,18 @@ import '../vault/vault_controller.dart';
 /// mounting `SyncHost` without `KemlockApp` get the same single subscription.
 class _KemlockPushBridge {
   _KemlockPushBridge(this._ref) {
-    _ref.listen(kemlockHostProvider, (_, host) {
-      if (host != null) {
+    // Whenever the vault opens, the notice goes: the request is about to be shown. It may be one the Android plugin
+    // raised in an earlier process, so what this bridge raised itself is not enough to go by
+    _ref.listen(vaultControllerProvider.select((state) => state.session), (_, session) {
+      if (session != null) {
         unawaited(_clearNotice());
       }
     }, fireImmediately: true);
+    _front = AppLifecycleListener(
+      onResume: () {
+        if (!_disposed && _ref.read(vaultControllerProvider).session != null) unawaited(_clearNotice());
+      },
+    );
     final push = _ref.read(pushTokensProvider);
     _nudges = push.onMessage.listen(_nudged);
     _tokenChanges = push.onTokenChanged.listen((_) => unawaited(_tokenChanged()));
@@ -30,10 +39,12 @@ class _KemlockPushBridge {
   }
 
   final Ref _ref;
-  late final StreamSubscription<PushNudge> _nudges;
+  late final StreamSubscription<PushMessage> _nudges;
   late final StreamSubscription<void> _tokenChanges;
   late final StreamSubscription<void> _taps;
-  var _noticeShown = false;
+
+  /// Kemlock coming back to the front with the vault open shows the request, so the notice goes.
+  late final AppLifecycleListener _front;
   var _disposed = false;
 
   /// The fixed-text notice was tapped while the app runs: the unlock comes first if the vault is locked, and the
@@ -47,22 +58,21 @@ class _KemlockPushBridge {
   }
 
   /// Raises the notification that a device asks to sign in, with its fixed text. A phone that can't show it
-  /// (no permission, no notifications) shows nothing: the request is read at the next open.
-  Future<void> _raiseNotice() async {
+  /// (no permission, no notifications) shows nothing: the request is read at the next open. The notice goes when the
+  /// request does, at [until]; one that is over by now raises none.
+  Future<void> _raiseNotice(DateTime? until) async {
+    final left = until?.difference(_ref.read(clockProvider)());
+    if (left != null && left <= Duration.zero) return;
     try {
-      _noticeShown = true;
-      await _ref.read(approvalNoticeProvider).show();
+      final notice = _ref.read(approvalNoticeProvider);
+      await (left == null ? notice.show() : notice.show(standsFor: left));
     } on Object {
       // Nothing to show with; the request waits for the next open
     }
   }
 
-  /// Takes back the notice this bridge raised, once the vault is open and the request is read.
+  /// Takes the notice back, once the vault is open and the request is read.
   Future<void> _clearNotice() async {
-    if (!_noticeShown) {
-      return;
-    }
-    _noticeShown = false;
     try {
       await _ref.read(approvalNoticeProvider).clear();
     } on Object {
@@ -73,15 +83,17 @@ class _KemlockPushBridge {
   /// What another device's nudge asks for, which carries only its type. Nothing is fetched while the vault is
   /// locked or Kemlock Server sync is off, or the person turned the push switch off: the nudge is dropped, and
   /// the next open syncs anyway. A locked vault's `approval` nudge raises the fixed-text notification, which names
-  /// no one: tapping it opens the unlock, and the request shows once the vault is open.
-  void _nudged(PushNudge nudge) {
+  /// no one: tapping it opens the unlock, and the request shows once the vault is open. So does one that finds the vault
+  /// open with Kemlock behind another app or the phone's lock screen, where nobody sees the request it reads.
+  void _nudged(PushMessage message) {
     if (_disposed) {
       return;
     }
+    final (:nudge, :until) = message;
     final vault = _ref.read(vaultControllerProvider);
     if (vault.session == null) {
       if (vault.phase == VaultPhase.locked && nudge == PushNudge.approval) {
-        unawaited(_raiseNotice());
+        unawaited(_raiseNotice(until));
       }
       return;
     }
@@ -93,6 +105,9 @@ class _KemlockPushBridge {
       case PushNudge.sync:
         _ref.read(syncProvider.notifier).requestSync();
       case PushNudge.approval:
+        if (!_ref.read(appShownProvider)()) unawaited(_raiseNotice(until));
+        // The server sends no sync beside it
+        _ref.read(syncProvider.notifier).requestSync();
         unawaited(_ref.read(kemlockApprovalsProvider.notifier).refresh());
     }
   }
@@ -127,6 +142,7 @@ class _KemlockPushBridge {
 
   void dispose() {
     _disposed = true;
+    _front.dispose();
     unawaited(_nudges.cancel());
     unawaited(_tokenChanges.cancel());
     unawaited(_taps.cancel());

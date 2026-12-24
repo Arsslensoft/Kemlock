@@ -43,7 +43,9 @@ final class SharedItemsChannel {
         self.initial = nil
         self.asked = true
       case "clear":
-        self.clear()
+        guard self.clear() else {
+          return result(FlutterError(code: "removeFailed", message: "Shared items are still on the phone", details: nil))
+        }
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
@@ -72,10 +74,11 @@ final class SharedItemsChannel {
     hand(files.take(id, into: root, now: now()))
   }
 
-  /// Every vault was erased: nothing of a share stays in the App Group.
-  func clear() {
-    files?.clear()
+  /// Every vault was erased: nothing of a share stays in the App Group. False when something does.
+  @discardableResult
+  func clear() -> Bool {
     initial = nil
+    return files?.clear() ?? true
   }
 
   private func hand(_ taken: SharedItemFile.Taken?) {

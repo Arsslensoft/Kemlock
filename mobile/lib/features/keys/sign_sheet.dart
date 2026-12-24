@@ -17,6 +17,7 @@ import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../notes/note_files.dart';
 import 'key_bridge.dart';
@@ -139,6 +140,9 @@ class SignSheet extends ConsumerStatefulWidget {
 }
 
 class _SignSheetState extends ConsumerState<SignSheet> {
+  /// The id the item was last found under. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.keyId;
+
   final _text = TextEditingController();
   final _namespace = TextEditingController();
   var _source = SignSource.file;
@@ -167,6 +171,9 @@ class _SignSheetState extends ConsumerState<SignSheet> {
   /// What is to be signed changed: a signature shown is no longer its.
   void _changed() => setState(() => _signed = null);
 
+  /// Everything a signature is made of, to tell whether it still is what was signed.
+  Object get _inputs => (_source, _text.text, _namespace.text, _purpose, _file);
+
   String get _chosenNamespace => NamespaceChoice.namespaceOf(_purpose, _namespace.text);
 
   bool get _ready =>
@@ -175,7 +182,7 @@ class _SignSheetState extends ConsumerState<SignSheet> {
       (_source == SignSource.file ? _file != null && !_tooLarge : _text.text.isNotEmpty);
 
   Future<void> _pick() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: maxSignedFileBytes);
     if (picked == null || !mounted) return;
     setState(() {
       _signed = null;
@@ -190,10 +197,14 @@ class _SignSheetState extends ConsumerState<SignSheet> {
     // Text is signed as its UTF-8 bytes, exactly as typed
     final message = fromFile ? file!.bytes : Uint8List.fromList(utf8.encode(_text.text));
     final namespace = _chosenNamespace;
+    // The fields can be edited while the key signs
+    final signing = _inputs;
     setState(() => _signing = true);
     try {
       final signature = await ref.read(sshSignerProvider)(unb64(key.privateKey), namespace, message);
-      if (mounted) setState(() => _signed = (text: signature, fileName: fromFile ? file!.name : null));
+      if (mounted && _inputs == signing) setState(() => _signed = (text: signature, fileName: fromFile ? file!.name : null));
+    } catch (_) {
+      if (mounted) _toast('keys.sign.failed');
     } finally {
       if (mounted) setState(() => _signing = false);
     }
@@ -223,8 +234,11 @@ class _SignSheetState extends ConsumerState<SignSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     if (key == null || key.kind != KeyKind.ssh) {
       return Padding(
         padding: const EdgeInsets.all(24),

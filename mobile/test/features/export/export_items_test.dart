@@ -100,6 +100,20 @@ void main() {
   /// plain one.
   Future<void> toggleFiles(WidgetTester tester) => tapOn(tester, find.text(t('export.files.include')));
 
+  /// Taps the button labelled [label] and waits for the file it saves. The export writes real files, and first waits for what the
+  /// vault reads as it opens, which goes on only while the test pumps: real time and pumps take turns.
+  Future<void> exportBy(WidgetTester tester, String label) async {
+    final before = files.saved.length;
+    await tester.runAsync(() => tester.tap(find.text(t(label))));
+    for (var tries = 0; files.saved.length == before; tries++) {
+      if (tries == 200) throw TestFailure('The export never finished');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+  }
+
   /// Exports encrypted; the files go in unless [withFiles] is false, which switches them off first.
   Future<void> exportEncrypted(WidgetTester tester, {bool withFiles = true}) async {
     if (!withFiles) await toggleFiles(tester);
@@ -108,15 +122,7 @@ void main() {
     await tester.pump();
     await tester.ensureVisible(find.text(t('export.button')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      final before = files.saved.length;
-      await tester.tap(find.text(t('export.button')));
-      // The export encrypts and writes real files: wait for its save, as a set time runs out under load
-      for (var waited = 0; files.saved.length == before && waited < 10000; waited += 50) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-    });
-    await tester.pumpAndSettle();
+    await exportBy(tester, 'export.button');
   }
 
   Future<void> verify(WidgetTester tester) async {
@@ -126,7 +132,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
       await tester.tap(find.text(t('export.verify.button')));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // The files are opened in an isolate of their own
+      await Future<void>.delayed(const Duration(milliseconds: 800));
     });
     await tester.pumpAndSettle();
   }
@@ -251,11 +258,7 @@ void main() {
     expect(files.saved, isEmpty);
     await tester.ensureVisible(find.text(t('export.plaintext.button')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text(t('export.plaintext.button')));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pumpAndSettle();
+    await exportBy(tester, 'export.plaintext.button');
 
     final saved = files.saved.single;
     // A JSON file, not an archive: no file leaves in the clear unless asked to, and nothing is built in the cache
@@ -272,11 +275,7 @@ void main() {
     await tapOn(tester, find.text(t('export.mode.plaintext')));
     await tester.ensureVisible(find.text(t('export.plaintext.button')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text(t('export.plaintext.button')));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pumpAndSettle();
+    await exportBy(tester, 'export.plaintext.button');
 
     final saved = files.saved.single;
     expect(saved.name, endsWith('.json'));
@@ -292,13 +291,7 @@ void main() {
     expect(find.text(t('export.plaintext.warning.items', {'keys': 1, 'passkeys': 1, 'files': 2})), findsOneWidget);
     await tester.ensureVisible(find.text(t('export.plaintext.button')));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(find.text(t('export.plaintext.button')));
-      for (var waited = 0; files.saved.isEmpty && waited < 10000; waited += 50) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-    });
-    await tester.pumpAndSettle();
+    await exportBy(tester, 'export.plaintext.button');
 
     final saved = files.saved.single;
     expect(saved.name, endsWith('.zip'));
@@ -448,11 +441,7 @@ void main() {
       await tapOn(tester, find.text(t('export.mode.plaintext')));
       await tester.ensureVisible(find.text(t('export.plaintext.button')));
       await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.text(t('export.plaintext.button')));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      });
-      await tester.pumpAndSettle();
+      await exportBy(tester, 'export.plaintext.button');
 
       expect(importVaultPlaintext(files.lastSavedText).contacts, contacts);
     });
@@ -469,11 +458,7 @@ void main() {
       await tapOn(tester, find.text(t('export.mode.plaintext')));
       await tester.ensureVisible(find.text(t('export.plaintext.button')));
       await tester.pumpAndSettle();
-      await tester.runAsync(() async {
-        await tester.tap(find.text(t('export.plaintext.button')));
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      });
-      await tester.pumpAndSettle();
+      await exportBy(tester, 'export.plaintext.button');
 
       expect((jsonDecode(files.lastSavedText) as Map<String, Object?>).keys, isNot(contains('contacts')));
     });

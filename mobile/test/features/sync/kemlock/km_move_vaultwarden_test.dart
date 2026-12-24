@@ -2,6 +2,7 @@
 // keeps its entries sealed or plain; what another app changed in it comes along; and the vault's logins, which the home
 // never held, move as well.
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bitwarden.dart';
@@ -65,6 +66,8 @@ class _Phone {
     oldStore: const VaultwardenOldStore(),
     lists: () => lists,
     oldState: () async => vwState,
+    applyNewIds: (_) async {},
+    copyKey: Uint8List(32),
     applySynced: (synced) async {
       lists = synced.doc;
       vwState = ScopeState(known: synced.known, lastSyncAt: moveNow, extra: synced.state);

@@ -113,6 +113,10 @@ KmServerSpaces kmServerSpacesOf(
   run: <T>(Future<T> Function(KmConnection connection, KmAccount account) action) => host.withAccount<T>(target, action),
   loadValue: host.values.load,
   saveValue: host.values.save,
+  flushValues: switch (host.values) {
+    final KmFlushedValues values => values.flush,
+    _ => null,
+  },
   loadAnchors: host.anchors?.load,
   saveAnchors: host.anchors?.save,
   files: host.fileStore,

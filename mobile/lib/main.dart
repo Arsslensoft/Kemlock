@@ -14,15 +14,16 @@ import 'core/storage/preferences_backend.dart';
 import 'features/lock/password_strength.dart' show loadStrengthData;
 import 'features/mail/mail_service.dart';
 import 'features/pgp/pgp_files.dart';
+import 'features/settings/native_licenses.dart';
 import 'i18n/messages.dart';
 import 'platform/network.dart';
 import 'platform/scratch.dart';
 import 'vault/vault_controller.dart';
-import 'vault/vault_providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  registerNativeLicences();
 
   // A decrypted file that a killed app left waiting to be saved is gone before the lock screen shows.
   await sweepPgpTempAtStart();
@@ -41,9 +42,11 @@ Future<void> main() async {
   // The backstop of offline mode: while it is on, no dart:io HTTP client can be made, by this code or a
   // package's (openspec: add-offline-mode, decision 3). Here only, because flutter_test installs its own.
   HttpOverrides.global = GatedHttpOverrides(container.read(networkGateProvider));
-  // An erase of every vault the app was killed in the middle of is finished, with what it does beside
-  // storage, before anything reads a vault: what it left would open, perhaps with the erase setting gone.
-  if (container.read(vaultRegistryProvider).finishCutShortErase()) container.read(vaultControllerProvider.notifier).wiped();
+  // An erase of every vault the app was killed in the middle of, or one that left something behind, is
+  // finished before anything reads a vault: what it left would open, perhaps with the erase setting gone.
+  container.read(vaultControllerProvider.notifier).finishCutShortErase();
+  // So is the deletion of one vault
+  container.read(vaultControllerProvider.notifier).finishCutShortDeletion();
   // Locks when Android's main screen is closed for good, which no longer ends the engine (openspec:
   // add-pgp-mail-provider, decision 2).
   container.read(appClosedLockProvider);

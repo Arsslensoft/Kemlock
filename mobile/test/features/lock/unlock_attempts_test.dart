@@ -18,6 +18,12 @@ class _SlowPreferences extends MemoryPreferences {
   }
 }
 
+/// Phone storage that is full.
+class _FullPreferences extends MemoryPreferences {
+  @override
+  Future<void> set(String key, String value) async => throw StateError('no space left');
+}
+
 void main() {
   final now = DateTime.utc(2026, 11, 16, 9, 41);
   late KeyValueStore store;
@@ -34,6 +40,17 @@ void main() {
     vaults = VaultRegistry(store);
     attempts = UnlockAttempts(store, vaults, () => now);
     addVault(mainVault);
+  });
+
+  test('counts a try in memory when the phone takes no writes, and lets the password be checked', () async {
+    final full = await KeyValueStore.open(_FullPreferences());
+    final registry = VaultRegistry(full);
+    final counting = UnlockAttempts(full, registry, () => now);
+
+    final before = await counting.countTry(null);
+
+    expect(before.count, 0);
+    expect(counting.read(null).count, 1);
   });
 
   test('counts a try against the listed vault, with when it was', () async {

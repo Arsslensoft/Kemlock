@@ -62,9 +62,13 @@ const openSheetKey = Key('open-sheet');
 /// await kit.open(tester);
 /// ```
 class SyncSheetKit {
-  SyncSheetKit({FakeSecurityKeys? phone, this.clipboard}) : phone = phone ?? FakeSecurityKeys(phone: SecurityKeyCapabilities.none);
+  SyncSheetKit({FakeSecurityKeys? phone, this.clipboard, this.ownNetwork = false})
+    : phone = phone ?? FakeSecurityKeys(phone: SecurityKeyCapabilities.none);
 
   final server = FakeWebDav();
+
+  /// The app's own WebDAV client over the plain makers the test gives, in place of the fake folder's.
+  final bool ownNetwork;
   final kv = KeyValueStore.memory();
   late final vaults = VaultRegistry(kv);
 
@@ -96,7 +100,7 @@ class SyncSheetKit {
     biometricsProvider.overrideWithValue(FakeBiometrics(available: false)),
     unlockKeys.asOverride,
     phone.asOverride,
-    webDavProvider.overrideWithValue(WebDav(server.client)),
+    if (!ownNetwork) webDavProvider.overrideWithValue(WebDav(server.client)),
     syncDeriveKeyProvider.overrideWithValue(fastKdf),
     // Nothing clears the clipboard later, so no timer outlives a test
     secretClipboardProvider.overrideWithValue(

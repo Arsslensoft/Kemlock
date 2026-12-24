@@ -72,30 +72,36 @@ class AutoLockHolds {
 
   /// The time the holds, and the app's auto-lock, count by.
   final IdleClock clock;
-  int _holds = 0;
+
+  /// When each hold in place began, on [clock].
+  final _holds = <Object, int>{};
   int _releasedAt = 0;
+
+  /// Whether a hold that began at [start] is past [maxHold]. A timer stands still while the phone sleeps, so the clock
+  /// says it too; the second more lets the timer that ends a hold on time still count as its end.
+  bool _expired(int start) => clock.nowMs() - start > (maxHold + const Duration(seconds: 1)).inMilliseconds;
 
   /// Suspends auto-lock until the returned function is called. Calling it
   /// again does nothing; after [maxHold] it is called by itself. Its end
   /// counts as activity, since time in a picker isn't idle, unless not
   /// [resetsIdle]: a mail request's grant is no sign of the person.
   VoidCallback hold({bool resetsIdle = true}) {
-    _holds++;
-    var released = false;
+    final token = Object();
+    _holds[token] = clock.nowMs();
     late final Timer timer;
     void release() {
-      if (released) return;
-      released = true;
+      final start = _holds.remove(token);
+      if (start == null) return;
       timer.cancel();
-      _holds--;
-      if (resetsIdle) _releasedAt = clock.nowMs();
+      // One that outlasted its limit unnoticed is no sign of the person now
+      if (resetsIdle && !_expired(start)) _releasedAt = clock.nowMs();
     }
 
     timer = Timer(maxHold, release);
     return release;
   }
 
-  bool get isHeld => _holds > 0;
+  bool get isHeld => _holds.values.any((start) => !_expired(start));
 
   /// When the last hold that [resetsIdle] ended, on [clock], 0 if none has; time spent in a picker doesn't count as idle.
   int get lastReleaseAt => _releasedAt;
@@ -208,6 +214,22 @@ class AutoLock {
     _timer = Timer.periodic(checkEvery, (_) => _checkAndCatchUp());
     activity();
     unawaited(_clock.catchUp());
+    // The vault finished opening after the app was hidden, which the lifecycle said while there was nothing to lock.
+    // Not from here: what calls this is being told of the vault's state
+    if (_hidden) {
+      scheduleMicrotask(() {
+        if (_running && _hidden) _whenHidden();
+      });
+    }
+  }
+
+  /// The app is out of sight: with "lock when hidden" on, locks, at once or when the holds end.
+  void _whenHidden() {
+    // Hidden under a hold already, the watch decides: also on the hidden the lifecycle passes on its way back
+    if (!_settings!.lockOnHide || _hiddenUnderHold != null) return;
+    if (!_holds.isHeld) return _fire();
+    // A picker, share sheet or prompt the app opened hides it: it locks once that is over, if the app is still hidden
+    _hiddenUnderHold = Timer.periodic(afterHoldEvery, (_) => _lookAtHolds());
   }
 
   /// The user touched, scrolled or typed.
@@ -231,11 +253,7 @@ class AutoLock {
     if (!_running) return;
     switch (state) {
       case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
-        // Hidden under a hold already, the watch decides: also on the hidden the lifecycle passes on its way back
-        if (!_settings!.lockOnHide || _hiddenUnderHold != null) return;
-        if (!_holds.isHeld) return _fire();
-        // A picker, share sheet or prompt the app opened hides it: it locks once that is over, if the app is still hidden
-        _hiddenUnderHold = Timer.periodic(afterHoldEvery, (_) => _lookAtHolds());
+        _whenHidden();
       case AppLifecycleState.resumed:
         _stopWatchingHolds();
         _checkAndCatchUp();

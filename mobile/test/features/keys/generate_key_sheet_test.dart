@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
+import 'package:kemlock/features/keys/generate_key_sheet.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -62,6 +63,25 @@ void main() {
     final request = keys.generations.single.request as crypto.PgpKeyRequest;
     // The strongest Category 5 post-quantum key, chosen first
     expect((request.name, request.email, request.type), ('Ada Lovelace', 'ada@example.org', crypto.PgpKeyType.pqCat5));
+  });
+
+  testWidgets('a key ready while the discard question is open closes both, so it is not made twice', (tester) async {
+    final keys = KeysApp(tester);
+    await keys.start();
+    await keys.openAdd('vault.add.generateKey');
+    await tester.enterText(find.widgetWithText(TextField, t('keys.generate.name')), 'laptop');
+    await keys.tap(find.text(t('keys.generate.button')));
+    // Back, while the key is made
+    await tester.binding.handlePopRoute();
+    await keys.settle();
+    expect(find.text(t('app.unsaved.title')), findsOneWidget);
+
+    await tester.runAsync(keys.generations.single.finish);
+    await keys.settle();
+
+    expect(keys.keys, hasLength(1));
+    expect(find.text(t('app.unsaved.title')), findsNothing);
+    expect(find.byType(GenerateKeySheet), findsNothing);
   });
 
   testWidgets('a cancelled generation adds nothing', (tester) async {

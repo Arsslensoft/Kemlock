@@ -109,6 +109,17 @@ void main() {
     expect(store.getItem('backmycodes_identity_data'), isNull);
   });
 
+  test('a sync that brought nothing seals no list again', () async {
+    await openNew();
+    await controller().addCard(_visa);
+    Map<String, String?> stored() => {for (final key in store.storedKeys()) key: store.getItem(key)};
+    final before = stored();
+
+    await controller().applySynced(state().lists);
+
+    expect(stored(), before);
+  });
+
   group('cards', () {
     test('are added, stamped and saved encrypted, and come back at the next opening', () async {
       await openNew();

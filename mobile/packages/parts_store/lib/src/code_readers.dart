@@ -1,43 +1,40 @@
-// Reads backup codes out of pictures and PDFs, on the phone: a screenshot or photo through ML
-// Kit's text recognition, a PDF's text through pdfrx (PDFium). Moved from the app's
+// Reads backup codes out of pictures and PDFs, on the phone: a screenshot or photo through
+// picture_text (ML Kit on Android, Vision on iOS), a PDF's text through pdfrx (PDFium). Moved from the app's
 // code_readers.dart (openspec: add-fdroid-release); the app reads them through ImageTextReader
 // and PdfTextReader.
 
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
 
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:kemlock_ports/kemlock_ports.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:picture_text/picture_text.dart';
 
 final _random = Random.secure();
 
 /// A random name for a file of the moment, as the app's `newUuid` made one.
 String _newId() => List.generate(16, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
 
-/// Reads pictures with ML Kit's Latin text recognition, on Android and iOS alike.
-class MlKitImageTextReader implements ImageTextReader {
-  const MlKitImageTextReader();
+/// Reads pictures with the phone's text recognition (`picture_text`).
+class DeviceImageTextReader implements ImageTextReader {
+  const DeviceImageTextReader();
 
   @override
   Future<String> readImage(PickedFile file) async {
-    final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     File? copy;
     try {
       var path = file.path;
-      // ML Kit reads encoded pictures only from a file.
+      // The phone reads encoded pictures only from a file.
       if (path == null) {
         final dir = await getTemporaryDirectory();
         copy = File('${dir.path}${Platform.pathSeparator}code-import-${_newId()}');
         await copy.writeAsBytes(file.bytes, flush: true);
         path = copy.path;
       }
-      return linesToText(ocrLinesOf(await recognizer.processImage(InputImage.fromFilePath(path))));
+      return linesToText(ocrLinesOf(await readPictureText(path)));
     } finally {
-      await recognizer.close();
       try {
         await copy?.delete();
       } on FileSystemException {
@@ -47,20 +44,11 @@ class MlKitImageTextReader implements ImageTextReader {
   }
 }
 
-/// ML Kit's lines as [OcrLine]s for [linesToText]: each line's elements, which are its
-/// words, with their boxes. A line without elements is one word in the line's box.
-List<OcrLine> ocrLinesOf(RecognizedText text) => [
-  for (final block in text.blocks)
-    for (final line in block.lines)
-      OcrLine([
-        if (line.elements.isEmpty)
-          _word(line.text, line.boundingBox)
-        else
-          for (final element in line.elements) _word(element.text, element.boundingBox),
-      ]),
+/// The phone's lines as [OcrLine]s for [linesToText].
+List<OcrLine> ocrLinesOf(List<List<PictureWord>> lines) => [
+  for (final line in lines)
+    OcrLine([for (final word in line) OcrWord(word.text, left: word.left, top: word.top, right: word.right, bottom: word.bottom)]),
 ];
-
-OcrWord _word(String text, Rect box) => OcrWord(text, left: box.left, top: box.top, right: box.right, bottom: box.bottom);
 
 /// Reads PDFs with PDFium, through pdfrx.
 class PdfrxTextReader implements PdfTextReader {

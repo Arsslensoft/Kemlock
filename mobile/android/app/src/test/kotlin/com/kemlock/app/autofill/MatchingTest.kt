@@ -101,14 +101,24 @@ class MatchingTest {
     }
 
     @Test
-    fun matchesAnyOtherAppThatNamesAWebsiteAsItself() {
-        val evil = Matching.target("github.com", "https", app("com.evil.app", otherCert), browsers)
-        assertEquals(Target.App("com.evil.app", hex(otherCert)), evil)
-        assertEquals(emptyList<String>(), matching(evil))
-        // Chrome's package name, signed by someone else
-        assertEquals(Target.App("com.android.chrome", hex(otherCert)), Matching.target("github.com", "https", app("com.android.chrome", otherCert), browsers))
+    fun knowsNoPlaceAnyOtherAppThatShowsAWebPage() {
+        // Taken for the app, a login saved or picked in a browser Kemlock doesn't know would follow every page
+        val browser = app("org.torproject.torbrowser", otherCert)
+        val picks = listOf(Pick("v1", Target.App("org.torproject.torbrowser", hex(otherCert)), "bank"))
+        for (target in listOf(
+            Matching.target("github.com", "https", browser, browsers),
+            Matching.target(null, null, browser, browsers, page = true),
+            Matching.target(null, null, browser, browsers, compat = true),
+            // Chrome's package name, signed by someone else
+            Matching.target("github.com", "https", app("com.android.chrome", otherCert), browsers),
+        )) {
+            assertNull(target)
+            assertEquals(emptyList<String>(), matching(target, picks))
+        }
+        // With no web page it is matched as itself
+        assertEquals(Target.App("org.torproject.torbrowser", hex(otherCert)), Matching.target(null, null, browser, browsers))
         // Nothing to go by without the app's certificates
-        assertNull(Matching.target("github.com", "https", null, browsers))
+        assertNull(Matching.target(null, null, null, browsers))
     }
 
     @Test
@@ -207,5 +217,38 @@ class MatchingLinkedTest {
         assertEquals(Target.Web("github.com"), Matching.target("github.com", "https", chrome, trusting))
         // Compatibility mode doesn't make an http page a known site
         assertEquals(null, Matching.target("github.com", "http", chrome, trusting, compat = true))
+    }
+
+    @Test
+    fun matchesAnIpv6AddressHoweverItIsWritten() {
+        for (host in listOf("[fd00::1]", "fd00::1", "[FD00::1]", "fd00:0:0:0:0:0:0:1", "FD00:0000::0000:0001")) {
+            assertTrue(host, Matching.hostMatches(host, "=[fd00::1]"))
+        }
+        assertFalse(Matching.hostMatches("[fd00::2]", "=[fd00::1]"))
+        assertFalse(Matching.hostMatches("fd00::1:0", "=[fd00::1]"))
+    }
+
+    @Test
+    fun writesZeroRunsAndMappedAddressesAsTheAppDoes() {
+        assertEquals("[::]", Matching.canonicalIPv6("0:0:0:0:0:0:0:0"))
+        assertEquals("[::1]", Matching.canonicalIPv6("::0001"))
+        // The first of two runs as long, and never a run of one
+        assertEquals("[2001::1:0:0:1]", Matching.canonicalIPv6("2001:0:0:0:1:0:0:1"))
+        assertEquals("[2001:db8::1:0:0:1]", Matching.canonicalIPv6("2001:db8:0:0:1:0:0:1"))
+        assertEquals("[2001:db8:0:1:1:1:1:1]", Matching.canonicalIPv6("2001:db8:0:1:1:1:1:1"))
+        assertEquals("[::ffff:c0a8:1]", Matching.canonicalIPv6("::FFFF:192.168.0.1"))
+        assertTrue(Matching.hostMatches("[::ffff:192.168.0.1]", "=[::ffff:c0a8:1]"))
+        // IPv4 itself is another host than its mapped form
+        assertFalse(Matching.hostMatches("192.168.0.1", "=[::ffff:c0a8:1]"))
+    }
+
+    @Test
+    fun neverMatchesAZoneIdOrWhatIsNoAddress() {
+        for (host in listOf("fe80::1%eth0", "[fe80::1%25eth0]", "[fe80::1", "fe80:::1", "1::2::3", "nas:5000", "[::1]:80")) {
+            assertFalse(host, Matching.hostMatches(host, "=[fe80::1]"))
+        }
+        assertNull(Matching.canonicalIPv6("example.com"))
+        assertNull(Matching.canonicalIPv6("1:2:3:4:5:6:7:8:9"))
+        assertNull(Matching.canonicalIPv6("::1.2.3.04"))
     }
 }

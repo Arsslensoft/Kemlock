@@ -3,7 +3,8 @@ name: CI
 # Checks the Flutter app in mobile/ on every pull request, on every push to main, in the
 # merge queue, and when started by hand from the Actions tab: formatting, analysis and the
 # tests of the store build and of the free build (F-Droid), the Kotlin tests on the JVM with
-# Gradle's dependency verification on, both APKs and the Swift tests on a simulator. The
+# Gradle's dependency verification on, both APKs, the unsigned release builds (Android and iOS)
+# and the Swift tests on a simulator. The
 # pure-Dart code and its dart2wasm run are Kemlock-core's, checked in that repository.
 #
 # Every Dart check runs on both builds (openspec: add-fdroid-release): the store build as
@@ -14,8 +15,8 @@ name: CI
 # The jobs are skipped, not removed, on a pull request that touches nothing they read, so
 # this workflow can be required without a path filter. Require only "CI gate": it is green
 # when every job it waits for passed or was skipped, so a skipped matrix job can't leave a
-# required check pending. The iOS job reports to the gate but doesn't fail it until the
-# repository variable CI_REQUIRE_IOS is set to "true".
+# required check pending. A failed iOS job fails the gate too, unless the repository variable
+# CI_REQUIRE_IOS is set to "false".
 #
 # A newer run for the same pull request or branch cancels the one still going, a push to main
 # included: after back-to-back merges only the newest main run goes on, and uploads the coverage.
@@ -49,7 +50,8 @@ jobs:
           fetch-depth: 0
 
       # Everything but a pull request runs every job. A pull request runs them when it touches the
-      # app, this workflow, its actions or the scripts it runs.
+      # app or a file its tests read (mobile/test/tool): the workflows, actions and policies under
+      # .github/, the scripts under tool/, the store listing and the documents named below.
       - id: filter
         env:
           EVENT: ${{ github.event_name }}
@@ -59,7 +61,7 @@ jobs:
           mobile=true
           if [ "$EVENT" = pull_request ]; then
             if files="$(git diff --name-only "$BASE...$HEAD")"; then
-              if grep -Eq '^(mobile/|\.github/workflows/ci\.yml$|\.github/actions/|tool/ci/)' <<<"$files"; then
+              if grep -Eq '^(mobile/|fastlane/|\.github/|tool/|docs/reproducible-builds\.md$|README\.md$|CODE_OF_CONDUCT\.md$)' <<<"$files"; then
                 mobile=true
               else
                 mobile=false
@@ -68,6 +70,24 @@ jobs:
           fi
           echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
           echo "Jobs that read mobile/ run: $mobile"
+
+  # mobile/pubspec.yaml's version is .release-please-manifest.json's, and a release raises the build
+  # number: release-please writes only the manifest, so its pull request fails here until the
+  # pubspec is edited.
+  version:
+    name: Release version
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: tool/ci/check_release_version.sh "$BASE"
 
   format:
     name: Format
@@ -243,16 +263,50 @@ jobs:
       - name: Build the ${{ matrix.build }} build
         run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --debug
 
+      # The libraries the release build ships, held to licences an AGPL-3.0-only program may carry.
+      - name: Check the Android libraries' licences
+        working-directory: mobile/android
+        run: |
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew -q --dependency-verification strict \
+            :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/android-dependencies.txt"
+          node ../../tool/ci/check_gradle_licenses.mjs "$RUNNER_TEMP/android-dependencies.txt"
+
       # No class of ML Kit, Play services or a store, and no stray native library, in it.
       - name: Check the free build is free
         if: matrix.build == 'free'
         run: dart run tool/release/check_free.dart build/app/outputs/flutter-apk/app-debug.apk
 
+      # R8 and ahead-of-time compilation run only in a release build, which a tag would otherwise be
+      # the first to make. Unsigned (there is no key here), with the commands of store.yml and of
+      # mobile/tool/release/build.sh.
+      - name: Release build of the store build
+        if: matrix.build == 'store'
+        run: JAVA_HOME="$JAVA_HOME_17_X64" flutter build appbundle --release
+
+      - name: Release build of the free build, and check it is free
+        if: matrix.build == 'free'
+        run: |
+          JAVA_HOME="$JAVA_HOME_17_X64" flutter build apk --release --split-per-abi
+          dart run tool/release/check_free.dart build/app/outputs/flutter-apk/app-*-release.apk
+
+      # The resource shrinker drops what is only found by name, and without its icon no notification shows. The bundle keeps
+      # the file's name; an APK's files are renamed, and its resource table has the name.
+      - name: Check the notification icon is in the release build
+        run: |
+          if [ "${{ matrix.build }}" = store ]; then
+            unzip -l build/app/outputs/bundle/release/app-release.aab | grep ic_stat_key
+          else
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump resources \
+              build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | grep drawable/ic_stat_key
+          fi
+
   ios:
     name: iOS tests
     needs: changes
     if: needs.changes.outputs.mobile == 'true'
-    runs-on: macos-26
+    # An Intel Mac: the Swift tests run on an x86_64 simulator, and the arm64 ones (macos-26) can be so
+    # short that GitHub cancels the job before it starts. Both images have the same Xcode.
+    runs-on: macos-26-intel
     permissions:
       contents: read
     defaults:
@@ -285,8 +339,8 @@ jobs:
             -sdk iphonesimulator SYMROOT="$PWD/build/ios" -quiet build
           flutter build ios --simulator --debug --no-codesign
 
-      # The AutoFill extension's codes, matching and copy, in RunnerTests. ML Kit ships no arm64
-      # simulator slice, so the tests run on an x86_64 simulator.
+      # The AutoFill extension's codes, matching and copy, in RunnerTests, on an x86_64 simulator,
+      # as when ML Kit, no longer in the iOS build, had no arm64 simulator slice.
       - name: Swift tests
         working-directory: mobile/ios
         run: |
@@ -297,10 +351,18 @@ jobs:
             -destination "id=$iphone,arch=x86_64" EXCLUDED_ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
             SYMROOT="$PWD/../build/ios"
 
+      # The device build in release mode, as store.yml archives it, unsigned
+      - name: Release archive
+        run: |
+          flutter build ios --release --no-codesign --config-only
+          xcodebuild archive -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kemlock.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO -quiet
+
   gate:
     name: CI gate
     if: always()
-    needs: [changes, format, check, android-unit, android-build, ios]
+    needs: [changes, version, format, check, android-unit, android-build, ios]
     runs-on: ubuntu-26.04
     permissions: {}
     steps:
@@ -315,8 +377,8 @@ jobs:
             case "$result" in
               success | skipped) ;;
               *)
-                if [ "$job" = ios ] && [ "$REQUIRE_IOS" != true ]; then
-                  echo "::warning::$job is $result; it is not required until CI_REQUIRE_IOS is true"
+                if [ "$job" = ios ] && [ "$REQUIRE_IOS" = false ]; then
+                  echo "::warning::$job is $result; it is not required while CI_REQUIRE_IOS is false"
                 else
                   failed=1
                 fi

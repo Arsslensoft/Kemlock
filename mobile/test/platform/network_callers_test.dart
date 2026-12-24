@@ -28,10 +28,18 @@ List<String> filesWithNetworkCallers() {
   return found..sort();
 }
 
-/// The only files that may name one: the gate itself, and the three it or a
+/// The only files that may name one: the gate itself, the three it or a
 /// provider wraps (the browser, and the pinned client and its
-/// certificate probe).
-const _allowed = {'platform/pinned_http.dart', 'platform/browser_auth.dart', 'platform/links.dart', 'platform/network.dart'};
+/// certificate probe), and the way to the phone's own settings, which makes no
+/// connection and so works in offline mode too: it launches `app-settings:`
+/// and nothing else.
+const _allowed = {
+  'platform/pinned_http.dart',
+  'platform/browser_auth.dart',
+  'platform/links.dart',
+  'platform/network.dart',
+  'platform/app_settings.dart',
+};
 
 void main() {
   // openspec: add-offline-mode, design decision 3. A new caller goes through `platform/network.dart`:
@@ -48,6 +56,14 @@ void main() {
 
     expect(kemlock, isEmpty);
     expect(Directory('lib/features/sync/kemlock').existsSync(), isTrue);
+  });
+
+  test('the way to the phone’s settings launches its own address and no other', () {
+    final code = File('lib/platform/app_settings.dart').readAsStringSync();
+
+    final launches = RegExp(r'\blaunchUrl\(([^,)]*\)?)').allMatches(code).map((match) => match.group(1)).toList();
+    expect(launches, ["Uri.parse('app-settings:')"]);
+    expect(RegExp('https?:').hasMatch(code), isFalse);
   });
 
   test('every file the guard lets through still exists', () {

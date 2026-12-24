@@ -53,6 +53,28 @@ class EndpointStoreTest {
     }
 
     @Test
+    fun keepsTheKeysWithTheEndpointAndForgetsThemWithIt() {
+        val keys = EndpointKeys("BPublicKey", "secret")
+        store.set("https://ntfy.example/up123", keys)
+        assertEquals(keys, store.keys())
+
+        store.clear()
+
+        assertNull(store.keys())
+        assertEquals(0, memory.values.size)
+    }
+
+    @Test
+    fun anEndpointWithoutKeysDropsTheOldOnes() {
+        store.set("https://ntfy.example/old", EndpointKeys("BPublicKey", "secret"))
+
+        store.set("https://ntfy.example/new")
+
+        assertNull(store.keys())
+        assertEquals(1, memory.values.size)
+    }
+
+    @Test
     fun aBlankEndpointIsNoEndpoint() {
         store.set("https://ntfy.example/up123")
 

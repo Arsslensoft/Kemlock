@@ -1,14 +1,16 @@
 // The password managers the app imports from, read by Kemlock-core: Bitwarden (also its password-protected export), 1Password,
 // LastPass, Dashlane, Proton Pass, Enpass, the browsers' CSV files and a CSV whose columns the person maps. The rest of the import
-// code here (`importers.dart`, `import_merge.dart`) is the app's own copy and has types of its own for what a file held and why an
-// entry was left out; this file is the one seam between the two, so the import sheet reads these files the way it reads the others:
+// code here (`import_merge.dart`, `importers.dart`) is Kemlock-core's too; this file turns what a manager's export held into the
+// same `ImportPreview`, so the import sheet reads these files the way it reads the others:
 // a [detectManager] before the older detection, a [readManager] that gives the app's [ImportPreview].
 //
 // Nothing here reads a file's text by itself or keeps it.
 import 'dart:typed_data';
 
 import 'package:kemlock_core/features/import/formats/generic_csv.dart' as core show csvMappingFields;
-import 'package:kemlock_core/features/import/import_file.dart' as core show ImportReadError, detectImport, foreignArchiveText;
+import 'package:kemlock_core/features/import/import_file.dart'
+    as core
+    show ImportReadError, detectImport, foreignArchiveLeftOut, foreignArchiveText, leftOutSkips, openImportFile;
 import 'package:kemlock_core/features/import/importers.dart' as core show ForeignImport, ImportError, ImportSource;
 import 'package:kemlock_core/features/import/password_managers.dart' as core show csvColumnsOf, readPasswordManager;
 
@@ -56,6 +58,12 @@ DetectedManager? detectManager(String text) {
 /// any other file. Throws [core.ImportReadError] for an archive of one that is damaged or too large.
 String? managerArchiveText(Uint8List bytes) => core.foreignArchiveText(bytes);
 
+/// The names of the files in a manager's zip that no import takes, an item's attached files among them; none for any other file.
+List<String> managerArchiveLeftOut(Uint8List bytes) => core.foreignArchiveLeftOut(bytes);
+
+/// The text of a file that is no archive, as Kemlock-core decodes it: UTF-8, UTF-16 or Windows-1252, without a byte order mark.
+String decodeImportText(Uint8List bytes) => core.openImportFile(bytes).text;
+
 /// Whether [error] is a manager's archive that can't be opened.
 bool isArchiveReadError(Object error) => error is core.ImportReadError;
 
@@ -66,7 +74,8 @@ List<String> get mappingFields => core.csvMappingFields;
 ({List<String> header, Map<String, int> suggested}) csvColumns(String text) => core.csvColumnsOf(text);
 
 /// [text] read as an export of [source]: every item with its id, the codes of its logins linked to them. [password] opens a
-/// password-protected Bitwarden export, [mapping] says which column of a [ManagerSource.genericCsv] is which. Throws [ImportError].
+/// password-protected Bitwarden export, [mapping] says which column of a [ManagerSource.genericCsv] is which, and [leftOut] names
+/// the files of its zip that no import takes. Throws [ImportError].
 Future<ImportPreview> readManager(
   ManagerSource source,
   String text, {
@@ -74,6 +83,7 @@ Future<ImportPreview> readManager(
   Map<String, int>? mapping,
   String Function()? newId,
   required int now,
+  List<String> leftOut = const [],
 }) async {
   final core.ForeignImport result;
   try {
@@ -89,7 +99,7 @@ Future<ImportPreview> readManager(
     // The same codes, by name
     throw ImportError(ImportErrorCode.values.byName(error.code.name));
   }
-  return ImportPreview(
+  final preview = ImportPreview(
     accounts: result.accounts,
     backupServices: const [],
     skipped: result.skipped,
@@ -104,4 +114,5 @@ Future<ImportPreview> readManager(
     units: [for (final unit in result.units) ImportUnit(id: unit.id, name: unit.name, shared: unit.shared)],
     unitOf: result.unitOf,
   );
+  return preview.leavingOut(core.leftOutSkips(leftOut, result.skips));
 }

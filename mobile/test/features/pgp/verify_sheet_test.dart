@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/pgp/add_someone_sheet.dart';
 import 'package:kemlock/ui/ui.dart';
@@ -97,7 +98,7 @@ void main() {
     await verify(pgp, fixtureText('pgp/gnupg/clearsigned-rsa.asc'));
     expect(banners(tester), [AlertSeverity.success]);
     expect(find.text(t('pgp.decrypted.signedBy', {'name': 'Rosalind Franklin'})), findsOneWidget);
-    expect(find.text(t('pgp.signature.matchesChecked', {'date': '3 October'})), findsOneWidget);
+    expect(find.text(t('pgp.signature.matchesChecked', {'date': 'October 3'})), findsOneWidget);
     expect(find.text(_rsaGrouped), findsOneWidget);
     expect(find.text(t('pgp.signature.giveKey')), findsNothing);
 
@@ -188,5 +189,14 @@ void main() {
     await pgp.open('verify');
     expect(find.byType(AppAlert), findsNothing);
     expect(tester.widget<TextField>(find.widgetWithText(TextField, t('pgp.verify.field'))).controller!.text, isEmpty);
+  });
+
+  testWidgets('Paste says so when there is no text to paste', (tester) async {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final pgp = await open(tester);
+    await pgp.tap(find.text(t('pgp.decrypt.paste')));
+    expect(find.text(t('pgp.paste.empty')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
   });
 }

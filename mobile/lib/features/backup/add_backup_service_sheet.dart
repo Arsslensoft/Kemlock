@@ -9,6 +9,7 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/websites_editor.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../sync/kemlock/km_kinds.dart' show KmKind;
 import 'backup_codes.dart';
 import 'code_import_button.dart';
@@ -20,6 +21,8 @@ import 'code_readers.dart';
 Future<void> showAddBackupServiceSheet(BuildContext context, {String initialName = ''}) => showAppBottomSheet<void>(
   context,
   label: context.t('addBackup.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => AddBackupServiceSheet(initialName: initialName),
 );
 
@@ -77,8 +80,17 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
     Navigator.of(context).pop();
   }
 
+  bool _typed() =>
+      _name.text != widget.initialName ||
+      _codes.text.isNotEmpty ||
+      _displayName.text.isNotEmpty ||
+      _websites.rules.isNotEmpty ||
+      _fields.isNotEmpty;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
     final parsed = parseCodes(_codes.text);

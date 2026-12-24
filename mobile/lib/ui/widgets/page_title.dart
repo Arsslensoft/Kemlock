@@ -15,6 +15,9 @@ class PageTitle extends StatelessWidget {
   final Widget? trailing;
   final String? subtitle;
 
+  /// How far the phone's text size enlarges it.
+  static const _maxScale = 1.5;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -30,6 +33,8 @@ class PageTitle extends StatelessWidget {
                 child: Semantics(
                   header: true,
                   child: Text.rich(
+                    // Large already: much larger, a one-word title no longer fits a phone and breaks in its middle
+                    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxScale),
                     TextSpan(
                       text: title,
                       children: [
@@ -40,6 +45,7 @@ class PageTitle extends StatelessWidget {
                               padding: const EdgeInsets.only(left: 8),
                               child: Text(
                                 '$count',
+                                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maxScale),
                                 style: TextStyle(
                                   fontFamily: fontSans,
                                   fontSize: 17,
@@ -84,8 +90,8 @@ class ScreenHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return SizedBox(
-      height: 48,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: Row(
         children: [
           SizedBox.square(

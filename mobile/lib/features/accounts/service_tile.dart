@@ -64,6 +64,8 @@ class ServiceTile extends ConsumerWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(color: background, borderRadius: radius),
         child: Text(
+          // A picture of the service, as large as its tile
+          textScaler: TextScaler.noScaling,
           trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase(),
           style: TextStyle(
             fontFamily: fontSans,

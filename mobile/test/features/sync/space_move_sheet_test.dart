@@ -1,12 +1,16 @@
 // What the Spaces sheet does for a WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, tasks 8.1 and 8.4):
 // the move, which leaves the space on WebDAV when it fails, and the Owner's close, with its warning and its offer to delete the
 // file. The mover is a fake, so no server is involved; the folder is the fake one.
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/crypto/account/legacy_ids.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/server_spaces_list.dart';
 import 'package:kemlock/features/spaces/space_bridge.dart';
 import 'package:kemlock/features/spaces/space_move.dart';
+import 'package:kemlock/features/sync/kemlock/km_move.dart' show kmMovedId;
 import 'package:kemlock/features/sync/spaces_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -24,6 +28,15 @@ const _id = 'fam-01';
 class _FakeMover implements SpaceMover {
   Object? failure;
   final moved = <String>[];
+
+  /// Ids the server holds for another owner, and the new ids asked for them.
+  var refused = <String, String>{};
+
+  /// The space's entries as the host answered them after its new ids.
+  Lists? answered;
+
+  /// Runs while a space moves, as what the person does meanwhile does.
+  Future<void> Function()? meanwhile;
   final closed = <String>[];
 
   @override
@@ -31,12 +44,17 @@ class _FakeMover implements SpaceMover {
     required String appSpaceId,
     required String name,
     required Lists local,
+    required Future<Lists> Function(Map<String, String> newIds, Uint8List copyKey) applyNewIds,
     void Function(SpaceMoveStep step, int done, int total)? onProgress,
   }) async {
     moved.add(appSpaceId);
     if (failure case final failure?) {
       throw failure;
     }
+    if (refused.isNotEmpty) {
+      local = answered = await applyNewIds(refused, Uint8List(32));
+    }
+    await meanwhile?.call();
     return (uuid: spaceUuid(appSpaceId), moved: local.ids.length, doc: local);
   }
 
@@ -124,6 +142,22 @@ void main() {
     expect(kit.settings!.spaces.single.target.dav, _dav);
   });
 
+  testWidgets('keeps what was added to the space while it moved, and moves it too', (tester) async {
+    final mover = _FakeMover();
+    final kit = await _open(tester, mover, _space());
+    mover.meanwhile = () async {
+      mover.meanwhile = null;
+      await kit.vault.applySynced(Lists(accounts: [_account('acc-1'), _account('acc-2'), _account('acc-3')]));
+    };
+
+    await _tapOnCard(tester, t('spaces.move'));
+    await tapButton(tester, t('spaces.move.confirm'));
+
+    expect(mover.moved, [_id, _id]);
+    expect([for (final account in kit.vaultState.accounts) account.id], ['acc-1', 'acc-2', 'acc-3']);
+    expect(kit.settings!.spaces.single.onServer!.state, SpaceCopy.bridged);
+  });
+
   testWidgets('a move that fails its check keeps the space on WebDAV, says so, and can be tried again', (tester) async {
     final mover = _FakeMover()..failure = const SpaceMoveError(SpaceMoveProblem.mismatch);
     final kit = await _open(tester, mover, _space());
@@ -192,6 +226,24 @@ void main() {
     expect(kit.server.files.containsKey(folderPath(space.target.file)), isFalse);
     expect(kit.settings!.spaces.single.onServer!.fileDeleted, isTrue);
     expect(find.descendant(of: _card(), matching: find.text(t('spaces.copy.delete'))), findsNothing);
+  });
+
+  testWidgets('ids the server holds for another owner are renamed in the vault before the move goes on', (tester) async {
+    const held = '00000000-0000-4000-8000-0000000000b1';
+    const next = '00000000-0000-4000-8000-0000000000b2';
+    final mover = _FakeMover()..refused = {held: next};
+    final kit = await _open(tester, mover, _space());
+    await kit.vault.applySynced(Lists(accounts: [_account(held), _account('acc-2')]));
+    await tester.pumpAndSettle();
+
+    await _tapOnCard(tester, t('spaces.move'));
+    await tapButton(tester, t('spaces.move.confirm'));
+
+    // The id is chosen over the whole vault, not the one the mover proposed
+    final renamed = kmMovedId(held, Owner.space(spaceUuid(_id)));
+    expect(mover.answered!.ids, unorderedEquals([renamed, 'acc-2']));
+    expect(kit.vaultState.lists.ids, unorderedEquals([renamed, 'acc-2']));
+    expect(find.text(t('spaces.move.done', {'name': 'Family'})), findsOneWidget);
   });
 
   testWidgets('a close that the account may not make is refused and leaves the copy open', (tester) async {

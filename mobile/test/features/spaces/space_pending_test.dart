@@ -424,6 +424,8 @@ void main() {
         server = FakeSpaceServer(space, chain);
       });
 
+      var changed = 0;
+
       Widget sheet(Person who) {
         final client = _client(server, who);
         return Scaffold(
@@ -432,6 +434,7 @@ void main() {
             account: who.id,
             load: client.list,
             approve: client.approve,
+            onChanged: (_) => changed++,
             drop: client.drop,
             sign: (entry) => sign(who, entry),
             reloadState: () async => chain.state,
@@ -462,10 +465,12 @@ void main() {
         expect(find.text(messages.t('space.pending.source', {'source': 'admin'})), findsOneWidget);
         expect(find.text(messages.t('space.pending.replaces')), findsOneWidget, reason: 'a removal says the keys are replaced afterwards');
 
+        final before = changed;
         await _tapOn(tester, find.byKey(approveKey(invite.id)));
         await tester.pump(const Duration(seconds: 10));
 
         expect(server.events, ['approved']);
+        expect(changed, before + 1, reason: 'the host syncs the space after a change');
         expect(chain.state.member(theo.id)!.status, MemberStatus.invited);
         expect(find.byKey(approveKey(invite.id)), findsNothing, reason: 'the list is read again');
         expect(find.byKey(approveKey(remove.id)), findsOneWidget);

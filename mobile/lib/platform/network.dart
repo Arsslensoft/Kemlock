@@ -21,6 +21,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart' as hash;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,10 +174,21 @@ class _IoLiveSocket implements LiveSocket {
   }
 }
 
+/// The server answered the upgrade of a live socket with something else: a 401 asking for a DPoP nonce, say.
+class LiveSocketRefused extends WebSocketException {
+  LiveSocketRefused(this.status, this.headers) : super('The server refused the upgrade with $status');
+
+  final int status;
+
+  /// The answer's headers, by their lower-case names.
+  final Map<String, String> headers;
+}
+
 /// Opens a WebSocket through the gate, with dart:io's own: the only place the app makes one. The gate refuses it
 /// while offline mode is on, an address that isn't `wss` is refused (`ws` only when [allowPlain], which tests use
 /// on loopback), and a certificate the system doesn't trust is accepted only when its SHA-256 is [pin], as the
-/// pinned HTTP client of Kemlock Server does. The upgrade follows no redirect.
+/// pinned HTTP client of Kemlock Server does. The upgrade follows no redirect, and it is made by hand since
+/// `WebSocket.connect` keeps a refusal's headers to itself: a [LiveSocketRefused] carries them.
 Future<LiveSocket> connectLiveSocket(
   NetworkGate gate,
   Uri url, {
@@ -200,13 +212,37 @@ Future<LiveSocket> connectLiveSocket(
     };
   }
   try {
-    final socket = await WebSocket.connect(url.toString(), headers: headers, customClient: client).timeout(timeout);
+    final socket = await _upgrade(client, url, headers).timeout(timeout);
     socket.pingInterval = liveSocketPing;
     return _IoLiveSocket(socket, client);
   } on Object {
     client.close(force: true);
     rethrow;
   }
+}
+
+/// The client's side of RFC 6455's opening handshake, as `WebSocket.connect` makes it.
+Future<WebSocket> _upgrade(HttpClient client, Uri url, Map<String, String> headers) async {
+  final request = await client.openUrl('GET', url.replace(scheme: url.scheme == 'wss' ? 'https' : 'http'));
+  request.followRedirects = false;
+  final random = Random.secure();
+  final key = base64.encode(List<int>.generate(16, (_) => random.nextInt(256)));
+  headers.forEach(request.headers.set);
+  request.headers
+    ..set(HttpHeaders.connectionHeader, 'Upgrade')
+    ..set(HttpHeaders.upgradeHeader, 'websocket')
+    ..set(HttpHeaders.cacheControlHeader, 'no-cache')
+    ..set('sec-websocket-key', key)
+    ..set('sec-websocket-version', '13');
+  final response = await request.close();
+  if (response.statusCode != HttpStatus.switchingProtocols) {
+    final answered = <String, String>{};
+    response.headers.forEach((name, values) => answered[name.toLowerCase()] = values.join(', '));
+    throw LiveSocketRefused(response.statusCode, answered);
+  }
+  final accept = base64.encode(hash.sha1.convert(utf8.encode('${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11')).bytes);
+  if (response.headers.value('sec-websocket-accept') != accept) throw const WebSocketException('The upgrade answered wrongly');
+  return WebSocket.fromUpgradedSocket(await response.detachSocket(), serverSide: false);
 }
 
 /// Opens the live socket of the app, through the gate. Tests override it with a fake server.

@@ -65,7 +65,8 @@ void main() {
     }
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 10));
-    final nudge = find.text(t('accounts.backupNudge', {'count': 3}));
+    // The login the vault opened with is in no backup either
+    final nudge = find.text(t('accounts.backupNudge', {'count': 4}));
 
     expect(nudge, findsOneWidget);
     expect(tester.getTopLeft(nudge).dy, greaterThan(tester.getTopLeft(find.byKey(const ValueKey('security-entry'))).dy));

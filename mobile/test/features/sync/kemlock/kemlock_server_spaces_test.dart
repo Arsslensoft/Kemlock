@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart';
+import 'package:kemlock/features/spaces/restored_space_view.dart';
 import 'package:kemlock/features/spaces/server_spaces_list.dart';
 import 'package:kemlock/features/spaces/space_head_store.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
@@ -172,6 +173,58 @@ void main() {
     expect(source.leaveFirstFor!(_space, chain), isNull);
     expect(source.noticesSeen!(), isEmpty);
     await source.markNoticeSeen!('chain:$_space:duplicateMatching', 1);
+  });
+
+  testWidgets('a restored space waits to be accepted, and then for a comparison again', (tester) async {
+    final bob = Person(2);
+    final carol = Person(3);
+    // Bob made the space and confirmed this account and Carol. The server is then restored to before Carol's removal
+    final served = ChainBuilder(_space)
+      ..create(bob, collection: _everyone)
+      ..invite(bob, Person(1))
+      ..confirm(bob, Person(1))
+      ..invite(bob, carol)
+      ..confirm(bob, carol);
+    final seen = served.fork()..remove(bob, carol);
+    Map<String, Object?>? held = SpaceAnchors({_space: ChainAnchor.of(seen.state, seen.entries)!}, const {}, {_space}).toJson();
+    final host = await signedInHost(
+      _SpacesServer({_space: served}, userId: _account),
+      _test,
+      anchors: KmAnchors(load: () async => held, save: (value) async => held = value),
+    );
+    final kit = SyncSheetKit();
+    await kit.pump(
+      tester,
+      showSpacesSheet,
+      overrides: [
+        kemlockHostProvider.overrideWith(() => KmHostHolder(host)),
+        spaceChainCryptoProvider.overrideWithValue(const FakeChainCrypto()),
+      ],
+    );
+    await kit.save(SyncSettings(kemlock: _target));
+    Future<void> frames() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    await tester.tap(find.byKey(openSheetKey));
+    await frames();
+    expect(tester.widget<Text>(find.byKey(ValueKey('server-space-status-$_space'))).data, t('spaces.server.row', {'status': 'rolledBack'}));
+
+    await tester.ensureVisible(find.byKey(ValueKey('server-space-open-$_space')));
+    await tester.tap(find.byKey(ValueKey('server-space-open-$_space')));
+    await frames();
+    expect(find.text(t('space.restored.body')), findsOneWidget);
+    expect(SpaceAnchors.fromJson(held).restoresOf(_space), isEmpty, reason: 'reading it accepts nothing');
+
+    await tester.tap(find.byKey(acceptRestoredKey));
+    await frames();
+
+    final anchors = SpaceAnchors.fromJson(held);
+    expect(anchors.restoresOf(_space), hasLength(1));
+    expect(anchors.hasCompared(_space), isFalse);
+    expect(find.text(t('accept.titleRestored')), findsOneWidget);
   });
 
   testWidgets('a vault without Kemlock Server shows no server spaces', (tester) async {

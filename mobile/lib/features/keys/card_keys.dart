@@ -1,8 +1,9 @@
 /// What the vault keeps of a PGP key whose private half is on a security
 /// key's OpenPGP card (openspec: add-openpgp-card, design decision 4): the
 /// card's application identifier and the fingerprint in each place the
-/// key uses, in [VaultKey.card]. Its private half is GnuPG's stub, which
-/// holds no secret.
+/// key uses, in [VaultKey.card]. Its private half is GnuPG's stubs, which
+/// hold no secret, and beside them any part no place of the card took, as
+/// it was (see [cardKeyHoldsSecret]).
 library;
 
 import 'dart:typed_data';
@@ -10,7 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../crypto/bytes.dart';
-import '../../crypto/keys/keys.dart' show cardStubKey, readPgpKeyInfo;
+import '../../crypto/keys/keys.dart' show PgpKeyInfo, cardStubKey, readPgpKeyInfo;
 import '../../models/vault_key.dart';
 import '../../security_key/openpgp_card/card_data.dart';
 import '../../security_key/openpgp_card/card_session.dart';
@@ -36,6 +37,11 @@ String? cardKeyAid(VaultKey key) => switch (key.card?['aid']) {
   final String aid when aid.length == 32 => aid.toUpperCase(),
   _ => null,
 };
+
+/// Whether [info], the private half of a key on a card, still holds a secret
+/// of its own, such as a certify-only primary that stayed off the card: what
+/// is left to show, copy and export here.
+bool cardKeyHoldsSecret(PgpKeyInfo info) => [info.primary, ...info.subkeys].any((key) => key.hasSecret && !key.stub);
 
 /// The serial number of the card [key] is on, as people read it:
 /// `1234 5678`.

@@ -107,7 +107,7 @@ class _PivSlotSheetState extends ConsumerState<PivSlotSheet> {
     final Uint8List? bytes;
     switch (source) {
       case _ImportSource.file:
-        bytes = (await ref.read(fileServiceProvider).pickFile())?.bytes;
+        bytes = (await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit))?.bytes;
       case _ImportSource.text:
         final text = await showAppBottomSheet<String>(context, label: context.t('piv.import.paste'), builder: (_) => const _PasteSheet());
         bytes = text == null ? null : Uint8List.fromList(utf8.encode(text));
@@ -233,7 +233,7 @@ class _PivSlotSheetState extends ConsumerState<PivSlotSheet> {
       ]);
     }
     final readable = certificate != null;
-    final held = slot?.inUse ?? false;
+    final held = slot?.hasCertificate ?? false;
     final actions = <GroupRow>[
       if (held)
         GroupRow(first: true, icon: const Icon(Icons.ios_share_rounded), primary: context.t('piv.slot.export'), onTap: tap(_export)),
@@ -279,7 +279,10 @@ class _PivSlotSheetState extends ConsumerState<PivSlotSheet> {
                 else if (held)
                   AppAlert(severity: AlertSeverity.warning, child: Text(context.t('piv.slot.unreadable.body')))
                 else
-                  AppAlert(severity: AlertSeverity.info, child: Text(context.t('piv.slot.empty.body'))),
+                  AppAlert(
+                    severity: AlertSeverity.info,
+                    child: Text(context.t((slot?.hasKey ?? false) ? 'piv.slot.keyOnly.body' : 'piv.slot.empty.body')),
+                  ),
                 Rise(
                   delay: const Duration(milliseconds: 60),
                   child: Group(label: context.t('piv.slot.actions'), children: actions),

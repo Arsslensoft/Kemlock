@@ -122,6 +122,16 @@ void main() {
       expect(find.text('17'), findsOneWidget);
     });
 
+    testWidgets('keeps its number inside in the largest text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpOnPage(tester, const CountdownRing(remaining: 17, period: 30, label: true));
+      final ring = tester.getRect(find.byType(CountdownRing));
+      final number = tester.getRect(find.text('17'));
+      expect(number.height, lessThan(ring.height / 2));
+      expect(number.width, lessThan(ring.width));
+    });
+
     testWidgets('shows no number without one', (tester) async {
       await pumpOnPage(tester, const CountdownRing(remaining: 17, period: 30));
       expect(find.text('17'), findsNothing);

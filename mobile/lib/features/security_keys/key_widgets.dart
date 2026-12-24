@@ -38,6 +38,35 @@ class KeySheetHeader extends StatelessWidget {
   }
 }
 
+/// For something the sheet of [route] asks a key for. [run] gets a test of
+/// whether that sheet is still open, to hand to the key's controller as
+/// `wanted`: a key presented after the person closed the sheet gets
+/// nothing. Closing it also ends the wait for a key, so nothing stays armed
+/// on the sheet below. With [stopExchange], closing stops an exchange under
+/// way too.
+///
+/// Take [route] from the sheet's context before the first await.
+Future<T> whileSheetOpen<T>(
+  Route<Object?>? route,
+  SecurityKeyController keys,
+  Future<T> Function(bool Function() open) run, {
+  bool stopExchange = false,
+}) async {
+  var running = true;
+  if (route != null) {
+    unawaited(
+      route.popped.then((_) async {
+        if (running) await (stopExchange ? keys.cancel() : keys.cancelWait());
+      }),
+    );
+  }
+  try {
+    return await run(() => route?.isActive ?? true);
+  } finally {
+    running = false;
+  }
+}
+
 /// What a person is told when talking to a key failed with [error]. Null
 /// for a cancellation, which is not an error to show.
 String? keyErrorText(BuildContext context, Object error) => switch (error) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -542,7 +543,7 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
           restored.fileCount == counts.files;
       verdict = matches ? _Verdict.ok : _Verdict.mismatch;
       if (matches && widget.archive != null) {
-        missing = await _firstMissing(restored, widget.archive!);
+        missing = await _firstMissingApart(restored, widget.archive!);
         if (missing != null) verdict = _Verdict.missingFile;
       }
     } catch (_) {
@@ -556,40 +557,6 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
       });
       revealAfterFrame(_verdictKey);
     }
-  }
-
-  /// Opens the archive and each attached file in it with its key.
-  static Future<({String note, String file})?> _firstMissing(VaultExportPayload restored, String archive) async {
-    final ExportArchive opened;
-    try {
-      opened = await readExportArchiveFile(archive);
-    } catch (_) {
-      final first = restored.notes.where((note) => note.files.isNotEmpty).firstOrNull;
-      if (first != null) return (note: first.title, file: first.files.first.name);
-      final item = restored.files.first;
-      return (note: item.name, file: item.file.name);
-    }
-    for (final note in restored.notes) {
-      for (final file in note.files) {
-        final sealed = opened.files[file.id];
-        try {
-          if (sealed == null) return (note: note.title, file: file.name);
-          kma1DecryptSync(sealed(), unb64(file.key));
-        } catch (_) {
-          return (note: note.title, file: file.name);
-        }
-      }
-    }
-    for (final item in restored.files) {
-      try {
-        final sealed = opened.files[item.file.id];
-        if (sealed == null) return (note: item.name, file: item.file.name);
-        kma1DecryptSync(sealed(), unb64(item.file.key));
-      } catch (_) {
-        return (note: item.name, file: item.file.name);
-      }
-    }
-    return null;
   }
 
   @override
@@ -670,4 +637,42 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
       ),
     );
   }
+}
+
+/// [_firstMissing] in another isolate: reading the archive and opening every file in it can take long.
+Future<({String note, String file})?> _firstMissingApart(VaultExportPayload restored, String archive) =>
+    Isolate.run(() => _firstMissing(restored, archive), debugName: 'firstMissing');
+
+/// Opens the archive and each attached file in it with its key.
+Future<({String note, String file})?> _firstMissing(VaultExportPayload restored, String archive) async {
+  final ExportArchive opened;
+  try {
+    opened = await readExportArchiveFile(archive);
+  } catch (_) {
+    final first = restored.notes.where((note) => note.files.isNotEmpty).firstOrNull;
+    if (first != null) return (note: first.title, file: first.files.first.name);
+    final item = restored.files.first;
+    return (note: item.name, file: item.file.name);
+  }
+  for (final note in restored.notes) {
+    for (final file in note.files) {
+      final sealed = opened.files[file.id];
+      try {
+        if (sealed == null) return (note: note.title, file: file.name);
+        kma1DecryptSync(sealed(), unb64(file.key));
+      } catch (_) {
+        return (note: note.title, file: file.name);
+      }
+    }
+  }
+  for (final item in restored.files) {
+    try {
+      final sealed = opened.files[item.file.id];
+      if (sealed == null) return (note: item.name, file: item.file.name);
+      kma1DecryptSync(sealed(), unb64(item.file.key));
+    } catch (_) {
+      return (note: item.name, file: item.file.name);
+    }
+  }
+  return null;
 }

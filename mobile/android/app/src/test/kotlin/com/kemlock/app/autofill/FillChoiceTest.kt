@@ -1,5 +1,6 @@
 package com.kemlock.app.autofill
 
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -58,5 +59,33 @@ class FillChoiceTest {
         assertEquals(Fill.FORM, FillChoice.choose(login(), code(), null, form(FormKind.CITY, FormKind.POSTAL_CODE)))
         assertEquals(null, FillChoice.choose(null, code(), null, null))
         assertEquals(null, FillChoice.choose(login(), code(), null, null))
+    }
+
+    @Test
+    fun `a part Android refuses is left out, not thrown`() {
+        assertEquals("prompt", optionalPart { "prompt" })
+        assertNull(optionalPart<String> { throw IllegalStateException("refused") })
+    }
+
+    @Test
+    fun `a refused part is logged by its kind, without what it said`() {
+        val said = mutableListOf<String>()
+        val logger = java.util.logging.Logger.getLogger(FILL_LOG)
+        val listener = object : java.util.logging.Handler() {
+            override fun publish(record: java.util.logging.LogRecord) {
+                said += record.message
+            }
+
+            override fun flush() {}
+
+            override fun close() {}
+        }
+        logger.addHandler(listener)
+        try {
+            assertNull(optionalPart<String> { throw IllegalStateException("ada@example.org") })
+        } finally {
+            logger.removeHandler(listener)
+        }
+        assertEquals(listOf("Android refused a part of a fill reply: java.lang.IllegalStateException"), said)
     }
 }

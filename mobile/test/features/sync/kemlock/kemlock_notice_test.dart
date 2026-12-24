@@ -2,8 +2,10 @@
 // locked vault raises the fixed-text notification and fetches nothing; a `sync` nudge raises none; with the vault
 // open the request is read instead, and no notification is raised. A tap on the notification, then the unlock, lands on
 // the request.
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/app/app_closed_lock.dart' show appShownProvider;
 import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock/features/sync/kemlock/km_auth_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
@@ -26,11 +28,18 @@ const _target = KemlockTarget(
 Future<({SyncSheetKit kit, FakePushTokens push, List<int> requests})> _open(
   WidgetTester tester, {
   List<Override> overrides = const [],
+  DateTime Function()? clock,
 }) async {
   final push = FakePushTokens.apns();
   addTearDown(push.close);
   final kit = SyncSheetKit();
-  await kit.pump(tester, showSyncSheet, syncHost: true, overrides: [pushTokensProvider.overrideWithValue(push), ...overrides]);
+  await kit.pump(
+    tester,
+    showSyncSheet,
+    syncHost: true,
+    clock: clock,
+    overrides: [pushTokensProvider.overrideWithValue(push), ...overrides],
+  );
   await kit.save(const SyncSettings(kemlock: _target));
   final requests = <int>[];
   final stop = kit.sync.onSyncRequest(() => requests.add(1));
@@ -88,6 +97,35 @@ void main() {
     expect(opened.requests, isEmpty);
   });
 
+  testWidgets('a push that comes late raises a notification for the rest of the request only, or none', (tester) async {
+    final now = DateTime.utc(2026, 12, 23, 12);
+    final opened = await _open(tester, clock: () => now);
+    opened.kit.vault.lock();
+    await tester.pumpAndSettle();
+
+    opened.push.until = now;
+    await _nudge(tester, opened.push, PushNudge.approval);
+    expect(opened.kit.notice.shown, 0);
+
+    opened.push.until = now.add(const Duration(minutes: 4));
+    await _nudge(tester, opened.push, PushNudge.approval);
+    expect(opened.kit.notice.showing, isTrue);
+    expect(opened.kit.notice.standsFor, const Duration(minutes: 4));
+  });
+
+  testWidgets('a notice raised before this run, by the Android plugin, is taken back when the vault opens', (tester) async {
+    final opened = await _open(tester);
+    opened.kit.vault.lock();
+    await tester.pumpAndSettle();
+    // Shown by other than the bridge
+    await opened.kit.notice.show();
+
+    await opened.kit.vault.open(opened.kit.session);
+    await tester.pumpAndSettle();
+
+    expect(opened.kit.notice.showing, isFalse);
+  });
+
   testWidgets('a sync nudge at a locked vault raises no notification and fetches nothing', (tester) async {
     final opened = await _open(tester);
     opened.kit.vault.lock();
@@ -99,8 +137,35 @@ void main() {
     expect(opened.requests, isEmpty);
   });
 
-  testWidgets('an approval nudge with the vault open raises no notification', (tester) async {
-    final opened = await _open(tester);
+  testWidgets('an approval nudge with the vault open behind another app raises the notification, until Kemlock is back', (tester) async {
+    var shown = false;
+    final reads = <int>[];
+    final opened = await _open(
+      tester,
+      overrides: [appShownProvider.overrideWithValue(() => shown), kemlockApprovalsProvider.overrideWith(() => _FakeApprovals(reads, []))],
+    );
+    reads.clear();
+
+    await _nudge(tester, opened.push, PushNudge.approval);
+
+    expect(opened.kit.notice.showing, isTrue);
+    expect(reads, isNotEmpty, reason: 'the request is read all the same');
+    expect(opened.requests, isNotEmpty, reason: 'the server sends no sync beside it');
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    shown = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(opened.kit.notice.showing, isFalse);
+  });
+
+  testWidgets('an approval nudge with the vault open in front raises no notification', (tester) async {
+    final opened = await _open(tester, overrides: [appShownProvider.overrideWithValue(() => true)]);
 
     await _nudge(tester, opened.push, PushNudge.approval);
 

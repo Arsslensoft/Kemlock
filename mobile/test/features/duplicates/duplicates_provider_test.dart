@@ -17,6 +17,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/trash.dart';
 
 import '../../fakes/fake_unlock_keys.dart';
 import '../../vault/fast_kdf.dart';
@@ -162,7 +163,7 @@ void main() {
     });
   });
 
-  test('an undo reaches the other phone after a sync: the restored items outlive the removal both shared', () async {
+  test('an undo reaches the other phone after a sync: the restored items outlive the move to the Trash both shared', () async {
     await openNew();
     await controller().addLogin(_login('a', 'old'));
     later(const Duration(minutes: 1));
@@ -171,10 +172,15 @@ void main() {
     final held = phoneB.ids.toList();
     await controller().mergeDuplicates(MergeChoices(dedupItems(logins: state().logins)));
 
-    // Phone A syncs the merge, and phone B takes it: the removed login goes there too
+    // Phone A syncs the merge, and phone B takes it: the copy goes to the Trash there too
     final merged = mergeScope(state().lists, held, null, now: now.millisecondsSinceEpoch);
     final afterMerge = mergeScope(phoneB, held, merged.doc, now: now.millisecondsSinceEpoch);
-    expect(afterMerge.doc.logins.map((login) => login.id), ['b']);
+    Iterable<String> live(List<Login> logins) => [
+      for (final login in logins)
+        if (!login.isTrashed) login.id,
+    ];
+    expect(live(afterMerge.doc.logins), ['b']);
+    expect(afterMerge.doc.logins.firstWhere((login) => login.id == 'a').isTrashed, isTrue);
 
     // Six days later phone A undoes the merge and syncs again
     later(const Duration(days: 6));
@@ -183,7 +189,7 @@ void main() {
     final undone = mergeScope(state().lists, merged.known, merged.doc, now: now.millisecondsSinceEpoch);
     final onPhoneB = mergeScope(afterMerge.doc, afterMerge.known, undone.doc, now: now.millisecondsSinceEpoch);
 
-    expect(onPhoneB.doc.logins.map((login) => login.id), unorderedEquals(['a', 'b']));
+    expect(live(onPhoneB.doc.logins), unorderedEquals(['a', 'b']));
     expect(onPhoneB.doc.logins.firstWhere((login) => login.id == 'a').password, 'old');
   });
 }

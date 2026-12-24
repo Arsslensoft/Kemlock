@@ -10,6 +10,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../generator/word_list.dart';
+import '../spaces/fingerprint_view.dart';
 import '../vault/owner_check.dart';
 import 'kemlock/km_approvals.dart';
 import 'kemlock/km_auth_api.dart';
@@ -88,9 +90,12 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
   var _busy = false;
   Object? _error;
 
+  /// The account's fingerprint, once approved: the new device asks for some of its groups.
+  Uint8List? _fingerprint;
+
   KmPendingApproval get _pending => widget.pending;
 
-  Future<void> _answer(Future<void> Function(KmApprovals approvals) action) async {
+  Future<void> _answer(Future<void> Function(KmApprovals approvals) action, {bool approving = false}) async {
     final host = ref.read(kemlockHostProvider);
     final target = ref.read(syncProvider).settings?.kemlock;
     if (host == null || target == null) return;
@@ -100,9 +105,8 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
     });
     try {
       final words = await ref.read(wordListProvider.future);
-      await host.withAccount(
-        target,
-        (connection, account) => action(
+      final fingerprint = await host.withAccount(target, (connection, account) async {
+        await action(
           KmApprovals(
             auth: KmAuthApi(connection.api),
             connection: connection,
@@ -110,10 +114,16 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
             account: account,
             ownerCheck: (reason) async => mounted && await ref.read(ownerCheckProvider)(context, ref, reason),
           ),
-        ),
-      );
+        );
+        return account.publicBundle.fingerprint;
+      });
       ref.read(kemlockApprovalsProvider.notifier).answered(_pending.request.id);
-      if (mounted) Navigator.of(context).pop();
+      if (!mounted) return;
+      if (approving) {
+        setState(() => _fingerprint = fingerprint);
+      } else {
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -126,6 +136,17 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
     final request = _pending.request;
     final phrase = _pending.phrase;
     final reason = context.t('kemlock.approval.reason');
+    if (_fingerprint case final fingerprint?) {
+      return SyncSheetFrame(
+        icon: const Icon(Icons.devices_rounded),
+        title: context.t('kemlock.approval.sheet'),
+        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('export.close')))],
+        children: [
+          SheetText(context.t('kemlock.approval.sent')),
+          FingerprintView(fingerprint: fingerprint, showQr: false, numbered: true),
+        ],
+      );
+    }
     return PopScope(
       canPop: !_busy,
       child: SyncSheetFrame(
@@ -138,7 +159,9 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
             child: Text(context.t('kemlock.approval.deny')),
           ),
           FilledButton(
-            onPressed: _busy || !_pending.canApprove ? null : () => _answer((approvals) => approvals.approve(_pending, reason: reason)),
+            onPressed: _busy || !_pending.canApprove
+                ? null
+                : () => _answer((approvals) => approvals.approve(_pending, reason: reason), approving: true),
             child: Text(context.t('kemlock.approval.approve')),
           ),
         ],

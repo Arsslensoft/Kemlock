@@ -16,6 +16,7 @@ import '../spaces/server_spaces_list.dart';
 import '../spaces/space_bridge.dart';
 import '../spaces/space_move.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
+import 'certificate_trust.dart';
 import 'dav_fields.dart';
 import 'missing_file_choice.dart';
 import 'sync.dart';
@@ -66,6 +67,10 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
   bool _scanning = false;
   bool _busy = false;
   String? _error;
+
+  /// The server a new or a joined space couldn't reach, whose certificate may be why; [_attempt] looks again each time.
+  String? _untrustedUrl;
+  var _attempt = 0;
 
   @override
   void initState() {
@@ -164,10 +169,23 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       await _store.saveSettings(settings.copyWith(spaces: [...settings.spaces, space]), session);
       await _showInvite(space);
     } catch (e) {
-      if (mounted) setState(() => _error = problemText(context, problemOf(e)));
+      if (mounted) {
+        final problem = problemOf(e);
+        setState(() {
+          _error = problemText(context, problem);
+          _askCertificate(problem, _dav.url);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Asked about below the error; the panel shows only if the certificate is why.
+  void _askCertificate(SyncProblem problem, String url) {
+    if (problem != SyncProblem.network) return;
+    _untrustedUrl = url;
+    _attempt++;
   }
 
   bool get _canJoin =>
@@ -209,7 +227,9 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     } on InviteError catch (e) {
       if (mounted) error = context.t('spaces.error.invite.${e.problem.name}');
     } catch (e) {
-      if (mounted) error = problemText(context, problemOf(e));
+      final problem = problemOf(e);
+      if (mounted) error = problemText(context, problem);
+      if (mounted) setState(() => _askCertificate(problem, dav.url));
     } finally {
       if (mounted) {
         setState(() {
@@ -230,11 +250,10 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     );
     final session = ref.read(vaultControllerProvider).session;
     if (!mounted || !confirmed || session == null || _store.snapshot.settings == null) return;
-    // The space's entries of every kind go; the vault's own and other spaces' stay
-    final lists = ref.read(vaultControllerProvider).lists;
-    await ref.read(vaultControllerProvider.notifier).applySynced(applyScope(lists, space.id, const Lists()));
-    final settings = _store.snapshot.settings ?? noSync;
-    await _store.saveSettings(
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final store = _store;
+    final settings = store.snapshot.settings ?? noSync;
+    await store.saveSettings(
       settings.copyWith(
         spaces: [
           for (final s in settings.spaces)
@@ -243,7 +262,13 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       ),
       session,
     );
-    await _store.forgetScope(space.id, session);
+    if (!controller.stillOpen(session)) return;
+    // The space's entries of every kind go; the vault's own and other spaces' stay. A sync under way still has
+    // them, so it is dropped: the change is marked first, with the settings already without the space
+    controller.markChanged();
+    // What the scope knew goes first, so no entry can be read as deleted here
+    await store.forgetScope(space.id, session);
+    await controller.applyChange((lists) => applyScope(lists, space.id, const Lists()));
   }
 
   // ─── A WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, design 7) ───
@@ -294,20 +319,50 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     // The scheduler leaves the space alone while its entries are being copied (`SyncNotifier.isMoving`); held before the first await,
     // since the sheet may be gone when the move ends
     final store = _store..setMoving(space.id, moving: true);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final controller = ref.read(vaultControllerProvider.notifier);
+    final session = ref.read(vaultControllerProvider).session;
     try {
-      // Marked moving first and bridged once the server's copy read back the same: see [moveWebDavSpace]
-      await moveWebDavSpace(
-        space: space,
-        mover: mover,
-        lists: ref.read(vaultControllerProvider).lists,
-        save: _saveSpace,
-        now: () => _now,
-        // The merge of the file with what the space already held, which the read-back checked: this phone takes it
-        applyMerged: (merged) async {
-          final current = ref.read(vaultControllerProvider).lists;
-          await ref.read(vaultControllerProvider.notifier).applySynced(applyScope(current, space.id, merged));
-        },
-      );
+      for (var attempt = 1; ; attempt++) {
+        // A vault locked meanwhile holds nothing: the move would take that for what the space holds
+        if (session == null || !controller.stillOpen(session)) throw StateError('the vault the move started in is not open');
+        // An item the server holds as another owner's would be refused from the space
+        if (!await controller.renewForMove(space.id, () async => container.read(kemlockHostProvider)?.copyKey())) {
+          throw StateError('the new ids of the space\'s items were not saved');
+        }
+        Lists currentLists() => container.read(vaultControllerProvider).lists;
+        // The space's entries as the move was last given them
+        var given = scopeLists(currentLists(), space.id);
+        try {
+          // Marked moving first and bridged once the server's copy read back the same: see [moveWebDavSpace]
+          await moveWebDavSpace(
+            space: space,
+            mover: mover,
+            currentLists: currentLists,
+            // For the entries whose ids the server holds for another owner: stored under new ones before the move goes on
+            applyNewIds: (newIds) async {
+              if (!controller.stillOpen(session) || !await controller.renameIds(newIds)) {
+                throw StateError('the new ids of the space\'s items were not saved');
+              }
+              given = scopeLists(currentLists(), space.id);
+            },
+            save: _saveSpace,
+            now: () => _now,
+            // The merge of the file with what the space already held, which the read-back checked: this phone takes it
+            applyMerged: (merged) async {
+              final current = currentLists();
+              // What was added or changed while the move ran isn't in the merge
+              if (!sameLists(scopeLists(current, space.id), given)) throw const _SpaceEdited();
+              // A sync under way read the lists as they were before this, so it is dropped
+              controller.markChanged();
+              if (!await controller.applySynced(applyScope(current, space.id, merged), current)) throw const _SpaceEdited();
+            },
+          );
+          break;
+        } on _SpaceEdited {
+          if (attempt >= 3) rethrow;
+        }
+      }
       if (mounted) {
         showToast(context, context.t('spaces.move.done', {'name': space.name}));
       }
@@ -451,7 +506,8 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
   }
 
   Future<void> _copyInvite(String text) async {
-    final ok = await ref.read(secretClipboardProvider).copy(text);
+    // It is pasted into a mail or a message, which takes longer than the delay codes are given
+    final ok = await ref.read(secretClipboardProvider).copy(text, atLeast: const Duration(minutes: 2));
     if (!mounted) return;
     showToast(
       context,
@@ -498,6 +554,15 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
 
   Widget? _errorAlert() => _error == null ? null : AppAlert(severity: AlertSeverity.error, child: Text(_error!));
 
+  Widget? _certificate() => switch (_untrustedUrl) {
+    final url? when _error != null => CertificateTrust(
+      key: ValueKey(_attempt),
+      url: url,
+      onTrusted: _mode == _Mode.create ? _create : _join,
+    ),
+    _ => null,
+  };
+
   List<Widget> _list(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
@@ -543,6 +608,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
             onClose: _busy || _offline ? null : () => _closeCopy(space),
             onDeleteFile: _busy || _offline ? null : () => _deleteFile(space),
             onJoin: _busy || _offline ? null : () => _mergeInto(space),
+            onTrusted: _store.requestSync,
           ),
       if (_busy) const LinearProgressIndicator(),
       if (hasServerSpaces) ServerSpacesList(canMake: !_offline),
@@ -574,6 +640,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     SheetText(context.t('spaces.create.body')),
     if (_offline) OfflineAlert(context.t('sync.offline.setup')),
     ?_errorAlert(),
+    ?_certificate(),
     TextField(
       enableIMEPersonalizedLearning: false,
       controller: _name,
@@ -600,6 +667,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       SheetText(context.t('spaces.join.body')),
       if (_offline) OfflineAlert(context.t('sync.offline.setup')),
       ?_errorAlert(),
+      ?_certificate(),
       if (_scanning)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -736,6 +804,7 @@ class _SpaceCard extends StatelessWidget {
     required this.onClose,
     required this.onDeleteFile,
     required this.onJoin,
+    required this.onTrusted,
   });
 
   final Space space;
@@ -754,6 +823,9 @@ class _SpaceCard extends StatelessWidget {
   final VoidCallback? onClose;
   final VoidCallback? onDeleteFile;
   final VoidCallback? onJoin;
+
+  /// Syncs again once the person has trusted the folder's certificate.
+  final VoidCallback onTrusted;
 
   @override
   Widget build(BuildContext context) {
@@ -788,6 +860,11 @@ class _SpaceCard extends StatelessWidget {
                 style: AppType.caption.copyWith(color: p.textSecondary),
               ),
             Text(statusText(context, status), style: AppType.caption.copyWith(color: problem ? p.error : p.textSecondary)),
+            if ((status?.unsent ?? 0) > 0)
+              Text(context.t('sync.unsent', {'count': status!.unsent}), style: AppType.caption.copyWith(color: p.error)),
+            TrustedCertificate(url: space.target.dav.url, onTakenBack: onTrusted),
+            // A certificate that changed stops the runs; they go on only once the person has compared the new one
+            if (status?.problem == SyncProblem.network && !offline) CertificateTrust(url: space.target.dav.url, onTrusted: onTrusted),
             if (status?.problem == SyncProblem.missing)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -866,4 +943,9 @@ class _SpaceCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A space's entries changed while its move ran: the move runs again with them.
+class _SpaceEdited implements Exception {
+  const _SpaceEdited();
 }

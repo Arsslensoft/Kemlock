@@ -29,7 +29,7 @@ class AccountCard extends ConsumerStatefulWidget {
 
   final OtpAccount account;
   final ValueChanged<String> onDelete;
-  final ValueChanged<OtpAccount> onUpdate;
+  final AccountUpdate onUpdate;
 
   /// Called after the code lands on the clipboard.
   final ValueChanged<OtpAccount>? onCopied;
@@ -102,6 +102,107 @@ class _AccountCardState extends ConsumerState<AccountCard> {
             valueListenable: _copied,
             builder: (context, copied, _) {
               final showNext = urgent && !copied;
+              // Large text leaves no room for the name beside the code, which then goes under it
+              final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+              final names = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: fontSans,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.15,
+                      height: 1.4,
+                      color: p.text,
+                    ),
+                  ),
+                  if (subLabel.isNotEmpty)
+                    Text(
+                      subLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: fontSans, fontSize: 13, height: 1.4, color: p.textSecondary),
+                    ),
+                ],
+              );
+              final codeColumn = Column(
+                crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (timeBased && account.period != 30) ...[
+                        Consumer(
+                          builder: (context, ref, _) => CountdownRing(
+                            remaining: ref.watch(nowSecondsProvider.select((now) => remainingIn(now, account.period))),
+                            period: account.period,
+                            size: 18,
+                            stroke: 2,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      CodeDigits(
+                        code: code,
+                        style: TextStyle(
+                          // 8-digit codes run smaller so the name keeps some room
+                          fontSize: codeLength(account) == 8 ? 19 : 22,
+                          color: urgent ? p.warning : p.text,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: MediaQuery.textScalerOf(context).scale(14),
+                    child: Stack(
+                      alignment: stacked ? Alignment.centerLeft : Alignment.centerRight,
+                      clipBehavior: Clip.none,
+                      children: [
+                        _Slot(
+                          visible: showNext,
+                          from: -4,
+                          child: showNext
+                              ? Text(
+                                  context.t('accountCard.next', {'code': formatCode(codeAt(account, nowSec, 1))}),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: AppType.mono(fontSize: 11, color: b.faint).copyWith(height: 14 / 11),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        _Slot(
+                          visible: copied,
+                          from: 4,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check_rounded, size: 13, color: b.accentText),
+                              const SizedBox(width: 4),
+                              Text(
+                                context.t('accountCard.tooltip.copied'),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontFamily: fontSans,
+                                  fontSize: 11,
+                                  height: 14 / 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: b.accentText,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
               return AnimatedContainer(
                 duration: reduced ? Duration.zero : const Duration(milliseconds: 450),
                 curve: Ease.standard,
@@ -129,109 +230,18 @@ class _AccountCardState extends ConsumerState<AccountCard> {
                                     ServiceTile(name: accountTileName(account)),
                                     const SizedBox(width: 14),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: fontSans,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: -0.15,
-                                              height: 1.4,
-                                              color: p.text,
-                                            ),
-                                          ),
-                                          if (subLabel.isNotEmpty)
-                                            Text(
-                                              subLabel,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(fontFamily: fontSans, fontSize: 13, height: 1.4, color: p.textSecondary),
-                                            ),
-                                        ],
-                                      ),
+                                      child: stacked
+                                          ? Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                names,
+                                                const SizedBox(height: 4),
+                                                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: codeColumn),
+                                              ],
+                                            )
+                                          : names,
                                     ),
-                                    const SizedBox(width: 14),
-                                    Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            if (timeBased && account.period != 30) ...[
-                                              Consumer(
-                                                builder: (context, ref, _) => CountdownRing(
-                                                  remaining: ref.watch(
-                                                    nowSecondsProvider.select((now) => remainingIn(now, account.period)),
-                                                  ),
-                                                  period: account.period,
-                                                  size: 18,
-                                                  stroke: 2,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                            ],
-                                            CodeDigits(
-                                              code: code,
-                                              style: TextStyle(
-                                                // 8-digit codes run smaller so the name keeps some room
-                                                fontSize: codeLength(account) == 8 ? 19 : 22,
-                                                color: urgent ? p.warning : p.text,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        SizedBox(
-                                          height: 14,
-                                          child: Stack(
-                                            alignment: Alignment.centerRight,
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              _Slot(
-                                                visible: showNext,
-                                                from: -4,
-                                                child: showNext
-                                                    ? Text(
-                                                        context.t('accountCard.next', {'code': formatCode(codeAt(account, nowSec, 1))}),
-                                                        maxLines: 1,
-                                                        softWrap: false,
-                                                        style: AppType.mono(fontSize: 11, color: b.faint).copyWith(height: 14 / 11),
-                                                      )
-                                                    : const SizedBox.shrink(),
-                                              ),
-                                              _Slot(
-                                                visible: copied,
-                                                from: 4,
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Icon(Icons.check_rounded, size: 13, color: b.accentText),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      context.t('accountCard.tooltip.copied'),
-                                                      maxLines: 1,
-                                                      softWrap: false,
-                                                      style: TextStyle(
-                                                        fontFamily: fontSans,
-                                                        fontSize: 11,
-                                                        height: 14 / 11,
-                                                        fontWeight: FontWeight.w600,
-                                                        color: b.accentText,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                    if (!stacked) ...[const SizedBox(width: 14), codeColumn],
                                   ],
                                 ),
                               ),

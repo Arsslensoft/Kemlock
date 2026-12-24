@@ -13,6 +13,7 @@ import 'package:kemlock/features/generator/username_service.dart';
 import 'package:kemlock/features/generator/username_state.dart';
 import 'package:kemlock/features/generator/word_list.dart';
 import 'package:kemlock/platform/secret_selection.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_registry.dart' show keyOffline;
 import 'package:material_ui/material_ui.dart';
 
@@ -89,6 +90,7 @@ void main() {
     await tester.pumpAndSettle();
     // Nothing to make it from yet
     expect(find.text(t('generator.username.error.noBaseAddress')), findsOneWidget);
+    expect(tester.widget<AppAlert>(find.byType(AppAlert)).severity, AlertSeverity.info);
 
     await tester.enterText(find.widgetWithText(TextField, t('generator.username.baseEmail')), 'ada@example.org');
     await tester.pumpAndSettle();
@@ -234,5 +236,11 @@ void main() {
 
     final baseUrl = find.widgetWithText(TextField, t('generator.username.baseUrl'));
     expect(find.ancestor(of: baseUrl, matching: find.byType(SecretSelection)), findsNothing);
+  });
+
+  testWidgets('shows no strength bar for a username, which is no secret', (tester) async {
+    await open(tester);
+    expect(shown(tester), 'alpha');
+    expect(find.descendant(of: find.byType(GeneratorSheet), matching: find.byType(ProgressBar)), findsNothing);
   });
 }

@@ -11,6 +11,7 @@ import '../../models/vault_file.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart' show StatusTone;
 import '../../vault/vault_controller.dart';
+import '../accounts/service_names.dart' show fold;
 import '../files/file_added.dart';
 import '../keys/key_bridge.dart';
 import '../keys/key_standing.dart';
@@ -371,11 +372,12 @@ class VaultListItem {
   /// How a login's [tag] is coloured; null for any other kind.
   final StatusTone? tagTone;
 
-  /// [searchText] and [title] in lower case, worked out once and kept with the row: a search reads every row at each change.
-  late final List<String> _haystack = [for (final text in searchText) text.toLowerCase()];
-  late final String sortName = title.toLowerCase();
+  /// [searchText] and [title] in lower case without accents, worked out once and kept with the row: a search reads every row at
+  /// each change.
+  late final List<String> _haystack = [for (final text in searchText) fold(text)];
+  late final String sortName = fold(title);
 
-  /// Whether each of [words], in lower case, is in what search reads.
+  /// Whether each of [words], as `fold` leaves it, is in what search reads.
   bool matches(Iterable<String> words) => words.every((word) => _haystack.any((text) => text.contains(word)));
 }
 
@@ -440,7 +442,7 @@ shownVaultItems(
   }
 
   bool tagged(VaultListItem item) => tags.isEmpty || tags.any((tag) => meta[item.id]?.tags.contains(tag) ?? false);
-  final words = query.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
+  final words = fold(query).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
   bool show(VaultListItem item) =>
       (filter == VaultFilter.all || item.kind.filter == filter) && item.matches(words) && tagged(item) && inSpace(item);
   final shown = rows.own.where(show).toList();

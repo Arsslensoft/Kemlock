@@ -14,10 +14,13 @@ import '../../platform/files.dart';
 import '../../platform/network.dart';
 import '../../ui/ui.dart';
 import '../../vault/attachment_store.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../history/item_history_section.dart';
 import '../links/linked_items_section.dart';
 import '../notes/note_files.dart';
+import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../sync/attachment_downloads.dart';
 import 'file_added.dart';
 import 'file_edit_sheet.dart';
@@ -45,6 +48,12 @@ class FileSheet extends ConsumerStatefulWidget {
 }
 
 class _FileSheetState extends ConsumerState<FileSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.fileId;
+
   /// Whether this phone holds the file, by attachment id, once looked.
   final _stored = <String, bool>{};
   final _asked = <String>{};
@@ -70,7 +79,7 @@ class _FileSheetState extends ConsumerState<FileSheet> {
     super.dispose();
   }
 
-  VaultFile? get _item => ref.read(vaultControllerProvider).files.firstWhereOrNull((item) => item.id == widget.fileId);
+  VaultFile? get _item => ref.read(vaultControllerProvider).files.firstWhereOrNull((item) => item.id == _id);
 
   Future<void> _look(NoteAttachment file) async {
     if (!_asked.add(file.id)) return;
@@ -187,8 +196,11 @@ class _FileSheetState extends ConsumerState<FileSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final item = ref.watch(vaultControllerProvider.select((state) => state.files.firstWhereOrNull((f) => f.id == widget.fileId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final item = ref.watch(vaultControllerProvider.select((state) => state.files.firstWhereOrNull((f) => f.id == id)));
     if (item == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
@@ -278,23 +290,29 @@ class _FileSheetState extends ConsumerState<FileSheet> {
                 LinkedItemsSection(entry: item),
                 ItemHistorySection(entry: item),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showFileEditSheet(context, item)),
-                  child: Text(context.t('files.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('files.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(item)),
-                    ),
-                  ],
-                ),
+                SpaceGoneNotice(entry: item),
+                // A change the space would not take is not offered: it would stay on this phone alone
+                if (refusesWriteOf(ref, item))
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showFileEditSheet(context, item)),
+                    child: Text(context.t('files.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('files.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(item)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock_core/models/item_history.dart' show versionsOf;
-import 'package:kemlock_core/vault/trash.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
@@ -22,21 +21,7 @@ import '../../vault/vault_controller.dart';
 import '../history/item_history_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/sync_sheet_frame.dart';
-
-/// The icon of each kind of item in the Trash.
-IconData trashIcon(TrashKind kind) => switch (kind) {
-  TrashKind.login => Icons.password_rounded,
-  TrashKind.card => Icons.credit_card_rounded,
-  TrashKind.identity => Icons.badge_outlined,
-  TrashKind.key => Icons.key_rounded,
-  TrashKind.note => Icons.sticky_note_2_outlined,
-  TrashKind.file => Icons.insert_drive_file_outlined,
-  TrashKind.passkey => Icons.fingerprint_rounded,
-  TrashKind.code => Icons.timer_outlined,
-};
-
-/// The id of the words naming a kind of item in the Trash.
-String trashKindId(TrashKind kind) => 'trash.kind.${kind.name}';
+import 'trash_items.dart';
 
 /// [time] (epoch ms) as a date, in the phone's language and zone.
 String trashDate(BuildContext context, int time) =>
@@ -72,56 +57,58 @@ class TrashPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final entries = ref.watch(vaultControllerProvider.select((state) => state.trash.entries));
+    final entries = ref.watch(vaultControllerProvider.select(trashItemsOf));
     final access = ref.watch(hiddenPasswordsProvider);
     final now = ref.watch(clockProvider)().millisecondsSinceEpoch;
     return Scaffold(
       backgroundColor: p.background,
-      body: ListView(
-        padding: ShellPage.padding(context),
-        children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: IconButton(
-              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              icon: const Icon(Icons.arrow_back_rounded),
-              onPressed: () => context.go('/vault'),
-            ),
-          ),
-          PageTitle(title: context.t('trash.title'), subtitle: context.t('trash.subtitle')),
-          const SizedBox(height: 16),
-          if (entries.isEmpty)
-            EmptyState(
-              icon: const Icon(Icons.delete_outline_rounded),
-              title: context.t('trash.empty.state.title'),
-              body: context.t('trash.empty.state.body'),
-            )
-          else ...[
+      body: StatusBarScrim(
+        child: ListView(
+          padding: ShellPage.padding(context),
+          children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: OutlinedButton.icon(
-                key: const ValueKey('trash-empty'),
-                style: OutlinedButton.styleFrom(foregroundColor: p.error),
-                onPressed: () => unawaited(_empty(context, ref)),
-                icon: const Icon(Icons.delete_forever_outlined),
-                label: Text(context.t('trash.empty.action')),
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: () => context.go('/vault'),
               ),
             ),
+            PageTitle(title: context.t('trash.title'), subtitle: context.t('trash.subtitle')),
             const SizedBox(height: 16),
-            Group(
-              children: [
-                for (final (i, entry) in entries.indexed)
-                  _TrashRow(
-                    key: ValueKey('trash:${entry.id}'),
-                    entry: entry,
-                    now: now,
-                    first: i == 0,
-                    onTap: () => unawaited(showTrashEntrySheet(context, entry, canChange: access.canEdit(entry.entry))),
-                  ),
-              ],
-            ),
+            if (entries.isEmpty)
+              EmptyState(
+                icon: const Icon(Icons.delete_outline_rounded),
+                title: context.t('trash.empty.state.title'),
+                body: context.t('trash.empty.state.body'),
+              )
+            else ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('trash-empty'),
+                  style: OutlinedButton.styleFrom(foregroundColor: p.error),
+                  onPressed: () => unawaited(_empty(context, ref)),
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: Text(context.t('trash.empty.action')),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Group(
+                children: [
+                  for (final (i, entry) in entries.indexed)
+                    _TrashRow(
+                      key: ValueKey('trash:${entry.id}'),
+                      entry: entry,
+                      now: now,
+                      first: i == 0,
+                      onTap: () => unawaited(showTrashEntrySheet(context, entry, canChange: access.canEdit(entry.entry))),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -130,7 +117,7 @@ class TrashPage extends ConsumerWidget {
 class _TrashRow extends StatelessWidget {
   const _TrashRow({super.key, required this.entry, required this.now, required this.first, required this.onTap});
 
-  final TrashEntry entry;
+  final TrashItem entry;
   final int now;
   final bool first;
   final VoidCallback onTap;
@@ -140,10 +127,10 @@ class _TrashRow extends StatelessWidget {
     final days = entry.daysLeft(now);
     return GroupRow(
       first: first,
-      icon: Icon(trashIcon(entry.kind)),
+      icon: Icon(entry.icon),
       primary: entry.name.trim().isEmpty ? context.t('trash.untitled') : entry.name,
       secondary: [
-        '${context.t(trashKindId(entry.kind))} · ${context.t('trash.row.deleted', {'date': trashDate(context, entry.trashedAt)})}',
+        '${context.t(entry.kindId)} · ${context.t('trash.row.deleted', {'date': trashDate(context, entry.trashedAt)})}',
         context.t('trash.row.gone', {'date': trashDate(context, entry.purgeAt)}),
         // A conflict version is what a sync set aside: the person may want it before the item goes for good
         if (versionsOf(entry.entry).any((version) => version.conflict)) context.t('trash.row.conflict'),
@@ -156,7 +143,7 @@ class _TrashRow extends StatelessWidget {
 
 /// Opens the sheet of [entry]: Restore and Delete forever. With no [canChange], an item of a shared space the person may not
 /// change, it only says so.
-Future<void> showTrashEntrySheet(BuildContext context, TrashEntry entry, {required bool canChange}) => showAppBottomSheet<void>(
+Future<void> showTrashEntrySheet(BuildContext context, TrashItem entry, {required bool canChange}) => showAppBottomSheet<void>(
   context,
   label: entry.name.trim().isEmpty ? context.t('trash.untitled') : entry.name,
   builder: (_) => TrashEntrySheet(entry: entry, canChange: canChange),
@@ -166,7 +153,7 @@ Future<void> showTrashEntrySheet(BuildContext context, TrashEntry entry, {requir
 class TrashEntrySheet extends ConsumerWidget {
   const TrashEntrySheet({super.key, required this.entry, required this.canChange});
 
-  final TrashEntry entry;
+  final TrashItem entry;
   final bool canChange;
 
   Future<void> _restore(BuildContext context, WidgetRef ref) async {
@@ -192,7 +179,7 @@ class TrashEntrySheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     return SyncSheetFrame(
-      icon: Icon(trashIcon(entry.kind)),
+      icon: Icon(entry.icon),
       title: entry.name.trim().isEmpty ? context.t('trash.untitled') : entry.name,
       actions: [
         TextButton(
@@ -207,7 +194,7 @@ class TrashEntrySheet extends ConsumerWidget {
           runSpacing: 4,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            StatusTag(label: context.t(trashKindId(entry.kind)), tone: StatusTone.accent),
+            StatusTag(label: context.t(entry.kindId), tone: StatusTone.accent),
             Text(
               context.t('trash.row.deleted', {'date': trashDate(context, entry.trashedAt)}),
               style: AppType.caption.copyWith(color: p.textSecondary),

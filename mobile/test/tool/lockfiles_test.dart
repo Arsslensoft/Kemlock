@@ -49,6 +49,7 @@ const _notFree = [
   'mobile_scanner',
   'google_mlkit_text_recognition',
   'google_mlkit_commons',
+  'picture_text',
   'pdfrx',
   'pdfrx_engine',
   'pdfium_dart',
@@ -88,6 +89,12 @@ void main() {
 
   test('the free build holds none of the closed packages, nor what they bring in', () {
     expect(free.keys.where(_notFree.contains), isEmpty);
+  });
+
+  // ML Kit's Flutter plugin brings ML Kit to iOS with it, and with it Google's usage-log transport,
+  // which has no off switch there: picture_text reads with Apple's Vision instead.
+  test('neither build holds the ML Kit plugin, which would bring ML Kit to iOS', () {
+    expect([...store.keys, ...free.keys].where((name) => name.startsWith('google_mlkit')), isEmpty);
   });
 
   test('the store build holds the credential transfer plugin, from its own folder', () {

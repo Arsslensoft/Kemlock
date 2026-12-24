@@ -463,6 +463,8 @@ void main() {
           'kemlockOlder',
           'spaceCantBeChecked',
           'spaceKeysPending',
+          'spaceRolledBack',
+          'spaceMembersReturned',
           'missing',
         ],
       );

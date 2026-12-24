@@ -75,7 +75,7 @@ void main() {
     await tapOn(tester, find.text(t('import.browse')));
     await tapOn(tester, find.text(t('import.read')));
     expect(find.text(t('import.info.passkeys', {'newCount': 2, 'dupCount': 0})), findsOneWidget);
-    await tapOn(tester, find.text(t('import.button.merge', {'count': 1})));
+    await tapOn(tester, find.text(t('import.button.items')));
 
     final first = vault.passkeyImports.single;
     expect(first.map((passkey) => passkey.rpId), ['github.com', 'bank.example']);

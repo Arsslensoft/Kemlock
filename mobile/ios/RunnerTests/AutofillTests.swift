@@ -78,6 +78,36 @@ final class AutofillTests: XCTestCase {
     XCTAssertTrue(HostMatch.matches(host: "acme.okta.com", domains: ["=acme.okta.com", "=okta.com"]))
   }
 
+  func testFillsAnIPv6AddressHoweverItIsWritten() {
+    for host in ["[fd00::1]", "fd00::1", "[FD00::1]", "fd00:0:0:0:0:0:0:1", "FD00:0000::0000:0001"] {
+      XCTAssertTrue(HostMatch.matches(host: host, domain: "=[fd00::1]"), host)
+    }
+    XCTAssertFalse(HostMatch.matches(host: "fd00::2", domain: "=[fd00::1]"))
+    XCTAssertFalse(HostMatch.matches(host: "fd00::1:0", domain: "=[fd00::1]"))
+  }
+
+  func testWritesZeroRunsAndMappedAddressesAsTheAppDoes() {
+    XCTAssertEqual(HostMatch.canonicalIPv6("0:0:0:0:0:0:0:0"), "[::]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("::0001"), "[::1]")
+    // The first of two runs as long, and never a run of one
+    XCTAssertEqual(HostMatch.canonicalIPv6("2001:0:0:0:1:0:0:1"), "[2001::1:0:0:1]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("2001:db8:0:0:1:0:0:1"), "[2001:db8::1:0:0:1]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("2001:db8:0:1:1:1:1:1"), "[2001:db8:0:1:1:1:1:1]")
+    XCTAssertEqual(HostMatch.canonicalIPv6("::FFFF:192.168.0.1"), "[::ffff:c0a8:1]")
+    XCTAssertTrue(HostMatch.matches(host: "::ffff:192.168.0.1", domain: "=[::ffff:c0a8:1]"))
+    // IPv4 itself is another host than its mapped form
+    XCTAssertFalse(HostMatch.matches(host: "192.168.0.1", domain: "=[::ffff:c0a8:1]"))
+  }
+
+  func testNeverFillsAZoneIdOrWhatIsNoAddress() {
+    for host in ["fe80::1%eth0", "[fe80::1%25eth0]", "[fe80::1", "fe80:::1", "1::2::3", "nas:5000", "[::1]:80"] {
+      XCTAssertFalse(HostMatch.matches(host: host, domain: "=[fe80::1]"), host)
+    }
+    XCTAssertNil(HostMatch.canonicalIPv6("example.com"))
+    XCTAssertNil(HostMatch.canonicalIPv6("1:2:3:4:5:6:7:8:9"))
+    XCTAssertNil(HostMatch.canonicalIPv6("::1.2.3.04"))
+  }
+
   func testFillsASuggestionOnlyOnAHostTheRecordsRulesRegister() {
     XCTAssertTrue(HostMatch.suggestedOn(host: "gist.github.com", domains: ["github.com"]))
     XCTAssertTrue(HostMatch.suggestedOn(host: "github.com", domains: ["=okta.com", "github.com"]))
@@ -150,6 +180,42 @@ final class AutofillTests: XCTestCase {
     XCTAssertFalse(AutofillStore.isVaultId(""))
   }
 
+  func testAPlainPickFollowsAnItemGivenANewId() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    try store.write(try AutofillPlainPicks(picks: [.web("acme.test", account: "l1")]).json(), to: store.plainPicksURL("main"))
+
+    store.renameIds("main", ids: ["l1": "l2"])
+    // A second change of the same item is followed from the first
+    store.renameIds("main", ids: ["l2": "l3"])
+
+    let data = try XCTUnwrap(store.read(store.plainPicksURL("main")))
+    XCTAssertEqual(try AutofillPlainPicks(json: data).picks, [.web("acme.test", account: "l3")])
+  }
+
+  func testSealedPicksSayANewIdOnceAndAPickForTheOldOneMadeLaterIsItsOwn() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    var error: Unmanaged<CFError>?
+    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
+    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    func line(_ host: String, _ account: String) throws -> String {
+      try AutofillKey.encrypt(try AutofillPick.web(host, account: account).lineJSON(), to: key).base64EncodedString() + "\n"
+    }
+    try store.write(Data(try line("acme.test", "l1").utf8), to: store.picksURL("main"))
+
+    store.renameIds("main", ids: ["l1": "l2"])
+    store.renameIds("main", ids: ["l2": "l3"])
+    XCTAssertEqual(store.openPicks("main", with: key), [.web("acme.test", account: "l3")])
+
+    // The old id is an item again, and a pick made for it stays its own
+    let held = try XCTUnwrap(store.read(store.picksURL("main")))
+    try store.write(held + Data(try line("other.test", "l1").utf8), to: store.picksURL("main"))
+    XCTAssertEqual(store.openPicks("main", with: key), [.web("acme.test", account: "l3"), .web("other.test", account: "l1")])
+  }
+
   // ─── Backups ───────────────────────────────────────────────────────────────
 
   func testKeepsTheFolderOutOfBackupsEachTimeItIsMade() throws {
@@ -175,6 +241,38 @@ final class AutofillTests: XCTestCase {
     XCTAssertEqual(try outOfBackups(), true)
   }
 
+  /// A removal that leaves something behind says so, so the app tries again.
+  func testSaysWhenTheFilesStay() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path)
+      try? FileManager.default.removeItem(at: base)
+    }
+    try store.write(Data([1]), to: store.copyURL("main"))
+    // A folder that can't be written keeps what is in it
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: store.folder.path)
+
+    XCTAssertFalse(store.removeVault("main"))
+    XCTAssertFalse(store.removeAll())
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: store.folder.path)
+    XCTAssertTrue(store.removeVault("main"))
+    XCTAssertTrue(store.removeAll())
+  }
+
+  func testAStoreWhoseStateCantBeReadIsSealed() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    XCTAssertFalse(store.isSealed)
+    XCTAssertNil(try store.readIfPresent(store.stateURL))
+    // There and unreadable, as every file is while the phone is locked
+    try FileManager.default.createDirectory(at: store.stateURL, withIntermediateDirectories: true)
+    XCTAssertTrue(store.isSealed)
+    XCTAssertThrowsError(try store.readIfPresent(store.stateURL))
+  }
+
   // ─── Encryption ────────────────────────────────────────────────────────────
 
   func testOpensWhatItEncryptsToAKey() throws {
@@ -187,6 +285,41 @@ final class AutofillTests: XCTestCase {
 
     XCTAssertNotEqual(sealed, plain)
     XCTAssertEqual(try AutofillKey.decrypt(sealed, with: key), plain)
+  }
+
+  /// iOS gives the app and the extension different fingerprints of the same faces and fingers, so
+  /// the extension keeps its own, and only once the key has opened a copy there.
+  func testKeepsTheBiometricsTheExtensionSeesOnceTheKeyOpensACopy() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    let store = AutofillStore(folder: base.appendingPathComponent("Autofill", isDirectory: true))
+    var error: Unmanaged<CFError>?
+    let attributes: [String: Any] = [kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits as String: 256]
+    let key = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let older = try XCTUnwrap(SecKeyCreateRandomKey(attributes as CFDictionary, &error))
+    let appSees = Data([1])
+    let extensionSees = Data([2])
+    try store.write(appSees, to: store.stateURL)
+    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"main","accounts":[]}"#.utf8), to: key), to: store.copyURL("main"))
+
+    // A key that opens nothing here is refused, and nothing is kept or removed
+    XCTAssertFalse(store.confirmKey(with: older, state: extensionSees))
+    XCTAssertNil(store.read(store.extensionStateURL))
+    XCTAssertNotNil(store.read(store.copyURL("main")))
+
+    XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
+    XCTAssertEqual(store.read(store.extensionStateURL), extensionSees)
+    XCTAssertEqual(store.read(store.stateURL), appSees)
+
+    // One vault's copy that doesn't decrypt is left out, and says nothing of the key
+    try store.write(AutofillKey.encrypt(Data(#"{"v":1,"vault":"0123456789ab","accounts":[]}"#.utf8), to: older), to: store.copyURL("0123456789ab"))
+    store.remove(store.extensionStateURL)
+    XCTAssertTrue(store.confirmKey(with: key, state: extensionSees))
+    XCTAssertEqual(try store.openCopies(with: key).map(\.vault), ["main"])
+
+    // The app makes a new key: the folder goes, and what the extension saw with it
+    store.removeAll()
+    XCTAssertNil(store.read(store.extensionStateURL))
   }
 
   // ─── Logins (openspec: add-passwords, task 6.2) ────────────────────────────

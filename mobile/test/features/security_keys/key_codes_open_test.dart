@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../fakes/fake_fido_key.dart';
 import '../../fakes/fake_oath_key.dart';
 import '../../fakes/fake_security_keys.dart';
+import '../../helpers/screenshots.dart' show loadAppFonts;
 import '../../helpers/test_app.dart';
 import '../accounts/codes_fakes.dart';
 import 'key_codes_harness.dart';
@@ -152,6 +153,25 @@ void main() {
     await rig.tap(find.text(t('keyCodes.read')));
 
     expect(rig.oath.received, contains(0xa1));
+    await _leave(tester);
+  });
+
+  testWidgets('a code from the key goes under its name in the largest text', (tester) async {
+    await tester.runAsync(loadAppFonts);
+    tester.view.physicalSize = const Size(375, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final rig = await _open(tester, const Scaffold(body: AccountsPage()));
+    await rig.tap(find.text(t('keyCodes.read')));
+
+    final code = find.descendant(of: find.byType(KeyAccountCard), matching: find.byType(CodeDigits)).first;
+    final card = find.ancestor(of: code, matching: find.byType(KeyAccountCard));
+    final name = find.descendant(of: card, matching: find.byType(Text)).at(1);
+    expect(tester.getSize(name).width, greaterThan(100));
+    expect(tester.getRect(code).top, greaterThanOrEqualTo(tester.getRect(name).bottom));
+    expect(tester.getRect(code).right, lessThanOrEqualTo(tester.getRect(card).right));
     await _leave(tester);
   });
 

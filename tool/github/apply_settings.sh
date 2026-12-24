@@ -21,8 +21,10 @@
 #     (.github/dependabot.yml), secret scanning and push protection (.github/workflows/secret-scan.yml);
 #   - GitHub Actions: the workflow token reads only by default, and Actions may approve pull requests
 #     (the Dependabot auto-merge workflow approves the security updates it merges);
-#   - a ruleset on main: a pull request with one approving review and the conversations resolved, the
-#     required checks below passing on an up to date branch, linear history, squash only, no force
+#   - a ruleset on main: a pull request with one approving review of a code owner (.github/CODEOWNERS)
+#     and the conversations resolved; a new commit dismisses the approval, and whoever pushed last
+#     can't be the approver (dependabot-automerge.yml and dependabot-lockfiles.yml count on all
+#     three); the required checks below passing on an up to date branch, linear history, squash only, no force
 #     push, no deletion;
 #   - a ruleset that stops the v* release tags from being moved or deleted.
 #
@@ -134,9 +136,9 @@ main_ruleset=$(
       "type": "pull_request",
       "parameters": {
         "required_approving_review_count": 1,
-        "dismiss_stale_reviews_on_push": false,
-        "require_code_owner_review": false,
-        "require_last_push_approval": false,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": true,
+        "require_last_push_approval": true,
         "required_review_thread_resolution": true,
         "allowed_merge_methods": ["squash"]
       }
@@ -220,7 +222,8 @@ api PUT "repos/$repo/actions/permissions/workflow" '{
   "can_approve_pull_request_reviews": true
 }'
 
-# A ruleset is created, or updated if one of that name exists (a re-run changes nothing else).
+# A ruleset is created, or updated if one of that name exists: its rules, bypass list and branches are
+# then the ones above, so a change made to it by hand on GitHub is lost.
 apply_ruleset() {
   local name="$1" body="$2" id=""
   if [ "$dry" = 1 ]; then

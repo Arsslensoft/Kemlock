@@ -8,9 +8,11 @@ import '../../core/providers.dart';
 import '../../i18n/messages.dart';
 import '../../models/login.dart';
 import '../../models/otp_account.dart';
+import '../../models/vault_entry.dart';
 import '../../models/website_rule.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../links/link_account.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/sync_store.dart';
 import 'dedup_tagger.dart';
@@ -47,7 +49,12 @@ class _DuplicateMergeSheetState extends ConsumerState<DuplicateMergeSheet> {
   // A login whose password a space hides is no choice for the password, and its password goes into no other login
   late MergeChoices _choices = MergeChoices(
     widget.group.items,
-    readOnlySlots: widget.readOnlySlots,
+    // A place holding a copy this account may only view is one it can't change
+    readOnlySlots: {
+      ...widget.readOnlySlots,
+      for (final item in widget.group.items)
+        if (!ref.read(hiddenPasswordsProvider).canEdit(item.item as VaultEntry<Object?>)) item.slot,
+    },
     hiddenPasswords: ref.read(hiddenPasswordsProvider).hiddenIds(widget.group.items.map((item) => item.item).whereType<Login>()),
   );
   var _busy = false;
@@ -76,8 +83,14 @@ class _DuplicateMergeSheetState extends ConsumerState<DuplicateMergeSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final choices = _choices;
+    // Removing a copy is a change too: one this account may only view can only be the one that stays
+    final access = ref.watch(hiddenPasswordsProvider);
+    final cantRemove = choices.removed.any((item) => !access.canEdit(item.item as VaultEntry<Object?>));
     final settings = ref.watch(syncProvider.select((sync) => sync.settings));
     final logins = ref.watch(vaultControllerProvider.select((state) => state.logins));
+    // What the kept item won't take from the copies that go: it depends on which stays and on the picks
+    final codes = ref.watch(vaultControllerProvider.select((state) => state.accounts));
+    final leftOut = choices.leftOut(codes: codes, account: ref.watch(linkAccountProvider));
     final locale = Localizations.localeOf(context).toLanguageTag();
 
     String place(DedupItem item) => spaceName(settings, item.spaceId) ?? context.t('duplicates.place.vault');
@@ -163,7 +176,24 @@ class _DuplicateMergeSheetState extends ConsumerState<DuplicateMergeSheet> {
                   }),
                   style: AppType.body2.copyWith(color: p.text, fontWeight: FontWeight.w600),
                 ),
-                FilledButton(onPressed: _busy ? null : () => unawaited(_merge()), child: Text(context.t('duplicates.merge.confirm'))),
+                if (!leftOut.isEmpty)
+                  AppAlert(
+                    key: const ValueKey('merge-left-out'),
+                    severity: AlertSeverity.warning,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.t('duplicates.leftOut.title')),
+                        for (final MapEntry(:key, :value) in leftOut.counts.entries)
+                          Text(context.t('duplicates.leftOut.${key.name}', {'count': value})),
+                      ],
+                    ),
+                  ),
+                if (cantRemove) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('duplicates.merge.cantRemove'))),
+                FilledButton(
+                  onPressed: _busy || cantRemove ? null : () => unawaited(_merge()),
+                  child: Text(context.t('duplicates.merge.confirm')),
+                ),
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 8,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/breaches/leak_check.dart';
 import 'package:kemlock/features/lock/master_password.dart';
 import 'package:kemlock/features/lock/password_strength.dart' show useStrengthData;
@@ -10,6 +11,7 @@ import 'package:kemlock/features/lock/setup_screen.dart';
 import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/platform/network.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +30,20 @@ class _FailingStore extends VaultStore {
 
   @override
   Future<VaultSession> setupVault(String password, {String? id, String? name, Uint8List? salt}) async => throw error;
+}
+
+/// A store that notes what the lock screen's list held as a vault was made.
+class _NotingStore extends VaultStore {
+  _NotingStore(this.kv, VaultRegistry vaults) : super(kv, vaults, deriveKey: fastKdf);
+
+  final KeyValueStore kv;
+  String? listedAsMade;
+
+  @override
+  Future<VaultSession> setupVault(String password, {String? id, String? name, Uint8List? salt}) {
+    listedAsMade = kv.getItem('backmycodes_vaults');
+    return super.setupVault(password, id: id, name: name, salt: salt);
+  }
 }
 
 void main() {
@@ -52,6 +68,49 @@ void main() {
   Finder chip(String id) =>
       find.ancestor(of: find.text(t(id)), matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.checked != null));
 
+  testWidgets('clears what a deletion cut short left of an earlier vault before making one', (tester) async {
+    final phone = await open(tester);
+    phone.store.setItem('backmycodes_data', 'sealed to a key that is gone');
+
+    await fill(tester, _strong, _strong);
+    await tester.ensureVisible(buttonLabelled(t('setup.button')));
+    await tester.tap(buttonLabelled(t('setup.button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 3 * 280 + 650));
+    await tester.pump();
+
+    expect(phone.state.phase, VaultPhase.unlocked);
+    expect(phone.store.getItem('backmycodes_data'), isNot('sealed to a key that is gone'));
+  });
+
+  testWidgets('lists the vault before it is made, after the last one was deleted too', (tester) async {
+    usePhone(tester);
+    late _NotingStore noting;
+    final phone = LockPhone(vaultStore: (store, vaults) => noting = _NotingStore(store, vaults));
+    // What deleting the only vault leaves
+    phone.store.setItem('backmycodes_vaults', jsonEncode({'listed': <String>[]}));
+    await phone.pump(tester, const SetupScreen());
+    await tester.pumpAndSettle();
+
+    await fill(tester, _strong, _strong);
+    await tester.ensureVisible(buttonLabelled(t('setup.button')));
+    await tester.tap(buttonLabelled(t('setup.button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 3 * 280 + 650));
+    await tester.pump();
+
+    // An app killed as the vault was written finds it on the list
+    expect(
+      noting.listedAsMade,
+      jsonEncode({
+        'listed': [mainVault],
+      }),
+    );
+    expect(phone.vaults.listedVaultIds(), [mainVault]);
+  });
+
   group('after every vault was erased for wrong passwords', () {
     final erasedAt = DateTime.utc(2026, 10, 15, 21, 30);
 
@@ -67,7 +126,7 @@ void main() {
     String note() => t('setup.erased', {
       'count': 10,
       'date': DateFormat.yMMMd('en').format(erasedAt.toLocal()),
-      'time': DateFormat.Hm('en').format(erasedAt.toLocal()),
+      'time': DateFormat.jm('en').format(erasedAt.toLocal()),
     });
 
     testWidgets('says when and after how many', (tester) async {

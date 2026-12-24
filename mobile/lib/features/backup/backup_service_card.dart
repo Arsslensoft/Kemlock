@@ -16,9 +16,10 @@ import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
+import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
-import '../sync/sync_store.dart';
 import 'backup_codes.dart';
 import 'backup_details_sheet.dart';
 import 'code_import_button.dart';
@@ -28,6 +29,10 @@ import 'two_factor_directory.dart';
 /// codes are left, a bar per code, and, when [open], the codes to tap off,
 /// copying the next one, a note, adding codes, deleting the service, where
 /// to get new codes and which space it is in.
+/// A change to a service from its card, with the collection picked when the change puts it in a server space, and [from] the
+/// copy the card showed when it is a move.
+typedef BackupServiceUpdate = void Function(BackupService updated, {CollectionPick? collection, BackupService? from});
+
 class BackupServiceCard extends ConsumerStatefulWidget {
   const BackupServiceCard({
     super.key,
@@ -43,7 +48,7 @@ class BackupServiceCard extends ConsumerStatefulWidget {
   final BackupService service;
   final bool open;
   final VoidCallback onToggle;
-  final ValueChanged<BackupService> onUpdate;
+  final BackupServiceUpdate onUpdate;
   final ValueChanged<String> onDelete;
 
   /// Copy the first unused code and mark it used.
@@ -219,13 +224,16 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                     duration: const Duration(milliseconds: 400),
                     curve: Ease.css,
                     child: Container(
-                      height: 24,
+                      constraints: const BoxConstraints(minHeight: 24),
                       padding: const EdgeInsets.symmetric(horizontal: 9),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(color: b.warnSoft, borderRadius: BorderRadius.circular(12)),
-                      child: Text(
-                        context.t('backupCard.low'),
-                        style: TextStyle(fontFamily: fontSans, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1, color: p.warning),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Text(
+                          context.t('backupCard.low'),
+                          style: TextStyle(fontFamily: fontSans, fontSize: 11.5, fontWeight: FontWeight.w600, height: 1, color: p.warning),
+                        ),
                       ),
                     ),
                   ),
@@ -285,6 +293,8 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
     final p = context.palette;
     final total = _service.codes.length;
     final note = _service.note;
+    // A change the space would not take is not offered: it would stay on this phone alone. Crossing a code off still works
+    final readOnly = refusesWriteOf(ref, _service);
     final docs = entry?.docs;
     final recovery = entry?.recovery;
 
@@ -318,7 +328,7 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                   ],
                 ),
               ),
-            if (_editingNote)
+            if (_editingNote && !readOnly)
               _noteEditor(context)
             else if (note != null && note.isNotEmpty)
               Padding(
@@ -332,12 +342,15 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
               )
             else
               Padding(padding: const EdgeInsets.only(top: 12), child: _codeGrid(context)),
-            if (_editingFields)
+            if (_editingFields && !readOnly)
               _fieldsEditor(context)
             else
               CustomFieldsView(fields: _service.fields, hideSecrets: hidesSecretsOf(ref, _service)),
-            if (_adding) _addForm(context) else _actions(context),
-            if (!_editingFields)
+            if (_adding && !readOnly) _addForm(context) else _actions(context, readOnly: readOnly),
+            SpaceGoneNotice(entry: _service),
+            if (readOnly)
+              const Padding(padding: EdgeInsets.only(top: 12), child: SpaceReadOnlyNotice())
+            else if (!_editingFields)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
@@ -350,10 +363,17 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
                   label: Text(context.t('fields.edit')),
                 ),
               ),
-            _SpaceRow(
-              value: _service.spaceId,
-              onChanged: (spaceId) => widget.onUpdate(_service.copyWith(spaceId: spaceId ?? unset)),
-            ),
+            if (!readOnly)
+              _SpaceRow(
+                entryId: _service.id,
+                value: _service.spaceId,
+                // A move says which item this card showed, where its old id is another's by now
+                onChanged: (spaceId, picked) => widget.onUpdate(
+                  _service.copyWith(spaceId: spaceId ?? unset),
+                  collection: picked,
+                  from: _service,
+                ),
+              ),
             LinkedItemsSection(entry: _service),
           ],
         ),
@@ -568,7 +588,7 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
     );
   }
 
-  Widget _actions(BuildContext context) {
+  Widget _actions(BuildContext context, {required bool readOnly}) {
     final p = context.palette;
     final b = context.bmc;
     final unused = _service.codes.where((code) => !code.used).length;
@@ -596,41 +616,43 @@ class _BackupServiceCardState extends ConsumerState<BackupServiceCard> {
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.sticky_note_2_outlined,
-            tooltip: context.t('backupCard.noteButton'),
-            background: b.raised,
-            foreground: hasNote ? b.accentText : p.text,
-            onPressed: () {
-              _noteDraft.text = _service.note ?? '';
-              setState(() => _editingNote = true);
-            },
-          ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.edit_outlined,
-            tooltip: context.t('accounts.backup.details'),
-            background: b.raised,
-            foreground: (_service.name?.isNotEmpty ?? false) || (_service.websites?.isNotEmpty ?? false) ? b.accentText : p.text,
-            onPressed: () => unawaited(showBackupDetailsSheet(context, _service, widget.onUpdate)),
-          ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.add_rounded,
-            tooltip: context.t('backupCard.addButton'),
-            background: b.raised,
-            foreground: p.text,
-            onPressed: () => setState(() => _adding = true),
-          ),
-          const SizedBox(width: 8),
-          _SquareButton(
-            icon: Icons.delete_outline_rounded,
-            label: context.t('backupCard.tooltip.delete'),
-            background: b.dangerSoft,
-            foreground: p.error,
-            onPressed: () => unawaited(_delete()),
-          ),
+          if (!readOnly) ...[
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.sticky_note_2_outlined,
+              tooltip: context.t('backupCard.noteButton'),
+              background: b.raised,
+              foreground: hasNote ? b.accentText : p.text,
+              onPressed: () {
+                _noteDraft.text = _service.note ?? '';
+                setState(() => _editingNote = true);
+              },
+            ),
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.edit_outlined,
+              tooltip: context.t('accounts.backup.details'),
+              background: b.raised,
+              foreground: (_service.name?.isNotEmpty ?? false) || (_service.websites?.isNotEmpty ?? false) ? b.accentText : p.text,
+              onPressed: () => unawaited(showBackupDetailsSheet(context, _service, widget.onUpdate)),
+            ),
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.add_rounded,
+              tooltip: context.t('backupCard.addButton'),
+              background: b.raised,
+              foreground: p.text,
+              onPressed: () => setState(() => _adding = true),
+            ),
+            const SizedBox(width: 8),
+            _SquareButton(
+              icon: Icons.delete_outline_rounded,
+              label: context.t('backupCard.tooltip.delete'),
+              background: b.dangerSoft,
+              foreground: p.error,
+              onPressed: () => unawaited(_delete()),
+            ),
+          ],
         ],
       ),
     );
@@ -826,18 +848,21 @@ class _DirectoryLink extends ConsumerWidget {
 /// The space the service lives in. The picker shows only when there's a
 /// space to pick or the service is in one, and so does its gap.
 class _SpaceRow extends ConsumerWidget {
-  const _SpaceRow({required this.value, required this.onChanged});
+  const _SpaceRow({required this.entryId, required this.value, required this.onChanged});
+
+  final String entryId;
 
   final String? value;
-  final ValueChanged<String?> onChanged;
+  final SpaceChanged onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
     if (!hasSpaces && (value == null || value!.isEmpty)) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: SpacePicker(small: true, value: value, onChanged: onChanged),
+      // Anew once the service is saved in another space: its collections are then moved between as a saved item's
+      child: SpacePicker(key: ValueKey('service-space-$value'), small: true, entryId: entryId, value: value, onChanged: onChanged),
     );
   }
 }

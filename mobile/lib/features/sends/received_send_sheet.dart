@@ -8,6 +8,9 @@
 ///   spends an open, and are held in memory only: a second Save or a Share uses them, and nothing is written to disk
 ///   but what the system's own save or share sheet takes.
 ///
+/// A server whose certificate the phone doesn't trust is asked about as elsewhere, and what the person trusts holds for
+/// this Send's server only, while the sheet is open.
+///
 /// The sender's email is the server's word and is shown as that. Offline mode says so with no request, and offers
 /// "Open in browser", which asks first as every link does. A file over 50 MB isn't downloaded: the browser is offered.
 /// Everything held (the link's key, the proof, the file's bytes and the text) is dropped when the sheet closes or the
@@ -35,6 +38,7 @@ import '../../vault/vault_controller.dart';
 import '../lock/gate_widgets.dart';
 import '../notes/note_files.dart' show fileSizeText;
 import '../settings/offline_alert.dart';
+import '../sync/certificate_trust.dart';
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_sends_api.dart';
 import '../sync/sync_sheet_frame.dart';
@@ -86,6 +90,20 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
   var _busy = false;
   var _browserOffered = false;
 
+  /// The certificate the person trusted for this Send's server, while the sheet is open.
+  String? _pin;
+
+  /// Whether the server wasn't reached, which a certificate the phone doesn't trust can be the reason for.
+  var _unreached = false;
+
+  SendsRecipient get _recipient {
+    final shared = ref.read(sendsRecipientProvider);
+    final pin = _pin;
+    if (pin == null) return shared;
+    final make = ref.read(sendPinnedClientProvider);
+    return SendsRecipient(clientFor: (_) => make(pin), proofRunner: shared.proofRunner);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -117,9 +135,10 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
     setState(() {
       _busy = true;
       _passwordNote = null;
+      _unreached = false;
     });
     try {
-      final received = await ref.read(sendsRecipientProvider).open(widget.link, password: password);
+      final received = await _recipient.open(widget.link, password: password);
       if (!mounted) {
         received.dispose();
         return;
@@ -155,6 +174,7 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
       } else if (ref.read(offlineProvider)) {
         setState(() => _stage = _Stage.offline);
       } else {
+        _unreached = true;
         _fail(context.t('sends.received.network', {'host': widget.link.host}), browser: true);
       }
     } on Object {
@@ -162,6 +182,12 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Opens the link again, with the certificate just trusted.
+  void _again() {
+    setState(() => _stage = _Stage.loading);
+    unawaited(_open());
   }
 
   void _fail(String message, {String? hint, bool browser = false}) {
@@ -215,7 +241,7 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
     if (held != null) return held;
     setState(() => _busy = true);
     try {
-      final plain = await ref.read(sendsRecipientProvider).download(received);
+      final plain = await _recipient.download(received);
       if (!mounted) {
         wipe(plain);
         return null;
@@ -282,6 +308,9 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
           [
             AppAlert(severity: AlertSeverity.error, child: Text(_failure ?? context.t('sends.received.doesntOpen'))),
             if (_hint != null) SheetText(_hint!),
+            // Shows nothing unless the server's certificate is one the phone doesn't trust
+            if (_unreached)
+              CertificateTrust(url: widget.link.server.toString(), pin: _pin, keep: (fingerprint) => _pin = fingerprint, onTrusted: _again),
           ],
           actions: [
             if (_browserOffered) TextButton(onPressed: () => unawaited(_browser()), child: Text(context.t('sends.received.browser'))),

@@ -4,12 +4,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/account/secret_key.dart';
+import 'package:kemlock/features/sync/account/account_signup.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/push.dart';
-import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
+import 'package:material_ui/material_ui.dart' show ButtonStyleButton, TextField, ValueKey;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../fakes/fake_push_tokens.dart';
@@ -123,10 +124,107 @@ void main() {
       await tapButton(tester, t('kemlock.acct.register.entry'));
     }
 
-    testWidgets('the entry waits for a server address', (tester) async {
-      await _open(tester, registering(AccountRoutes()));
+    const token = 'Zm9vYmFyYmF6cXV4LV8wMTIzNDU2Nzg5';
+    Finder invite() => find.byKey(const ValueKey('signup-invite'));
+    ButtonStyleButton create(WidgetTester tester) => button(tester, t('kemlock.acct.register.create'));
 
-      expect(button(tester, t('kemlock.acct.register.entry')).onPressed, isNull);
+    Future<void> fill(WidgetTester tester, String invitation) async {
+      await tester.enterText(invite(), invitation);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('signup-password')), _password);
+      await tester.enterText(find.byKey(const ValueKey('signup-again')), _password);
+      await tester.pump();
+    }
+
+    Future<void> register(WidgetTester tester, AccountRoutes routes) async {
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const ValueKey('signup-create')));
+        for (var i = 0; i < 600 && routes.count('POST /accounts/register/finish') == 0; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      });
+      await tester.pumpAndSettle();
+    }
+
+    AccountRoutes closed() => AccountRoutes()
+      ..on('GET /config', {'signupsAllowed': false})
+      ..on('POST /accounts/register/start', {'response': base64Url.encode(List.filled(32, 7)).replaceAll('=', '')})
+      ..on('POST /accounts/register/finish', {'userId': accountUserId, 'admin': false, 'emailConfirmationRequired': false});
+
+    test('the invitation is a token or the mailed link', () {
+      expect(parseKmInvitation(' $token '), (token: token, server: null));
+      expect(parseKmInvitation('https://kem.example.com/invite?token=$token'), (
+        token: token,
+        server: Uri.parse('https://kem.example.com'),
+      ));
+      expect(parseKmInvitation('https://kem.example.com:8443/vault/invite?token=$token&utm_source=mail'), (
+        token: token,
+        server: Uri.parse('https://kem.example.com:8443/vault'),
+      ));
+      for (final link in [
+        'https://kem.example.com/invite?token=',
+        'https://kem.example.com/invite',
+        'https://kem.example.com/invite?token=a%20b',
+        'https://kem.example.com/invite?token=a.b',
+        'https://kem.example.com/elsewhere?token=$token',
+        'http://kem.example.com/invite?token=$token',
+        'kem.example.com/invite?token=$token',
+        'https://someone@kem.example.com/invite?token=$token',
+      ]) {
+        expect(parseKmInvitation(link), isNull, reason: link);
+      }
+    });
+
+    testWidgets('with no address typed, the invitation link gives the server', (tester) async {
+      final routes = closed();
+      await _open(tester, registering(routes));
+      await tester.enterText(field(t('kemlock.field.email')), accountEmail);
+      await tester.pump();
+      await tapButton(tester, t('kemlock.acct.register.entry'));
+
+      expect(find.text(t('kemlock.acct.register.bodyByLink')), findsOneWidget);
+      expect(routes.calls, isEmpty, reason: 'no server to ask yet');
+      expect(create(tester).onPressed, isNull);
+
+      await fill(tester, '$_address/invite?token=$token');
+      expect(find.text(t('kemlock.acct.register.body', {'host': 'kem.example.com'})), findsOneWidget);
+      expect(routes.count('GET /config'), 1);
+      await register(tester, routes);
+
+      expect(routes.bodies['POST /accounts/register/finish'], containsPair('inviteToken', token));
+      await tapButton(tester, t('kemlock.acct.register.toSignIn'));
+      expect(tester.widget<TextField>(field(t('kemlock.field.server'))).controller!.text, _address);
+    });
+
+    testWidgets('a link for the typed server sends its token alone', (tester) async {
+      final routes = closed();
+      await openSignUp(tester, routes);
+      await fill(tester, '$_address/invite?token=$token');
+
+      expect(find.byKey(const ValueKey('signup-invite')), findsOneWidget);
+      await register(tester, routes);
+
+      expect(routes.bodies['POST /accounts/register/start'], containsPair('inviteToken', token));
+    });
+
+    testWidgets('a link for another server is said to differ and its token is not sent', (tester) async {
+      await openSignUp(tester, closed());
+      await fill(tester, 'https://other.example.org/invite?token=$token');
+
+      expect(
+        find.text(t('kemlock.acct.register.inviteOtherServer', {'link': 'other.example.org', 'server': 'kem.example.com'})),
+        findsOneWidget,
+      );
+      expect(find.text(t('kemlock.acct.register.body', {'host': 'kem.example.com'})), findsOneWidget, reason: 'the typed server stays');
+      expect(create(tester).onPressed, isNull);
+    });
+
+    testWidgets('a link with no usable token is refused in words', (tester) async {
+      await openSignUp(tester, closed());
+      await fill(tester, '$_address/invite?token=');
+
+      expect(find.text(t('kemlock.acct.register.inviteBad')), findsOneWidget);
+      expect(create(tester).onPressed, isNull);
     });
 
     testWidgets('a server with sign-ups closed asks for the invitation token', (tester) async {
@@ -181,8 +279,9 @@ void main() {
       await tapButton(tester, t('kemlock.acct.register.resend'));
       expect(routes.bodies['POST /accounts/confirm-email/resend'], {'email': accountEmail});
 
+      final asked = routes.count('GET /config');
       await tapButton(tester, t('kemlock.acct.register.toSignIn'));
-      expect(find.text(t('kemlock.field.server')), findsOneWidget);
+      expect(routes.count('GET /config'), greaterThan(asked), reason: 'it goes on to the sign-in, not back to typing');
       expect(
         tester.widget<TextField>(field(t('kemlock.field.email'))).controller!.text,
         accountEmail,

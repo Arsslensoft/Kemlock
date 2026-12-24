@@ -3,8 +3,8 @@
 library;
 
 import 'package:flutter/widgets.dart';
-import 'package:intl/intl.dart';
 
+import '../../core/clock_text.dart';
 import '../../i18n/messages.dart';
 import 'sync.dart';
 import 'sync_store.dart';
@@ -28,6 +28,7 @@ String problemText(BuildContext context, SyncProblem problem) => context.t('sync
 
 /// "Last synced Oct 16, 2026 9:00 AM", "Not synced yet", or the problem.
 String statusText(BuildContext context, ScopeStatus? status) {
+  if (status?.formerSigner ?? false) return context.t('sync.problem.spaceFormerSigner');
   if (status?.problem case final problem?) return problemText(context, problem);
   final at = status?.lastSyncAt;
   if (at == null) return context.t('sync.status.never');
@@ -36,7 +37,4 @@ String statusText(BuildContext context, ScopeStatus? status) {
 
 /// [epochMs] as a medium date and a short time in the app's language, as
 /// `formatDate(…, { dateStyle: 'medium', timeStyle: 'short' })` wrote it.
-String syncTime(BuildContext context, int epochMs) {
-  final locale = Localizations.localeOf(context).toLanguageTag();
-  return DateFormat.yMMMd(locale).add_jm().format(DateTime.fromMillisecondsSinceEpoch(epochMs));
-}
+String syncTime(BuildContext context, int epochMs) => dateAndTime(context, DateTime.fromMillisecondsSinceEpoch(epochMs));

@@ -162,13 +162,16 @@ class OpenPgpCardController extends ChangeNotifier with WidgetsBindingObserver {
   /// nothing else would stop an erasure on a second key held to the phone
   /// in the first one's place.
   ///
+  /// With [wanted], nothing but the reads goes to the card once that no
+  /// longer holds: [SecurityKeyCancelled] is thrown in place of [action].
+  ///
   /// PINs given since the last run go to this one, also on a connection of
   /// its own, when its card is the one they were typed for. A connection
   /// that ends with the run, as each read under iPhone's NFC sheet does,
   /// takes its PINs with it, unless the run ends asking for another
   /// ([CardPinNeeded], [CardWrongPin]): they then wait for the one given
   /// next, and go with it to the next run.
-  Future<T> run<T>(Future<T> Function(OpenPgpCardSession session) action, {CardSnapshot? only}) async {
+  Future<T> run<T>(Future<T> Function(OpenPgpCardSession session) action, {CardSnapshot? only, bool Function()? wanted}) async {
     SecurityKeyConnection? used;
     var asking = false;
     try {
@@ -189,6 +192,7 @@ class OpenPgpCardController extends ChangeNotifier with WidgetsBindingObserver {
         }
         try {
           if (only != null && !_sameCard(only, session.snapshot)) throw const CardWrongCard();
+          keys.checkWanted(wanted);
           return await action(session);
         } finally {
           _present = true;

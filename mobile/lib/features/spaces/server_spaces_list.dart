@@ -6,15 +6,19 @@
 // vault's connection and keys, and a test gives it a fake. With no source (a vault that doesn't sync with Kemlock Server)
 // the section isn't shown.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart';
 import '../sync/kemlock_server_spaces.dart';
 import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet_frame.dart';
 import '../sync/sync_store.dart' show syncProvider;
+import 'kept_space_names.dart';
 import 'space_bridge.dart' show SpaceOnServerNote;
 import 'space_move.dart';
 import 'space_policies_provider.dart';
@@ -114,11 +118,19 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     if (source == null) {
       return;
     }
+    final sync = ref.read(syncProvider.notifier);
+    final session = ref.read(vaultControllerProvider).session;
+    final account = sync.snapshot.settings?.kemlock?.accountId;
     try {
       final entries = await source.load();
+      if (session != null) {
+        final listed = {for (final entry in entries) entry.id};
+        unawaited(sync.keepSpaceNames(session, account: account, listed: listed, spaces: openedNames(entries)));
+      }
       if (mounted) {
         setState(() {
-          _entries = entries;
+          // A name that didn't open this time shows as it was last read
+          _entries = withKeptNames(entries, sync.snapshot.spaceNames);
           _failed = false;
         });
       }
@@ -227,7 +239,9 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
                       Text(
                         context.t('spaces.server.row', {'status': entry.status}),
                         key: ValueKey('server-space-status-${entry.id}'),
-                        style: AppType.caption.copyWith(color: entry.status == 'cantBeChecked' ? p.error : p.textSecondary),
+                        style: AppType.caption.copyWith(
+                          color: const {'cantBeChecked', 'rolledBack'}.contains(entry.status) ? p.error : p.textSecondary,
+                        ),
                       ),
                     ],
                   ),

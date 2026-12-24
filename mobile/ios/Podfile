@@ -1,4 +1,4 @@
-# ML Kit's text recognition needs iOS 15.5, as the Runner target does.
+# As the Runner target.
 platform :ios, '15.5'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.

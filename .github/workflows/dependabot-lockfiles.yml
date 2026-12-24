@@ -39,10 +39,11 @@ name: Dependabot lockfiles
 #   refresh  has no secret, no write permission, and keeps no credentials in its checkout. It
 #            regenerates the files and uploads one patch, which is all it can hand on.
 #   push     runs no dependency code and has only the three files above in its working tree. It checks
-#            out the commit the run started on, accepts the patch only if it
-#            touches nothing but the three files above, and commits it through GitHub's API, which
-#            signs it and refuses it if the branch has moved. The app's token is made after that
-#            check, for this repository and its contents only.
+#            out the commit the run started on, accepts the patch only if it changes the contents of
+#            those three files and nothing else (no symbolic link, no other mode, no new or removed
+#            file), and commits what the index holds through GitHub's API, which signs it and refuses
+#            it if the branch has moved. The app's token is made after the files are read, for this
+#            repository and its contents only, and only the step that sends the commit holds it.
 
 on:
   pull_request:
@@ -167,11 +168,12 @@ jobs:
           (cd .. && flutter pub get --enforce-lockfile && flutter build apk --config-only --debug)
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --write-verification-metadata sha256 \
-            :app:testDebugUnitTest :app:lintDebug :credential_transfer:testDebugUnitTest :unified_push:testDebugUnitTest :app:assembleDebug
+            :app:testDebugUnitTest :app:lintDebug :credential_transfer:testDebugUnitTest :unified_push:testDebugUnitTest :app:assembleDebug \
+            :app:bundleRelease
           cd ..
           tool/build/use_free.sh
           flutter pub get --enforce-lockfile
-          (cd android && ./gradlew --write-verification-metadata sha256 :app:assembleDebug)
+          (cd android && ./gradlew --write-verification-metadata sha256 :app:assembleDebug :app:assembleRelease)
           rm -f pubspec_overrides.yaml
           git checkout -- pubspec.lock
           git add android/gradle/verification-metadata.xml
@@ -227,18 +229,59 @@ jobs:
           path: ${{ runner.temp }}/patch
 
       # The patch was made by a job that ran the pull request's dependency code, so it is only taken
-      # for what it must be: changes to the lockfiles and the checksum file.
+      # for what it must be: changes to the lockfiles and the checksum file. The names are checked
+      # before it is applied, and what it staged afterwards: a patch can also turn one of those files
+      # into a symbolic link, which reading it would follow to any file or variable of this job.
       - name: Apply the patch
         run: |
+          set -euo pipefail
           patch="$RUNNER_TEMP/patch/lockfiles.patch"
-          git apply --numstat "$patch" | cut -f3 | while read -r file; do
-            case "$file" in
+          allowed() {
+            case "$1" in
               mobile/pubspec.lock | mobile/pubspec.free.lock | mobile/android/gradle/verification-metadata.xml) ;;
-              *) echo "::error::The patch touches $file, which a lockfile refresh never does"; exit 1 ;;
+              *) echo "::error::The patch touches $1, which a lockfile refresh never does"; return 1 ;;
             esac
+          }
+          git apply --numstat "$patch" | cut -f3 | while read -r file; do
+            allowed "$file" || exit 1
           done
           git apply --index "$patch"
+          # Every staged change: the old and new mode, the two objects, the kind of change and the path
+          git diff --cached --raw --no-renames | while read -r old new _ _ change file; do
+            allowed "$file" || exit 1
+            if [ "$old $new $change" != ":100644 100644 M" ]; then
+              echo "::error::The patch changes more than the contents of $file (mode $old to $new, $change)"
+              exit 1
+            fi
+          done
           git diff --cached --stat
+
+      # Written before the app's token exists. The contents come from the index, never through the
+      # working tree.
+      - name: Make the commit
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          additions="$RUNNER_TEMP/additions.ndjson"
+          git diff --cached --name-only --no-renames | while read -r file; do
+            git cat-file blob ":$file" | base64 -w0 > "$RUNNER_TEMP/contents"
+            jq -n --arg path "$file" --rawfile contents "$RUNNER_TEMP/contents" '{path: $path, contents: $contents}'
+          done > "$additions"
+          jq -n --slurpfile additions "$additions" '{
+            query: "mutation ($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+            variables: { input: {
+              branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: env.BRANCH },
+              expectedHeadOid: env.HEAD_SHA,
+              message: {
+                headline: "chore(deps): refresh the lockfiles of #\(env.PR_NUMBER)",
+                body: "Dependabot updates pubspec.yaml and pubspec.lock. This also moves pubspec.free.lock, the free build\u0027s, and the checksums Gradle verifies dependencies against.\n\n[dependabot skip]"
+              },
+              fileChanges: { additions: $additions }
+            } }
+          }' > "$RUNNER_TEMP/commit.json"
 
       - name: Check that the app is set up
         env:
@@ -260,26 +303,4 @@ jobs:
       - name: Commit to the pull request's branch
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          additions="$RUNNER_TEMP/additions.ndjson"
-          git diff --cached --name-only | while read -r file; do
-            base64 -w0 "$file" > "$RUNNER_TEMP/contents"
-            jq -n --arg path "$file" --rawfile contents "$RUNNER_TEMP/contents" '{path: $path, contents: $contents}'
-          done > "$additions"
-          jq -n --slurpfile additions "$additions" '{
-            query: "mutation ($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
-            variables: { input: {
-              branch: { repositoryNameWithOwner: env.GITHUB_REPOSITORY, branchName: env.BRANCH },
-              expectedHeadOid: env.HEAD_SHA,
-              message: {
-                headline: "chore(deps): refresh the lockfiles of #\(env.PR_NUMBER)",
-                body: "Dependabot updates pubspec.yaml and pubspec.lock. This also moves pubspec.free.lock, the free build\u0027s, and the checksums Gradle verifies dependencies against.\n\n[dependabot skip]"
-              },
-              fileChanges: { additions: $additions }
-            } }
-          }' > "$RUNNER_TEMP/commit.json"
-          gh api graphql --input "$RUNNER_TEMP/commit.json" --jq '.data.createCommitOnBranch.commit.oid'
+        run: gh api graphql --input "$RUNNER_TEMP/commit.json" --jq '.data.createCommitOnBranch.commit.oid'

@@ -252,4 +252,55 @@ void main() {
     expect(rig.phone.sent, hasLength(frames));
     expect(find.byType(SnackBar), findsNothing);
   });
+
+  group('closing the steps disarms the reset', () {
+    /// The reset confirmed with the key away: the steps wait for it.
+    Future<(KeySheetRig, FakeKey, FakeFidoKey)> waiting(WidgetTester tester) async {
+      final fido = _usedKey();
+      final key = FakeKey(ctap: fido);
+      final rig = await openKeySheet(tester);
+      final device = await rig.present(key, nfc);
+      await rig.remove(device);
+      await _confirmReset(rig);
+      expect(find.text(t('securityKeys.reset.step.nfc')), findsOneWidget);
+      return (rig, key, fido);
+    }
+
+    Future<void> presentedAgain(KeySheetRig rig, FakeKey key, FakeFidoKey fido) async {
+      await rig.present(key, nfc);
+      expect(find.byType(KeyResetFlow), findsNothing);
+      expect(fido.requests, isNot(contains('7')));
+      expect(fido.pin, '123456');
+      expect(fido.credentials, hasLength(1));
+      expect(rig.tester.takeException(), isNull);
+    }
+
+    testWidgets('by the close button', (tester) async {
+      final (rig, key, fido) = await waiting(tester);
+      await rig.close();
+      // The sheet below stays open: only the steps were closed
+      expect(keyRow('securityKeys.pin.change'), findsOneWidget);
+      await presentedAgain(rig, key, fido);
+    });
+
+    testWidgets('by Back', (tester) async {
+      final (rig, key, fido) = await waiting(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await presentedAgain(rig, key, fido);
+    });
+
+    testWidgets('by a tap outside', (tester) async {
+      final (rig, key, fido) = await waiting(tester);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await presentedAgain(rig, key, fido);
+    });
+
+    testWidgets('by the vault locking', (tester) async {
+      final (rig, key, fido) = await waiting(tester);
+      await rig.lockVault();
+      await presentedAgain(rig, key, fido);
+    });
+  });
 }

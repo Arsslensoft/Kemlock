@@ -80,7 +80,7 @@ class _BackupDetailsSheetState extends ConsumerState<BackupDetailsSheet> {
         DialogHeading(icon: const Icon(Icons.confirmation_number_outlined), title: context.t('accounts.backup.details')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            padding: const EdgeInsets.fromLTRB(24, floatingLabelRoom, 24, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

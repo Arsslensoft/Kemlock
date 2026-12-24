@@ -106,6 +106,7 @@ Future<SyncSheetKit> openAccountWidget(
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
   KmPlatformPasskeys? passkeys,
+  SyncSheetKit? kit,
 }) {
   return openAccountPage(
     tester,
@@ -116,6 +117,7 @@ Future<SyncSheetKit> openAccountWidget(
     signedIn: signedIn,
     before: before,
     passkeys: passkeys,
+    kit: kit,
   );
 }
 
@@ -129,10 +131,11 @@ Future<SyncSheetKit> openAccountPage(
   bool signedIn = true,
   Future<void> Function(SyncSheetKit kit)? before,
   KmPlatformPasskeys? passkeys,
+  SyncSheetKit? kit,
 }) async {
   final server = FakeKemlockAccountServer(userId: accountUserId)..respond = routes.respond;
   final host = await signedInHost(server, accountOwner);
-  final kit = SyncSheetKit(clipboard: clipboard);
+  kit ??= SyncSheetKit(clipboard: clipboard);
   await kit.pump(
     tester,
     show,

@@ -8,11 +8,17 @@ import '../../i18n/messages.dart';
 import '../../models/contact.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../fields/unsaved_guard.dart';
 import 'contact_person.dart';
 
 /// Opens the sheet that adds a person with no key.
-Future<void> showAddPersonSheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('contacts.person.add'), builder: (_) => const AddPersonSheet());
+Future<void> showAddPersonSheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('contacts.person.add'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
+  builder: (_) => const AddPersonSheet(),
+);
 
 /// "Add a person": a name, and company, email, phone, address and a note, all optional but the name. No key is needed: the contact is
 /// saved as typed in (`manual`), and a key can be added to it later from its sheet.
@@ -55,8 +61,12 @@ class _AddPersonSheetState extends ConsumerState<AddPersonSheet> {
     if (saved) Navigator.of(context).pop();
   }
 
+  bool _typed() => [_name, _note, ..._person.all].any((field) => field.text.trim().isNotEmpty);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, busy: () => _saving, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     return Column(
       mainAxisSize: MainAxisSize.min,

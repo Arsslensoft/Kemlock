@@ -80,7 +80,7 @@ void main() {
       _answer((call) async => call.method == 'token' ? 'token-1' : null);
       final push = ChannelPushTokens(platform: TargetPlatform.iOS);
 
-      expect(await push.pushToken(), (kind: pushKindApns, token: 'token-1'));
+      expect(await push.pushToken(), (kind: pushKindApns, token: 'token-1', keys: null));
       expect(push.available, isTrue);
     });
 
@@ -95,7 +95,7 @@ void main() {
     test('turns each nudge into its type, and drops one of a type it does not know', () async {
       final push = ChannelPushTokens(platform: TargetPlatform.iOS);
       final got = <PushNudge>[];
-      final subscription = push.onMessage.listen(got.add);
+      final subscription = push.onMessage.listen((message) => got.add(message.nudge));
 
       await _nudge('sync');
       await _nudge({'type': 'approval'});
@@ -105,6 +105,21 @@ void main() {
       await subscription.cancel();
 
       expect(got, [PushNudge.sync, PushNudge.approval]);
+    });
+
+    test('ends the registration when stopped, and breaks on nothing where there is no native side', () async {
+      final asked = <String>[];
+      final push = ChannelPushTokens(platform: TargetPlatform.iOS);
+      await push.stop();
+      _answer((call) async {
+        asked.add(call.method);
+        return null;
+      });
+      await push.stop();
+      await ChannelPushTokens(platform: TargetPlatform.android).stop();
+      expect(asked, ['stop']);
+      _answer((call) async => throw PlatformException(code: 'x'));
+      await push.stop();
     });
   });
 }

@@ -58,11 +58,36 @@ void main() {
     expect(button(tester, t('kemlock.acct.delete.confirm')).onPressed, isNotNull);
   });
 
-  testWidgets('an account with no master password says the server cannot check one', (tester) async {
-    const profile = KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, sso: true);
-    await openAccountWidget(tester, AccountRoutes(), () => const KemlockDeleteSheet(profile: profile));
+  const passwordless = KmProfile(userId: accountUserId, email: accountEmail, hasPassword: false, sso: true);
 
+  Future<void> confirmPasswordless(WidgetTester tester) async {
+    await _tick(tester);
+    await tester.enterText(field(t('kemlock.acct.delete.typed', {'email': accountEmail})), accountEmail);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.acct.delete.confirm'));
+  }
+
+  testWidgets('an account with no master password is erased with the answer of its passkey', (tester) async {
+    final routes = AccountRoutes()..on('DELETE /account', <String, Object?>{});
+    answerPasskeyProofOptions(routes);
+    final passkeys = FakePlatformPasskeys();
+    await openAccountWidget(tester, routes, () => const KemlockDeleteSheet(profile: passwordless), passkeys: passkeys);
     expect(find.text(t('kemlock.acct.delete.noPassword')), findsOneWidget);
-    expect(button(tester, t('kemlock.acct.delete.confirm')).onPressed, isNull);
+
+    await confirmPasswordless(tester);
+
+    expect(routes.bodies['DELETE /account'], {
+      'proof': {'webauthn': passkeys.expectedCredential},
+    });
+  });
+
+  testWidgets('one with no passkey either is told to sign in again when the server says the sign-in is old', (tester) async {
+    final routes = AccountRoutes()..on('DELETE /account', (request) => problemResponse(400, 'sign-in-again'));
+    await openAccountWidget(tester, routes, () => const KemlockDeleteSheet(profile: passwordless));
+
+    await confirmPasswordless(tester);
+
+    expect(routes.bodies['DELETE /account'], <String, Object?>{});
+    expect(find.text(t('kemlock.acct.delete.signInFirst')), findsOneWidget);
   });
 }

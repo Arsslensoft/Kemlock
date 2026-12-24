@@ -22,6 +22,7 @@ import '../features/keys/expiry_kit.dart';
 import '../features/keys/ssh_kit.dart';
 import '../features/vault/vault_kit.dart';
 import '../helpers/app_harness.dart';
+import '../helpers/screenshots.dart' show loadAppFonts;
 import '../helpers/test_app.dart';
 import 'flow_kit.dart';
 
@@ -324,6 +325,42 @@ void main() {
       // Nothing is asked of the phone before the person answers
       expect(app.reminders.permissionRequests, 0);
       expect(app.reminders.scheduled, isEmpty);
+    });
+
+    testWidgets('keeps both answers inside its card in the largest text', (tester) async {
+      await tester.runAsync(loadAppFonts);
+      await openWith(tester, ['future']);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 2400);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+
+      final card = tester.getRect(offer);
+      for (final answer in [accept, dismiss]) {
+        expect(tester.getRect(answer).left, greaterThanOrEqualTo(card.left));
+        expect(tester.getRect(answer).right, lessThanOrEqualTo(card.right));
+      }
+    });
+
+    testWidgets('is away while searching, and the field keeps the keyboard and what is typed', (tester) async {
+      await openWith(tester, ['future']);
+      final search = find.descendant(of: find.byType(SearchField), matching: find.byType(TextField));
+      await tapOn(tester, search);
+      final typing = tester.state<EditableTextState>(find.descendant(of: search, matching: find.byType(EditableText)));
+
+      await tester.enterText(search, 'f');
+      await tester.pumpAndSettle();
+
+      expect(offer, findsNothing);
+      final now = tester.state<EditableTextState>(find.descendant(of: search, matching: find.byType(EditableText)));
+      expect(now, same(typing));
+      expect(now.widget.focusNode.hasFocus, isTrue);
+
+      await tester.enterText(search, '');
+      await tester.pumpAndSettle();
+      expect(offer, findsOneWidget);
     });
 
     testWidgets('accepting asks the phone, turns reminders on and schedules them, and the card is gone', (tester) async {

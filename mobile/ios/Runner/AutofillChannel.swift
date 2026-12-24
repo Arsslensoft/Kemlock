@@ -56,6 +56,12 @@ final class AutofillChannel {
     return name
   }
 
+  /// Nil once everything is gone, else an error: the app then removes it again later.
+  private static func answerRemoval(_ gone: Bool, _ result: FlutterResult) {
+    if gone { return result(nil) }
+    result(FlutterError(code: "removeFailed", message: "Autofill files are still on the phone", details: nil))
+  }
+
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     guard #available(iOS 18.0, *) else {
       switch call.method {
@@ -150,20 +156,28 @@ final class AutofillChannel {
         store.clearInbox(vault, names: names)
         DispatchQueue.main.async { result(nil) }
       }
+    case "renameIds":
+      guard let vault = arguments["vault"] as? String, AutofillStore.isVaultId(vault), let ids = arguments["ids"] as? [String: String]
+      else { return result(nil) }
+      let store = self.store
+      queue.async {
+        store.renameIds(vault, ids: ids)
+        DispatchQueue.main.async { result(nil) }
+      }
     case "removeVault":
       guard let vault = arguments["vault"] as? String, AutofillStore.isVaultId(vault) else { return result(nil) }
       let store = self.store
       queue.async {
-        store.removeVault(vault)
+        let gone = store.removeVault(vault)
         IdentitySync.refresh(store)
-        DispatchQueue.main.async { result(nil) }
+        DispatchQueue.main.async { Self.answerRemoval(gone, result) }
       }
     case "removeAll":
       let store = self.store
       queue.async {
-        store.removeEverything()
+        let gone = store.removeEverything()
         IdentitySync.clear()
-        DispatchQueue.main.async { result(nil) }
+        DispatchQueue.main.async { Self.answerRemoval(gone, result) }
       }
     default:
       result(FlutterMethodNotImplemented)

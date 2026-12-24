@@ -17,7 +17,7 @@ import 'transfer_harness.dart';
 
 const _account = OtpAccount(id: 'acc', issuer: 'GitHub', label: 'octocat', secret: 'JBSWY3DPEHPK3PXP', addedAt: 0);
 
-/// Enough accounts that their plain transfer takes two codes.
+/// Enough accounts that their plain transfer takes three codes.
 final _many = [
   for (var i = 0; i < 20; i++)
     OtpAccount(
@@ -63,7 +63,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('encrypts the codes with the export password and records the backup', (tester) async {
+  testWidgets('encrypts the codes with the export password, which makes no backup until one is kept', (tester) async {
     final container = await _open(tester);
     await tester.enterText(fieldLabelled('export.field.password'), 'long enough password');
     await tester.enterText(fieldLabelled('export.field.confirm'), 'long enough password');
@@ -76,8 +76,27 @@ void main() {
     expect(_shownChunk(), startsWith('BMC1:01/01:'));
     expect(find.text(t('qrExport.chunkLabel', {'index': 1, 'total': 1})), findsOneWidget);
     expect(find.byType(QrImageView), findsOneWidget);
+    // Larger than the 220 it was drawn at, which a camera struggled with
+    expect(tester.getSize(find.byType(QrImageView)).width, greaterThan(220));
     expect(find.text(t('qrExport.next')), findsNothing);
-    expect(container.read(prefsProvider).lastBackupAt, testNow.millisecondsSinceEpoch);
+    // Codes on the screen are no copy kept anywhere
+    expect(container.read(prefsProvider).lastBackupAt, isNull);
+  });
+
+  testWidgets('draws a code that fits the screen of a phone held sideways', (tester) async {
+    await _open(tester);
+    await _makePlain(tester);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(844, 390) * tester.view.devicePixelRatio;
+    await tester.pumpAndSettle();
+
+    final code = find.byType(QrImageView);
+    await tester.ensureVisible(code);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(code).height, inInclusiveRange(200, 260));
+    expect(tester.getRect(code).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(code).bottom, lessThanOrEqualTo(390));
   });
 
   testWidgets('asks for matching passwords of at least 8 characters', (tester) async {
@@ -99,23 +118,25 @@ void main() {
     final container = await _open(tester, accounts: _many);
     await _makePlain(tester);
 
-    expect(find.text(t('qrExport.ready', {'total': 2})), findsOneWidget);
-    expect(find.text(t('qrExport.chunkLabel', {'index': 1, 'total': 2})), findsOneWidget);
-    expect(_shownChunk(), startsWith('BMCP:01/02:'));
-    expect(find.text('QR 2'), findsOneWidget);
+    expect(find.text(t('qrExport.ready', {'total': 3})), findsOneWidget);
+    expect(find.text(t('qrExport.chunkLabel', {'index': 1, 'total': 3})), findsOneWidget);
+    expect(_shownChunk(), startsWith('BMCP:01/03:'));
+    expect(find.text('QR 3'), findsOneWidget);
 
     await tapOn(tester, find.text(t('qrExport.next')));
-    expect(find.text(t('qrExport.chunkLabel', {'index': 2, 'total': 2})), findsOneWidget);
-    expect(_shownChunk(), startsWith('BMCP:02/02:'));
+    expect(find.text(t('qrExport.chunkLabel', {'index': 2, 'total': 3})), findsOneWidget);
+    expect(_shownChunk(), startsWith('BMCP:02/03:'));
+    await tapOn(tester, find.text(t('qrExport.next')));
+    expect(_shownChunk(), startsWith('BMCP:03/03:'));
     final next = find.ancestor(of: find.text(t('qrExport.next')), matching: find.byWidgetPredicate((w) => w is TextButton));
     expect(tester.widget<TextButton>(next).onPressed, isNull);
 
     await tapOn(tester, find.text(t('qrExport.prev')));
-    expect(_shownChunk(), startsWith('BMCP:01/02:'));
+    expect(_shownChunk(), startsWith('BMCP:02/03:'));
 
-    await tapOn(tester, find.text('QR 2'));
-    expect(_shownChunk(), startsWith('BMCP:02/02:'));
-    expect(find.text(t('qrExport.hint', {'total': 2})), findsOneWidget);
+    await tapOn(tester, find.text('QR 1'));
+    expect(_shownChunk(), startsWith('BMCP:01/03:'));
+    expect(find.text(t('qrExport.hint', {'total': 3})), findsOneWidget);
     expect(container.read(prefsProvider).lastBackupAt, isNull);
   });
 
@@ -142,8 +163,8 @@ void main() {
     expect(job.name, 'Kemlock — Plaintext Vault QR Export');
     expect(job.held, isTrue);
     final text = PdfText(job.pdf).text;
-    expect(text, contains('QR 1 / 2'));
-    expect(text, contains('QR 2 / 2'));
+    expect(text, contains('QR 1 / 3'));
+    expect(text, contains('QR 3 / 3'));
     expect(text, contains('20 accounts'));
     expect(text, isNot(contains('export password')));
   });
@@ -217,5 +238,15 @@ void main() {
     await tapOn(tester, find.text(t('qrExport.generate')));
     await pumpUntilFound(tester, find.text(t('qrExport.ready', {'total': 1})));
     expect(check.reasons, hasLength(3));
+  });
+
+  testWidgets('one code is spoken of as one, and the sheet then closes with Done', (tester) async {
+    await _open(tester);
+    expect(find.text(t('qrExport.done')), findsNothing);
+    await _makePlain(tester);
+
+    expect(find.text(t('qrExport.hint.one')), findsOneWidget);
+    await tapOn(tester, find.text(t('qrExport.done')));
+    expect(find.text(t('qrExport.hint.one')), findsNothing);
   });
 }

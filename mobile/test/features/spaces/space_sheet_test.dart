@@ -8,6 +8,7 @@ import 'package:kemlock/features/spaces/space_invites.dart';
 import 'package:kemlock/features/spaces/space_overview.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
+import 'package:kemlock/features/spaces/space_replace.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +77,12 @@ void main() {
     Future<InviteeLookup?> Function(String email)? lookup,
     Future<SpaceState> Function(String member, MemberOffer offer)? confirmMember,
     bool copyOpen = false,
+    Future<({int left, int held, bool reportStale})> Function(void Function(int, int) onBatch, Set<String> holdUnreadable)? replaceKeys,
+    Future<int> Function(SpaceState state)? loadUnderOldKey,
+    Set<String> returned = const {},
+    Future<void> Function(String member)? keepReturned,
+    Set<String> unchecked = const {},
+    Map<String, String>? names,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -93,12 +100,17 @@ void main() {
       onLeft: onLeft,
       resendInvite: resendInvite,
       confirmMember: confirmMember,
+      replaceKeys: replaceKeys,
+      loadUnderOldKey: loadUnderOldKey,
+      returned: returned,
+      keepReturned: keepReturned,
+      unchecked: unchecked,
       lookupAccount: lookup ?? ((email) async => email == 'new@example.com' ? (account: newcomer.id, bundle: newcomer.bundle) : null),
       itemCount: (collection) => 12,
       data: SpaceSheetData(
         spaceName: 'Example Co',
         collectionNames: {everyone: 'Everyone'},
-        memberNames: {alice.id: 'Alice', bob.id: 'Bob', carol.id: 'Carol', theo.id: 'Theo', dave.id: 'Dave', newcomer.id: 'New'},
+        memberNames: names ?? {alice.id: 'Alice', bob.id: 'Bob', carol.id: 'Carol', theo.id: 'Theo', dave.id: 'Dave', newcomer.id: 'New'},
         offers: {theo.id: (bundle: theo.bundle, bundleSignature: theo.bundleSignature)},
       ),
     ),
@@ -107,6 +119,18 @@ void main() {
   setUp(() {
     chain = build().state;
     calls = [];
+  });
+
+  testWidgets('shows a person just invited by the address typed, not the start of their account id', (tester) async {
+    await pumpScreen(tester, sheet(alice, names: {alice.id: 'Alice'}));
+    await tester.pump(const Duration(seconds: 10));
+
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite')));
+    await tester.enterText(find.byKey(const ValueKey('space-invite-email')), 'new@example.com');
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite-send')));
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
+
+    expect(tester.widget<Text>(find.byKey(actionKey('member', newcomer.id))).data, 'new@example.com');
   });
 
   testWidgets('says that a grant which hides passwords closes the WebDAV copy, and makes it only once agreed', (tester) async {
@@ -127,6 +151,116 @@ void main() {
     await chooseHiding();
     await _tapOn(tester, find.text(messages.t('space.bridge.warn.confirm')));
     expect(calls, contains('grant'));
+  });
+
+  testWidgets('a member a restore brought back is named until kept', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    final kept = <String>[];
+    await pumpScreen(tester, sheet(alice, returned: {bob.id}, keepReturned: (member) async => kept.add(member)));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsOneWidget);
+    await _tapOn(tester, find.byKey(ValueKey('space-returned-keep-${bob.id}')));
+
+    expect(kept, [bob.id]);
+    expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsNothing);
+  });
+
+  testWidgets('a member a restore could not be compared for may have been removed, and is confirmed by itself', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    final kept = <String>[];
+    await pumpScreen(
+      tester,
+      sheet(alice, returned: {bob.id, carol.id}, unchecked: {bob.id, carol.id}, keepReturned: (member) async => kept.add(member)),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.text(messages.t('space.unchecked', {'name': 'Bob'})), findsOneWidget);
+    expect(find.text(messages.t('space.returned', {'name': 'Bob'})), findsNothing, reason: 'nothing says Bob was removed');
+    await _tapOn(tester, find.byKey(ValueKey('space-returned-keep-${bob.id}')));
+
+    expect(kept, [bob.id]);
+    expect(find.text(messages.t('space.unchecked', {'name': 'Bob'})), findsNothing);
+    expect(find.text(messages.t('space.unchecked', {'name': 'Carol'})), findsOneWidget);
+  });
+
+  testWidgets('offers to carry on a key replacement that stopped, and says when it is done', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    var left = 3;
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        replaceKeys: (onBatch, holdUnreadable) async {
+          left = 0;
+          return (left: 0, held: 0, reportStale: false);
+        },
+        loadUnderOldKey: (state) async => left,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(chain.keysNeedReplacing, isFalse);
+    expect(find.text(messages.t('space.keys.underOld')), findsOneWidget);
+    await _tapOn(tester, find.byKey(const ValueKey('keys-replace')));
+
+    expect(find.text(messages.t('space.keys.replaced')), findsOneWidget);
+    expect(find.byKey(const ValueKey('keys-replace')), findsNothing);
+  });
+
+  testWidgets('a key replacement that fails says it can be run again, and stays offered', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        replaceKeys: (onBatch, holdUnreadable) async => throw StateError('the network went'),
+        loadUnderOldKey: (state) async => 2,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    await _tapOn(tester, find.byKey(const ValueKey('keys-replace')));
+
+    expect(find.text(messages.t('space.keys.failed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('keys-replace')), findsOneWidget);
+  });
+
+  testWidgets('asks before setting aside the items that can’t be opened, then replaces the keys without them', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    const garbage = '99999999-0000-4000-8000-000000000009';
+    final held = <Set<String>>[];
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        replaceKeys: (onBatch, holdUnreadable) async {
+          held.add(holdUnreadable);
+          if (holdUnreadable.isEmpty) {
+            throw const KeyReplacementError.unreadable({garbage});
+          }
+          return (left: 0, held: 1, reportStale: false);
+        },
+        loadUnderOldKey: (state) async => 2,
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    await tester.ensureVisible(find.byKey(const ValueKey('keys-replace')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('keys-replace')));
+    // The progress bar behind the question runs on until it is answered, so nothing settles before
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text(messages.t('space.keys.aside.unnamed', {'id': '99999999'})), findsOneWidget);
+    expect(held, [<String>{}]);
+
+    await tester.tap(find.text(messages.t('space.keys.aside.confirm')));
+    await tester.pumpAndSettle();
+    expect(held, [
+      <String>{},
+      {garbage},
+    ]);
   });
 
   testWidgets('makes a grant that hides passwords without a warning when no WebDAV copy is open', (tester) async {
@@ -380,10 +514,15 @@ void main() {
         expect(find.text(messages.t('space.invite.reviewKeys')), findsOneWidget);
         expect(calls, isEmpty);
 
+        // The space has one collection: it is chosen beforehand, to read only
+        expect(find.byKey(const ValueKey('space-invite-collection')), findsOneWidget);
+        expect(find.text('Everyone'), findsOneWidget);
+        expect(find.text(messages.t('space.pending.permission', {'permission': 'view'})), findsOneWidget);
         await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
 
         expect(calls, ['invite']);
         expect(chain.member(newcomer.id)!.status, MemberStatus.invited);
+        expect(chain.accessOf(newcomer.id, everyone)?.edit ?? false, isFalse);
         // Dave replaced his key pair, so he awaits a seal to his new bundle: the chain entitles him. The invited
         // newcomer is entitled to no key, and nothing awaits them, until a confirm.
         expect(chain.entitled(const KeyRef.space()), isNot(contains(newcomer.id)));
@@ -418,6 +557,21 @@ void main() {
           expect(calls, isEmpty);
         });
       }
+
+      testWidgets('an invitation with no collection chosen grants none', (tester) async {
+        await pumpScreen(tester, sheet(alice), locale: locale);
+        await tester.pump(const Duration(seconds: 10));
+
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite')));
+        await tester.enterText(find.byKey(const ValueKey('space-invite-email')), 'new@example.com');
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-send')));
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-collection')));
+        await _tapOn(tester, find.text(messages.t('space.invite.noCollection')).last);
+        await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
+
+        expect(calls, ['invite']);
+        expect(chain.accessOf(newcomer.id, everyone), isNull);
+      });
 
       testWidgets('going back from the review makes nothing', (tester) async {
         await pumpScreen(tester, sheet(alice), locale: locale);

@@ -27,6 +27,7 @@ export 'widgets/scrim.dart';
 export 'widgets/search_field.dart';
 export 'widgets/segmented_control.dart';
 export 'widgets/spinner.dart';
+export 'widgets/status_bar_scrim.dart';
 export 'widgets/status_tag.dart';
 export 'widgets/toast.dart';
 export 'widgets/vault_dial.dart';

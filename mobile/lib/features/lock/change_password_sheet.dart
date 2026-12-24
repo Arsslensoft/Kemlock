@@ -11,10 +11,12 @@ import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart';
 import '../breaches/leak_check.dart';
 import '../security/report_settings.dart';
+import '../settings/auto_lock.dart';
 import '../spaces/space_policies_provider.dart';
 import 'gate_widgets.dart';
 import 'key_pin_sheet.dart';
 import 'master_password.dart';
+import 'password_checks.dart';
 
 /// Changes the open vault's master password, as `ChangePasswordDialog.tsx`
 /// did: the current password is checked first, the new one is typed twice
@@ -106,6 +108,8 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
     final store = ref.read(vaultStoreProvider);
     final controller = ref.read(vaultControllerProvider.notifier);
     final incorrect = context.t('changePw.error.incorrect');
+    final inUse = context.t('vaults.error.passwordInUse');
+    final holds = ref.read(autoLockHoldsProvider);
     final navigator = Navigator.of(context);
     setState(() => _error = null);
     if (!await passesLeakCheck(next, skip: unchecked)) return;
@@ -129,7 +133,9 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
       }
       final VaultSession changed;
       try {
-        changed = await store.changePassword(session, next, proof: proof);
+        // The new password is checked against every vault's first: that check is counted, as a try on
+        // the lock screen is. Auto-lock waits until the change is written.
+        changed = await holds.withHeld(() => countedPasswordCheck(ref, () => store.changePassword(session, next, proof: proof)));
       } finally {
         proof.wipe();
       }
@@ -137,10 +143,10 @@ class _ChangePasswordState extends ConsumerState<_ChangePassword> with LeakCheck
       if (!mounted) return;
       setState(() => _loading = false);
       navigator.pop();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = incorrect;
+        _error = error is PasswordInUseError ? inUse : incorrect;
         _loading = false;
         _keyAsked = false;
       });

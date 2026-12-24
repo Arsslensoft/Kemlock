@@ -121,6 +121,8 @@ class _Move {
     oldStore: old,
     lists: () => current,
     oldState: () async => const ScopeState(known: []),
+    applyNewIds: (_) async {},
+    copyKey: Uint8List(32),
     applySynced: (synced) async => current = synced.doc,
     clock: () => DateTime.fromMillisecondsSinceEpoch(moveNow),
   );

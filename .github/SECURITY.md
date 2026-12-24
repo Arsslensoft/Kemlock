@@ -19,7 +19,7 @@ Include what we need to reproduce it: the version (Settings, About) and the buil
 the phone and its system version, and the steps. A vault file, export or QR made only for the
 report helps; a real person's data does not.
 
-If you can't use GitHub, write to [MAINTAINER EMAIL] and ask for a way to send the details
+If you can't use GitHub, write to contact@arsslensoft.com and ask for a way to send the details
 encrypted.
 
 ## Supported versions
@@ -28,7 +28,7 @@ Security fixes are made for the latest release only. Older versions get none: up
 
 | Version | Supported |
 | --- | --- |
-| The latest release (1.1.x) | Yes |
+| The latest release | Yes |
 | Anything older | No |
 
 The Kemlock apps from before November 2026, which were called BackMyCodes, are the same line of

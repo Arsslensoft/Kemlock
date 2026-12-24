@@ -36,7 +36,7 @@ const rigTarget = KemlockTarget(
 class RigSpaces implements KemlockSpacesBackend {
   RigSpaces(this.source);
 
-  final KmServerSpaces source;
+  KmServerSpaces source;
 
   /// When set, the ids the list answers instead of the server's own.
   List<String>? confirmedOverride;
@@ -165,7 +165,10 @@ Future<SchedulerRig> openRig({
       webDav: webDav,
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (next) async => s.lists = next,
+      applySynced: (next, _) async {
+        s.lists = next;
+        return true;
+      },
       serverSpaces: rig,
       clock: () => DateTime.fromMillisecondsSinceEpoch(s.clock),
       startTimer: (delay, callback) => _Timer(),

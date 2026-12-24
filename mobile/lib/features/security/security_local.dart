@@ -14,6 +14,7 @@ import 'package:kemlock_core/models/report_settings.dart';
 
 import '../../core/providers.dart';
 import '../../core/storage/key_value_store.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_registry.dart' show VaultRegistry;
@@ -211,11 +212,39 @@ class LocalHealthIgnoreNotifier extends Notifier<LocalHealthIgnore> {
   Future<void> _change(LocalHealthIgnore Function(LocalHealthIgnore current) change) async {
     final session = ref.read(vaultControllerProvider).session;
     if (session == null) return;
-    final next = change(await current());
+    final held = await current();
+    // Locked while they were read: the storage is now another vault's, or about to be
+    if (!_open(session)) return;
+    final next = change(held);
     await _write(next, session);
+    if (!_open(session)) return;
     _loading = Future.value(next);
     _loadedFor = session;
-    if (ref.mounted) state = next;
+    state = next;
+  }
+
+  bool _open(VaultSession session) => ref.mounted && identical(ref.read(vaultControllerProvider).session, session);
+
+  /// Moves the dismissals of items given a new id to it.
+  Future<void> follow() async {
+    final renamed = ref.read(newIdsProvider);
+    try {
+      if (!(await current()).keys.any(renamed.containsKey)) return;
+      final ids = ref.read(newIdsProvider.notifier);
+      await _change((held) {
+        final next = <String, Map<String, HealthIgnoreEntry>>{};
+        // Joined with the item already under its new id, an item's dismissals give way to that one's: its own are read last
+        for (final moved in const [true, false]) {
+          for (final MapEntry(:key, :value) in held.entries) {
+            final id = ids.current(key);
+            if ((id != key) == moved) next[id] = {...?next[id], ...value};
+          }
+        }
+        return next;
+      });
+    } catch (_) {
+      // Not saved: the finding shows again, to be dismissed again
+    }
   }
 
   /// Dismisses a finding of [kind] on the item [itemId] on this device only.

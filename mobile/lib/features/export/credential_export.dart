@@ -13,6 +13,7 @@ import 'package:kemlock_core/models/item_history.dart' show historyKey, withoutH
 import 'package:kemlock_core/models/trash.dart' show Trashable;
 import 'package:kemlock_core/models/vault_entry.dart' show VaultEntry;
 
+import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/identity.dart';
 import '../../models/login.dart';
 import '../../models/otp_account.dart';
@@ -108,7 +109,7 @@ enum ExportKind {
 }
 
 /// What the vault holds that has no Credential Exchange type, by how it is told to the person.
-enum ExportNotCarried { backupServices, contacts, onKey, files }
+enum ExportNotCarried { backupServices, contacts, onKey, files, attachments }
 
 /// What an export of the open vault could hold, and what it could not.
 class CredentialExportPlan {
@@ -148,6 +149,7 @@ class CredentialExportPlan {
 
   /// [all] cut to the [kinds] picked.
   CxfExportItems pick(Set<ExportKind> kinds) => CxfExportItems(
+    owner: all.owner,
     logins: kinds.contains(ExportKind.logins) ? all.logins : const [],
     codes: kinds.contains(ExportKind.codes) ? all.codes : const [],
     passkeys: kinds.contains(ExportKind.passkeys) ? all.passkeys : const [],
@@ -181,7 +183,8 @@ class CredentialExportPlan {
 /// which [hidesKey] says its private key may not be given to the member. This reads each item's kind and space, never a secret. An
 /// item in the Trash ([Trashable.trashedAt]) stays out without being counted, whatever [isTrashed] says; [isTrashed] can only
 /// add to that. An item that leaves holds no version history ([withoutHistory]): the old versions hold the secrets it had
-/// before. [asked] is what the receiving app asked for, which the counts follow.
+/// before. [asked] is what the receiving app asked for, which the counts follow. [owner] is the Kemlock Server account's user
+/// owner, by which a code is found for a login with an old id.
 CredentialExportPlan planCredentialExport(
   VaultState vault, {
   required bool Function(String spaceId) inServerSpace,
@@ -191,6 +194,7 @@ CredentialExportPlan planCredentialExport(
   bool Function(Passkey passkey)? hidesKey,
   bool Function(Object item)? isTrashed,
   Set<String>? asked,
+  Owner? owner,
 }) {
   final blocked = <String, int>{};
   var serverSpaceItems = 0;
@@ -216,6 +220,7 @@ CredentialExportPlan planCredentialExport(
   }
 
   final all = CxfExportItems(
+    owner: owner,
     // A login whose password a space hides from the member never leaves, or the other app would hold the password. The
     // space checks come first, so a server space's login, hidden until its chain reports, is still counted as left out
     logins: [
@@ -250,6 +255,8 @@ CredentialExportPlan planCredentialExport(
       ExportNotCarried.contacts: vault.contacts.length,
       ExportNotCarried.onKey: vault.keyAccounts.length,
       ExportNotCarried.files: allowed<VaultFile>(vault.files, (item) => item.spaceId).length,
+      // A note goes without the files attached to it: counted once per note
+      ExportNotCarried.attachments: all.notes.where((note) => note.files.isNotEmpty).length,
     },
     asked: asked,
   );

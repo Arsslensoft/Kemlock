@@ -7,12 +7,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock_core/models/item_history.dart';
 import 'package:kemlock_core/vault/item_links.dart' show entriesOf;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/toasts.dart';
 import '../../i18n/messages.dart';
 import '../../models/vault_entry.dart';
@@ -40,6 +40,7 @@ const _fieldIds = {
   'notes': 'history.field.note',
   'text': 'history.field.text',
   'accountId': 'history.field.accountId',
+  'linkedLoginId': 'history.field.linkedLoginId',
   'piv': 'history.field.piv',
   'cardholder': 'history.field.cardholder',
   'number': 'history.field.number',
@@ -73,6 +74,23 @@ String fieldLabel(BuildContext context, String key) {
   }
   final id = _fieldIds[key];
   return id == null ? key : context.t(id);
+}
+
+/// [change] with a link to another item said by that item's name, since its id tells a person nothing; [gone] stands for
+/// an item the vault no longer holds. Any other field is as it is.
+VersionChange namedLink(VersionChange change, VaultState vault, {required String gone}) {
+  if (change.key != 'accountId' && change.key != 'linkedLoginId') return change;
+  String? name(String? id) {
+    if (id == null || id.isEmpty) return id;
+    if (change.key == 'accountId') {
+      final account = vault.allAccounts.where((account) => account.id == id).firstOrNull;
+      if (account == null) return gone;
+      return account.issuer.isNotEmpty ? account.issuer : account.label;
+    }
+    return vault.allLogins.where((login) => login.id == id).firstOrNull?.name ?? gone;
+  }
+
+  return VersionChange(key: change.key, kind: change.kind, before: name(change.before), after: name(change.after), secret: change.secret);
 }
 
 /// The History row of [entry]'s sheet: how many earlier versions it keeps, opening them. Shows nothing while there are none.
@@ -145,11 +163,11 @@ class ItemHistorySheet extends ConsumerStatefulWidget {
 }
 
 class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
-  /// The version open now, by its place in the list.
-  int? _open;
+  // By the version itself, never its place: a sync puts new versions in front while the sheet is open
+  ItemVersion? _open;
 
-  /// The secrets shown, as `<version>:<field key>`.
-  final _shown = <String>{};
+  /// The secrets shown, by version and field key.
+  final _shown = <(ItemVersion, String)>{};
 
   Future<bool> _mayReveal() async {
     if (!ref.read(prefsProvider).askBeforeSecret) return true;
@@ -157,13 +175,13 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     return ref.read(ownerCheckProvider)(context, ref, reason);
   }
 
-  Future<void> _toggle(String id) async {
+  Future<void> _toggle((ItemVersion, String) id) async {
     if (!_shown.contains(id) && !await _mayReveal()) return;
     if (mounted) setState(() => _shown.contains(id) ? _shown.remove(id) : _shown.add(id));
   }
 
   /// Copies a secret of an earlier version, asked about as a reveal is unless it shows already.
-  Future<void> _copy(VaultEntry<Object?> held, String id, String text) async {
+  Future<void> _copy(VaultEntry<Object?> held, (ItemVersion, String) id, String text) async {
     final session = ref.read(vaultControllerProvider).session;
     if (!_shown.contains(id) && !await _mayReveal()) return;
     if (!mounted) return;
@@ -175,7 +193,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     }
   }
 
-  Future<void> _restore(VaultEntry<Object?> held, int index) async {
+  Future<void> _restore(ItemVersion version) async {
     final confirmed = await showConfirmDialog(
       context,
       icon: const Icon(Icons.history_rounded),
@@ -186,6 +204,10 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
       danger: false,
     );
     if (!confirmed || !mounted) return;
+    // Where the chosen version is now; it may be gone
+    final held = _heldEntry(ref.read(vaultControllerProvider).lists, widget.entry);
+    final index = versionsOf(held).indexOf(version);
+    if (index < 0) return;
     final restored = await ref.read(vaultControllerProvider.notifier).restoreItemVersion(held, index);
     if (!restored || !mounted) return;
     final toasts = ref.read(toastsProvider.notifier);
@@ -203,9 +225,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
     final versions = versionsOf(held);
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(held)));
     final canRestore = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.canEdit(held)));
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final format = DateFormat.yMMMd(locale).add_Hm();
-    String when(ItemVersion version) => format.format(DateTime.fromMillisecondsSinceEpoch(version.at));
+    String when(ItemVersion version) => dateAndTime(context, DateTime.fromMillisecondsSinceEpoch(version.at));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -236,10 +256,10 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
                         icon: Icon(version.conflict ? Icons.call_split_rounded : Icons.history_rounded),
                         primary: when(version),
                         secondary: version.conflict ? context.t('history.conflict') : null,
-                        value: Icon(_open == i ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: b.faint),
-                        onTap: () => setState(() => _open = _open == i ? null : i),
+                        value: Icon(_open == version ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: b.faint),
+                        onTap: () => setState(() => _open = _open == version ? null : version),
                       ),
-                      if (_open == i) ..._details(context, held, version, i, hidden: hidden, canRestore: canRestore),
+                      if (_open == version) ..._details(context, held, version, i, hidden: hidden, canRestore: canRestore),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -277,11 +297,11 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
           padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
           child: _ChangeView(
             label: fieldLabel(context, change.key),
-            change: change,
+            change: namedLink(change, ref.read(vaultControllerProvider), gone: context.t('history.linkedGone')),
             hidden: hidden,
-            shown: _shown.contains('$index:${change.key}'),
-            onToggle: () => unawaited(_toggle('$index:${change.key}')),
-            onCopy: () => unawaited(_copy(held, '$index:${change.key}', change.before ?? '')),
+            shown: _shown.contains((version, change.key)),
+            onToggle: () => unawaited(_toggle((version, change.key))),
+            onCopy: () => unawaited(_copy(held, (version, change.key), change.before ?? '')),
           ),
         ),
       if (canRestore)
@@ -290,7 +310,7 @@ class _ItemHistorySheetState extends ConsumerState<ItemHistorySheet> {
           child: OutlinedButton(
             key: ValueKey('history-restore:$index'),
             style: largeButtonStyle,
-            onPressed: () => unawaited(_restore(held, index)),
+            onPressed: () => unawaited(_restore(version)),
             child: Text(context.t('history.restore')),
           ),
         )

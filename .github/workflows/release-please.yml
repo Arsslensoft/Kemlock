@@ -14,7 +14,8 @@ name: Release PR
 # tag from the Actions tab.
 #
 # The version in mobile/pubspec.yaml (and its build number, which the stores need to grow) is the
-# owner's to set in the release pull request; see its header.
+# owner's to set in the release pull request; see its header. CI (ci.yml, "Release version") and the
+# release workflows fail without it (tool/ci/check_release_version.sh).
 
 on:
   push:

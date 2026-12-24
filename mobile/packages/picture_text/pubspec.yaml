@@ -1,0 +1,29 @@
+# Text in pictures, for reading recovery codes off a screenshot or photo: ML Kit on Android, Apple's
+# Vision on iOS. Not google_mlkit_text_recognition: that brings ML Kit to iOS too, with Google's
+# usage-log transport, which has no off switch there. A part of the store build only
+# (packages/parts_store), as ML Kit is closed source.
+name: picture_text
+description: "Kemlock's text recognition in pictures: ML Kit on Android, Vision on iOS, over one method channel."
+publish_to: "none"
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.kemlock.picture_text
+        pluginClass: PictureTextPlugin
+      ios:
+        pluginClass: PictureTextPlugin

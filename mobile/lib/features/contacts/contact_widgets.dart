@@ -8,11 +8,19 @@ import '../keys/key_bridge.dart';
 import '../keys/key_standing.dart';
 import 'contact_standing.dart';
 
-/// A date as the contact screens write it, "3 November 2026", in the
+/// A date as the language writes it, "November 3, 2026" in English, in the
 /// phone's time zone; without the year when [year] is false, and with the
-/// month cut short, "3 Nov 2026", when [short], for a line with little room.
-String contactDate(BuildContext context, DateTime when, {bool year = true, bool short = false}) =>
-    DateFormat('d ${short ? 'MMM' : 'MMMM'}${year ? ' y' : ''}', Localizations.localeOf(context).toLanguageTag()).format(when.toLocal());
+/// month cut short, "Nov 3, 2026", when [short], for a line with little room.
+String contactDate(BuildContext context, DateTime when, {bool year = true, bool short = false}) {
+  final locale = Localizations.localeOf(context).toLanguageTag();
+  final format = switch ((year, short)) {
+    (true, true) => DateFormat.yMMMd(locale),
+    (true, false) => DateFormat.yMMMMd(locale),
+    (false, true) => DateFormat.MMMd(locale),
+    (false, false) => DateFormat.MMMMd(locale),
+  };
+  return format.format(when.toLocal());
+}
 
 /// What a key is, on one line: its algorithm, then when it expires, that it
 /// never does, that it expired, or that it was revoked, as "Ed25519 ·

@@ -11,12 +11,14 @@ import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/backup_service.dart';
 import 'package:kemlock/models/key_account.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../fakes/fake_oath_key.dart';
 import '../../fakes/fake_owner_check.dart';
 import '../../fakes/fake_security_keys.dart';
+import '../../helpers/screenshots.dart' show loadAppFonts;
 import '../../helpers/test_app.dart';
 import '../breaches/breach_kit.dart';
 import '../security_keys/key_codes_harness.dart';
@@ -57,7 +59,7 @@ Future<_Calls> _open(
               account: account,
               allTags: allTags,
               onDelete: calls.deleted.add,
-              onUpdate: calls.updated.add,
+              onUpdate: (updated, {collection, from}) => calls.updated.add(updated),
               onCopied: calls.copied.add,
             ),
             child: const Text('open'),
@@ -314,6 +316,30 @@ void main() {
   });
 
   group('editing', () {
+    for (final account in [rfcAccount, rfcAccount.copyWith(type: OtpType.hotp, counter: 1)]) {
+      testCodes('a ${account.kind.name} sheet and its form hold everything in the largest text', (tester) async {
+        await tester.runAsync(loadAppFonts);
+        await _open(tester, account);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(375, 2400);
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+
+        final sheet = tester.getRect(find.byType(AccountSheet));
+        void inside(Finder part) {
+          expect(tester.getRect(part).left, greaterThanOrEqualTo(sheet.left));
+          expect(tester.getRect(part).right, lessThanOrEqualTo(sheet.right));
+        }
+
+        inside(_inSheet(find.byType(CodeDigits)));
+        await _tap(tester, _inSheet(find.text(t('accountSheet.edit'))));
+        inside(_inSheet(find.text(t('addAccount.cancel'))));
+        inside(_inSheet(find.text(t('accountSheet.save'))));
+      });
+    }
+
     testCodes('renames the account', (tester) async {
       final calls = await _open(tester, rfcAccount);
 

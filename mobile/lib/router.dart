@@ -1,3 +1,5 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPage;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +59,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       // The old addresses of the recovery codes, kept so links still land on them
       GoRoute(path: '/codes', redirect: (_, _) => '/accounts?recovery=1'),
       GoRoute(path: '/backup', redirect: (_, state) => _recoveryCodes(state.uri)),
+      // About and Terms stood beside Settings before they opened over it
+      GoRoute(path: '/about', redirect: (_, _) => '/settings/about'),
+      GoRoute(path: '/terms', redirect: (_, _) => '/settings/terms'),
       GoRoute(path: '/setup', pageBuilder: (_, state) => _fade(state, const SetupScreen())),
       GoRoute(path: '/lock', pageBuilder: (_, state) => _fade(state, const LockScreen())),
       ...keySpikeRoutes(),
@@ -82,22 +87,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/vault',
             pageBuilder: (_, state) => _rise(state, const VaultPage()),
             routes: [
-              GoRoute(
-                path: 'sends',
-                parentNavigatorKey: root,
-                pageBuilder: (_, state) => _rise(state, const SendsPage(), opaqueBackground: true),
-              ),
+              GoRoute(path: 'sends', parentNavigatorKey: root, pageBuilder: (_, state) => _over(state, const SendsPage())),
               // The Trash: what was deleted in the last 30 days, over the tab bar like Sends
-              GoRoute(
-                path: 'trash',
-                parentNavigatorKey: root,
-                pageBuilder: (_, state) => _rise(state, const TrashPage(), opaqueBackground: true),
-              ),
+              GoRoute(path: 'trash', parentNavigatorKey: root, pageBuilder: (_, state) => _over(state, const TrashPage())),
               // The Security hub: every report on the vault's logins and services, over the tab bar like Sends
               GoRoute(
                 path: 'security',
                 parentNavigatorKey: root,
-                pageBuilder: (_, state) => _rise(state, const SecurityPage(), opaqueBackground: true),
+                pageBuilder: (_, state) => _over(state, const SecurityPage()),
                 routes: [
                   // The report of a space the account manages
                   GoRoute(
@@ -105,7 +102,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: root,
                     pageBuilder: (_, state) {
                       final id = state.pathParameters['id']!;
-                      return _rise(state, SpaceReportPage(key: ValueKey(id), space: id), opaqueBackground: true);
+                      return _over(state, SpaceReportPage(key: ValueKey(id), space: id));
                     },
                   ),
                 ],
@@ -116,15 +113,21 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (_, state) {
                   final id = state.pathParameters['id']!;
                   // A page of its own for each note, so going from one note to another shows the other
-                  return _rise(state, NotePage(key: ValueKey(id), noteId: id), opaqueBackground: true);
+                  return _over(state, NotePage(key: ValueKey(id), noteId: id));
                 },
               ),
             ],
           ),
           GoRoute(path: '/generator', pageBuilder: (_, state) => _rise(state, const GeneratorPage())),
-          GoRoute(path: '/settings', pageBuilder: (_, state) => _rise(state, const SettingsPage())),
-          GoRoute(path: '/about', pageBuilder: (_, state) => _rise(state, const AboutPage())),
-          GoRoute(path: '/terms', pageBuilder: (_, state) => _rise(state, const TermsPage())),
+          GoRoute(
+            path: '/settings',
+            pageBuilder: (_, state) => _rise(state, const SettingsPage()),
+            // Over Settings, for Back and an iPhone's swipe to return to it
+            routes: [
+              GoRoute(path: 'about', pageBuilder: (_, state) => _over(state, const AboutPage())),
+              GoRoute(path: 'terms', pageBuilder: (_, state) => _over(state, const TermsPage())),
+            ],
+          ),
         ],
       ),
     ],
@@ -155,15 +158,26 @@ String _recoveryCodes(Uri uri) {
 /// A page that rises into place, as the layout animated each new page.
 /// Swapping the route with [NoTransitionPage] removes or hides the leaving
 /// route on the first frame so two pages never paint over each other while
-/// the new one fades in. Root-navigator routes set [opaqueBackground] so a
-/// solid backdrop covers the shell while their content rises.
-Page<void> _rise(GoRouterState state, Widget child, {bool opaqueBackground = false}) {
-  final rising = Rise(duration: const Duration(milliseconds: 450), child: child);
-  return NoTransitionPage<void>(
-    key: state.pageKey,
-    child: opaqueBackground ? _OpaqueBackdrop(child: rising) : rising,
-  );
-}
+/// the new one fades in.
+Page<void> _rise(GoRouterState state, Widget child) => NoTransitionPage<void>(
+  key: state.pageKey,
+  child: Rise(duration: const Duration(milliseconds: 450), child: child),
+);
+
+/// A page over another, on a solid backdrop that covers the one below. On an
+/// iPhone it slides in from the side and a swipe from the left edge takes it
+/// back, as on every iPhone page; elsewhere its content rises into place.
+Page<void> _over(GoRouterState state, Widget child) => defaultTargetPlatform == TargetPlatform.iOS
+    ? CupertinoPage<void>(
+        key: state.pageKey,
+        child: _OpaqueBackdrop(child: child),
+      )
+    : NoTransitionPage<void>(
+        key: state.pageKey,
+        child: _OpaqueBackdrop(
+          child: Rise(duration: const Duration(milliseconds: 450), child: child),
+        ),
+      );
 
 class _OpaqueBackdrop extends StatelessWidget {
   const _OpaqueBackdrop({required this.child});

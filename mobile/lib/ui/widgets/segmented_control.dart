@@ -349,6 +349,8 @@ class _Segment<T> extends StatelessWidget {
             Flexible(
               child: Text(
                 option.label,
+                // As large as an option's height holds
+                textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

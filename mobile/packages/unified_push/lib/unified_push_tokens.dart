@@ -17,8 +17,8 @@ bool usableEndpoint(String url) {
   return uri.port == 443 || uri.port == 8443;
 }
 
-/// This phone's push on Android: the UnifiedPush endpoint is the token, of kind `unifiedpush`, and any message
-/// the distributor delivers is a [PushNudge.sync], whatever it holds (the server sends none).
+/// This phone's push on Android: the UnifiedPush endpoint is the token, of kind `unifiedpush`, with its Web Push keys,
+/// and a message the distributor delivers is the nudge the plugin read from it.
 class UnifiedPushTokens implements PushTokens {
   UnifiedPushTokens({UnifiedPushChannel? channel}) : _push = channel ?? UnifiedPushChannel() {
     _heard = _push.events.listen(_onEvent);
@@ -26,13 +26,13 @@ class UnifiedPushTokens implements PushTokens {
 
   final UnifiedPushChannel _push;
   late final StreamSubscription<UnifiedPushEvent> _heard;
-  final _nudges = StreamController<PushNudge>.broadcast();
+  final _nudges = StreamController<PushMessage>.broadcast();
   final _changes = StreamController<void>.broadcast();
 
   void _onEvent(UnifiedPushEvent event) {
     switch (event) {
-      case UnifiedPushMessage():
-        _nudges.add(PushNudge.sync);
+      case UnifiedPushMessage(:final nudge, :final until):
+        _nudges.add((nudge: nudge, until: until));
       case UnifiedPushEndpointChanged() || UnifiedPushUnregistered():
         _changes.add(null);
       case UnifiedPushRegistrationFailed():
@@ -50,11 +50,12 @@ class UnifiedPushTokens implements PushTokens {
   @override
   Future<PushToken?> pushToken() async {
     final endpoint = await _push.endpoint();
-    return endpoint == null || !usableEndpoint(endpoint) ? null : (kind: pushKindUnifiedPush, token: endpoint);
+    if (endpoint == null || !usableEndpoint(endpoint.url)) return null;
+    return (kind: pushKindUnifiedPush, token: endpoint.url, keys: endpoint.keys);
   }
 
   @override
-  Stream<PushNudge> get onMessage => _nudges.stream;
+  Stream<PushMessage> get onMessage => _nudges.stream;
 
   @override
   Stream<void> get onTokenChanged => _changes.stream;

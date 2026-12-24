@@ -141,6 +141,7 @@ final spaceExportRuleProvider = Provider<SpaceExportRule>((ref) {
   final policies = ref.watch(spacePoliciesProvider);
   final remembered = ref.watch(rememberedExportPoliciesProvider);
   final settings = ref.watch(syncProvider.select((sync) => sync.settings));
+  final kept = ref.watch(syncProvider.select((sync) => sync.spaceNames));
   // A chain read since the vault opened decides for its space, and a remembered policy speaks only for the others
   final fresh = policies.known;
   return SpaceExportRule(
@@ -151,6 +152,6 @@ final spaceExportRuleProvider = Provider<SpaceExportRule>((ref) {
     },
     known: {...fresh, ...remembered.keys},
     isServerSpace: ref.watch(serverSpaceItemProvider),
-    nameOf: (id) => spaceName(settings, id) ?? policies.nameOf(id),
+    nameOf: (id) => spaceName(settings, id) ?? policies.nameOf(id) ?? kept.spaces[id],
   );
 });

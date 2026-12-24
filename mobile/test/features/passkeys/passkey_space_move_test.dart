@@ -23,7 +23,7 @@ class _Vault extends RecordingVault {
   final List<Passkey> updated = [];
 
   @override
-  Future<bool> updatePasskey(Passkey passkey) async {
+  Future<bool> updatePasskey(Passkey passkey, {Passkey? from, Passkey? opened, CollectionPick? collection}) async {
     updated.add(passkey);
     return true;
   }

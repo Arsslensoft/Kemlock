@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/clock_text.dart';
 import '../../core/providers.dart';
 import '../../i18n/messages.dart';
 import '../../platform/secret_selection.dart';
@@ -91,6 +92,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
     final controller = ref.read(vaultControllerProvider.notifier);
     final prefs = ref.read(prefsProvider.notifier);
     final storage = ref.read(keyValueStoreProvider);
+    final vaults = ref.read(vaultRegistryProvider);
     final failed = context.t('setup.error.failed');
     FocusScope.of(context).unfocus();
     if (!await passesLeakCheck(password, skip: unchecked)) return;
@@ -104,7 +106,16 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
     // Let the first step show before key derivation and the key pair get going
     await Future<void>.delayed(const Duration(milliseconds: 350));
     try {
-      final session = await store.setupVault(password);
+      // What an erase or a deletion left behind goes first; while some of it stays, the new vault takes another id
+      final fresh = await controller.finishRemovalsBeforeSetup();
+      // A deletion the app was killed in the middle of left values sealed to a key that is gone, which the new vault
+      // couldn't open over
+      if (!store.isVaultSetup()) vaults.keysOf(mainVault).forEach(storage.removeItem);
+      // Listed before it is made: an app killed in between would leave it off the lock screen, as would the list a deletion
+      // of the last vault left
+      vaults.setListed(fresh ?? mainVault, true);
+      final session = await store.setupVault(password, id: fresh);
+      if (fresh != null) vaults.active = fresh;
       // Said until a vault is made again
       storage.removeItem(keyErased);
       // The new vault remembers the choice, for when its password is changed
@@ -192,6 +203,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
           if (ref.watch(erasedNoteProvider) case final erased?) ...[
             const SizedBox(height: 16),
             AppAlert(severity: AlertSeverity.warning, child: Text(_erasedText(context, erased))),
+          ],
+          if (ref.watch(removalFailedProvider)) ...[
+            const SizedBox(height: 16),
+            AppAlert(severity: AlertSeverity.error, child: Text(context.t('setup.leftBehind'))),
           ],
           const SizedBox(height: 16),
           Wrap(
@@ -281,7 +296,7 @@ String _erasedText(BuildContext context, ErasedNote erased) {
   return context.t('setup.erased', {
     'count': erased.after,
     'date': DateFormat.yMMMd(locale).format(erased.at),
-    'time': DateFormat.Hm(locale).format(erased.at),
+    'time': clockTime(context, erased.at),
   });
 }
 
@@ -327,7 +342,7 @@ class _CheckChip extends StatelessWidget {
       checked: passed,
       child: AnimatedContainer(
         duration: duration,
-        height: 30,
+        constraints: const BoxConstraints(minHeight: 30),
         padding: const EdgeInsets.only(left: 7, right: 11),
         decoration: BoxDecoration(color: passed ? b.accentSoft : p.paper, borderRadius: BorderRadius.circular(15)),
         child: Row(
@@ -502,7 +517,8 @@ class _StepRow extends StatelessWidget {
     final lit = done || active;
     final duration = Motion.reduced(context) ? Duration.zero : const Duration(milliseconds: 300);
     return Container(
-      height: 66,
+      constraints: const BoxConstraints(minHeight: 66),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: p.divider)),
       ),

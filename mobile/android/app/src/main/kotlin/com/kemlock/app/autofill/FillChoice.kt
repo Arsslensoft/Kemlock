@@ -1,5 +1,7 @@
 package com.kemlock.app.autofill
 
+import java.util.logging.Logger
+
 /** What a fill request is answered with. */
 enum class Fill { LOGIN, CODE, FORM }
 
@@ -25,4 +27,20 @@ object FillChoice {
         if (code.fields.isEmpty()) return if (card != null || identity != null) Fill.FORM else null
         return Fill.CODE
     }
+}
+
+/** The name a refused part is logged under. Android sends it to logcat; a JVM test can listen to it. */
+internal const val FILL_LOG = "KemlockAutofill"
+
+private val fillLog: Logger = Logger.getLogger(FILL_LOG)
+
+/**
+ * What [make] gives, or null when Android refuses it: one refused part of a fill reply never costs the rest. The refusal
+ * is logged by its kind alone, since what it says may quote a site or a name.
+ */
+fun <T> optionalPart(make: () -> T): T? = try {
+    make()
+} catch (refused: RuntimeException) {
+    fillLog.warning("Android refused a part of a fill reply: ${refused.javaClass.name}")
+    null
 }

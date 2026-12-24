@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/space_picker.dart';
 import 'package:kemlock/features/sync/spaces_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -87,7 +88,13 @@ void main() {
     testScreenshot('sync: on with a problem, syncing, $name', (tester) async {
       usePhoneScreen(tester);
       final kit = SyncSheetKit();
-      await kit.pump(tester, showSyncSheet, brightness: brightness);
+      await kit.pump(
+        tester,
+        showSyncSheet,
+        brightness: brightness,
+        // Without opening a socket to the server that can't be reached
+        overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => null)],
+      );
       await kit.save(
         SyncSettings(
           personal: SyncTarget(dav: _dav, file: syncFile, key: b64(randomBytes(32)), kdf: newKdf()),
@@ -183,10 +190,10 @@ void main() {
           spacing: 20,
           children: [
             const SizedBox(height: 40),
-            SpacePicker(value: null, onChanged: (_) {}),
-            SpacePicker(value: 'fam', onChanged: (_) {}),
-            SpacePicker(value: 'fam', small: true, onChanged: (_) {}),
-            SpacePicker(value: 'gone', onChanged: (_) {}),
+            SpacePicker(value: null, onChanged: (_, _) {}),
+            SpacePicker(value: 'fam', onChanged: (_, _) {}),
+            SpacePicker(value: 'fam', small: true, onChanged: (_, _) {}),
+            SpacePicker(value: 'gone', onChanged: (_, _) {}),
           ],
         ),
         overrides: [

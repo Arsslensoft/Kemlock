@@ -9,12 +9,18 @@ import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../fields/unsaved_guard.dart';
 import 'key_bridge.dart';
 import 'key_widgets.dart';
 
 /// Makes a new key pair on the phone and puts it in the vault.
-Future<void> showGenerateKeySheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('keys.generate.title'), builder: (_) => const GenerateKeySheet());
+Future<void> showGenerateKeySheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('keys.generate.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
+  builder: (_) => const GenerateKeySheet(),
+);
 
 /// Starts a key's generation; tests replace it with one that needs no isolate.
 final keyGeneratorProvider = Provider<crypto.KeyGeneration Function(crypto.KeyRequest request)>((ref) => crypto.generateKey);
@@ -42,6 +48,9 @@ const pgpDefaultExpiryYears = 2;
 
 String _expiryLabel(BuildContext context, int? years) =>
     context.t(years == null ? 'keys.generate.expires.never' : 'keys.generate.expires.in$years');
+
+/// Whether [text] is an address a PGP key can name: one `@` with something on both sides, no spaces or angle brackets.
+bool isKeyAddress(String text) => RegExp(r'^[^\s@<>]+@[^\s@<>]+$').hasMatch(text);
 
 /// The generate sheet: the kind, its algorithm (Ed25519 for SSH and
 /// signing keys, X25519 for exchange keys, unless changed), a name, and for
@@ -95,9 +104,11 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
     if (kind != crypto.KeyKind.pgp) _algorithm = crypto.generatedAlgorithms[kind]!.first;
   });
 
+  bool get _emailInvalid => _pgp && !_emailMissing && !isKeyAddress(_email.text.trim());
+
   Future<void> _generate() async {
     setState(() => _tried = true);
-    if (_nameMissing || _emailMissing) return;
+    if (_nameMissing || _emailMissing || _emailInvalid) return;
     final name = _name.text.trim();
     final email = _email.text.trim();
     final request = _pgp
@@ -113,7 +124,7 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
     if (result is! crypto.KeyGenerated || ref.read(vaultControllerProvider).session != session || session == null) return;
     final key = vaultKeyOf(result.key, id: newUuid(), name: _pgp ? '$name <$email>' : name, origin: KeyOrigin.generated);
     final added = await ref.read(vaultControllerProvider.notifier).addKey(key);
-    if (added && mounted) Navigator.of(context).pop();
+    if (added && mounted) closeSaved(context);
   }
 
   void _cancel() {
@@ -195,8 +206,12 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
     ],
   );
 
+  bool _typed() => _name.text.isNotEmpty || _email.text.isNotEmpty;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final working = _running != null;
     final algorithms = crypto.generatedAlgorithms[_kind] ?? const [];
@@ -248,6 +263,7 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
                   controller: _name,
                   enabled: !working,
                   textCapitalization: _pgp ? TextCapitalization.words : TextCapitalization.none,
+                  textInputAction: _pgp ? TextInputAction.next : TextInputAction.done,
                   decoration: InputDecoration(
                     labelText: context.t(_pgp ? 'keys.generate.pgp.name' : 'keys.generate.name'),
                     hintText: context.t(_pgp ? 'keys.generate.pgp.namePlaceholder' : 'keys.generate.namePlaceholder'),
@@ -267,7 +283,11 @@ class _GenerateKeySheetState extends ConsumerState<GenerateKeySheet> {
                     decoration: InputDecoration(
                       labelText: context.t('keys.generate.pgp.email'),
                       hintText: 'ada@example.org',
-                      errorText: _tried && _emailMissing ? context.t('keys.generate.pgp.emailMissing') : null,
+                      errorText: _tried && _emailMissing
+                          ? context.t('keys.generate.pgp.emailMissing')
+                          : _tried && _emailInvalid
+                          ? context.t('keys.generate.pgp.emailInvalid')
+                          : null,
                     ),
                   ),
                   const SizedBox(height: 12),

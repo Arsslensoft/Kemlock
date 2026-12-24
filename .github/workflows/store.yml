@@ -21,6 +21,10 @@ name: Store builds
 #   ASC_KEY_P8                     distribution certificate and profiles itself) and its .p8
 # and the variable APPLE_TEAM_ID names the team that signs the iOS app.
 #
+# Neither job restores a cache. A cache is written by any job on main, one that runs a
+# dependency's code included, and these jobs hold the signing keys: the Flutter SDK, the
+# packages and Gradle are downloaded, and checked against the lockfiles and checksums, every run.
+#
 # The free build, for F-Droid and the releases page, is release.yml's.
 
 on:
@@ -69,16 +73,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./.github/actions/setup-flutter
+      - name: The tag is the pubspec's version
+        working-directory: .
+        run: tool/ci/check_release_version.sh
 
-      - name: Cache Gradle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: ./.github/actions/setup-flutter
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-store-release-${{ hashFiles('mobile/android/**/*.gradle*', 'mobile/android/gradle/wrapper/gradle-wrapper.properties', 'mobile/android/gradle/verification-metadata.xml', 'mobile/pubspec.lock') }}
-          restore-keys: gradle-${{ runner.os }}-store-
+          cache: "false"
 
       - name: Build number
         run: echo "BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
@@ -133,7 +134,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: The tag is the pubspec's version
+        working-directory: .
+        run: tool/ci/check_release_version.sh
+
       - uses: ./.github/actions/setup-flutter
+        with:
+          cache: "false"
 
       # The AutoFill extension builds only against the iOS 26.2 SDK or later (see ci.yml).
       - name: Xcode with the iOS 26.2 SDK
