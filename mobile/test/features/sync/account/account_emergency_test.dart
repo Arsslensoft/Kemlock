@@ -1,5 +1,6 @@
 // Emergency access: the contacts the account trusts and the accounts that trust it, with the step each can take.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show b64urlEncode;
 import 'package:kemlock/features/sync/account/account_emergency_access.dart';
 import 'package:kemlock/features/sync/kemlock/km_host.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
@@ -23,6 +24,8 @@ class _KeptHost extends KmHostHolder {
   @override
   void set(KmHost? host) {}
 }
+
+const _contactId = '00000000-0000-4000-8000-000000000002';
 
 Map<String, Object?> _grant(String id, String state, {String kind = 'view', int wait = 7, String? due, bool? told}) => {
   'id': id,
@@ -293,5 +296,24 @@ void main() {
 
     expect(find.text(t('kemlock.acct.emergency.problem.notReady')), findsOneWidget);
     expect(routes.calls.where((call) => call.endsWith('/confirm')), isEmpty);
+  });
+
+  testWidgets('while a contact is being checked, the button that opened the check is gone', (tester) async {
+    final keys = await tester.runAsync(() => KmTestAccount.create(_contactId));
+    final view = {
+      'grant': {..._grant('g-1', 'accepted'), 'granteeId': _contactId},
+      'contactKeys': {'publicBundle': b64urlEncode(keys!.bundle.bytes), 'bundleSignature': b64urlEncode(keys.signature), 'keyVersion': 1},
+    };
+    await openAccountWidget(tester, _routes(trusted: [view]), () => const KemlockEmergencySheet());
+    final review = find.byKey(const ValueKey('emergency-review-g-1'));
+
+    await tester.tap(review);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('emergency-confirm')), findsOneWidget);
+    expect(review, findsNothing);
+
+    await tapButton(tester, t('changePw.cancel'));
+    expect(find.byKey(const ValueKey('emergency-confirm')), findsNothing);
+    expect(review, findsOneWidget);
   });
 }
