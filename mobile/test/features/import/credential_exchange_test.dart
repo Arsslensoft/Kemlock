@@ -12,8 +12,8 @@ import '../../fakes/fake_credential_exchange.dart';
 import '../../helpers/test_app.dart';
 import '../export/transfer_harness.dart';
 
-// Appendix A of the CXF 1.0 errata, as the fixtures folder's README says.
-final _example = File('test/fixtures/import/cxf/fido-example.json').readAsStringSync();
+// Klavidor's own sample of a CXF 1.0 payload; see the fixtures folder's README.
+final _sample = File('test/fixtures/import/cxf/sample.json').readAsStringSync();
 
 Finder get _androidButton => find.text(t('import.transfer.android.button'));
 
@@ -25,7 +25,7 @@ Finder get _anyTransferError => find.byWidgetPredicate(
 void main() {
   group('on Android, in the store build', skip: buildKind == BuildKind.free ? 'the free build has no system list' : null, () {
     testWidgets('offers the system list, asks for the kinds Klavidor keeps, and previews what the exporter sent', (tester) async {
-      final transfer = FakeCredentialTransfer(answer: _example);
+      final transfer = FakeCredentialTransfer(answer: _sample);
       await openSheet(tester, showImportSheet, vault: RecordingVault(), overrides: [transfer.asOverride]);
       expect(find.text(t('import.transfer.android.title')), findsOneWidget);
       expect(transfer.asked, isEmpty, reason: 'nothing is asked until the person taps');
@@ -37,7 +37,7 @@ void main() {
       for (final type in ['file', 'wifi', 'api-key', 'generated-password', 'item-reference']) {
         expect(transfer.asked.single, isNot(contains(type)), reason: type);
       }
-      expect(find.text(t('import.detected.transfer', {'app': 'Exporter app'})), findsOneWidget);
+      expect(find.text(t('import.detected.transfer', {'app': 'Larkspur Vault'})), findsOneWidget);
       // The preview, without a file and without a second tap
       expect(find.text(t('export.chip.logins', {'count': 1})), findsOneWidget);
       expect(find.text(t('export.chip.cards', {'count': 1})), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
 
     testWidgets('says what went wrong for each kind of failure, and previews nothing', (tester) async {
       for (final problem in CredentialTransferProblem.values) {
-        final transfer = FakeCredentialTransfer(answer: _example, problem: CredentialTransferException(problem));
+        final transfer = FakeCredentialTransfer(answer: _sample, problem: CredentialTransferException(problem));
         await openSheet(tester, showImportSheet, vault: RecordingVault(), overrides: [transfer.asOverride]);
 
         await tapOn(tester, _androidButton);
@@ -74,7 +74,7 @@ void main() {
 
     testWidgets('names a version it does not read, and a payload that is not Credential Exchange', (tester) async {
       final v2 = jsonEncode({
-        ...(jsonDecode(_example) as Map<String, Object?>),
+        ...(jsonDecode(_sample) as Map<String, Object?>),
         'version': {'major': 2, 'minor': 0},
       });
       final transfer = FakeCredentialTransfer(answer: v2);
@@ -101,7 +101,7 @@ void main() {
   });
 
   testWidgets('the free build shows the help and no row, and a file still opens', (tester) async {
-    final transfer = FakeCredentialTransfer(answer: _example);
+    final transfer = FakeCredentialTransfer(answer: _sample);
     await openSheet(
       tester,
       showImportSheet,
@@ -145,12 +145,12 @@ void main() {
     });
 
     testWidgets('reads the export behind its token as soon as the sheet is open, and previews it', (tester) async {
-      final exchange = FakeIosCredentialExchange(json: _example);
+      final exchange = FakeIosCredentialExchange(json: _sample);
 
       await openOnIos(tester, exchange, transfer: const IosTransfer('token-1'));
 
       expect(exchange.fetches, ['token-1']);
-      expect(find.text(t('import.detected.transfer', {'app': 'Exporter app'})), findsOneWidget);
+      expect(find.text(t('import.detected.transfer', {'app': 'Larkspur Vault'})), findsOneWidget);
       expect(find.text(t('export.chip.logins', {'count': 1})), findsOneWidget);
     });
 
