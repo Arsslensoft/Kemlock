@@ -151,7 +151,7 @@ class _CustomFieldsViewState extends ConsumerState<CustomFieldsView> {
             : Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  RevealPasswordButton(shown: shown, onPressed: () => unawaited(_toggle(index))),
+                  RevealPasswordButton(name: field.name, shown: shown, onPressed: () => unawaited(_toggle(index))),
                   copyButton(field.value, hidden: true),
                 ],
               ),

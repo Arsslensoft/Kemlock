@@ -40,13 +40,17 @@ class GateLayout extends StatelessWidget {
 }
 
 /// The eye at the end of a password field, which shows or hides what was
-/// typed. Screen readers call it "Show password" or "Hide password".
+/// typed. Screen readers call it "Show password" or "Hide password", or for
+/// a secret that is no password, by its [name].
 class RevealPasswordButton extends StatelessWidget {
-  const RevealPasswordButton({super.key, required this.shown, required this.onPressed});
+  const RevealPasswordButton({super.key, required this.shown, required this.onPressed, this.name});
 
   /// Whether the password shows now.
   final bool shown;
   final VoidCallback onPressed;
+
+  /// What the secret is called, such as "Card number", when it isn't a password.
+  final String? name;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -54,7 +58,10 @@ class RevealPasswordButton extends StatelessWidget {
     style: IconButton.styleFrom(foregroundColor: context.bmc.faint),
     icon: Icon(
       shown ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-      semanticLabel: context.t(shown ? 'lock.hidePassword' : 'lock.showPassword'),
+      semanticLabel: switch (name) {
+        final name? => context.t(shown ? 'lock.hideNamed' : 'lock.showNamed', {'name': name}),
+        null => context.t(shown ? 'lock.hidePassword' : 'lock.showPassword'),
+      },
     ),
   );
 }

@@ -359,7 +359,9 @@ class _FieldRow extends StatelessWidget {
           onChanged: onWrite,
           decoration: InputDecoration(
             labelText: label,
-            suffixIcon: hideSecrets ? null : RevealPasswordButton(shown: row.shown, onPressed: onToggleShown),
+            suffixIcon: hideSecrets
+                ? null
+                : RevealPasswordButton(name: field.name.isEmpty ? label : field.name, shown: row.shown, onPressed: onToggleShown),
           ),
         ),
       );

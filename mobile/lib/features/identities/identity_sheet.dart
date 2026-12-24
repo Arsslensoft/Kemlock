@@ -196,7 +196,11 @@ class _IdentitySheetState extends ConsumerState<IdentitySheet> {
         control: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RevealPasswordButton(shown: shown, onPressed: () => unawaited(_toggle(document.id))),
+            RevealPasswordButton(
+              name: context.t('identities.field.documentNumber'),
+              shown: shown,
+              onPressed: () => unawaited(_toggle(document.id)),
+            ),
             copyButton(document.number, 'identities.copied.number', context.t('identities.copy.number')),
           ],
         ),

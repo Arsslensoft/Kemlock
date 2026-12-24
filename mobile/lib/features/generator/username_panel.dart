@@ -423,7 +423,9 @@ class _SettingFieldState extends State<_SettingField> {
     final decoration = InputDecoration(
       labelText: context.t(widget.labelId),
       hintText: widget.placeholder,
-      suffixIcon: widget.obscure ? RevealPasswordButton(shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden)) : null,
+      suffixIcon: widget.obscure
+          ? RevealPasswordButton(name: context.t(widget.labelId), shown: !_hidden, onPressed: () => setState(() => _hidden = !_hidden))
+          : null,
     );
     void onEditingComplete() {
       FocusScope.of(context).nextFocus();

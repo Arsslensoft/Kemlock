@@ -117,7 +117,11 @@ void main() {
     expect(inSheet(find.text('•••• 1111')), findsOneWidget);
     expect(inSheet(find.text('4111111111111111')), findsNothing);
     expect(inSheet(find.text('123')), findsNothing);
+    // The eye names what it shows: a card number is no password
+    expect(inSheet(find.bySemanticsLabel(t('lock.showNamed', {'name': t('cards.number')}))), findsOneWidget);
+    expect(inSheet(find.bySemanticsLabel(t('lock.showPassword'))), findsNothing);
     await tapOn(tester, inSheet(find.byType(RevealPasswordButton)).first);
+    expect(inSheet(find.bySemanticsLabel(t('lock.hideNamed', {'name': t('cards.number')}))), findsOneWidget);
     expect(inSheet(find.text('4111 1111 1111 1111')), findsOneWidget);
 
     await tapOn(tester, inSheet(find.byTooltip(t('cards.copy.code'))));

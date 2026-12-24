@@ -173,6 +173,7 @@ class _CardEditSheetState extends ConsumerState<CardEditSheet> {
       decoration: InputDecoration(
         labelText: context.t(labelId),
         suffixIcon: RevealPasswordButton(
+          name: context.t(labelId),
           shown: shown,
           onPressed: () => unawaited(_toggle(pin: pin)),
         ),

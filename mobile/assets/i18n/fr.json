@@ -1921,6 +1921,8 @@
   "lock.footer": "Déchiffré uniquement sur cet appareil",
   "lock.showPassword": "Afficher le mot de passe",
   "lock.hidePassword": "Masquer le mot de passe",
+  "lock.showNamed": "Afficher\u00a0: {name}",
+  "lock.hideNamed": "Masquer\u00a0: {name}",
   "vaults.lock.choose": "Choisir un coffre",
   "lock.key.title": "Tenez votre clé contre le haut du téléphone",
   "lock.key.titleAndroid": "Tenez votre clé contre le téléphone ou branchez-la",

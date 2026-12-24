@@ -336,7 +336,11 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
             style: AppType.mono(),
             decoration: InputDecoration(
               labelText: context.t('identities.field.documentNumber'),
-              suffixIcon: RevealPasswordButton(shown: draft.shown, onPressed: () => unawaited(_toggleNumber(draft))),
+              suffixIcon: RevealPasswordButton(
+                name: context.t('identities.field.documentNumber'),
+                shown: draft.shown,
+                onPressed: () => unawaited(_toggleNumber(draft)),
+              ),
             ),
           ),
         ),
