@@ -76,7 +76,6 @@ flutter:
 
   assets:
     - assets/brand/kemlock-icon.svg
-    - assets/brand/kemlock-icon-small.svg
     - assets/brand/kemlock-wordmark-dark.svg
     - assets/brand/kemlock-wordmark-light.svg
     - assets/data/
