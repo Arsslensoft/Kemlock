@@ -54,6 +54,7 @@ void main() {
         String? spaceName,
         FutureOr<void> Function()? onReject,
         LeaveFirst? leaveFirst,
+        Map<String, String> names = const {},
       }) => Scaffold(
         body: AcceptSpaceSheet(
           contact: contact,
@@ -68,6 +69,7 @@ void main() {
           spaceName: spaceName,
           onReject: onReject,
           leaveFirst: leaveFirst,
+          names: names,
         ),
       );
 
@@ -88,6 +90,13 @@ void main() {
         expect(find.text(messages.t('accept.compare', {'who': 'inviter', 'person': alice.id.substring(0, 8)})), findsOneWidget);
         expect(compared, 0);
         expect(accepted, 0);
+      });
+
+      testWidgets('calls the inviter by the email the server gives for them, beside the chain’s own digits', (tester) async {
+        await show(tester, sheet(contactOf(invited(), theo), names: {alice.id: 'alice@example.com', bob.id: 'bob@example.com'}));
+
+        expect(find.text(messages.t('accept.compare', {'who': 'inviter', 'person': 'alice@example.com'})), findsOneWidget);
+        expect((tester.widget(find.byKey(fingerprintGroupKey(0))) as Text).data, alice.bundle.fingerprintDigits.split(' ').first);
       });
 
       testWidgets('“It matches” stores the anchor first, then offers Accept with the recovery notice before it', (tester) async {
