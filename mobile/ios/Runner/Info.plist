@@ -38,6 +38,11 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Answers App Store Connect's encryption question for every build. The app has its own copies of standard
+	     algorithms, which need no documents as long as it is not offered in France. Before France is added to the
+	     App Store's countries, the French declaration has to be filed and this answer changed. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>KemlockKeychainGroup</key>
