@@ -55,7 +55,7 @@ class _Server extends KmServerSpaces {
   Future<List<ServerSpaceEntry>> load() async {
     loads++;
     if (failure case final failure?) throw failure;
-    return [(id: uuid(0x5a), name: spaceName ?? uuid(0x5a).substring(0, 8), status: status)];
+    return [(id: uuid(0x5a), name: spaceName ?? uuid(0x5a).substring(0, 8), status: status, inviter: null)];
   }
 
   @override
@@ -377,12 +377,15 @@ void main() {
   });
 
   test('a row of the list shows the name read before where the listing couldn’t open one', () {
-    final entries = [(id: space, name: space.substring(0, 8), status: 'member'), (id: other, name: 'Family', status: 'owner')];
+    final entries = [
+      (id: space, name: space.substring(0, 8), status: 'member', inviter: null),
+      (id: other, name: 'Family', status: 'owner', inviter: null),
+    ];
 
     expect(openedNames(entries), {other: 'Family'});
     expect(withKeptNames(entries, KeptSpaceNames(spaces: {space: 'Harbour team', other: 'Old name'})), [
-      (id: space, name: 'Harbour team', status: 'member'),
-      (id: other, name: 'Family', status: 'owner'),
+      (id: space, name: 'Harbour team', status: 'member', inviter: null),
+      (id: other, name: 'Family', status: 'owner', inviter: null),
     ]);
     expect(KeptSpaceNames.fromJson(KeptSpaceNames(spaces: {space: 'Harbour team'}).toJson()).spaces, {space: 'Harbour team'});
   });

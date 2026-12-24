@@ -85,7 +85,7 @@ Map<String, String> openedNames(List<ServerSpaceEntry> entries) => {
 List<ServerSpaceEntry> withKeptNames(List<ServerSpaceEntry> entries, KeptSpaceNames kept) => [
   for (final entry in entries)
     if (entry.name == shortId(entry.id) && kept.spaces.containsKey(entry.id))
-      (id: entry.id, name: kept.spaces[entry.id]!, status: entry.status)
+      (id: entry.id, name: kept.spaces[entry.id]!, status: entry.status, inviter: entry.inviter)
     else
       entry,
 ];

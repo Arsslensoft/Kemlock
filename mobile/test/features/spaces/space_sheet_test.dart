@@ -681,7 +681,7 @@ class _Source implements ServerSpacesSource {
   @override
   Future<ServerSpaceEntry> make(String name) async {
     made.add(name);
-    final entry = (id: 'new', name: name, status: 'owner');
+    final entry = (id: 'new', name: name, status: 'owner', inviter: null);
     entries.add(entry);
     return entry;
   }
@@ -696,10 +696,17 @@ void _listTests() {
 
     testWidgets('lists a person’s server spaces apart from their WebDAV ones, each with its status, in ${locale.name}', (tester) async {
       final source = _Source([
-        (id: 'a', name: 'Example Co', status: 'owner'),
-        (id: 'b', name: 'Family', status: 'invited'),
-        (id: 'c', name: 'Odd', status: 'cantBeChecked'),
-        (id: 'd', name: 'Team', status: 'keysNeedReplacing'),
+        (id: 'a', name: 'Example Co', status: 'owner', inviter: null),
+        (id: 'b', name: 'Family', status: 'invited', inviter: null),
+        (id: 'c', name: 'Odd', status: 'cantBeChecked', inviter: null),
+        (id: 'd', name: 'Team', status: 'keysNeedReplacing', inviter: null),
+        // An invitee can't open the space's name: the start of the id says nothing, so the row says who it is from
+        (
+          id: uuid(0x5a),
+          name: uuid(0x5a).substring(0, 8),
+          status: 'accepted',
+          inviter: (account: policyMember.id, email: 'sam@example.com'),
+        ),
       ]);
       await pumpScreen(
         tester,
@@ -714,6 +721,8 @@ void _listTests() {
       for (final entry in source.entries) {
         expect(find.text(messages.t('spaces.server.row', {'status': entry.status})), findsOneWidget, reason: entry.name);
       }
+      expect(find.text(messages.t('spaces.server.invitationFrom', {'person': 'sam@example.com'})), findsOneWidget);
+      expect(find.text(uuid(0x5a).substring(0, 8)), findsNothing);
     });
 
     testWidgets('holds back making a space while the account is in one that allows one per member, in ${locale.name}', (tester) async {

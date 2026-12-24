@@ -501,7 +501,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     await showAppBottomSheet<void>(
       context,
       label: space.name,
-      builder: (context) => source.sheetFor((id: uuid, name: space.name, status: 'confirmed')),
+      builder: (context) => source.sheetFor((id: uuid, name: space.name, status: 'confirmed', inviter: null)),
     );
   }
 

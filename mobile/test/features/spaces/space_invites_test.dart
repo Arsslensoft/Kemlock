@@ -169,6 +169,19 @@ void main() {
       expect([for (final space in listed) space.accepted], [false, false, true, true]);
     });
 
+    test('reads who invited the account, or nobody where the server gives no email for them', () {
+      final listed = parseSpaceList([
+        {...entry(uuid(2), state: 'invited'), 'inviterEmail': 'sam@example.com'},
+        entry(uuid(3), state: 'invited'),
+        {...entry(uuid(4)), 'inviterEmail': null},
+        {...entry(uuid(5), state: 'invited'), 'inviterEmail': 7},
+        {...entry(uuid(6), state: 'invited'), 'inviterEmail': '${'s' * 300}@example.com'},
+      ]);
+
+      expect(listed.first.inviter, (account: uuid(1), email: 'sam@example.com'));
+      expect([for (final space in listed.skip(1)) space.inviter], [null, null, null, null]);
+    });
+
     test('leaves out what is not a space, reads a name that is not base64url as none, and refuses a list that is not an array', () {
       final listed = parseSpaceList([
         {'id': uuid(1)},

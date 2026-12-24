@@ -20,14 +20,22 @@ import '../sync/sync_sheet_frame.dart';
 import '../sync/sync_store.dart' show syncProvider;
 import 'kept_space_names.dart';
 import 'space_bridge.dart' show SpaceOnServerNote;
+import 'space_listing.dart' show SpaceInviter;
 import 'space_move.dart';
+import 'space_overview.dart' show shortId;
 import 'space_policies_provider.dart';
 import 'space_scope.dart' show serverSpaceUuidOrNull;
 import 'space_state.dart';
 
-/// One space of the account on a server: its id, its name when the chain's name opened, and what the row says
-/// ([serverSpaceStatus]).
-typedef ServerSpaceEntry = ({String id, String name, String status});
+/// One space of the account on a server: its id, its name when the chain's name opened, what the row says
+/// ([serverSpaceStatus]), and who invited the account while it waits to be confirmed, when the server says.
+typedef ServerSpaceEntry = ({String id, String name, String status, SpaceInviter? inviter});
+
+/// What [entry] is called. An invitee can't open the space's name yet, so an invitation says who it is from.
+String serverSpaceTitle(BuildContext context, ServerSpaceEntry entry) => switch (entry.inviter) {
+  final inviter? when entry.name == shortId(entry.id) => context.t('spaces.server.invitationFrom', {'person': inviter.email}),
+  _ => entry.name,
+};
 
 /// The status a row shows for [account] in [state], the verified chain, or `cantBeChecked` when [state] is null: the
 /// account's role once confirmed, what an invitation is waiting for, or that the keys need replacing, for whoever may
@@ -146,7 +154,7 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     if (source == null) {
       return;
     }
-    await showAppBottomSheet<void>(context, label: entry.name, builder: (context) => source.sheetFor(entry));
+    await showAppBottomSheet<void>(context, label: serverSpaceTitle(context, entry), builder: (context) => source.sheetFor(entry));
     if (mounted) {
       await _load();
     }
@@ -233,7 +241,7 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        entry.name,
+                        serverSpaceTitle(context, entry),
                         style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
                       ),
                       Text(

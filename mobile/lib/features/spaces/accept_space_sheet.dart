@@ -74,6 +74,7 @@ class AcceptSpaceSheet extends StatefulWidget {
     this.leaveFirst,
     this.restored = false,
     this.account,
+    this.names = const {},
   });
 
   /// What the device does at first contact, from `firstContact` on the verified chain.
@@ -121,6 +122,9 @@ class AcceptSpaceSheet extends StatefulWidget {
 
   /// The account whose app this is: after a restore, a space it is alone in asks for its own fingerprint.
   final String? account;
+
+  /// By account id, what the server calls a person. It only labels them: the digits to compare are the chain's.
+  final Map<String, String> names;
 
   @override
   State<AcceptSpaceSheet> createState() => _AcceptSpaceSheetState();
@@ -184,6 +188,8 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
     }
   }
 
+  String _called(String id) => widget.names[id] ?? _short(id);
+
   Future<void> _accept() => _ask(widget.onAccept);
 
   Future<void> _reject() => _ask(widget.onReject!);
@@ -191,7 +197,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
   @override
   Widget build(BuildContext context) {
     final contact = _contact;
-    final person = _short(contact.person ?? '00000000');
+    final person = _called(contact.person ?? '00000000');
     final who = widget.invited ? 'inviter' : 'confirmer';
     return SyncSheetFrame(
       icon: const Icon(Icons.verified_user_rounded),
@@ -240,7 +246,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
                 _contact = widget.pick!(owner);
                 _step = _Step.compare;
               }),
-              child: Text(_short(owner)),
+              child: Text(_called(owner)),
             ),
         // The digits come from the chain's bundle for the person, never from anything the server sent beside it
         if (_step == _Step.compare && contact.canCompare) FingerprintView(fingerprint: contact.fingerprint!, showQr: false),

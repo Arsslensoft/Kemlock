@@ -362,7 +362,7 @@ class FakeSpaceServer {
     'role': member.role.wire,
     'custom': [for (final permission in member.custom) permission.wire],
     'state': state ?? _stateOf(member, account),
-    'invitedBy': account,
+    'invitedBy': member.invitedBy,
     'invitedAt': 1,
     if (accepted.contains(account)) 'acceptedAt': 2,
     ...more,
@@ -370,16 +370,21 @@ class FakeSpaceServer {
 
   /// An entry of the list; a space with no sealed name is listed with none (the spec's `name` is required, which a space made
   /// with a `create` record never lacks).
-  Map<String, Object?> _listed(String id, Uint8List? name, SpaceState of, SpaceMember member, String account) => {
-    'space': {
-      'id': id,
-      if (name != null) 'name': b64urlEncode(name),
-      'keyVersion': of.spaceKeyVersion,
-      'createdAt': 1795000000,
-      ...listExtra,
-    },
-    'member': _memberDto(account, member, more: listExtra),
-  };
+  Map<String, Object?> _listed(String id, Uint8List? name, SpaceState of, SpaceMember member, String account) {
+    final listed = _memberDto(account, member, more: listExtra);
+    return {
+      'space': {
+        'id': id,
+        if (name != null) 'name': b64urlEncode(name),
+        'keyVersion': of.spaceKeyVersion,
+        'createdAt': 1795000000,
+        ...listExtra,
+      },
+      'member': listed,
+      // The email of whoever invited the account, until it is confirmed
+      if (member.status == MemberStatus.invited) 'inviterEmail': memberFacts[listed['invitedBy']]?['email'],
+    };
+  }
 
   /// `GET /kem/v1/spaces`: `[{space, member}]`, the name as the sealed `kem1` envelope's base64url.
   http.Response _list(String caller) {
