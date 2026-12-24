@@ -173,7 +173,7 @@ void main() {
     expect(logins(app).single.accountId, isNull);
   });
 
-  testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {
+  testWidgets('does not say AutoFill is on for a login while the phone does not fill from Klavidor', (tester) async {
     final app = await openLogins(tester);
     // Passwords are asked for here, but the phone's own setting is off
     app.container.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(passwords: true));

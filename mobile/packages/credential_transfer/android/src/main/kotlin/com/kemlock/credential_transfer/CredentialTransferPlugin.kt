@@ -35,7 +35,7 @@ import java.util.concurrent.Executors
  * It is registered in every build that has this package, which is the store build's alone.
  *
  * The request names the credential types Dart sends, which filter the list, and the `shared`
- * extension, which is the one extension Kemlock reads. It starts only on Dart's call, which a
+ * extension, which is the one extension Klavidor reads. It starts only on Dart's call, which a
  * person's tap makes: nothing here is answered for an app that asks.
  */
 class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
@@ -129,9 +129,9 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
 
     /**
      * Registers an export entry for each vault Dart lists, so that the system's selector offers
-     * Kemlock in other apps' imports (task 8.4). Each entry gets a new secret id made here
+     * Klavidor in other apps' imports (task 8.4). Each entry gets a new secret id made here
      * ([ExportNonces]), which Dart never sees and which is kept, hashed, only once the system has
-     * the entries. An entry names the vault and the credential types Kemlock writes, and nothing
+     * the entries. An entry names the vault and the credential types Klavidor writes, and nothing
      * of what is in it. An empty list clears every entry.
      */
     private fun registerExports(call: MethodCall, reply: MethodChannel.Result) {
@@ -196,7 +196,7 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
     }
 
     /**
-     * Takes Kemlock out of other apps' lists, and forgets every secret id, only when an entry is registered (a
+     * Takes Klavidor out of other apps' lists, and forgets every secret id, only when an entry is registered (a
      * build with export on registered one); otherwise it does nothing at all. What a build with export off calls
      * once, so that a release that had export on and is switched back off stops being offered. Replies false when
      * nothing was registered, and as clearExports does otherwise.
@@ -214,7 +214,7 @@ class CredentialTransferPlugin : FlutterPlugin, ActivityAware, MethodChannel.Met
         }
     }
 
-    /** Takes Kemlock out of other apps' lists, and forgets every secret id, after the registrations before it. */
+    /** Takes Klavidor out of other apps' lists, and forgets every secret id, after the registrations before it. */
     private fun clearExports(reply: MethodChannel.Result) {
         val app = context ?: return reply.error(ExportFailure.NO_CONTEXT, null, null)
         if (Build.VERSION.SDK_INT < ExportActivity.MIN_API) return reply.success(null)

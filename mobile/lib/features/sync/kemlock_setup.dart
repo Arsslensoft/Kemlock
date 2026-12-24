@@ -1,4 +1,4 @@
-/// The setup sheet of Kemlock Server sync (add-kemlock-server-sync, task 5.2),
+/// The setup sheet of Klavidor Server sync (add-kemlock-server-sync, task 5.2),
 /// adapted from the design canvas's SignIn sheet to the phone's sheets.
 ///
 /// The steps: the server's address and the email; the ways in the server
@@ -78,7 +78,7 @@ final kemlockCertificateProbeProvider = Provider<Future<String?> Function(Uri se
 
 enum _Step { address, ways, secondStep, certificate, open, approval, compare, secretKey, signup }
 
-/// The words for what stopped a Kemlock Server sign-in. [host] is the server the person typed, which the refused
+/// The words for what stopped a Klavidor Server sign-in. [host] is the server the person typed, which the refused
 /// downgrade names.
 String kemlockProblemText(BuildContext context, Object error, {String host = ''}) => switch (error) {
   KmSignInError(:final issue, :final detail) => context.t('kemlock.signin.${issue.name}', {'host': host, 'methods': detail ?? ''}),
@@ -98,7 +98,7 @@ String kemlockProblemText(BuildContext context, Object error, {String host = ''}
   _ => problemText(context, problemOf(error)),
 };
 
-/// Turns Kemlock Server sync on. [top] sits above the first step's fields (the sync sheet's choice of backend).
+/// Turns Klavidor Server sync on. [top] sits above the first step's fields (the sync sheet's choice of backend).
 class KemlockSetup extends ConsumerStatefulWidget {
   const KemlockSetup({super.key, required this.onClose, this.top, this.resume, this.onResumed});
 

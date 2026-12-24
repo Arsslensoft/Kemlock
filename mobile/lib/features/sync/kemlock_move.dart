@@ -1,9 +1,9 @@
 /// Move from Vaultwarden, and the move off WebDAV sync, as the open vault runs them: the sealed record's state for the
-/// screens and the scheduler, and the move itself over the Kemlock host's session. The Vaultwarden home is only read.
+/// screens and the scheduler, and the move itself over the Klavidor host's session. The Vaultwarden home is only read.
 ///
 /// [kemlockMoveProvider] holds the record as the vault has it. The scheduler asks it whether the vault's own
 /// entries wait ([KmMoveState.pausesSync]): they do while the record isn't loaded and while a move is
-/// unfinished. Confirming the move saves the record first and the Kemlock target second, so no sync of the
+/// unfinished. Confirming the move saves the record first and the Klavidor target second, so no sync of the
 /// vault's own entries can run in between. The run is held here, not by a sheet, so leaving the screen
 /// doesn't stop it; a move that stopped resumes at the next opening of the vault ([KemlockMove.resume]) or
 /// at Try again.
@@ -59,7 +59,7 @@ class KmMoveState {
   final int done;
   final int total;
 
-  /// Why the last run stopped: what the old engine, the Kemlock API or the move itself threw.
+  /// Why the last run stopped: what the old engine, the Klavidor API or the move itself threw.
   final Object? error;
 
   /// Whether a move has begun and isn't finished.
@@ -194,7 +194,7 @@ class KemlockMove extends Notifier<KmMoveState> {
   }
 
   /// Begins the move to [target], once the person confirmed it: the record first, so nothing of the vault's own
-  /// entries syncs, then the Kemlock target, then the run. Does nothing while a run is going.
+  /// entries syncs, then the Klavidor target, then the run. Does nothing while a run is going.
   Future<void> start(KemlockTarget target) async {
     await _loading;
     final session = ref.read(vaultControllerProvider).session;
@@ -358,7 +358,7 @@ class _MoveValues extends VaultKmValues {
 }
 
 /// Runs the move of the open vault to [target] with the real stores: the old store's read, the copy, the
-/// files, the check and the old store, over the Kemlock host's session. See [KmMoveRunner].
+/// files, the check and the old store, over the Klavidor host's session. See [KmMoveRunner].
 Future<KmMoveOutcome> runKmMove(
   Ref ref,
   KemlockTarget target, {
@@ -482,7 +482,7 @@ Future<KmMoveOutcome> runKmMove(
         );
         // An edit made while the old store was read isn't in what was merged: the step runs again with it
         final outcome = await kmAgainWhenEdited(() => runner.run(choice: choice));
-        // The first Kemlock sync starts from what the check read back, instead of reading everything again
+        // The first Klavidor sync starts from what the check read back, instead of reading everything again
         if (outcome.cache case final cache?) {
           await kmCacheStore(values).write(cache);
         }

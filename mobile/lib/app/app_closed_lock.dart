@@ -12,7 +12,7 @@ import '../vault/vault_controller.dart';
 /// add-pgp-mail-provider, decision 2). While a hold is in place, such as
 /// the grant of a mail request the person just unlocked for (decision 7),
 /// it waits for the holds to end, and locks then unless a screen of
-/// Kemlock is in front again.
+/// Klavidor is in front again.
 class AppClosedLock {
   AppClosedLock({required this._holds, required this._lock, required this._shown});
 
@@ -22,7 +22,7 @@ class AppClosedLock {
   final AutoLockHolds _holds;
   final VoidCallback _lock;
 
-  /// Whether a screen of Kemlock is in front.
+  /// Whether a screen of Klavidor is in front.
   final bool Function() _shown;
   Timer? _waiting;
 
@@ -60,7 +60,7 @@ bool appIsShown() => switch (WidgetsBinding.instance.lifecycleState) {
   _ => false,
 };
 
-/// Whether a screen of Kemlock is in front; tests put their own.
+/// Whether a screen of Klavidor is in front; tests put their own.
 final appShownProvider = Provider<bool Function()>((ref) => appIsShown);
 
 /// The app's [AppClosedLock], listening from launch: `main` reads it.

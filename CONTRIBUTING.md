@@ -1,6 +1,6 @@
-# Contributing to Kemlock
+# Contributing to Klavidor
 
-Thank you for helping. Kemlock is a post-quantum encrypted authenticator and password manager for
+Thank you for helping. Klavidor is a post-quantum encrypted authenticator and password manager for
 iOS and Android, written in Flutter, and free software under the
 [GNU AGPL v3 only](LICENSE). People keep their one-time codes, passwords and keys in it, so the
 rules below are strict about two things: a change must be one that can be reviewed, and it must not
@@ -11,7 +11,7 @@ vulnerability, don't open an issue: follow the [security policy](.github/SECURIT
 
 ## Before you start
 
-- **Bugs and ideas**: search the [issues](https://github.com/Arsslensoft/Kemlock/issues) first, then
+- **Bugs and ideas**: search the [issues](https://github.com/Arsslensoft/Klavidor/issues) first, then
   open one with the bug report or feature request form. For a question, see [SUPPORT.md](SUPPORT.md).
 - **A change that is more than a small fix**: open an issue, or comment on one, and say what you
   plan, before you write it. A new feature, a new format, or a new dependency is easier to accept
@@ -19,8 +19,8 @@ vulnerability, don't open an issue: follow the [security policy](.github/SECURIT
 - **Where things are**: `mobile/` is the Flutter app, with its tests and its `android` and `ios`
   projects. Run Flutter commands from `mobile/`. See [CLAUDE.md](CLAUDE.md) for the layout, and
   [`mobile/README.md`](mobile/README.md). The browser extension has its own repository,
-  [Kemlock-browser](https://github.com/Arsslensoft/Kemlock-browser), and the server its own,
-  [Kemlock-Server](https://github.com/Arsslensoft/Kemlock-Server).
+  [Klavidor-browser](https://github.com/Arsslensoft/Klavidor-browser), and the server its own,
+  [Klavidor-Server](https://github.com/Arsslensoft/Klavidor-Server).
 
 ## Set up
 
@@ -57,7 +57,7 @@ cd android
 On a Mac, the Swift tests: `flutter build ios --simulator --debug --no-codesign`, then
 `xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -only-testing:RunnerTests` on a
 simulator (`.github/workflows/ci.yml` has the exact command). The crypto, the models, the vault store
-and the sync engines are in [Kemlock-core](https://github.com/Arsslensoft/Kemlock-core), which
+and the sync engines are in [Klavidor-core](https://github.com/Arsslensoft/Klavidor-core), which
 runs their tests, under dart2wasm too; a change to them is made there and the pin in
 `mobile/pubspec.yaml` moved here after.
 
@@ -68,7 +68,7 @@ has a test in `mobile/test/flows` or beside the feature.
 
 ## The store build and the free build
 
-Kemlock is built twice from one tree. The **store build** is `mobile/pubspec.lock` as checked out,
+Klavidor is built twice from one tree. The **store build** is `mobile/pubspec.lock` as checked out,
 with the closed parts the stores need (`mobile/packages/parts_store`: ML Kit, Play billing, and so
 on). The **free build**, for F-Droid and the releases page, swaps those for free ones
 (`mobile/packages/parts_free`) and has its own lockfile, `mobile/pubspec.free.lock`. CI checks
@@ -107,7 +107,7 @@ APK for it.
 ## Formats and fixtures: the rule that matters most
 
 What other versions and other people read (the vault, exports, QR transfers, sync files, invites,
-Recovery Kit pieces, and the Kemlock account formats) must stay **byte for byte** what past versions
+Recovery Kit pieces, and the Klavidor account formats) must stay **byte for byte** what past versions
 wrote, or vaults and backups already on people's phones stop opening. The files the earlier app made
 are in `mobile/test/fixtures`, and the Dart tests open them.
 
@@ -120,6 +120,8 @@ are in `mobile/test/fixtures`, and the Dart tests open them.
 - **Names stay as they were.** The app was called BackMyCodes until November 2026, and the old name
   stays wherever a file or stored key carries it (`"app": "BackMyCodes"`, the `backmycodes_` storage
   keys, `backmycodes-sync.json`, the `BMCKIT1-` and `bmc-space:` prefixes). Don't rename those.
+  It was then called Kemlock until December 2026: the `kemlock` names in formats (such as the
+  `kemlock/v1/` labels and `kemlock-sk://`), stored keys, app ids and code stay too.
 - A new format gets known-answer vectors of its own, written when it is written, and they are never
   regenerated either.
 
@@ -152,7 +154,7 @@ test(crypto): decrypt the vault fixtures of every past version
 chore(deps): update go_router to 18.2
 ```
 
-**Sign off every commit.** Kemlock uses the [Developer Certificate of Origin](https://developercertificate.org)
+**Sign off every commit.** Klavidor uses the [Developer Certificate of Origin](https://developercertificate.org)
 (DCO), not a contributor licence agreement: by signing off you say that you wrote the change, or
 have the right to submit it, under the project's licence. Add `-s` when you commit:
 
@@ -190,7 +192,7 @@ on a patch (`git add -p` is interactive). Don't rewrite pushed history of `main`
 
 ## Licensing
 
-Kemlock is under the [AGPL v3 only](LICENSE), and your contribution is too: the DCO is your
+Klavidor is under the [AGPL v3 only](LICENSE), and your contribution is too: the DCO is your
 statement of that. The repository follows the [REUSE](https://reuse.software) specification:
 [`REUSE.toml`](REUSE.toml) says which licence each file is under, and the REUSE check fails a file
 it doesn't cover. New third-party data, fonts or code need their licence named there, a credit in

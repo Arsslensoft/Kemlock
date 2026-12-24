@@ -1,4 +1,4 @@
-/// The screens of the move to Kemlock Server: the one before anything is written, which says what moves and what
+/// The screens of the move to Klavidor Server: the one before anything is written, which says what moves and what
 /// stays; the progress by step with counts; and the result, which says what moved and what happened to the old store.
 ///
 /// The sheet is a view of [kemlockMoveProvider]: closing it never stops the move, which the provider holds, and
@@ -67,7 +67,7 @@ class KemlockMoveCertificate extends ConsumerWidget {
   }
 }
 
-/// Opens the move's sheet for [target], the Kemlock Server the person just signed in to.
+/// Opens the move's sheet for [target], the Klavidor Server the person just signed in to.
 Future<void> showKemlockMoveSheet(BuildContext context, KemlockTarget target) => showAppBottomSheet<void>(
   context,
   label: context.t('kemlock.move.title'),

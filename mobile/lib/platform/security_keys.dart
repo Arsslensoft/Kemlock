@@ -54,7 +54,7 @@ class SecurityKeyDenied extends SecurityKeyError {
   String get code => 'denied';
 
   @override
-  String toString() => 'Kemlock was not allowed to use the USB key.';
+  String toString() => 'Klavidor was not allowed to use the USB key.';
 }
 
 /// The key left the NFC field or was unplugged.

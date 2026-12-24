@@ -5,7 +5,7 @@ import 'package:kemlock/features/spaces/space_scope.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 
-// A WebDAV space that moved to Kemlock Server keeps its WebDAV id on the phone, while its chain, and so its policies, are
+// A WebDAV space that moved to Klavidor Server keeps its WebDAV id on the phone, while its chain, and so its policies, are
 // reported under the UUID the server knows it by (`serverSpaceUuid`). The export policy looks the space up under both
 // (docs/plans/add-server-spaces.md, tasks 7.4 and 8.4).
 void main() {

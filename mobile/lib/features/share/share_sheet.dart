@@ -1,4 +1,4 @@
-/// "Shared to Kemlock" (openspec: add-share-extension, decision 10): what
+/// "Shared to Klavidor" (openspec: add-share-extension, decision 10): what
 /// another app shared, when it is not PGP data, and the two things to do
 /// with it, each opening its sheet of add-pgp-messages with the item in
 /// place. Closing the sheet drops the item.
@@ -18,7 +18,7 @@ import '../pgp/encrypt_sheet.dart';
 import '../pgp/pgp_widgets.dart' show ClosesOnLock;
 import '../pgp/sign_sheet.dart';
 
-/// Opens "Shared to Kemlock" for [item], already taken from
+/// Opens "Shared to Klavidor" for [item], already taken from
 /// [pendingShareProvider]: the sheet is its holder now.
 Future<void> showShareSheet(BuildContext context, SharedItem item) => showAppBottomSheet<void>(
   context,

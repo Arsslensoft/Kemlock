@@ -6,8 +6,8 @@ package com.kemlock.credential_transfer
  *
  * It is what keeps two quick `registerExports` calls (or a register and a clear) from overlapping: each issues secret ids,
  * hands the entries to the system and, when the system has them, commits the ids, and with two in flight a slower first one could
- * commit its ids after the second's, so that the system lists the entries of one registration while Kemlock knows the ids of the
- * other, and every pick of Kemlock in another app's list is refused.
+ * commit its ids after the second's, so that the system lists the entries of one registration while Klavidor knows the ids of the
+ * other, and every pick of Klavidor in another app's list is refused.
  */
 class SerialQueue {
     private val waiting = ArrayDeque<(() -> Unit) -> Unit>()

@@ -1,4 +1,4 @@
-// The open vault's spaces on Kemlock Server, as the Spaces sheet lists them and opens them (docs/plans/add-server-spaces.md,
+// The open vault's spaces on Klavidor Server, as the Spaces sheet lists them and opens them (docs/plans/add-server-spaces.md,
 // tasks 5.1 and 5.2). [KmServerSpaces] is the [ServerSpacesSource] a signed-in vault gives the list: it builds each of
 // the sheet's closures from `KmSpaceSync` and the session of the sync host, so the chain is read and checked, the
 // records are signed with the account's key and the actions go to the space's home.
@@ -89,7 +89,7 @@ typedef KmSessionRun = Future<T> Function<T>(Future<T> Function(KmConnection con
 /// The storage key of a server space's cache, under the vault's own suffix.
 String kmSpaceCacheKey(String space) => 'backmycodes_kemlock_space_$space';
 
-/// The spaces of one signed-in account on its Kemlock Server.
+/// The spaces of one signed-in account on its Klavidor Server.
 class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSource {
   KmServerSpaces({
     required this.accountId,

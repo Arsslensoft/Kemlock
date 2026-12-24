@@ -370,7 +370,7 @@ void main() {
           ..on('POST /account/two-factor/webauthn', {
             'options': {
               'challenge': 'Y2g',
-              'rp': {'name': 'Kemlock'},
+              'rp': {'name': 'Klavidor'},
             },
           })
           ..on('POST /account/two-factor/webauthn/confirm', {

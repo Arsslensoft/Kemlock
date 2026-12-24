@@ -37,7 +37,7 @@ sealed class LoginRecord {
         override val password: String,
         override val site: String?,
         val app: InboxApp?,
-        /** Its password was one Kemlock generated. */
+        /** Its password was one Klavidor generated. */
         val generated: Boolean,
         override val at: Long,
     ) : LoginRecord() {

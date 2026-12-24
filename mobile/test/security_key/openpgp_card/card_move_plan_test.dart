@@ -55,7 +55,7 @@ void main() {
     expect(cardMoveLeftBehind(stub, plan).map(_fp), [info.primary.fingerprintHex]);
   });
 
-  test('a key Kemlock generated: its primary key signs, its subkey decrypts, and nothing authenticates', () async {
+  test('a key Klavidor generated: its primary key signs, its subkey decrypts, and nothing authenticates', () async {
     final key = _key('kemlock/pgp-ed25519.unprotected.asc');
     final info = readPgpKeyInfo(key);
 
@@ -94,7 +94,7 @@ void main() {
     expect(plan.cannotHold, CardPlace.signature);
   });
 
-  test('a NIST P-256 key, whose secret Kemlock cannot take out, cannot be held', () async {
+  test('a NIST P-256 key, whose secret Klavidor cannot take out, cannot be held', () async {
     final key = readArmor(readPemBlocks(File('test/fixtures/pgp/gnupg/nistp256.secret.asc').readAsStringSync()).single);
 
     final plan = cardMovePlan(key, await _snapshot(FakeOpenPgpCard()), now);

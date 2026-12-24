@@ -1,4 +1,4 @@
-// Kemlock-core's import merge, with what the app adds to replacing: what is in the Trash stays too, and an import that would
+// Klavidor-core's import merge, with what the app adds to replacing: what is in the Trash stays too, and an import that would
 // wipe the codes with nothing is told apart.
 library;
 
@@ -17,7 +17,7 @@ bool replacesWithNothing(core.ImportPreview preview, List<OtpAccount> accounts) 
     preview.accounts.isEmpty &&
     (preview.backupServices.isEmpty || accounts.any((account) => (account.spaceId ?? '').isEmpty && !account.isTrashed));
 
-/// Kemlock-core's `mergeImport`. In [core.ImportMode.replace], the vault's own entries in the Trash that the import doesn't bring
+/// Klavidor-core's `mergeImport`. In [core.ImportMode.replace], the vault's own entries in the Trash that the import doesn't bring
 /// again stay there as well: they are out of the vault already, and replacing it doesn't delete them for good.
 ({List<OtpAccount> accounts, List<BackupService> backupServices, Map<String, String> accountIds}) mergeImport(
   core.ImportPreview preview, {

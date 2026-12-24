@@ -88,7 +88,7 @@ void main() {
     });
   }
 
-  testWidgets('offers only what both the card and Kemlock can use', (tester) async {
+  testWidgets('offers only what both the card and Klavidor can use', (tester) async {
     final (rig, _) = await openWithCard(tester, card: FakeOpenPgpCard(algorithms: fakeCardAlgorithms(curves: false)));
     await openGenerate(tester, rig);
 

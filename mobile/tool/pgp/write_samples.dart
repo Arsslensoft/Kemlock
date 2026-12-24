@@ -1,4 +1,4 @@
-// Writes the messages and signatures Kemlock makes for fixed inputs,
+// Writes the messages and signatures Klavidor makes for fixed inputs,
 // fixed randomness and a fixed time (test/crypto/pgp/samples.dart) into a
 // new directory, with a `manifest.txt` that says what each is, for
 // tool/pgp/gnupg_check.sh to give to GnuPG. Run it from mobile/:
@@ -8,7 +8,7 @@
 // test/fixtures/pgp/kemlock holds one run's output, made on 2026-11-16,
 // and `test/crypto/pgp/encrypt_test.dart` checks the writers still give
 // those bytes. Like the other fixtures, they are never regenerated: a
-// change in what Kemlock writes must show as a failing test.
+// change in what Klavidor writes must show as a failing test.
 
 import 'dart:io';
 

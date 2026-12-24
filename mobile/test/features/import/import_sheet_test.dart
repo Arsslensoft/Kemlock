@@ -177,7 +177,7 @@ void main() {
     });
   });
 
-  group('Kemlock exports', () {
+  group('Klavidor exports', () {
     testWidgets('reads a plaintext export, backup codes included', (tester) async {
       final sheet = await _open(tester);
       // Other codes: a list with the held list's codes is the same list, whatever its name
@@ -231,7 +231,7 @@ void main() {
       final sheet = await _open(tester);
 
       await sheet.choose(await exportVault([imported], [], 'export password', deriveKey: fastKdf));
-      expect(find.text(t('import.detected.encrypted', {'app': 'Kemlock'})), findsOneWidget);
+      expect(find.text(t('import.detected.encrypted', {'app': 'Klavidor'})), findsOneWidget);
       await sheet.type('import.field.password', 'export password');
       await tapOn(tester, find.text(t('import.decrypt')));
 

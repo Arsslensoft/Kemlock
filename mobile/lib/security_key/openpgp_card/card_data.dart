@@ -296,7 +296,7 @@ sealed class CardAlgorithm {
   /// `brainpoolP256r1`, or `algorithm <n>`.
   String get name;
 
-  /// Whether Kemlock signs or decrypts with a key of this kind (design
+  /// Whether Klavidor signs or decrypts with a key of this kind (design
   /// decision 7): Ed25519 with Curve25519, RSA from 2048 bits, and NIST
   /// P-256 and P-384.
   bool get usable;
@@ -553,7 +553,7 @@ class KdfSetting {
   /// Whether the PINs are hashed.
   bool get on => algorithm != 0;
 
-  /// Whether Kemlock can hash the way the object says: off, or iterated
+  /// Whether Klavidor can hash the way the object says: off, or iterated
   /// and salted SHA-256 or SHA-512 with a count and a salt for the PIN and
   /// the admin PIN. A PIN is never sent to a card whose object this is not.
   bool get readable =>

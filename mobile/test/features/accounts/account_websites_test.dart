@@ -107,7 +107,7 @@ void main() {
     expect(find.text(t('accountWebsites.remove')), findsNothing);
   });
 
-  testWidgets('lists what the directory gives as found by Kemlock, with no Remove', (tester) async {
+  testWidgets('lists what the directory gives as found by Klavidor, with no Remove', (tester) async {
     await pump(tester, github);
 
     expect(find.text('github.com'), findsOneWidget);

@@ -5,7 +5,7 @@ name: CI
 # tests of the store build and of the free build (F-Droid), the Kotlin tests on the JVM with
 # Gradle's dependency verification on, both APKs, the unsigned release builds (Android and iOS)
 # and the Swift tests on a simulator. The
-# pure-Dart code and its dart2wasm run are Kemlock-core's, checked in that repository.
+# pure-Dart code and its dart2wasm run are Klavidor-core's, checked in that repository.
 #
 # Every Dart check runs on both builds (openspec: add-fdroid-release): the store build as
 # checked out, then the free build, after tool/build/use_free.sh swaps in its parts and its

@@ -1,4 +1,4 @@
-// Writes, with Kemlock's message code, what tool/keys/gnupg_check.sh and
+// Writes, with Klavidor's message code, what tool/keys/gnupg_check.sh and
 // tool/keys/sequoia_check.sh open and verify to check the post-quantum
 // keys from the other side (task 6.4 of add-post-quantum-pgp), into
 // <keys>/messages, from the unprotected keys tool/keys/write_pgp_keys.dart
@@ -33,7 +33,7 @@ Future<void> main(List<String> args) async {
     exit(1);
   }
   out.createSync();
-  final message = Uint8List.fromList('A message Kemlock wrote for a post-quantum key.\nIts second line.\n'.codeUnits);
+  final message = Uint8List.fromList('A message Klavidor wrote for a post-quantum key.\nIts second line.\n'.codeUnits);
   File('${out.path}/message.txt').writeAsBytesSync(message);
   Uint8List key(String name) => readArmorBlock(File('$keys/$name').readAsBytesSync());
   final standard = PgpSecretKey(key('pq-standard.unprotected.asc'));

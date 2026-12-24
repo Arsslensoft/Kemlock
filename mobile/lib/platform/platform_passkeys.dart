@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../features/sync/kemlock/km_platform_passkey.dart';
 import 'security_keys.dart' show SecurityKeyCancelled;
 
-/// The phone's own passkeys for Kemlock Server sign-in (add-kemlock-server-sync, task 7.2): Android 14 and
+/// The phone's own passkeys for Klavidor Server sign-in (add-kemlock-server-sync, task 7.2): Android 14 and
 /// later through Credential Manager (`android/.../platformpasskey/PlatformPasskeyChannel.kt`), in both builds,
 /// as it is part of the platform and needs no Play services. iOS has none: an app can use a platform passkey
 /// only for a relying party associated with it, which no self-hosted domain can be, so it is never offered

@@ -13,7 +13,7 @@ import '../crypto/bytes.dart';
 import '../crypto/keys/pgp.dart' show maxPgpTextLength;
 import '../i18n/messages.dart';
 
-/// What another app hands Kemlock through the phone's share sheet
+/// What another app hands Klavidor through the phone's share sheet
 /// (openspec: add-share-extension): an item, or word that one could not be
 /// taken.
 @immutable
@@ -103,7 +103,7 @@ final class SharedRefused extends SharedArrival {
   final SharedProblem problem;
 }
 
-/// What other apps share to Kemlock: the item the app was opened with,
+/// What other apps share to Klavidor: the item the app was opened with,
 /// once, and those that arrive while it runs, as `SetupLinks` has for
 /// links.
 abstract interface class SharedItems {

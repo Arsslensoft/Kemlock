@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/mail/mail_caller.dart';
 
-/// The extras of a mail app's request that Kemlock reads (openspec:
+/// The extras of a mail app's request that Klavidor reads (openspec:
 /// add-pgp-mail-provider, decision 9). Anything else is dropped, on the
 /// native side and again here; `passphrase` is never among them.
 const mailExtras = {

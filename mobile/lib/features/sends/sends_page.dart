@@ -5,7 +5,7 @@
 /// A row opens its sheet, with Copy link, Share link, Show text (which makes no public request, so it spends no open),
 /// Edit and Delete. A Send whose meta doesn't open here shows as "Can't be read on this phone", with Delete only.
 ///
-/// The page says why it lists nothing: offline mode, no Kemlock Server sync, a session the server ended, or a home
+/// The page says why it lists nothing: offline mode, no Klavidor Server sync, a session the server ended, or a home
 /// server that is away. "Open a Send" works whatever the account.
 library;
 

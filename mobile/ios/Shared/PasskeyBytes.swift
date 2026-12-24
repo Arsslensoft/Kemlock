@@ -7,17 +7,17 @@ import Foundation
 ///
 /// - registration: authenticator data with the flags user present, user
 ///   verified, backup eligible, backup state and attested credential data
-///   (0x5D), a signature counter of 0, Kemlock's AAGUID, the credential id
+///   (0x5D), a signature counter of 0, Klavidor's AAGUID, the credential id
 ///   and the ES256 public key as a COSE key; and the attestation object
 ///   `{"fmt": "none", "attStmt": {}, "authData": …}` in canonical CBOR;
 /// - assertion: authenticator data with user present, user verified, backup
 ///   eligible and backup state (0x1D) and a counter of 0, signed with ES256
 ///   after the client data's SHA-256.
 enum PasskeyBytes {
-  /// Kemlock's AAGUID, which says which provider made a passkey.
+  /// Klavidor's AAGUID, which says which provider made a passkey.
   static let aaguid = UUID(uuidString: "f85899be-d2db-4b3b-9b10-9b48e146dc1c")!
 
-  /// The COSE identifier of ES256, the only algorithm Kemlock makes passkeys with.
+  /// The COSE identifier of ES256, the only algorithm Klavidor makes passkeys with.
   static let es256 = -7
 
   /// UP, UV, BE, BS and AT.

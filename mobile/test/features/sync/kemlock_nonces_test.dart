@@ -1,4 +1,4 @@
-// The live socket against a server that wants a DPoP nonce, as Kemlock Server does: the first upgrade is refused
+// The live socket against a server that wants a DPoP nonce, as Klavidor Server does: the first upgrade is refused
 // with one, and the second carries it.
 import 'dart:convert';
 import 'dart:io';

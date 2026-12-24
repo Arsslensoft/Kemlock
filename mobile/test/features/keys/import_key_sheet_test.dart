@@ -123,7 +123,7 @@ void main() {
   });
 
   group('keeps as given', () {
-    testWidgets('a key of an algorithm Kemlock doesn’t know, showing its identifier, and exports it back the same', (tester) async {
+    testWidgets('a key of an algorithm Klavidor doesn’t know, showing its identifier, and exports it back the same', (tester) async {
       final keys = await openImport(tester);
       final pem = keyFixture('openssl/ed448.pkcs8.pem').readAsStringSync();
 
@@ -186,7 +186,7 @@ void main() {
       expect(find.text(t('keys.import.error.puttyKey', {'detail': ''})), findsOneWidget);
     });
 
-    testWidgets('a cipher Kemlock doesn’t read, by name', (tester) async {
+    testWidgets('a cipher Klavidor doesn’t read, by name', (tester) async {
       final keys = await openImport(tester);
 
       await pick(keys, 'openssh/ed25519.chacha20-poly1305@openssh.com');

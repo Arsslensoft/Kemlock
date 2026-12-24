@@ -6,14 +6,14 @@ import UIKit
 /// add-credential-exchange, decision 1). Apple's `ASImportable*` types are Codable and are
 /// documented as CXF's own entities, with dates in seconds since 1970, so the app gives Dart the
 /// JSON a CXF file would hold and `lib/features/import/formats/cxf.dart` reads it as it reads a
-/// file. Nothing here maps to Kemlock's kinds.
+/// file. Nothing here maps to Klavidor's kinds.
 ///
 /// The header is written here, from the properties `ASExportedCredentialData` documents, and not
 /// by that type's own coding: the names Dart reads (`version`, `exporterRpId`) are the
 /// specification's, and Apple's page says only that the accounts, items and credentials are CXF's.
 /// Byte strings are encoded as base64url without padding, which is how CXF writes them, if Apple's
 /// types leave the encoding to the encoder, except one: a time-based code's `totp.secret` is base32
-/// text in CXF (the text an authenticator app shows, which Kemlock's writer and reader pass as it is)
+/// text in CXF (the text an authenticator app shows, which Klavidor's writer and reader pass as it is)
 /// and `Data` in `ASImportableCredential.TOTP`, so the coders turn it from base32 to bytes on the
 /// way to Apple's types and from bytes to base32 on the way back.
 @available(iOS 26.0, *)
@@ -109,7 +109,7 @@ enum CredentialExchangeJSON {
   private static let base32Alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
 
   /// [data] as base32 (RFC 4648), in capitals and without padding: the text of a time-based code's secret, as
-  /// Kemlock keeps it and CXF writes it.
+  /// Klavidor keeps it and CXF writes it.
   static func base32(_ data: Data) -> String {
     var text = ""
     var buffer: UInt32 = 0
@@ -166,7 +166,7 @@ enum CredentialExchangeJSON {
 
 /// The phone's side of `lib/platform/credential_exchange.dart`, `com.kemlock.app/credential_exchange`
 /// (openspec: plan add-credential-exchange, decision 7). Another app's export starts there, on
-/// iOS 26 and later: the system launches Kemlock with an `NSUserActivity` whose `userInfo` holds a
+/// iOS 26 and later: the system launches Klavidor with an `NSUserActivity` whose `userInfo` holds a
 /// token. The channel keeps the token, as SetupLinks keeps a link, until Dart asks for it or the
 /// app runs and it is sent. It reads nothing yet: Dart asks for the data (`fetch`) only after a
 /// vault is open, so the plain payload never waits in memory behind the lock screen, and the JSON
@@ -294,7 +294,7 @@ extension CredentialExchangeChannel {
     Task { @MainActor in
       do {
         let manager = ASCredentialExportManager(presentationAnchor: anchor)
-        // nil: Kemlock has the one credential provider extension
+        // nil: Klavidor has the one credential provider extension
         let options = try await manager.requestExport(for: nil)
         // The person has chosen an app and gone on: only now is the payload made
         var json = try await Self.payload(from: channel)

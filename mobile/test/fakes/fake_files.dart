@@ -11,7 +11,7 @@ import 'package:kemlock/platform/files.dart';
 /// final files = FakeFiles()..nextPick = FakeFiles.text('aegis.json', json);
 /// await pumpScreen(tester, const MyScreen(), overrides: [files.asOverride]);
 /// // … tap Import …
-/// expect(files.saved.single.name, 'kemlock-export.json');
+/// expect(files.saved.single.name, 'klavidor-export.json');
 /// ```
 class FakeFiles implements FileService {
   /// What the next pickFile, pickImage or takePhoto returns; null as if the person cancelled.

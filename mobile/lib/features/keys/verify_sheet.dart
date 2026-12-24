@@ -104,12 +104,12 @@ typedef _Verdict = ({AlertSeverity severity, String id, Map<String, Object?> arg
 /// Checks an OpenSSH signature against a file or text and a namespace, or
 /// the signature a git commit or tag carries, and says who signed.
 ///
-/// A good signature is a success only when Kemlock can say whose key made
+/// A good signature is a success only when Klavidor can say whose key made
 /// it: an SSH key of this vault, or the public key the person pasted. A
 /// good signature by any other key is a warning that shows the fingerprint
 /// to compare, and one by a key other than the pasted one is an error.
 /// Everything else says why: not what was signed, made for another
-/// namespace, a key type Kemlock does not check, RSA with SHA-1, not an
+/// namespace, a key type Klavidor does not check, RSA with SHA-1, not an
 /// SSH signature, or a damaged one.
 ///
 /// Nothing is stored: what was given and the answer go with the sheet.

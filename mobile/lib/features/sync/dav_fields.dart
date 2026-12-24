@@ -74,7 +74,7 @@ class _DavFieldsState extends State<DavFields> {
           onChanged: (url) => widget.onChanged(widget.value.copyWith(url: url)),
           decoration: InputDecoration(
             labelText: context.t('sync.field.url'),
-            hintText: 'https://cloud.example.com/remote.php/dav/files/you/Kemlock/',
+            hintText: 'https://cloud.example.com/remote.php/dav/files/you/Klavidor/',
             helperText: widget.urlHelper ?? context.t('sync.field.urlHelper'),
             helperMaxLines: 3,
           ),

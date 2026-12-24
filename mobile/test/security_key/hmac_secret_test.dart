@@ -108,9 +108,9 @@ void main() {
     await rig.hmacSecret.read(token: await rig.pinToken(), allow: [made.id], salt: _salt);
 
     final request = rig.soft.makeRequests.single;
-    expect(request[2], {'id': 'kemlock:vault-unlock', 'name': 'Kemlock'});
+    expect(request[2], {'id': 'kemlock:vault-unlock', 'name': 'Klavidor'});
     final user = cborTextMap(request[3]);
-    expect(user['name'], 'Kemlock');
+    expect(user['name'], 'Klavidor');
     expect(user['id'], hasLength(16));
     expect(user.keys, unorderedEquals(['id', 'name']));
     expect(request[4], [

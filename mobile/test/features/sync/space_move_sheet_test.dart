@@ -1,4 +1,4 @@
-// What the Spaces sheet does for a WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, tasks 8.1 and 8.4):
+// What the Spaces sheet does for a WebDAV space that moves to Klavidor Server (docs/plans/add-server-spaces.md, tasks 8.1 and 8.4):
 // the move, which leaves the space on WebDAV when it fails, and the Owner's close, with its warning and its offer to delete the
 // file. The mover is a fake, so no server is involved; the folder is the fake one.
 import 'dart:typed_data';
@@ -177,7 +177,7 @@ void main() {
     expect(kit.server.requests, isEmpty, reason: 'nothing was written to the folder');
   });
 
-  testWidgets('offers no move without Kemlock Server', (tester) async {
+  testWidgets('offers no move without Klavidor Server', (tester) async {
     final kit = SyncSheetKit();
     await kit.pump(tester, showSpacesSheet);
     await kit.save(SyncSettings(spaces: [_space()]));

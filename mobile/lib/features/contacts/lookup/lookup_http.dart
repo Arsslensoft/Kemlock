@@ -18,7 +18,7 @@ import '../../../platform/network.dart';
 
 /// The `User-Agent` of a lookup: the app's name, without its version,
 /// which nothing here needs.
-const lookupUserAgent = 'Kemlock';
+const lookupUserAgent = 'Klavidor';
 
 /// How long one request may take, from asking to the last byte.
 const lookupTimeout = Duration(seconds: 10);

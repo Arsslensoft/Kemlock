@@ -6,7 +6,7 @@
   out everything else: the note attachments in files/, which a phone backup would otherwise
   hold and which can take the app past the 25 MB Auto Backup stops at, without a word, for the
   vault too; the caches; the files only this phone's keys open; the plugins' own preferences.
-  Attachments come back from a Kemlock export or from sync.
+  Attachments come back from a Klavidor export or from sync.
 
   A cloud backup is made only where it is end-to-end encrypted, under the phone's screen lock.
 -->

@@ -175,7 +175,7 @@ void main() {
     test('says so, and returns false, for an item with no item id yet', () async {
       await openNew();
       await controller().addLogin(_login(_loginId));
-      // An id that is not a UUID has no item id, and there is no Kemlock Server account to make one
+      // An id that is not a UUID has no item id, and there is no Klavidor Server account to make one
       await controller().addNote(SecureNote(id: 'legacy-note', title: 'Old', addedAt: 0));
 
       expect(await controller().linkItems(login(), note()), isFalse);

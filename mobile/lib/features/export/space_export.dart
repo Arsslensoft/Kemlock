@@ -55,7 +55,7 @@ class SpaceExportRule {
   static bool _in(String? spaceId) => spaceId != null && spaceId.isNotEmpty;
 
   /// Whether [ids] holds the space: under its own id, or under the UUID its server space has, which is how a WebDAV space that
-  /// moved to Kemlock Server keeps its chain (the phone still knows it by its WebDAV id).
+  /// moved to Klavidor Server keeps its chain (the phone still knows it by its WebDAV id).
   static bool _has(Set<String> ids, String spaceId) => ids.contains(spaceId) || ids.contains(serverSpaceUuidOrNull(spaceId));
 
   /// Whether the space's policy forbids exporting its items.

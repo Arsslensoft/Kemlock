@@ -1,4 +1,4 @@
-// The push switch of the Kemlock Server sheet on Android (plan add-unifiedpush): with no distributor installed it says so,
+// The push switch of the Klavidor Server sheet on Android (plan add-unifiedpush): with no distributor installed it says so,
 // links to the page that lists them and does not turn on; with one or several it turns on through the distributor, names
 // the one in use and lets the person change it; turned off, it takes the token back from the server and gives the
 // registration back. The iPhone's switch is the plain one, which kemlock_sheet_test checks.
@@ -25,7 +25,7 @@ const _target = KemlockTarget(
 const _ntfy = PushDistributor(id: 'io.heckel.ntfy', name: 'ntfy');
 const _nextPush = PushDistributor(id: 'org.unifiedpush.distributor.nextpush', name: 'NextPush');
 
-/// The sheet of a vault that syncs with Kemlock Server, on a phone whose push is [push]. [taken] records each token the
+/// The sheet of a vault that syncs with Klavidor Server, on a phone whose push is [push]. [taken] records each token the
 /// server is asked to forget.
 Future<SyncSheetKit> _open(
   WidgetTester tester,

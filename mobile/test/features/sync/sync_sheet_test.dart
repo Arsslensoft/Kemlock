@@ -58,7 +58,7 @@ void main() {
     expect(personal.toJson().toString(), isNot(contains('shared secret phrase')));
   });
 
-  testWidgets('a vault that was synced with Vaultwarden is offered the move to Kemlock Server, and syncs nowhere', (tester) async {
+  testWidgets('a vault that was synced with Vaultwarden is offered the move to Klavidor Server, and syncs nowhere', (tester) async {
     final kit = SyncSheetKit();
     await kit.pump(tester, showSyncSheet);
     await kit.save(

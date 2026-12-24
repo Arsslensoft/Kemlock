@@ -1,4 +1,4 @@
-/// Erasing the Kemlock Server account from the app (`DELETE /kem/v1/account`), which Google Play asks to be reachable
+/// Erasing the Klavidor Server account from the app (`DELETE /kem/v1/account`), which Google Play asks to be reachable
 /// from inside the app. It is the one step that can't be undone, so it asks four things: that the person has read what
 /// goes, the account's address typed back, the master password again, and, when the account has a second step on, a fresh
 /// code of it. An account with no master password answers with its passkey or security key instead, or, with neither,

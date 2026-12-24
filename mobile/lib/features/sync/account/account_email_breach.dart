@@ -1,4 +1,4 @@
-/// Breach monitoring of the Kemlock Server account's own email address (`km_email_breach.dart`): the server asks Have I Been
+/// Breach monitoring of the Klavidor Server account's own email address (`km_email_breach.dart`): the server asks Have I Been
 /// Pwned with its own key, so the address goes to the person's server and no third party sees it from this phone.
 ///
 /// Nothing is asked until the person taps "Check my email": the lookup is theirs to start. When the operator asks for it, the
@@ -197,7 +197,7 @@ class KemlockEmailBreachSheet extends StatelessWidget {
   );
 }
 
-/// The Security hub's part for the account's email: a heading and the check. Nothing without a Kemlock Server sign-in.
+/// The Security hub's part for the account's email: a heading and the check. Nothing without a Klavidor Server sign-in.
 class EmailBreachSection extends ConsumerWidget {
   const EmailBreachSection({super.key});
 

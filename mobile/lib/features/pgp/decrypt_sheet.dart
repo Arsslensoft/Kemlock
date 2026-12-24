@@ -36,7 +36,7 @@ import 'pgp_people.dart';
 import 'pgp_widgets.dart';
 
 /// Opens the Decrypt sheet, with the message in [text] or [file] already
-/// in place (something shared to Kemlock).
+/// in place (something shared to Klavidor).
 Future<void> showDecryptSheet(BuildContext context, {String? text, PickedPath? file}) => showAppBottomSheet<void>(
   context,
   label: context.t('pgp.decrypt.title'),

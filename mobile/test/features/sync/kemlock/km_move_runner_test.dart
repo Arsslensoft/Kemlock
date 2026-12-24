@@ -1,6 +1,6 @@
-// The move's runner: the steps in order, nothing sent to the Kemlock API
+// The move's runner: the steps in order, nothing sent to the Klavidor API
 // before the old store's run passed, the old store untouched before the check passed, and a runner killed
-// at any save resumed to the same server state, against the fake Kemlock Server.
+// at any save resumed to the same server state, against the fake Klavidor Server.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -167,7 +167,7 @@ void main() {
     expect(outcome.record.result!['oldStore'], 'homeLeft');
   });
 
-  test('stops with the old run’s own error before any request reaches the Kemlock API, and resumes at the sync', () async {
+  test('stops with the old run’s own error before any request reaches the Klavidor API, and resumes at the sync', () async {
     final move = _Move(files: _fileStore());
     move.source.error = const VwSyncError(VwSyncIssue.removals, count: 8);
 
@@ -219,7 +219,7 @@ void main() {
     expect(move.rig.server.events, isEmpty);
     expect(move.old.calls, 1);
     expect(outcome.record.isDone, isTrue);
-    expect(outcome.cache, isNull, reason: 'the first Kemlock sync reads the vault itself');
+    expect(outcome.cache, isNull, reason: 'the first Klavidor sync reads the vault itself');
   });
 
   test('leaves a record of a newer build alone', () async {

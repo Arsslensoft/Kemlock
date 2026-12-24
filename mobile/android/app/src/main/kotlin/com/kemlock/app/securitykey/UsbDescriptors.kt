@@ -65,7 +65,7 @@ object UsbDescriptors {
 
     /**
      * Whether a device with these [interfaces] may be a security key, so that the person may be
-     * asked to let Kemlock use it: it has a smartcard interface, or an HID interface that is not
+     * asked to let Klavidor use it: it has a smartcard interface, or an HID interface that is not
      * a boot keyboard or mouse. A memory stick or a plain keyboard is not, and is never asked about.
      */
     fun isCandidate(interfaces: List<UsbInterfaceInfo>): Boolean = interfaces.any { it.isCcid || it.isOpenHid }
@@ -78,7 +78,7 @@ object UsbDescriptors {
      * [inPacketSize] is the packet size of that interface's IN endpoint.
      *
      * An HID interface is kept only when its report descriptor declares FIDO's usage page. A
-     * smartcard interface is kept only when the reader takes whole APDUs: Kemlock's Dart side
+     * smartcard interface is kept only when the reader takes whole APDUs: Klavidor's Dart side
      * sends APDUs and does not speak the TPDU or character level, so a reader of those levels
      * is not offered. Boot keyboards and mice are never read, so they are never claimed.
      */

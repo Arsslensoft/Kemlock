@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kemlock_approval_channel">Demandes de connexion</string>
-    <string name="kemlock_approval_body">Un autre appareil demande à se connecter. Ouvrez Kemlock pour la voir.</string>
+    <string name="kemlock_approval_body">Un autre appareil demande à se connecter. Ouvrez Klavidor pour la voir.</string>
 </resources>

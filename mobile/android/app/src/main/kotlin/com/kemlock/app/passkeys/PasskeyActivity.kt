@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
 /**
- * What a Kemlock passkey entry opens: a dialog over the app or site, kept out of screenshots and
+ * What a Klavidor passkey entry opens: a dialog over the app or site, kept out of screenshots and
  * the recent apps as the fill screen is (AutofillUnlockActivity, whose layout it shares), with the
  * biometric prompt and a message when something stops it. Biometrics alone count, never the
  * phone's passcode, and they unlock the autofill key for its few seconds.

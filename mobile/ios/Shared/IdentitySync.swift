@@ -90,7 +90,7 @@ enum IdentitySync {
     refresh(store) { defaults.set(true, forKey: migrationKey) }
   }
 
-  /// Replaces what iOS suggests with what [store] holds, when Kemlock is on in AutoFill's settings.
+  /// Replaces what iOS suggests with what [store] holds, when Klavidor is on in AutoFill's settings.
   static func refresh(_ store: AutofillStore = .shared(), completion: (() -> Void)? = nil) {
     let identityStore = ASCredentialIdentityStore.shared
     identityStore.getState { state in
@@ -107,7 +107,7 @@ enum IdentitySync {
     }
   }
 
-  /// Removes everything iOS suggests from Kemlock.
+  /// Removes everything iOS suggests from Klavidor.
   static func clear(completion: (() -> Void)? = nil) {
     ASCredentialIdentityStore.shared.removeAllCredentialIdentities { _, _ in completion?() }
   }

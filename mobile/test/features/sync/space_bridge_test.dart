@@ -1,7 +1,7 @@
 // The bridge of a moved WebDAV space (docs/plans/add-server-spaces.md, design 7 and task 8.2): a moved member's phone syncs the
 // WebDAV file as a second target of the space's scope, both ways, and writes the file as today's sync does. A phone that stays
 // on WebDAV is simulated with the frozen merge in `test/compat/before_vault_items`, which is what a phone that never learns
-// of Kemlock Server runs: its edits reach the server space, the server space's edits reach it, and neither side loses the
+// of Klavidor Server runs: its edits reach the server space, the server space's edits reach it, and neither side loses the
 // other's.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -79,7 +79,7 @@ void main() {
         reason: 'the file names the WebDAV id',
       );
       expect(file.logins, hasLength(20));
-      // The phone that never heard of Kemlock Server syncs as it always did, and has both
+      // The phone that never heard of Klavidor Server syncs as it always did, and has both
       await older.sync(now: 7000);
       expect(older.account('acc-4')!.issuer, 'Edited on the server');
       expect(older.account('acc-new-server'), isNotNull);

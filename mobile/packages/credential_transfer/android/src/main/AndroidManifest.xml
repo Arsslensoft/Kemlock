@@ -14,13 +14,13 @@
         </intent>
     </queries>
     <application>
-        <!-- What the system's selector opens when the person picks Kemlock in another app's import
+        <!-- What the system's selector opens when the person picks Klavidor in another app's import
              (task 8.4). Exported, because the selector is another app's process; so it is off
              (credential_export_enabled) until the security review passes, refuses any caller but the
-             selector and any entry id Kemlock didn't register before it does anything, and on Android
+             selector and any entry id Klavidor didn't register before it does anything, and on Android
              15 and later (API 35, where the attribute was added) the system also checks that the caller can write
              the content URI it passes; before that the attribute is ignored and the activity's own checks are all
-             there is, including that it refuses a URI of Kemlock's own providers.
+             there is, including that it refuses a URI of Klavidor's own providers.
              No screen of its own, out of the recent apps. -->
         <activity
             android:name="com.kemlock.credential_transfer.ExportActivity"

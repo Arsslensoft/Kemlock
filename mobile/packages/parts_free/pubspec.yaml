@@ -2,7 +2,7 @@
 # 3, 4 and 5): only free software. tool/build/use_free.sh points the app's
 # kemlock_parts here in place of packages/parts_store.
 name: kemlock_parts
-description: "Kemlock's free build parts: a QR scanner of free software, no text recognition and no store."
+description: "Klavidor's free build parts: a QR scanner of free software, no text recognition and no store."
 publish_to: "none"
 version: 1.0.0
 

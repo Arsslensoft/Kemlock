@@ -1,4 +1,4 @@
-/// Two-step login of the Kemlock Server account, as the phone sets it up (`km_two_step_api.dart`): the authenticator app
+/// Two-step login of the Klavidor Server account, as the phone sets it up (`km_two_step_api.dart`): the authenticator app
 /// (a QR code and a secret, turned on by a code from the app), the code mailed to an address, the security keys the
 /// account holds (listed, and removed here), and the recovery code. A session alone may turn the first step on; beside a
 /// step that is on, each change takes a fresh proof: a code of a step that is on, mailed on request, or the recovery code. Adding a

@@ -18,7 +18,7 @@ import '../settings/prefs.dart';
 import '../sync/sync_store.dart' show syncProvider;
 import 'security_local.dart';
 
-/// The id of the open vault's settings item: the account's, when the vault syncs to a Kemlock Server, else the vault's own.
+/// The id of the open vault's settings item: the account's, when the vault syncs to a Klavidor Server, else the vault's own.
 String reportSettingsId(Ref ref) =>
     reportSettingsIdFor(ref.read(syncProvider).settings?.kemlock?.accountId, ref.read(vaultControllerProvider).vault.id);
 

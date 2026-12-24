@@ -8,7 +8,7 @@
 #   tool/github/apply_settings.sh --yes         applies them without asking
 #
 # Options:
-#   --repo owner/name      default Arsslensoft/Kemlock
+#   --repo owner/name      default Arsslensoft/Klavidor
 #   --no-admin-bypass      the ruleset has no bypass: the owner's own pull requests need an approving
 #                          review from someone else too. With one maintainer they could never merge.
 #   --no-tag-ruleset       don't protect the v* release tags
@@ -41,7 +41,7 @@
 # counts as passing. Edit the list below if a job is renamed.
 set -euo pipefail
 
-repo="Arsslensoft/Kemlock"
+repo="Arsslensoft/Klavidor"
 dry=0
 yes=0
 admin_bypass=1

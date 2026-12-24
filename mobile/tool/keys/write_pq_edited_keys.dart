@@ -1,5 +1,5 @@
 // Changes the post-quantum PGP keys of test/fixtures/keys/kemlock with
-// Kemlock's code, each kind of change on its own, and adds post-quantum
+// Klavidor's code, each kind of change on its own, and adds post-quantum
 // subkeys to the Ed25519 key, writing the results armored into a new
 // directory for tool/keys/pq_edit_check.sh to give Sequoia and GnuPG
 // (openspec: add-post-quantum-pgp, tasks 9.1 and 9.2). Run it from

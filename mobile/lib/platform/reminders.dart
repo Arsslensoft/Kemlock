@@ -160,7 +160,7 @@ final remindersProvider = Provider<Reminders>(
 
 /// The notification a sign-in request raises while the vault is locked or the app is behind
 /// (add-kemlock-server-sync, design 13). Its text is fixed and names no device and no account. Tapping it opens
-/// Kemlock, which shows its lock screen as any launch does and the request after the unlock; while the vault is
+/// Klavidor, which shows its lock screen as any launch does and the request after the unlock; while the vault is
 /// open, [taps] says it was tapped, so the requests are read again.
 abstract interface class ApprovalNotice {
   /// Asks the phone for permission to notify where it asks (Android 13 and later), showing its prompt the first
@@ -168,7 +168,7 @@ abstract interface class ApprovalNotice {
   Future<bool> requestPermission();
 
   /// Shows the notice, replacing one already shown, for [standsFor], as long as the request stands (on Android; an iPhone keeps
-  /// it until Kemlock is opened). Nothing is shown without permission.
+  /// it until Klavidor is opened). Nothing is shown without permission.
   Future<void> show({Duration standsFor});
 
   /// Takes the notice back, once the request is shown or answered.

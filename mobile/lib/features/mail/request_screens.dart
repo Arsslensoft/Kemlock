@@ -1,7 +1,7 @@
 /// The request screen's pages that are not the approval (openspec:
 /// add-pgp-mail-provider, decision 11): which key to sign with, letting
 /// the app use one more key, the addresses with no key, and an unchecked
-/// key. They have no mockup: each is a plain page with Kemlock's mark at
+/// key. They have no mockup: each is a plain page with Klavidor's mark at
 /// the top, built from the app's own widgets.
 library;
 
@@ -17,7 +17,7 @@ import '../pgp/pgp_people.dart' show groupedFingerprint, shortKeyId;
 import 'mail_caller.dart';
 import 'mail_keys.dart';
 
-/// A request page: Kemlock's mark, a [title], what goes under it, and the
+/// A request page: Klavidor's mark, a [title], what goes under it, and the
 /// buttons at the foot, the main one last.
 class MailRequestPage extends StatelessWidget {
   const MailRequestPage({super.key, required this.title, this.children = const [], this.actions = const []});

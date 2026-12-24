@@ -1,4 +1,4 @@
-// The setup sheet of Kemlock Server sync (add-kemlock-server-sync, task 5.2):
+// The setup sheet of Klavidor Server sync (add-kemlock-server-sync, task 5.2):
 // the ways in as the server lists them, the password through OPAQUE against the
 // fake server, the second step, what a refused address or downgrade says, and
 // that nothing is sent while offline mode is on.
@@ -121,7 +121,7 @@ Future<FakeKemlockAccountServer> _opaqueServer() async {
   return server;
 }
 
-/// The sync sheet of a vault with sync off, over [server], on the Kemlock Server choice.
+/// The sync sheet of a vault with sync off, over [server], on the Klavidor Server choice.
 Future<SyncSheetKit> _open(
   WidgetTester tester,
   FakeKemlockAccountServer server, {
@@ -143,7 +143,7 @@ Future<SyncSheetKit> _open(
       kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
       deviceKeysProvider.overrideWithValue(FakeDeviceKeys(hasHardware: hardware)),
       kemlockSetupPartsProvider.overrideWithValue(
-        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
     ],
   );
@@ -738,7 +738,7 @@ void main() {
     expect(server.requests, isEmpty);
   });
 
-  testWidgets('an address that is not a Kemlock Server is said so, and the email is never sent', (tester) async {
+  testWidgets('an address that is not a Klavidor Server is said so, and the email is never sent', (tester) async {
     final server = await _opaqueServer();
     server.respond = (request) async => http.Response('{"hello":"world"}', 200, headers: {'content-type': 'application/json'});
     await _open(tester, server);

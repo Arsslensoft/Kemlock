@@ -34,14 +34,14 @@ class KemlockApp extends ConsumerWidget {
     ref.listen(pendingSetupLinkProvider, (_, _) {});
     // So is another app's export on iOS 26: its token waits for a vault, and nothing of it is read before.
     ref.listen(pendingCredentialExchangeProvider, (_, _) {});
-    // Android's export requests wait the same way, and Kemlock is listed as an export source once export is on.
+    // Android's export requests wait the same way, and Klavidor is listed as an export source once export is on.
     ref.listen(pendingExportRequestProvider, (_, _) {});
     ref.listen(credentialExportRegistrationProvider, (_, _) {});
     // Push nudges stay listened to outside ShellRoute so locked-vault approval alerts still fire.
     ref.listen(kemlockPushBridgeProvider, (_, _) {});
     final catalog = ref.watch(messageCatalogProvider);
     return MaterialApp.router(
-      title: 'Kemlock',
+      title: 'Klavidor',
       debugShowCheckedModeBanner: false,
       routerConfig: router ?? ref.watch(routerProvider),
       theme: buildAppTheme(Brightness.light),

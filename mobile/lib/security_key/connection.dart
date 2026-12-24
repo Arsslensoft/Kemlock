@@ -425,7 +425,7 @@ class SecurityKeyHub {
   /// The key that is connected now, if one is.
   SecurityKeyConnection? get live => _live;
 
-  /// The plugged-in key the person did not allow Kemlock to use.
+  /// The plugged-in key the person did not allow Klavidor to use.
   SecurityKeyDevice? get denied => _denied;
 
   /// Several keys are present: the person picks one with [pick].

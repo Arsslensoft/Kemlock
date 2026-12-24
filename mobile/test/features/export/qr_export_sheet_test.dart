@@ -160,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final job = printer.jobs.single;
-    expect(job.name, 'Kemlock — Plaintext Vault QR Export');
+    expect(job.name, 'Klavidor — Plaintext Vault QR Export');
     expect(job.held, isTrue);
     final text = PdfText(job.pdf).text;
     expect(text, contains('QR 1 / 3'));
@@ -181,18 +181,18 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    expect(files.saved.single.name, 'kemlock-qr-export.pdf');
+    expect(files.saved.single.name, 'klavidor-qr-export.pdf');
     expect(files.saved.single.mimeType, 'application/pdf');
   });
 
   test('says on paper what an encrypted export needs', () {
     final printout = QrPrintout(chunks: const ['BMC1:01/01:abc'], encrypted: true, accounts: 1, services: 2, exportedAt: testNow);
 
-    expect(qrPrintTitle(printout), 'Kemlock — Encrypted Vault QR Export');
+    expect(qrPrintTitle(printout), 'Klavidor — Encrypted Vault QR Export');
     expect(qrPrintMeta(printout), endsWith('· 1 account + 2 backup services · 1 QR code · Encrypted with AES-256-GCM + PBKDF2'));
     expect(
       qrPrintHowTo(printout),
-      'Scan all 1 QR code in the Kemlock app (Import → Scan QR Vault). You will need your export password to decrypt.',
+      'Scan all 1 QR code in the Klavidor app (Import → Scan QR Vault). You will need your export password to decrypt.',
     );
   });
 

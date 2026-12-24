@@ -27,7 +27,7 @@ import java.util.UUID
  * Saves the password a site or app asked Credential Manager to keep, in the vault the person
  * picked: sealed to the vault's inbox key, for the app to take in the next time the vault is
  * opened. It opens nothing, so like autofill's save prompt it needs no biometrics; the person's
- * pick of Kemlock's entry in the system's own sheet is the consent. A login the vault already has
+ * pick of Klavidor's entry in the system's own sheet is the consent. A login the vault already has
  * for that site or app and username is updated, not added again.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -45,7 +45,7 @@ class PasswordCreateActivity : PasskeyActivity() {
         val (browsers, _) = CallingApps.check(this)
         val caller = CallingApps.caller(provider.callingAppInfo, browsers)
         val target = (if (caller.packageName == packageName) null else PasswordCredentials.target(caller, browsers, KemlockAutofillService.isBrowser(this, caller.packageName)))
-            ?: return fail(CreateCredentialUnknownException("Kemlock can't name this site or app"))
+            ?: return fail(CreateCredentialUnknownException("Klavidor can't name this site or app"))
 
         background({
             val (_, picks) = autofill.suggestions()

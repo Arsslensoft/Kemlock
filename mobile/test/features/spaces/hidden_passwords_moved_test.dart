@@ -13,7 +13,7 @@ import 'package:kemlock/models/login.dart';
 import 'chain_kit.dart';
 
 // The regression test of the fix for moved spaces (docs/plans/add-server-spaces.md, tasks 5.5 and 8.1): a WebDAV space that moved
-// to Kemlock Server keeps its WebDAV id on the phone, so its logins must be told from a WebDAV space's by the settings' note, and
+// to Klavidor Server keeps its WebDAV id on the phone, so its logins must be told from a WebDAV space's by the settings' note, and
 // follow the grants the chain reports under the server's UUID. A move that is only half done leaves them a WebDAV space's.
 class _SyncWith extends SyncNotifier {
   _SyncWith(this._settings);

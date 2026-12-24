@@ -431,7 +431,7 @@ void main() {
       );
 
       expect(SpaceAnchors.fromJson((await s.remote())!.extra[syncAnchorsKey]).isForgotten(space), isTrue);
-      // The same for a Kemlock Server run
+      // The same for a Klavidor Server run
       expect(SpaceAnchors.fromJson(await kmAnchorsOf(s.anchors!, s.session).load()).isForgotten(space), isTrue);
     });
 

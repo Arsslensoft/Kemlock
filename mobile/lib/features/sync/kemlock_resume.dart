@@ -1,4 +1,4 @@
-/// Signing in again to the Kemlock Server account a vault syncs with, after its session ended: the vault, the address,
+/// Signing in again to the Klavidor Server account a vault syncs with, after its session ended: the vault, the address,
 /// the settings and what sync knows of the entries stay.
 library;
 

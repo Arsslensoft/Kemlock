@@ -1,4 +1,4 @@
-// Writes keys exported by Kemlock's own code into a new directory, for the
+// Writes keys exported by Klavidor's own code into a new directory, for the
 // tools that made the fixtures to open: `openssl pkey` reads the encrypted
 // PKCS#8. Run it from mobile/:
 //
@@ -38,7 +38,7 @@ Future<void> main(List<String> args) async {
     write('$name.from-openssh.pkcs8.pem', exportPkcs8Pem(key));
   }
 
-  // PGP keys Kemlock generated, for GnuPG: the public key, the secret key
+  // PGP keys Klavidor generated, for GnuPG: the public key, the secret key
   // exported with the passphrase, and the unprotected secret key as the
   // vault keeps it.
   for (final type in PgpKeyType.values) {

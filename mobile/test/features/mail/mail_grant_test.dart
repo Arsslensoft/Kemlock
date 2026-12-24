@@ -42,7 +42,7 @@ class _Phone {
   late final MailGrants grants;
   var locks = 0;
 
-  /// Whether a screen of Kemlock is in front.
+  /// Whether a screen of Klavidor is in front.
   var shown = true;
 
   DateTime now() => DateTime.fromMillisecondsSinceEpoch(1000000).add(_tester.binding.clock.now().difference(_start));

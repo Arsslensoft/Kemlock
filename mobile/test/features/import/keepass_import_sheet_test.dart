@@ -13,7 +13,7 @@ import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';
 import '../export/transfer_harness.dart';
 
-// Written by Kemlock-core's tool/fixtures/keepass_fixtures.py; the database password is "fixture password".
+// Written by Klavidor-core's tool/fixtures/keepass_fixtures.py; the database password is "fixture password".
 PickedFile _fixture(String name) => PickedFile(name: name, bytes: File('test/fixtures/import/keepass/$name').readAsBytesSync());
 
 const _xml =

@@ -4,7 +4,7 @@
 /// bytes the key gives for it and a salt, HMAC-SHA-256(CredRandom, salt).
 ///
 /// The credential is not discoverable: it takes none of the key's passkey
-/// places, is in no list the key gives, and says nothing of Kemlock to
+/// places, is in no list the key gives, and says nothing of Klavidor to
 /// whoever finds the key. Its id is kept by the vault and sent back at
 /// every read. The salts and the outputs cross the link encrypted under
 /// the PIN protocol's shared secret.
@@ -146,8 +146,8 @@ class HmacSecret {
     try {
       answer = await session.request(CtapCommand.makeCredential, {
         1: clientDataHash,
-        2: {'id': vaultUnlockRpId, 'name': 'Kemlock'},
-        3: {'id': _random(16), 'name': 'Kemlock'},
+        2: {'id': vaultUnlockRpId, 'name': 'Klavidor'},
+        3: {'id': _random(16), 'name': 'Klavidor'},
         4: [
           {'alg': -7, 'type': 'public-key'},
         ],

@@ -51,7 +51,7 @@ import java.util.regex.Pattern
 import kotlin.random.Random
 
 /**
- * Kemlock's autofill service (openspec: add-passwords, the code-autofill and password-autofill
+ * Klavidor's autofill service (openspec: add-passwords, the code-autofill and password-autofill
  * specs): on a one-time code field of another app or website, or any field the person asks to
  * autofill from its menu, it suggests the matching accounts, by name when the vault keeps an
  * index, and one "Fill a code" suggestion; on a login form's username or password, the matching
@@ -256,7 +256,7 @@ class KemlockAutofillService : AutofillService() {
      * Asks Android to offer saving once the form is sent: the new password, else the current one,
      * required, the username and the rest optional, saved when the form's fields go away. The
      * prompt names the site or app, the username typed and the vault, and reads "Update in
-     * Kemlock?" when the vault holds a login for that site and username.
+     * Klavidor?" when the vault holds a login for that site and username.
      */
     private fun saveInfo(login: LoginFields<AutofillId>, target: Target, vault: String, store: AutofillStore, linked: Set<String>): SaveInfo {
         val required = login.newPasswords.firstOrNull() ?: login.password!!

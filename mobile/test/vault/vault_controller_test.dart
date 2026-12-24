@@ -421,7 +421,7 @@ void main() {
       expect(vaults.allVaultIds(), [mainVault]);
     });
 
-    test("deletes both trust keys of the deleted vault's Kemlock account, and no other vault's", () async {
+    test("deletes both trust keys of the deleted vault's Klavidor account, and no other vault's", () async {
       await openNew('first');
       final work = await vaultStore.createVault('Work', 'second', listed: true);
       final session = await vaultStore.unlockAnyVault('second', work);

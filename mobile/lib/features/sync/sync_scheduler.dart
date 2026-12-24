@@ -91,11 +91,11 @@ class SyncScheduler {
   /// nothing of them was taken, the vault's lists no longer being [base] or its session replaced: nothing of the run is kept then.
   final Future<bool> Function(Lists lists, Lists base) applySynced;
 
-  /// Syncs with Kemlock Server, when the settings say so.
+  /// Syncs with Klavidor Server, when the settings say so.
   final KemlockBackend? kemlock;
 
   /// Syncs the server spaces the account is a confirmed member of, one scope each under the space's UUID, when the
-  /// settings sign this vault in to Kemlock Server. They run beside the vault's own scopes, and a space that stops
+  /// settings sign this vault in to Klavidor Server. They run beside the vault's own scopes, and a space that stops
   /// with a problem (its chain doesn't verify, its keys are being replaced) stops alone.
   final KemlockSpacesBackend? serverSpaces;
 
@@ -106,9 +106,9 @@ class SyncScheduler {
   /// from [dav] outside the run.
   final void Function(DavAccount dav, List<NoteAttachment> files)? fetchFiles;
 
-  /// Whether the vault's own entries wait for a move to Kemlock Server that isn't finished
-  /// (`kmMoveUnfinished`): then neither WebDAV nor Kemlock Server syncs them, and edits on this
-  /// phone wait for the first Kemlock sync. WebDAV spaces keep syncing, and server spaces wait too: they share the
+  /// Whether the vault's own entries wait for a move to Klavidor Server that isn't finished
+  /// (`kmMoveUnfinished`): then neither WebDAV nor Klavidor Server syncs them, and edits on this
+  /// phone wait for the first Klavidor sync. WebDAV spaces keep syncing, and server spaces wait too: they share the
   /// account's session and anchors with the move.
   final bool Function()? ownEntriesPaused;
 
@@ -232,7 +232,7 @@ class SyncScheduler {
     final settings = store.snapshot.settings;
     if (_disposed || settings == null) return;
     final kemlock = this.kemlock;
-    // WebDAV and Kemlock Server both holding the vault's own entries: neither syncs until the sheet
+    // WebDAV and Klavidor Server both holding the vault's own entries: neither syncs until the sheet
     // has asked which keeps them. The vault's spaces go on.
     final clash = settings.ownEntriesClash;
     // A move that isn't finished holds the vault's own entries still: the move copies them, and a sync meanwhile
@@ -250,7 +250,7 @@ class SyncScheduler {
         if (isSpaceId(space.id)) space,
     ];
     // Server spaces are listed during the run, once the vault's own scopes are known: a move that isn't finished holds
-    // them too, as it holds the Kemlock scope
+    // them too, as it holds the Klavidor scope
     final spaces = serverSpaces;
     final spacesTarget = spaces == null || moving ? null : settings.kemlock;
     if (ownScopes.isEmpty && davSpaces.isEmpty && spacesTarget == null) {

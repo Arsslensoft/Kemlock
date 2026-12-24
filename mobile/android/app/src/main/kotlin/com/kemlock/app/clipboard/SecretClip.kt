@@ -3,10 +3,10 @@ package com.kemlock.app.clipboard
 import android.content.ClipDescription
 import android.os.Build
 
-/** How Kemlock marks, names and clears its copies, in plain functions the JVM tests hold. */
+/** How Klavidor marks, names and clears its copies, in plain functions the JVM tests hold. */
 object SecretClip {
     /** The clip's label, which some keyboards and clipboard managers show. */
-    const val LABEL = "Kemlock"
+    const val LABEL = "Klavidor"
 
     /** The name the sensitive mark had before Android 13 made it [ClipDescription.EXTRA_IS_SENSITIVE]. */
     const val OLD_SENSITIVE_EXTRA = "android.content.extra.IS_SENSITIVE"
@@ -27,10 +27,10 @@ object SecretClip {
     /**
      * Whether `clearIfOurs` clears the clipboard. It leaves a clip it can read and that isn't the
      * copy [token] names, nor a copy that something else was seen to [replaced] meanwhile; it
-     * clears Kemlock's own copy, and blindly, as before, only when Android won't say what is there
+     * clears Klavidor's own copy, and blindly, as before, only when Android won't say what is there
      * ([readable] false, as in the background from Android 10) and nothing was seen to replace
      * it, or there is no token. Android 10 and later give a background app no way to read the
-     * clipboard, so a replacement made while Kemlock was not on screen can't be told apart.
+     * clipboard, so a replacement made while Klavidor was not on screen can't be told apart.
      */
     fun shouldClear(token: String, readable: Boolean, timestamp: Long?, replaced: Boolean = false): Boolean {
         if (replaced) return false

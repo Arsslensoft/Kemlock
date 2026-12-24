@@ -482,7 +482,7 @@ class SettingsPage extends ConsumerWidget {
   }
 }
 
-/// The one way the app asks for support: a row that says Kemlock is free and
+/// The one way the app asks for support: a row that says Klavidor is free and
 /// complete and opens the support page in the browser, and nothing else, ever.
 class _SupportCard extends ConsumerWidget {
   const _SupportCard();

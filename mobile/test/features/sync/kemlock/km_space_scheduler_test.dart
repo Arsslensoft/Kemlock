@@ -1,6 +1,6 @@
-// The scheduler running the server spaces of a vault signed in to Kemlock Server (docs/plans/add-server-spaces.md,
+// The scheduler running the server spaces of a vault signed in to Klavidor Server (docs/plans/add-server-spaces.md,
 // "Server spaces as a sync scope"): each space the account is a confirmed member of is a scope under its UUID, run on
-// open, on settle, in front, on the period and on Sync now, as the vault's own Kemlock scope is; paused while a move off
+// open, on settle, in front, on the period and on Sync now, as the vault's own Klavidor scope is; paused while a move off
 // Vaultwarden runs; its problems go into the sync problems; and a space that stops, because its chain fails to verify or
 // its keys are being replaced, stops alone.
 import 'dart:async';
@@ -45,7 +45,7 @@ const _target = KemlockTarget(
   deviceId: '00000000-0000-4000-8000-0000000000d1',
 );
 
-/// The vault's own Kemlock scope, which answers from a script and counts its calls.
+/// The vault's own Klavidor scope, which answers from a script and counts its calls.
 class _Backend implements KemlockBackend {
   var calls = 0;
   Object? failure;
@@ -243,7 +243,7 @@ void main() {
     expect(s.status[_spaceA]?.lastSyncAt, isNotNull);
     expect(s.status[_spaceA]?.problem, isNull);
     expect(s.status[_spaceA]?.count, 1, reason: 'what the run left alone is shown');
-    expect(s.backend.calls, 2, reason: 'the vault’s own Kemlock scope runs beside them');
+    expect(s.backend.calls, 2, reason: 'the vault’s own Klavidor scope runs beside them');
   });
 
   test('gives a space the state its last run kept', () async {
@@ -322,7 +322,7 @@ void main() {
     expect(s.container.read(syncProvider).leftSpaces, isEmpty);
   });
 
-  test('runs no space for a vault that is not signed in to Kemlock Server', () async {
+  test('runs no space for a vault that is not signed in to Klavidor Server', () async {
     final s = await _setup(
       settings: const SyncSettings(
         personal: SyncTarget(

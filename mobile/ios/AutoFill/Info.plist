@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Kemlock</string>
+	<string>Klavidor</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,7 +28,7 @@
 	<key>KemlockKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)com.arsslensoft.kemlock.shared</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Kemlock uses Face ID to fill a one-time code or a password from your vault, and to save and use your passkeys.</string>
+	<string>Klavidor uses Face ID to fill a one-time code or a password from your vault, and to save and use your passkeys.</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

@@ -138,7 +138,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
     }
     final controller = ref.read(vaultControllerProvider.notifier);
     final vaultId = ref.read(vaultControllerProvider).vault.id;
-    // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Kemlock Server
+    // The anchors of the account's server spaces ride the vault's own sync: its WebDAV file, or an item on Klavidor Server
     final anchors = ref.read(spaceAnchorStoreProvider);
     final registry = ref.read(vaultRegistryProvider);
     final pushToken = ref.read(kemlockPushTokenProvider);

@@ -187,7 +187,7 @@ class LiveSocketRefused extends WebSocketException {
 /// Opens a WebSocket through the gate, with dart:io's own: the only place the app makes one. The gate refuses it
 /// while offline mode is on, an address that isn't `wss` is refused (`ws` only when [allowPlain], which tests use
 /// on loopback), and a certificate the system doesn't trust is accepted only when its SHA-256 is [pin], as the
-/// pinned HTTP client of Kemlock Server does. The upgrade follows no redirect, and it is made by hand since
+/// pinned HTTP client of Klavidor Server does. The upgrade follows no redirect, and it is made by hand since
 /// `WebSocket.connect` keeps a refusal's headers to itself: a [LiveSocketRefused] carries them.
 Future<LiveSocket> connectLiveSocket(
   NetworkGate gate,

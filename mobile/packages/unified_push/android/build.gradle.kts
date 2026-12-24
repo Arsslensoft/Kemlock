@@ -56,7 +56,7 @@ dependencies {
     // release: its PushService is the receiving side that 3.x keeps (MessagingReceiver is deprecated), and
     // it does the Web Push keys itself. It needs Tink (Apache-2.0) for them and nothing from Google Play
     // services or Firebase. Never add org.unifiedpush.android:embedded-fcm-distributor: that is the
-    // library that pulls Firebase in, and Kemlock has none (owner, 2026-11-22).
+    // library that pulls Firebase in, and Klavidor has none (owner, 2026-11-22).
     implementation("org.unifiedpush.android:connector:3.3.6")
 
     testImplementation("junit:junit:4.13.2")

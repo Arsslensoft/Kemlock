@@ -138,7 +138,7 @@ void main() {
     expect(recipients(tester), isEmpty);
   });
 
-  testWidgets('an expired key, a revoked key and a kind Kemlock does not use show their message and add nothing', (tester) async {
+  testWidgets('an expired key, a revoked key and a kind Klavidor does not use show their message and add nothing', (tester) async {
     final pgp = await open(tester);
     await paste(pgp, fixtureText('keys/gnupg/expiry/expired.public.asc'));
     expect(find.text(t('pgp.standing.expired', {'name': 'Fixture Expired'})), findsOneWidget);
@@ -151,7 +151,7 @@ void main() {
     expect(find.text(t('pgp.error.unsupportedKey', {'name': 'brainpoolP256r1'})), findsOneWidget);
 
     // A version 6 key is written to since add-post-quantum-pgp; RFC 9980's
-    // SLH-DSA key (A.5) is of a kind Kemlock does not use, named in full
+    // SLH-DSA key (A.5) is of a kind Klavidor does not use, named in full
     await paste(pgp, fixtureText('keys/rfc9980/a5-public.asc'));
     expect(find.text(t('pgp.error.unsupportedKey', {'name': 'SLH-DSA-SHAKE-128s'})), findsOneWidget);
 

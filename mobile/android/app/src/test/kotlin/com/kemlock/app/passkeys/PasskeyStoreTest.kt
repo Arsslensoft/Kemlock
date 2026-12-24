@@ -127,7 +127,7 @@ class PasskeyStoreTest {
             store.openCreated("main")
             throw AssertionError("Opened with an invalidated key")
         } catch (_: KeyInvalidatedException) {
-            // the screen says to open Kemlock once
+            // the screen says to open Klavidor once
         }
     }
 

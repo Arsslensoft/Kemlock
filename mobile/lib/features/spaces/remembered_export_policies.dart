@@ -23,7 +23,7 @@ import 'space_head_store.dart';
 import 'space_state.dart';
 
 /// The vault's anchors of the spaces' chains: on the device, and in the value the vault's sync carries when it syncs with
-/// Kemlock Server or WebDAV, so the anchors reach the account's other phones.
+/// Klavidor Server or WebDAV, so the anchors reach the account's other phones.
 final spaceAnchorStoreProvider = Provider<SyncedSpaceAnchorStore>(
   (ref) => SyncedSpaceAnchorStore(
     ref.watch(vaultStoreProvider),

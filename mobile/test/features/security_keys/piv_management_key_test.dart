@@ -213,7 +213,7 @@ void main() {
       expect(rig.notes.log, isEmpty);
     });
 
-    testWidgets('a card without the maker’s commands says it cannot change it from Kemlock', (tester) async {
+    testWidgets('a card without the maker’s commands says it cannot change it from Klavidor', (tester) async {
       final rig = await openPivRig(tester, card: FakePivCard(makerCommands: false));
       await _openManagementKey(rig);
       expect(find.text(t('piv.managementKey.cannot')), findsWidgets);
@@ -222,7 +222,7 @@ void main() {
   });
 }
 
-/// Kemlock as a phone runs it, with a vault open from [password] and the
+/// Klavidor as a phone runs it, with a vault open from [password] and the
 /// Security key sheet open on a key with [card], then its management key
 /// sheet.
 Future<void> _inTheApp(WidgetTester tester, TestApp app, String password, FakePivCard card) async {

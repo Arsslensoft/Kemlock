@@ -12,7 +12,7 @@
 // follows the next read; the sync run adds the collection of each entry.
 //
 // It fails closed. The reports live in memory and start empty, and the list of the account's server spaces is only known
-// after a network call (the settings hold the WebDAV spaces and the Kemlock account, not the server's spaces). So a login
+// after a network call (the settings hold the WebDAV spaces and the Klavidor account, not the server's spaces). So a login
 // with a `spaceId` counts as hidden until its space has reported its chain, unless the vault's settings are loaded and
 // list that id as a WebDAV space that has not moved, which has no grants and never hides; a moved space keeps its WebDAV id and
 // reports under its UUID, so its logins stay hidden until its chain says otherwise. Between unlock and a space's first sync, or with no
@@ -156,7 +156,7 @@ class HiddenPasswords {
   bool refusesWrite(VaultEntry<Object?> entry, {CollectionPick? pick}) => !canEdit(entry, pick: pick);
 
   /// Whether this account may sign in with [passkey], which a passkey provider asks before it offers it (`docs/space-passkeys.md` of
-  /// Kemlock-core): the vault's own always, and one of a WebDAV space that has not moved (it has no roles and no policies). One of a
+  /// Klavidor-core): the vault's own always, and one of a WebDAV space that has not moved (it has no roles and no policies). One of a
   /// server space only when its verified chain lets this account use it: a confirmed member with access to its collection, read-only
   /// and hidden-password members included, while the space's `noPasskeyUse` policy is off. It fails closed like [hides]: a space
   /// whose chain isn't reported yet offers nothing.

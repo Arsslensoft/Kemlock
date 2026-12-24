@@ -3,7 +3,7 @@
 /// screen shows while an iOS hand-off waits for a vault.
 ///
 /// On Android the sheet starts the transfer itself, through the build's [CredentialTransfer]. On
-/// iOS the other app does, and the system launches Kemlock with a token: the token waits here, in
+/// iOS the other app does, and the system launches Klavidor with a token: the token waits here, in
 /// memory and nothing else, until a vault is open, and only then does the sheet ask the system for
 /// the data, so the plain payload never sits in memory behind the lock screen (design decision 7).
 /// Both end in the same preview as a file.
@@ -22,8 +22,8 @@ import '../../ui/ui.dart';
 
 export '../../platform/credential_exchange.dart' show CredentialTransfer, CredentialTransferException, CredentialTransferProblem;
 
-/// The Credential Exchange credential types Kemlock keeps, which the Android request names: the
-/// exporter lists only the apps that hold some of them and sends no more. Types Kemlock can't keep
+/// The Credential Exchange credential types Klavidor keeps, which the Android request names: the
+/// exporter lists only the apps that hold some of them and sends no more. Types Klavidor can't keep
 /// (`file`, `wifi`, `api-key`, `generated-password`, `item-reference`) are left out of the ask.
 const credentialTypesKept = {
   'basic-auth',
@@ -50,7 +50,7 @@ final class PhoneTransfer extends ImportTransfer {
   const PhoneTransfer();
 }
 
-/// An iOS hand-off: the token of the export the system launched Kemlock for.
+/// An iOS hand-off: the token of the export the system launched Klavidor for.
 final class IosTransfer extends ImportTransfer {
   const IosTransfer(this.token);
 
@@ -80,7 +80,7 @@ enum ExchangeRow {
   /// Android, store build: a button that opens the system's list of exporters.
   phone,
 
-  /// iOS 26 and later: the steps to start the export in the other app, which Kemlock can't start.
+  /// iOS 26 and later: the steps to start the export in the other app, which Klavidor can't start.
   iosSteps,
 
   /// Android, free build: no row, and the help that says why and what to do instead.

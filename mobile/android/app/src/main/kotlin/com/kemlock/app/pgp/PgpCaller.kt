@@ -39,7 +39,7 @@ sealed class PgpCaller {
 
         /**
          * The caller with [packages] for its uid, [signing] read for its package and [label] its
-         * name. Several signers, no package (or several, a shared uid) and Kemlock itself
+         * name. Several signers, no package (or several, a shared uid) and Klavidor itself
          * ([ownPackage]) are refused.
          */
         fun of(packages: List<String>, ownPackage: String, signing: (String) -> PgpSigning?, label: (String) -> String?): PgpCaller {

@@ -1,4 +1,4 @@
-// What the widget tests of the Kemlock Server account sheets share: a signed-in phone over a table of routes, the sheet
+// What the widget tests of the Klavidor Server account sheets share: a signed-in phone over a table of routes, the sheet
 // under test opened over it, and the account the routes belong to.
 import 'dart:convert';
 
@@ -146,7 +146,7 @@ Future<SyncSheetKit> openAccountPage(
       // Android's, with passkeys of its own, unless the test says otherwise: the phone's channel answers nothing here
       platformPasskeysProvider.overrideWithValue(passkeys ?? FakePlatformPasskeys()),
       kemlockSetupPartsProvider.overrideWithValue(
-        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
       ...overrides,
     ],

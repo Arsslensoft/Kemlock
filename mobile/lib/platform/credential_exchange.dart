@@ -19,17 +19,17 @@ export 'package:kemlock_ports/kemlock_ports.dart'
         ExportVault,
         NotInThisBuild;
 
-/// The system's list of apps that can export to Kemlock, on Android in the store build (openspec:
+/// The system's list of apps that can export to Klavidor, on Android in the store build (openspec:
 /// plan add-credential-exchange, design decision 8). Tests put a fake in its place.
 final credentialTransferProvider = Provider<CredentialTransfer>((ref) => parts.makeCredentialTransfer());
 
-/// Kemlock as a source other apps' imports list, on Android in the store build; the free build's does
+/// Klavidor as a source other apps' imports list, on Android in the store build; the free build's does
 /// nothing. Switched off with the rest of export until plan add-credential-exchange, task 8.6, passes.
 /// Tests put a fake in its place.
 final credentialExportProvider = Provider<CredentialExport>((ref) => parts.makeCredentialExport());
 
 /// Another app's export on iOS 26 and later (design decision 7): the other app starts it, the system
-/// launches Kemlock with a token, and Kemlock reads the data only once a vault is open.
+/// launches Klavidor with a token, and Klavidor reads the data only once a vault is open.
 abstract interface class IosCredentialExchange {
   /// Whether this phone takes part: iOS 26 and later.
   Future<bool> supported();

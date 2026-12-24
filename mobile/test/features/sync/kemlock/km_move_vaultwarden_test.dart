@@ -1,4 +1,4 @@
-// A move from a Vaultwarden home to the fake Kemlock Server, end to end: the home is read and never written, whether it
+// A move from a Vaultwarden home to the fake Klavidor Server, end to end: the home is read and never written, whether it
 // keeps its entries sealed or plain; what another app changed in it comes along; and the vault's logins, which the home
 // never held, move as well.
 import 'dart:convert';
@@ -26,7 +26,7 @@ import 'km_move_kit.dart';
 import 'km_phone_kit.dart';
 import 'km_sync_kit.dart';
 
-/// One phone whose vault was kept in a Vaultwarden home, and that moves to Kemlock Server.
+/// One phone whose vault was kept in a Vaultwarden home, and that moves to Klavidor Server.
 class _Phone {
   _Phone(this.vw, this.target, this.rig, {required this.lists});
 

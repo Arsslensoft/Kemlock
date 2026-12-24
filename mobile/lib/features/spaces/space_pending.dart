@@ -1,4 +1,4 @@
-// Changes to a space made outside Kemlock clients, queued for an Admin's app to sign (docs/plans/add-server-spaces.md,
+// Changes to a space made outside Klavidor clients, queued for an Admin's app to sign (docs/plans/add-server-spaces.md,
 // design 2; the owner's decision of 2026-11-22). The server's SSO group sync changes
 // members, roles and grants with no signing key, which its own chain forbids (the space chain section of docs/crypto.md,
 // S2): so it queues each change as a **pending change**, and an Owner's or Admin's app

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// `otpauth://` and `otpauth-migration://` links other apps hand Kemlock:
+/// `otpauth://` and `otpauth-migration://` links other apps hand Klavidor:
 /// a site's "set up an authenticator" link, a QR code the camera read, or
 /// a Google Authenticator export (openspec: add-code-imports). On iOS
 /// the app is listed under Settings › General › AutoFill & Passwords ›

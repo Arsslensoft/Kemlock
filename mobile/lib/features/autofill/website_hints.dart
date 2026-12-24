@@ -1,6 +1,6 @@
 // What the website editor says about a rule: where it fills in the browser and
 // on phones, why a shared host fills on itself only, and what older versions of
-// Kemlock make of it (the add-cards-identities-and-websites plan, design
+// Klavidor make of it (the add-cards-identities-and-websites plan, design
 // decision 8). The words are the copy's `websiteRules.*` messages, so the
 // functions take the translator and have no Flutter import.
 import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
@@ -84,7 +84,7 @@ String phonesLine(Translate t, List<WebsiteRule> rules, WebsiteKind kind, {Publi
   return t('websiteRules.phones.on', {'domains': domains.map((domain) => _domain(t, domain)).join(', ')});
 }
 
-/// The lines of "What other apps see": what older versions of Kemlock fill a
+/// The lines of "What other apps see": what older versions of Klavidor fill a
 /// Host, Starts with or Exact website on, which is more than the rule says, and
 /// that they don't list a website that is on Regular expression, Never or a rule
 /// they don't know. Empty when nothing differs.

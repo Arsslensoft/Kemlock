@@ -178,7 +178,7 @@ class FakeExportTarget implements CredentialExportTarget {
   Future<void> cancel() async => cancelled++;
 }
 
-/// Stands in for Kemlock as an export source on Android (the build's [CredentialExport]): what was
+/// Stands in for Klavidor as an export source on Android (the build's [CredentialExport]): what was
 /// registered, the request that was waiting, those [send] delivers, and what was answered or refused.
 class FakeCredentialExport implements CredentialExport {
   FakeCredentialExport({this.waiting, this.answerProblem, this.clearProblem});
@@ -201,7 +201,7 @@ class FakeCredentialExport implements CredentialExport {
   /// The id of each refusal.
   final List<String> refused = [];
 
-  /// How many times Dart asked to take Kemlock out of other apps' lists.
+  /// How many times Dart asked to take Klavidor out of other apps' lists.
   int cleared = 0;
 
   /// How many times Dart asked for the waiting request.

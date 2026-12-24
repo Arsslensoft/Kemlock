@@ -1,4 +1,4 @@
-// Checks that the licence of every Dart package Kemlock ships with can be combined with the
+// Checks that the licence of every Dart package Klavidor ships with can be combined with the
 // AGPL-3.0-only (LICENSE): MIT, BSD, Apache-2.0, ISC and the like. It fails on a licence outside the
 // list, on a package whose licence file it can't read, and on a licence it can't tell.
 //
@@ -8,7 +8,7 @@
 // It runs `dart pub deps --json` in the project (run `flutter pub get` first) for the
 // packages the app depends on, finds each one's directory in .dart_tool/package_config.json, and reads
 // the licence files there (LICENSE, LICENSE.md, COPYING, UNLICENSE and the like). A package of
-// the Flutter SDK is BSD-3-Clause, and a package under packages/ is Kemlock's own.
+// the Flutter SDK is BSD-3-Clause, and a package under packages/ is Klavidor's own.
 //
 // The text of a licence file is matched against the wording of the licences in the allowlist, which
 // is how SPDX's own matching starts, not its whole algorithm: a file that holds several licences
@@ -188,7 +188,7 @@ function main(argv) {
 
     if (pkg.source === "path") {
       row.licences = ["AGPL-3.0-only"];
-      row.note = "Kemlock's own";
+      row.note = "Klavidor's own";
       continue;
     }
     if (pkg.source === "sdk") {

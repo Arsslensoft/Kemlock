@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 /// The folder that holds the kemlock_core package's libraries, read from `.dart_tool/package_config.json`
-/// (flutter test can't resolve a package URI itself): the Kemlock-core checkout pub fetched, or a local one an
+/// (flutter test can't resolve a package URI itself): the Klavidor-core checkout pub fetched, or a local one an
 /// override points at.
 final String coreLib = () {
   final configFile = File(p.join('.dart_tool', 'package_config.json'));

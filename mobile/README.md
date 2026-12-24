@@ -1,4 +1,4 @@
-# Kemlock for iOS and Android
+# Klavidor for iOS and Android
 
 The Flutter app. It replaced the React and Capacitor app that was at the root
 of this repository (last built at abcb758, in the history archived when the repository restarted
@@ -8,7 +8,7 @@ native storage keys. Its app id is `com.kemlock.app`, not the Capacitor app's
 `com.backmycodes.app`, so the stores treat it as a new app: a vault moves over
 through an encrypted export.
 
-Kemlock is free and open source (AGPLv3), and every feature is free in every build: there is
+Klavidor is free and open source (AGPLv3), and every feature is free in every build: there is
 no subscription, no in-app purchase and no ads.
 
 ## Running it

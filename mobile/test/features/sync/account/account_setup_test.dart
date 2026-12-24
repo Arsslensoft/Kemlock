@@ -33,7 +33,7 @@ Future<SyncSheetKit> _open(WidgetTester tester, FakeKemlockAccountServer server)
       kemlockClientFactoryProvider.overrideWithValue((pin) => server.client),
       deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
       kemlockSetupPartsProvider.overrideWithValue(
-        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
     ],
   );

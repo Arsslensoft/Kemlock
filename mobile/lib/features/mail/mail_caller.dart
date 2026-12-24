@@ -19,7 +19,7 @@ enum MailCallerRefusal {
   /// A uid that maps to no package, or to several.
   noPackage,
 
-  /// Kemlock itself.
+  /// Klavidor itself.
   itself,
 }
 

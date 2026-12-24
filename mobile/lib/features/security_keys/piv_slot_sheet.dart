@@ -47,7 +47,7 @@ String pivFingerprint(List<int> bytes) => [for (final byte in bytes) byte.toRadi
 /// The sheet of one slot: who its certificate names, who issued it, its
 /// dates, serial number, key and fingerprint, and what the slot is for;
 /// then Export, Copy, Import, Generate and Remove. A slot holding
-/// something Kemlock cannot read still offers export and replacement.
+/// something Klavidor cannot read still offers export and replacement.
 class PivSlotSheet extends ConsumerStatefulWidget {
   const PivSlotSheet({super.key, required this.piv, required this.slot});
 
@@ -75,7 +75,7 @@ class _PivSlotSheetState extends ConsumerState<PivSlotSheet> {
     final certificate = pivSlotCertificate(slot);
     final files = ref.read(fileServiceProvider);
     if (certificate == null) {
-      // Kept as it is: what Kemlock can't read, it doesn't change.
+      // Kept as it is: what Klavidor can't read, it doesn't change.
       await files.shareFile('${_slot.id}-slot.bin', bytes);
       return;
     }

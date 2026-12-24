@@ -33,7 +33,7 @@ import 'pgp_widgets.dart';
 
 /// Opens the Encrypt sheet, with [to] as its first recipient when given
 /// (a reply to whoever signed a decrypted message), and with [text] or
-/// [file] to encrypt already in place (something shared to Kemlock).
+/// [file] to encrypt already in place (something shared to Klavidor).
 Future<void> showEncryptSheet(BuildContext context, {PgpPerson? to, String? text, PickedPath? file}) => showAppBottomSheet<void>(
   context,
   label: context.t('pgp.encrypt.title'),

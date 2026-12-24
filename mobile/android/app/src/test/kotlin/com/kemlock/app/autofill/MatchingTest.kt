@@ -102,7 +102,7 @@ class MatchingTest {
 
     @Test
     fun knowsNoPlaceAnyOtherAppThatShowsAWebPage() {
-        // Taken for the app, a login saved or picked in a browser Kemlock doesn't know would follow every page
+        // Taken for the app, a login saved or picked in a browser Klavidor doesn't know would follow every page
         val browser = app("org.torproject.torbrowser", otherCert)
         val picks = listOf(Pick("v1", Target.App("org.torproject.torbrowser", hex(otherCert)), "bank"))
         for (target in listOf(

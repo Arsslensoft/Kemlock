@@ -17,7 +17,7 @@ final sendPinnedClientProvider = Provider<http.Client Function(String? pin)>(
   (ref) => gatedClientFactory(ref.watch(networkGateProvider), ref.watch(plainPinnedClientFactoryProvider)),
 );
 
-/// The owner's Sends of the vault's Kemlock Server account, or null when there is none to ask: no Kemlock Server sync,
+/// The owner's Sends of the vault's Klavidor Server account, or null when there is none to ask: no Klavidor Server sync,
 /// or the sync's host isn't running (the vault is locked, or offline mode has stopped sync).
 final sendsServiceProvider = Provider<SendsService?>((ref) {
   final host = ref.watch(kemlockHostProvider);

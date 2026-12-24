@@ -23,7 +23,7 @@ class SpacePolicyHold {
   final SpaceState chain;
   final String account;
 
-  /// The email the account signed in with, as the vault's Kemlock settings had it when the chain was read, or null. Sign-in
+  /// The email the account signed in with, as the vault's Klavidor settings had it when the chain was read, or null. Sign-in
   /// knows only the email typed, so this is how a space's policy is tied to the account that signs in.
   final String? email;
 

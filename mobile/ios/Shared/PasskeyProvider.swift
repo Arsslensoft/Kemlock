@@ -6,15 +6,15 @@ import Foundation
 enum PasskeyProvider {
   /// Why a registration is refused.
   enum Refusal: Equatable {
-    /// The site takes no ES256 key, the only kind Kemlock makes.
+    /// The site takes no ES256 key, the only kind Klavidor makes.
     case algorithm
-    /// The site lists a passkey Kemlock already holds for it.
+    /// The site lists a passkey Klavidor already holds for it.
     case excluded
   }
 
   /// Why a registration for [rpId] is refused, or nil to go ahead: no
   /// ES256 among [algorithms], or one of the [excluded] credentials among
-  /// the passkeys Kemlock [held] for that site. An empty list of algorithms
+  /// the passkeys Klavidor [held] for that site. An empty list of algorithms
   /// is WebAuthn's default, which takes ES256.
   static func refusal(algorithms: [Int], excluded: [Data], rpId: String, held: [VaultPasskey]) -> Refusal? {
     if !algorithms.isEmpty, !algorithms.contains(PasskeyBytes.es256) { return .algorithm }

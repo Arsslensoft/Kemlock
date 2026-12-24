@@ -84,7 +84,7 @@ List<Widget> _covers(BuildContext context, crypto.PgpKeyInfo info) {
 }
 
 /// Checks [contact] by scanning the code its owner shows: the armored key
-/// a Kemlock key sheet shows, or a fingerprint-only code. A code with the
+/// a Klavidor key sheet shows, or a fingerprint-only code. A code with the
 /// contact's fingerprint marks it checked today; any other leaves it as it
 /// was and says the code belongs to another key. True once it is checked.
 Future<bool> checkContactByScanning(BuildContext context, WidgetRef ref, Contact contact) async {

@@ -41,7 +41,7 @@ void main() {
       expect(detectManager('Site,Who,Secret\nGitHub,me,pw\n'), (source: ManagerSource.genericCsv, encrypted: false));
     });
 
-    test('leaves the authenticators, Credential Exchange files, links and Kemlock’s own exports to the older detection', () {
+    test('leaves the authenticators, Credential Exchange files, links and Klavidor’s own exports to the older detection', () {
       expect(detectManager('otpauth://totp/Dropbox:me?secret=JBSWY3DPEHPK3PXP&issuer=Dropbox\n'), isNull);
       expect(
         detectManager(

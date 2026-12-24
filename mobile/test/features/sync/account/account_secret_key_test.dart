@@ -171,7 +171,7 @@ void main() {
 
     expect(ownerCheck.reasons, [t('kemlock.acct.secretKey.save.confirm')]);
     final saved = files.saved.single;
-    expect(saved.name, 'kemlock-emergency-sheet.txt');
+    expect(saved.name, 'klavidor-emergency-sheet.txt');
     final text = utf8.decode(saved.bytes);
     expect(text, contains('Secret Key: ${key.format()}'));
     expect(text, contains(accountEmail));

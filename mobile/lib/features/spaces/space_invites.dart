@@ -1,4 +1,4 @@
-// The routes an invitation uses on Kemlock Server, beside the chain's (docs/plans/add-server-spaces.md, tasks 5.2 and 5.3):
+// The routes an invitation uses on Klavidor Server, beside the chain's (docs/plans/add-server-spaces.md, tasks 5.2 and 5.3):
 //
 // - `GET /kem/v1/spaces/{id}/lookup?email=` answers `{account, bundle, bundleSignature, keyVersion}`: the account that has
 //   the email, its public-key bundle and the bundle's self-signature (base64url), and the key version. It is limited to the space's Owners, Admins and members who manage users: `403` for anyone else,

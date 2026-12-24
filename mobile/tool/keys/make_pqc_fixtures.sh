@@ -45,7 +45,7 @@ make_key pqc-protected 'Fixture PQC Shortcut Protected <pqcp@example.org>' pqc -
 make_key ky1024-bp384 'Fixture Kyber 1024 <ky1024@example.org>' ed25519 ky1024_bp384 ''
 make_key ky1024-bp384-protected 'Fixture Kyber 1024 Protected <ky1024p@example.org>' ed25519 ky1024_bp384 "$PASS"
 
-# To the first key: with --force-ocb, and with Kemlock's Ed25519 key, which
+# To the first key: with --force-ocb, and with Klavidor's Ed25519 key, which
 # does not advertise AEAD, beside it, which gives SEIPD version 1
 ky=$(fpr_of ky768@example.org)
 q --trust-model always --force-ocb --encrypt --recipient "$ky" --output ky768-cv25519.force-ocb.gpg message.txt

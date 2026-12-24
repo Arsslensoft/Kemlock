@@ -1,12 +1,12 @@
-# Checking a build of Kemlock
+# Checking a build of Klavidor
 
-Kemlock's source is public so that anyone can read what the app does. This page is the
-other half: how anyone can check that an APK of Kemlock was built from that source and
+Klavidor's source is public so that anyone can read what the app does. This page is the
+other half: how anyone can check that an APK of Klavidor was built from that source and
 nothing else, by building it again and getting the same file.
 
 ## What this covers, and what it does not
 
-**Covered: the free build's Android APKs.** The free build is Kemlock made only of free
+**Covered: the free build's Android APKs.** The free build is Klavidor made only of free
 software, published on the repo's releases page and on F-Droid. Each of its releases can be
 rebuilt from its tag, in the environment described below, into APKs identical byte for byte
 to the published ones once the signature is set aside. There is one APK per processor type
@@ -74,15 +74,15 @@ With Docker (or Podman, `CONTAINER_ENGINE=podman`) installed, from a checkout of
 release's tag:
 
 ```bash
-git clone https://github.com/Arsslensoft/Kemlock.git && cd Kemlock
+git clone https://github.com/Arsslensoft/Klavidor.git && cd Klavidor
 git checkout v1.2.0
 mobile/tool/release/verify.sh v1.2.0 ~/Downloads/kemlock-1.2.0-arm64-v8a.apk
 ```
 
-It rebuilds the tag, checks the APK is signed by Kemlock's release key, and copies the
+It rebuilds the tag, checks the APK is signed by Klavidor's release key, and copies the
 APK's signature onto its own build, as F-Droid does. It prints `match` when the two are the
 same file. Otherwise it names the files inside the APK that differ, or says the key is not
-Kemlock's, and exits with an error. Several APKs of the release can be given at once; each
+Klavidor's, and exits with an error. Several APKs of the release can be given at once; each
 is checked against the one rebuild. The first run builds a container of about 11 GB and
 takes about an hour; later runs reuse the container.
 
@@ -132,7 +132,7 @@ A vault that syncs can instead be set up again in the new build and synced down.
 ## The browser extension
 
 The extension has its own repository,
-[Kemlock-browser](https://github.com/Arsslensoft/Kemlock-browser). Its
+[Klavidor-browser](https://github.com/Arsslensoft/Klavidor-browser). Its
 `docs/reproducible-builds.md` says how to rebuild its zips and compare them with the
 published ones.
 

@@ -11,7 +11,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('a call', () {
-    test('decodes, keeping only the extras Kemlock reads', () {
+    test('decodes, keeping only the extras Klavidor reads', () {
       final call = MailCall.fromMap({
         'requestId': 'r1',
         'resentFrom': 'r0',

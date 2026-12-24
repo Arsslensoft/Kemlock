@@ -65,7 +65,7 @@ class FakeFile {
   Uint8List? bytes;
 }
 
-/// An in-memory Kemlock Server behind a [MockClient], for one account, with the routes sync uses and the
+/// An in-memory Klavidor Server behind a [MockClient], for one account, with the routes sync uses and the
 /// rules the server's code (`crates/kemlock-api-kem`) has for them: DPoP proofs checked (ES256, `htm`,
 /// `htu`, `iat`, a fresh `jti`, `ath`, the server's `nonce`), tokens bound to the proof's key, refresh
 /// tokens that rotate and end the session when one is used twice, a revision that must be the stored one
@@ -292,7 +292,7 @@ class FakeKemlockServer {
         'version': '0.1.0',
         // As the server since d109724: its licence and where its source is (AGPL-3.0 section 13)
         'license': 'AGPL-3.0-only',
-        'sourceUrl': 'https://github.com/Arsslensoft/Kemlock-Server/tree/v0.1.0',
+        'sourceUrl': 'https://github.com/Arsslensoft/Klavidor-Server/tree/v0.1.0',
         'serverId': '00000000-0000-4000-8000-0000000000a1',
         'domain': 'https://kem.example.com',
         'setup': 'complete',

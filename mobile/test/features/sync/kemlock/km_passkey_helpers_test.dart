@@ -1,4 +1,4 @@
-// What a Kemlock Server security-key or passkey sign-in claims about itself: the origin a browser would report for the
+// What a Klavidor Server security-key or passkey sign-in claims about itself: the origin a browser would report for the
 // server's address, the names the server may ask a key about, and the client data an assertion signs.
 import 'dart:convert';
 import 'dart:typed_data';

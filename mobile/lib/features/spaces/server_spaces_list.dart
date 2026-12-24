@@ -1,9 +1,9 @@
-// A person's spaces on Kemlock Server, listed on the Spaces sheet beside their WebDAV spaces
+// A person's spaces on Klavidor Server, listed on the Spaces sheet beside their WebDAV spaces
 // (docs/plans/add-server-spaces.md, task 5.1). The two kinds are told apart: a server space is a different thing, with
 // members, roles and a chain, and it opens its own sheet (`ServerSpaceSheet`), where a WebDAV space has an invite and Leave.
 //
 // What the list needs from a signed-in vault comes in through [ServerSpacesSource], so a screen gives it the open
-// vault's connection and keys, and a test gives it a fake. With no source (a vault that doesn't sync with Kemlock Server)
+// vault's connection and keys, and a test gives it a fake. With no source (a vault that doesn't sync with Klavidor Server)
 // the section isn't shown.
 
 import 'dart:async';
@@ -62,7 +62,7 @@ String serverSpaceStatus(SpaceState? state, String account, {bool accepted = fal
   return me.role.wire;
 }
 
-/// The vault's spaces on Kemlock Server, read and opened through its connection.
+/// The vault's spaces on Klavidor Server, read and opened through its connection.
 abstract interface class ServerSpacesSource {
   /// The account's spaces, each with its chain verified.
   Future<List<ServerSpaceEntry>> load();
@@ -74,7 +74,7 @@ abstract interface class ServerSpacesSource {
   Future<ServerSpaceEntry> make(String name);
 }
 
-/// The source of the open vault's server spaces, or null when it has none to show: the vault's sync with Kemlock Server
+/// The source of the open vault's server spaces, or null when it has none to show: the vault's sync with Klavidor Server
 /// gives it (`kemlockServerSpacesSourceProvider`). A test overrides it.
 final serverSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) => ref.watch(kemlockServerSpacesSourceProvider));
 
@@ -84,8 +84,8 @@ const serverSpacesLeaveOneKey = ValueKey('server-spaces-leave-one');
 /// The key of the notice that no space may be made while the account is in a space that allows only one, for tests.
 const serverSpacesMakeBlockedKey = ValueKey('server-spaces-make-blocked');
 
-/// What moves a WebDAV space to Kemlock Server and closes its copy: the same open vault's source, when it can. Null for a vault
-/// that doesn't sync with Kemlock Server. A test overrides it.
+/// What moves a WebDAV space to Klavidor Server and closes its copy: the same open vault's source, when it can. Null for a vault
+/// that doesn't sync with Klavidor Server. A test overrides it.
 final spaceMoverProvider = Provider<SpaceMover?>((ref) {
   final source = ref.watch(serverSpacesSourceProvider);
   return source is SpaceMover ? source as SpaceMover : null;

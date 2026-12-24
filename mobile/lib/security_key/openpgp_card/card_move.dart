@@ -22,8 +22,8 @@ import 'card_operations.dart';
 import 'card_session.dart';
 
 /// The attributes a place needs for [key]; null for a kind no card place
-/// takes, or whose secret Kemlock cannot take out of its packet: NIST
-/// P-256 and P-384, which Kemlock uses on a card but cannot move there.
+/// takes, or whose secret Klavidor cannot take out of its packet: NIST
+/// P-256 and P-384, which Klavidor uses on a card but cannot move there.
 CardAlgorithm? cardAttributesFor(KeyPacket key, CardPlace place) {
   final CardAlgorithm algorithm;
   switch ((key.algorithm, key.name)) {
@@ -66,7 +66,7 @@ class CardMovePlan {
 /// place the newest valid encryption subkey, else the primary key if it
 /// may encrypt; to the authentication place the newest valid
 /// authentication subkey. A place with no part is left as it is. A part
-/// of a kind the card does not list for its place, or Kemlock does not
+/// of a kind the card does not list for its place, or Klavidor does not
 /// use, gives [CardMovePlan.cannotHold].
 CardMovePlan cardMovePlan(Uint8List transferableSecretKey, CardSnapshot snapshot, DateTime now) {
   final key = readTransferableKey(transferableSecretKey);
@@ -180,7 +180,7 @@ final class CardMoveSecrets {
   /// Takes the secret of each part of [plan] out of
   /// [transferableSecretKey], with [passphrase] when the key keeps its own.
   /// Throws the `PgpException` of `unlockSecretKey`: a wrong passphrase,
-  /// or a kind whose secret Kemlock cannot take out.
+  /// or a kind whose secret Klavidor cannot take out.
   factory CardMoveSecrets.unlock(Uint8List transferableSecretKey, CardMovePlan plan, {String? passphrase}) {
     final packets = [
       for (final packet in readPackets(transferableSecretKey))

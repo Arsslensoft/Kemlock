@@ -5,7 +5,7 @@
 /// hold, so that a vault set to lock when hidden does not lock between the
 /// screen closing and the mail app sending the request again. The grant
 /// ends when that request is answered, or after [MailGrants.lasts]; if
-/// the vault locks when hidden and no screen of Kemlock is in front then,
+/// the vault locks when hidden and no screen of Klavidor is in front then,
 /// it locks. Nothing else about a mail request touches auto-lock.
 library;
 

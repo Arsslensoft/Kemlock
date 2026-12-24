@@ -74,7 +74,7 @@ void main() {
     expect(app.autofill.calls.where((call) => call == 'passkeySettings'), hasLength(2));
   });
 
-  testWidgets('says so once the phone takes passkeys from Kemlock', (tester) async {
+  testWidgets('says so once the phone takes passkeys from Klavidor', (tester) async {
     final app = await _openSheet(tester, passkeys: const PasskeyStatus(supported: true, enabled: true));
 
     await tester.tap(_switch);

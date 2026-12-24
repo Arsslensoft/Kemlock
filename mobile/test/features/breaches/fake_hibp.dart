@@ -55,6 +55,6 @@ class FakeHibp {
   /// This service in place of the real one, and a user agent that needs no plugin.
   List<Override> get overrides => [
     hibpClientProvider.overrideWithValue(client),
-    hibpUserAgentProvider.overrideWith((ref) async => 'Kemlock/1.1.0'),
+    hibpUserAgentProvider.overrideWith((ref) async => 'Klavidor/1.1.0'),
   ];
 }

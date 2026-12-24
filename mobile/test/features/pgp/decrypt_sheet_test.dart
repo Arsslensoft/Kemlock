@@ -326,7 +326,7 @@ void main() {
 
     testWidgets('a message to a since-revoked key opens, with a note that the key is revoked', (tester) async {
       final pgp = await open(tester, keys: ['revoked']);
-      // Neither GnuPG nor Kemlock's own entry point encrypts to a revoked
+      // Neither GnuPG nor Klavidor's own entry point encrypts to a revoked
       // key, so the message is written a layer down, to its subkey's packet
       final revoked = base64.decode(pgp.app.state.keys.single.publicKey!);
       final armored = (await tester.runAsync(() async {

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Checks published APKs of the free build against their source (openspec:
 # add-fdroid-release, design decision 8). Run it from a checkout of the
-# release's tag; it needs Docker or Podman and nothing of Kemlock's:
+# release's tag; it needs Docker or Podman and nothing of Klavidor's:
 #
 #   mobile/tool/release/verify.sh <tag> <published.apk>...
 #
 # It builds the release container from this checkout, rebuilds the tag in it
-# with build.sh, checks that each APK is signed by Kemlock's release key
+# with build.sh, checks that each APK is signed by Klavidor's release key
 # (release-key.sha256), and copies its signature onto the rebuild of the same
 # processor type with apksigcopier, as F-Droid does. For each it prints
 # "match" when the two are the same file, or names the files inside that
-# differ, or says the key is not Kemlock's; it exits non-zero unless every one
+# differ, or says the key is not Klavidor's; it exits non-zero unless every one
 # matched. REPO is where to clone the tag from, by default this checkout's
 # repository.
 set -euo pipefail
@@ -72,7 +72,7 @@ fi
     published="published-$n.apk"
     signer="$("$build_tools/apksigner" verify --print-certs "$published" 2>/dev/null | sed -n "s/^Signer #1 certificate SHA-256 digest: //p")"
     if [ "$signer" != "$expected" ]; then
-      echo "$name: not Kemlock'"'"'s key: signed by ${signer:-no valid key}, and the repo records $expected"
+      echo "$name: not Klavidor'"'"'s key: signed by ${signer:-no valid key}, and the repo records $expected"
       failed=1
       continue
     fi
@@ -80,7 +80,7 @@ fi
     rebuilt="$(ls kemlock-*-"$abi"-unsigned.apk)"
     # --unsigned: the rebuild is unsigned, and only the published signature, copied onto it, must verify
     if apksigcopier compare --unsigned "$published" "$rebuilt" >/dev/null 2>&1; then
-      echo "$name: match, the rebuild of $tag ($rebuilt) signed by Kemlock'"'"'s key"
+      echo "$name: match, the rebuild of $tag ($rebuilt) signed by Klavidor'"'"'s key"
     else
       echo "$name: no match; these files differ from the rebuild of $tag:"
       diff <(entries "$published") <(entries "$rebuilt") | sed -n "s/^[<>] [0-9a-f]* /  /p" | sort -u

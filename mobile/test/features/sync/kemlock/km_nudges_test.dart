@@ -1,5 +1,5 @@
 // Nudges from other devices (add-kemlock-server-sync, task 11.2): a `sync`
-// nudge runs the scheduler only while the vault is open and Kemlock Server sync
+// nudge runs the scheduler only while the vault is open and Klavidor Server sync
 // is on with push left on, and a nudge of a type this version does not know is
 // dropped. The push token goes to the server with the device.
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +51,7 @@ Future<void> _nudge(WidgetTester tester, FakePushTokens push, PushNudge nudge) a
 }
 
 void main() {
-  testWidgets('a sync nudge runs the scheduler while Kemlock Server sync is on', (tester) async {
+  testWidgets('a sync nudge runs the scheduler while Klavidor Server sync is on', (tester) async {
     final opened = await _open(tester, settings: const SyncSettings(kemlock: _target));
 
     await _nudge(tester, opened.push, PushNudge.sync);
@@ -59,7 +59,7 @@ void main() {
     expect(opened.requests, [1]);
   });
 
-  testWidgets('a sync nudge is dropped when sync is not Kemlock Server', (tester) async {
+  testWidgets('a sync nudge is dropped when sync is not Klavidor Server', (tester) async {
     final opened = await _open(tester);
 
     await _nudge(tester, opened.push, PushNudge.sync);

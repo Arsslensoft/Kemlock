@@ -69,7 +69,7 @@ Uint8List withoutBackSignatures(Uint8List key) {
 
 /// [key], an unprotected Ed25519 secret key, with [subkey] bound to it as
 /// one more encryption subkey, made at [created] and expiring [expiry]
-/// seconds later (0 for never): a binding signature Kemlock makes here.
+/// seconds later (0 for never): a binding signature Klavidor makes here.
 Future<Uint8List> withSubkey(Uint8List key, KeyPacket subkey, {required DateTime created, int expiry = 0}) async {
   final primary = parseKeyPacket(readPackets(key).first);
   final seed = (unlockSecretKey(primary) as Ed25519Secret).seed;
@@ -201,7 +201,7 @@ void main() {
       expect(certificate.decryptionKeys(parsePkesk(packetBody('rfc9580/a8-x25519-ocb.asc', 1))), hasLength(1));
     });
 
-    test('a curve Kemlock does not use is named', () async {
+    test('a curve Klavidor does not use is named', () async {
       final certificate = await _read(Keys.brainpool);
       expect(() => certificate.encryptionKey(now), throwsUnsupported('brainpoolP256r1'));
       expect(() => certificate.signingKey(now), throwsUnsupported('brainpoolP256r1'));

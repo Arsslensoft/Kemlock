@@ -1,4 +1,4 @@
-// "Shared to Kemlock": what was shared, and Encrypt and Sign, each opening
+// "Shared to Klavidor": what was shared, and Encrypt and Sign, each opening
 // its sheet with the item in place (openspec: add-share-extension,
 // decision 10).
 

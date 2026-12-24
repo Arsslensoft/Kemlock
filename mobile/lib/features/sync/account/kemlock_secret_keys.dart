@@ -1,4 +1,4 @@
-/// The Secret Key of a Kemlock Server account on this phone (`km_secret_key_store.dart`), kept as a sealed value of the
+/// The Secret Key of a Klavidor Server account on this phone (`km_secret_key_store.dart`), kept as a sealed value of the
 /// open vault, beside the account's own keys (`keyKemlockAccount`): the vault's key protects both, and both go with the
 /// vault. The server never has the Secret Key, so a phone that signs in again needs it, and the Emergency Sheet is how a
 /// person keeps a copy of their own.

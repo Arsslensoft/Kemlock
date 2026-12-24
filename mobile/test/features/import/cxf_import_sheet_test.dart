@@ -36,7 +36,7 @@ void main() {
     expect(find.text(t('import.mode.replace')), findsNothing);
   });
 
-  testWidgets('says that a version Kemlock does not read is not read, naming it', (tester) async {
+  testWidgets('says that a version Klavidor does not read is not read, naming it', (tester) async {
     final files = FakeFiles();
     await openSheet(tester, showImportSheet, vault: RecordingVault(), files: files);
     final v2 = jsonEncode({

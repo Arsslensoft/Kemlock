@@ -33,7 +33,7 @@ final class CardBadSignature extends CardError {
   const CardBadSignature();
 }
 
-/// SHA-512, the hash every signature Kemlock makes uses.
+/// SHA-512, the hash every signature Klavidor makes uses.
 const _sha512 = 10;
 
 String _hex(List<int> bytes) => [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join().toUpperCase();

@@ -36,7 +36,7 @@ final _words = parseWordList(File('assets/data/eff_large_wordlist.txt').readAsSt
 
 final Map<String, Object?> _phone = {
   'id': 'dev-1',
-  'name': 'Kemlock on Pixel 9',
+  'name': 'Klavidor on Pixel 9',
   'kind': 'kemlock-android',
   'createdAt': '2026-11-01T08:00:00Z',
   'lastSeenAt': '2026-11-22T09:00:00Z',
@@ -46,7 +46,7 @@ final Map<String, Object?> _phone = {
 
 final Map<String, Object?> _extension = {
   'id': 'dev-2',
-  'name': 'Kemlock extension',
+  'name': 'Klavidor extension',
   'kind': 'kemlock-browser',
   'createdAt': '2026-10-01T08:00:00Z',
   'lastSeenAt': '2026-11-20T09:00:00Z',
@@ -126,7 +126,7 @@ void main() {
   testWidgets('one row for a phone, with its date, and this phone marked', (tester) async {
     await _open(tester, [_phone]);
 
-    expect(find.text('Kemlock on Pixel 9'), findsOneWidget);
+    expect(find.text('Klavidor on Pixel 9'), findsOneWidget);
     expect(find.text(t('kemlock.devices.thisPhone')), findsOneWidget);
     expect(find.text(t('kemlock.devices.lastSeen', {'when': _when(tester, '2026-11-22T09:00:00Z')})), findsOneWidget);
     expect(find.text(t('kemlock.devices.signOut')), findsNothing, reason: 'this phone is signed out by turning sync off');
@@ -138,7 +138,7 @@ void main() {
       {..._extension, 'lastSeenAt': null},
     ]);
 
-    expect(find.text('Kemlock extension'), findsOneWidget);
+    expect(find.text('Klavidor extension'), findsOneWidget);
     expect(find.text(t('kemlock.devices.lastSeen', {'when': t('kemlock.devices.never')})), findsOneWidget);
   });
 

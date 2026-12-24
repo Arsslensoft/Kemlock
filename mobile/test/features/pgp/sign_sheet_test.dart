@@ -191,7 +191,7 @@ void main() {
   });
 
   // openspec: add-post-quantum-pgp, task 8.3
-  testWidgets('a key Kemlock cannot sign with is not offered; a GnuPG-format key says its signatures stay Ed25519', (tester) async {
+  testWidgets('a key Klavidor cannot sign with is not offered; a GnuPG-format key says its signatures stay Ed25519', (tester) async {
     final pgp = await open(tester, keys: ['slhdsa', 'pq-gnupg']);
     // RFC 9980's A.5 SLH-DSA key, first in the vault, goes by its user ID's name
     expect(find.descendant(of: find.byType(SignSheet), matching: find.textContaining('PQC user')), findsNothing);

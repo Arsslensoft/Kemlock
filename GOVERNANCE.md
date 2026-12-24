@@ -1,6 +1,6 @@
 # Governance
 
-Kemlock is a small project with one maintainer, who is accountable for what ships. This page says how
+Klavidor is a small project with one maintainer, who is accountable for what ships. This page says how
 decisions are made, so that they are predictable and so that the project can grow past one person.
 
 ## Roles

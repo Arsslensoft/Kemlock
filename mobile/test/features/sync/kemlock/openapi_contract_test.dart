@@ -57,7 +57,7 @@ const _gaps = <ContractGap>[];
 
 const _password = 'correct horse battery staple';
 const _email = 'me@example.com';
-const _device = KmDeviceInfo(name: 'Kemlock on Pixel 9', kind: 'kemlock-android');
+const _device = KmDeviceInfo(name: 'Klavidor on Pixel 9', kind: 'kemlock-android');
 const _userId = '00000000-0000-4000-8000-000000000001';
 const _itemA = '3f2c9a71-e4b0-4856-8a00-0000000000a1';
 const _itemB = '3f2c9a71-e4b0-4856-8a00-0000000000b2';
@@ -379,7 +379,7 @@ void main() {
         ..deviceList = [
           {
             'id': FakeKemlockServer.deviceId,
-            'name': 'Kemlock on Pixel 9',
+            'name': 'Klavidor on Pixel 9',
             'kind': 'kemlock-android',
             'createdAt': '2026-11-20T10:00:00Z',
             'lastSeenAt': '2026-11-22T10:00:00Z',

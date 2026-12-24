@@ -8,7 +8,7 @@
          transfer to a new phone (security audit 2026-11-21, I6). No Keystore-bound file, cache or attachment is
          included; BackupRulesTest keeps it so. -->
     <application
-        android:label="Kemlock"
+        android:label="Klavidor"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -18,7 +18,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:supportsRtl="true"
         tools:ignore="CredentialDependency">
-        <!-- singleTask: a share or a set-up link from another app comes to Kemlock's own task, through
+        <!-- singleTask: a share or a set-up link from another app comes to Klavidor's own task, through
              onNewIntent when it runs, never into the other app's task, where that app holds the screens
              around it. -->
         <activity
@@ -55,7 +55,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="kemlock" android:host="sso" />
             </intent-filter>
-            <!-- Sharing to Kemlock: a piece of text, or one file of any type (ShareChannel). Several files at once
+            <!-- Sharing to Klavidor: a piece of text, or one file of any type (ShareChannel). Several files at once
                  (SEND_MULTIPLE) are not taken. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -219,7 +219,7 @@
         </receiver>
 
         <!-- Google's usage-log transport, which ML Kit brings with it, uploads on its own schedule and has
-             no off switch. Kemlock has no use for that log, so the service that finds the upload backend, the
+             no off switch. Klavidor has no use for that log, so the service that finds the upload backend, the
              job that uploads and the alarm that retries are taken out of the merged manifest, for every
              user and not only while offline mode is on (openspec: add-offline-mode, decision 8). The free build
              has no ML Kit and so none of them, which lint is told (openspec: add-fdroid-release). -->
@@ -256,7 +256,7 @@
     <!-- Fingerprint and face unlock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Other apps' overlays are hidden over Kemlock's screens, from Android 12 (ObscuredTouches). Granted
+    <!-- Other apps' overlays are hidden over Klavidor's screens, from Android 12 (ObscuredTouches). Granted
          at install, with no prompt. -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 

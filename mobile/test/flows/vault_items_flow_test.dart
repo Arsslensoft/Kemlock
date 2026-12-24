@@ -131,7 +131,7 @@ void main() {
     await pumpUntil(tester, find.text(t('export.success')));
     await tapOn(tester, find.text(t('export.close')));
     final saved = files.saved.single;
-    expect(saved.name, matches(RegExp(r'^kemlock-export-.*\.zip$')));
+    expect(saved.name, matches(RegExp(r'^klavidor-export-.*\.zip$')));
     expect(saved.mimeType, 'application/zip');
 
     // Wiped from the lock screen, files and all

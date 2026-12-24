@@ -1,4 +1,4 @@
-// Moving a WebDAV space to Kemlock Server (docs/plans/add-server-spaces.md, design 7 and task 8.1), against the fake server
+// Moving a WebDAV space to Klavidor Server (docs/plans/add-server-spaces.md, design 7 and task 8.1), against the fake server
 // with the account's real keys: the space is made under the legacy-id UUID of its WebDAV id, every entry goes to "Everyone"
 // under its own id or its legacy-id UUID and keeps its own id inside, the manifest is signed, and the space is read back and
 // compared before it counts as moved. A difference keeps the space on WebDAV.

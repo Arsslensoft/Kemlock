@@ -252,7 +252,7 @@ void main() {
       expect(_onPressed(tester, t('sends.make')), isNull);
     });
 
-    testWidgets('says so when there is no Kemlock Server sync', (tester) async {
+    testWidgets('says so when there is no Klavidor Server sync', (tester) async {
       final app = _SheetsApp(tester, null);
       await app.start();
       await app.openNewSend();

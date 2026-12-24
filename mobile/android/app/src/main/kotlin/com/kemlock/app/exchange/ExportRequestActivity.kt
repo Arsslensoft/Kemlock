@@ -15,7 +15,7 @@ import io.flutter.embedding.engine.FlutterEngine
 /**
  * The screen of an export to another app (openspec: plan add-credential-exchange, task 8.4): what
  * the store build's exported activity (`credential_transfer`'s `ExportActivity`) starts for a result
- * once it has checked that the system's selector started it for an entry Kemlock registered. It is
+ * once it has checked that the system's selector started it for an entry Klavidor registered. It is
  * a `FlutterFragmentActivity` on the process's engine, like `MailRequestActivity`, so the person
  * sees the open vault's Dart: the lock screen first, then the sheet that says what would go and to
  * which app and asks the owner. `FLAG_SECURE`, out of the recent apps, and not exported.

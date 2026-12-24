@@ -31,7 +31,7 @@ import 'report_settings.dart';
 import 'security_local.dart';
 import 'security_report.dart';
 
-/// The source of the open vault's space reports, or null when it has none: no Kemlock Server, none open (locked, or offline mode).
+/// The source of the open vault's space reports, or null when it has none: no Klavidor Server, none open (locked, or offline mode).
 /// A test overrides it.
 final spaceReportsSourceProvider = Provider<SpaceReportsSource?>((ref) {
   final source = ref.watch(serverSpacesSourceProvider);

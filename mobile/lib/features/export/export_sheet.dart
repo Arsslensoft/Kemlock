@@ -36,10 +36,10 @@ import 'transfer_widgets.dart';
 Future<void> showExportSheet(BuildContext context) =>
     showAppBottomSheet<void>(context, label: context.t('export.title'), builder: (_) => const ExportSheet());
 
-/// `kemlock-export-2026-10-16T09-00-00.json`: the time the export was made,
+/// `klavidor-export-2026-10-16T09-00-00.json`: the time the export was made,
 /// in UTC; `.zip` for an archive with attached files.
 String exportFileName(DateTime now, {bool archive = false}) =>
-    'kemlock-export-${isoString(now).replaceAll(RegExp('[:.]'), '-').substring(0, 19)}.${archive ? 'zip' : 'json'}';
+    'klavidor-export-${isoString(now).replaceAll(RegExp('[:.]'), '-').substring(0, 19)}.${archive ? 'zip' : 'json'}';
 
 /// Where an export archive is built before it is saved, and deleted from
 /// once it is saved, or with an encrypted one once the export sheet closes;

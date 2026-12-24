@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Signs the free build's unsigned release APKs with Kemlock's release key, on
+# Signs the free build's unsigned release APKs with Klavidor's release key, on
 # the owner's machine and never on a build machine (openspec:
 # add-fdroid-release, design decision 8). The signed file is the built file
 # with a signature added and nothing else changed.

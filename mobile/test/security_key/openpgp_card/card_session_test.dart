@@ -364,7 +364,7 @@ void main() {
       expect(card.forbiddenSeen, isEmpty);
     });
 
-    test('a KDF object Kemlock cannot follow sends nothing and spends no try', () async {
+    test('a KDF object Klavidor cannot follow sends nothing and spends no try', () async {
       card.kdf = Uint8List.fromList([0x81, 0x01, 0x04]);
 
       await expectLater(

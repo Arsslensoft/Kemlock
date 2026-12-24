@@ -9,17 +9,17 @@ import java.security.MessageDigest
  *
  * - registration: authenticator data with the flags user present, user verified, backup
  *   eligible, backup state and attested credential data (0x5D), a signature counter of 0,
- *   Kemlock's AAGUID, the credential id and the ES256 public key as a COSE key; and the
+ *   Klavidor's AAGUID, the credential id and the ES256 public key as a COSE key; and the
  *   attestation object `{"fmt": "none", "attStmt": {}, "authData": …}` in canonical CBOR;
  * - assertion: authenticator data with user present, user verified, backup eligible and
  *   backup state (0x1D) and a counter of 0, and the bytes signed: that authenticator data
  *   followed by the client data's SHA-256.
  */
 object PasskeyBytes {
-    /** Kemlock's AAGUID, which says which provider made a passkey. */
+    /** Klavidor's AAGUID, which says which provider made a passkey. */
     const val AAGUID = "f85899be-d2db-4b3b-9b10-9b48e146dc1c"
 
-    /** COSE's number for ES256, ECDSA over P-256 with SHA-256: the only algorithm Kemlock makes. */
+    /** COSE's number for ES256, ECDSA over P-256 with SHA-256: the only algorithm Klavidor makes. */
     const val ES256 = -7
 
     /** UP, UV, BE, BS, AT. */

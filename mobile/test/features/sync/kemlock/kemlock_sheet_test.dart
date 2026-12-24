@@ -1,4 +1,4 @@
-// The sheet of a vault that syncs with Kemlock Server (add-kemlock-server-sync,
+// The sheet of a vault that syncs with Klavidor Server (add-kemlock-server-sync,
 // task 8.7): what it shows, what it asks after a run the removal guard stopped,
 // and that Turn off signs out and keeps every entry.
 import 'package:flutter_test/flutter_test.dart';
@@ -71,7 +71,7 @@ class _RestoredHost extends Fake implements KmHost {
   Future<void> acceptRestored([String scope = kemlockScope]) async => accepted.add(scope);
 }
 
-/// A vault that syncs with Kemlock Server, its sheet open. [signedOut] records each sign-out the host is asked for.
+/// A vault that syncs with Klavidor Server, its sheet open. [signedOut] records each sign-out the host is asked for.
 Future<SyncSheetKit> _open(WidgetTester tester, {List<KemlockTarget>? signedOut, bool unreachable = false, FakePushTokens? phone}) async {
   final push = phone ?? FakePushTokens.apns();
   addTearDown(push.close);
@@ -376,5 +376,5 @@ void main() {
   });
 }
 
-/// A sealed value of another feature, which turning Kemlock Server sync off must not touch.
+/// A sealed value of another feature, which turning Klavidor Server sync off must not touch.
 const keyOtherSealed = 'backmycodes_another_feature';

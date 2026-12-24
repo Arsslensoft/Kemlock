@@ -185,7 +185,7 @@ Future<List<_OpenUri>> _openUris(Object? list, BwKey key) async {
 
 // ─── The writer ───
 
-/// Makes and changes Kemlock's items, as the request bodies the API takes.
+/// Makes and changes Klavidor's items, as the request bodies the API takes.
 class VwWriter {
   VwWriter({required this.userKey, required this.userId});
 
@@ -455,7 +455,7 @@ class VwWriter {
       login['username'] = await _encOrNull(values['username'] as String?, key);
       login['totp'] = await _encOrNull(values['totp'] as String?, key);
       // The URIs after the first change only when the code's own websites did on the phone, or
-      // when the item carries the sum of them, which then follows what Kemlock writes
+      // when the item carries the sum of them, which then follows what Klavidor writes
       final before = claim.entry is OtpAccount ? (claim.entry! as OtpAccount).rules : const <WebsiteRule>[];
       final after = (entry as OtpAccount).rules;
       final changed = !const ListEquality<WebsiteRule>().equals(before, after);
@@ -494,7 +494,7 @@ class VwWriter {
     }
   }
 
-  /// [claim]'s linked login without Kemlock: its code and the `Kemlock`
+  /// [claim]'s linked login without Klavidor: its code and the `Kemlock`
   /// field removed, everything else as it was.
   Future<Map<String, Object?>> unlink(EntryClaim claim) async {
     final next = _copy(claim.cipher);
@@ -571,7 +571,7 @@ class VwWriter {
   }
 }
 
-/// The item's own values a plain entry is shown with: for a login Kemlock
+/// The item's own values a plain entry is shown with: for a login Klavidor
 /// made, its name, username, code, notes and favourite; for a linked one,
 /// the code; for backup codes, the note's name and text.
 Map<String, Object?> plainValues(Object entry, {required bool own}) => switch (entry) {

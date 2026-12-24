@@ -1,4 +1,4 @@
-// Checks that the licence of every Android library Kemlock ships with can be combined with the
+// Checks that the licence of every Android library Klavidor ships with can be combined with the
 // AGPL-3.0-only (LICENSE), as check_licenses.mjs does for the Dart packages.
 //
 //   ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath > deps.txt   # in mobile/android

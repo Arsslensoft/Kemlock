@@ -110,7 +110,7 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" --repo "$REPO" --clobber out/*.apk out/SHA256SUMS
           else
             gh release create "$GITHUB_REF_NAME" --repo "$REPO" --draft --verify-tag \
-              --title "Kemlock $GITHUB_REF_NAME" \
+              --title "Klavidor $GITHUB_REF_NAME" \
               --notes "Unsigned APKs of the free build, built twice and found the same. To be signed with tool/release/sign.sh before publishing." \
               out/*.apk out/SHA256SUMS
           fi

@@ -1,4 +1,4 @@
-// A signed-in phone for widget tests of the Kemlock Server sheets: the vault's
+// A signed-in phone for widget tests of the Klavidor Server sheets: the vault's
 // sealed values in memory, and a host over a fake server with a session bound
 // to a software device key.
 import 'dart:convert';

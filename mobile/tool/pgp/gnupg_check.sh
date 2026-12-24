@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that GnuPG accepts every message and signature Kemlock writes
+# Checks that GnuPG accepts every message and signature Klavidor writes
 # (tasks 8.2 and 13.2 of the add-pgp-messages change). It imports the
 # fixture keys into a throwaway GNUPGHOME, then, for each file that
 # test/fixtures/pgp/kemlock/manifest.txt lists:
@@ -110,4 +110,4 @@ while read -r file kind plain signed; do
 done < "$SAMPLES/manifest.txt"
 
 [ "$count" -gt 0 ] || fail "no samples in $SAMPLES/manifest.txt"
-echo "PASS: GnuPG decrypted and verified all $count files Kemlock wrote, with no warning"
+echo "PASS: GnuPG decrypted and verified all $count files Klavidor wrote, with no warning"

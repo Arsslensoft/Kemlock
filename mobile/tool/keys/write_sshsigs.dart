@@ -1,4 +1,4 @@
-// Signs one file with Kemlock's code and each unprotected SSH key of
+// Signs one file with Klavidor's code and each unprotected SSH key of
 // test/fixtures/keys/openssh that the vault keeps (Ed25519, ECDSA P-256 and
 // P-384, RSA), and writes `<key>.sig` into a new directory.
 // tool/keys/sshsig_check.sh runs it and gives the signatures to

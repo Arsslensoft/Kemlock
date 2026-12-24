@@ -137,7 +137,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
   /// says nothing about it: a response that comes after the vault locked, or another one opened, belongs to a session that is gone.
   bool _current(Object? session) => ref.mounted && session != null && identical(ref.read(vaultControllerProvider).session, session);
 
-  /// The server, unless offline mode is on or the vault has no Kemlock Server.
+  /// The server, unless offline mode is on or the vault has no Klavidor Server.
   SpaceReportsSource? get _source => ref.read(offlineProvider) ? null : ref.read(spaceReportsSourceProvider);
 
   /// Reads the requests of every space the account may hold some in: after each sync.

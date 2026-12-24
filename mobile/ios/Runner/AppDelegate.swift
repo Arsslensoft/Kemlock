@@ -31,7 +31,7 @@ import UserNotifications
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
-  /// No keyboard of another app is shown in Kemlock: iOS keeps them out of hidden password fields
+  /// No keyboard of another app is shown in Klavidor: iOS keeps them out of hidden password fields
   /// only, and a secret typed by hand, a note or a password being shown would go through one that
   /// may send what is typed elsewhere. FlutterAppDelegate has no answer of its own to call.
   override func application(

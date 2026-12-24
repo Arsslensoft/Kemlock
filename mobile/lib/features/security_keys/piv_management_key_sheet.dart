@@ -19,7 +19,7 @@ import 'key_widgets.dart';
 import 'piv_controller.dart';
 import 'piv_key_prompt.dart';
 
-/// Opens the management key sheet: what the key is, where Kemlock finds
+/// Opens the management key sheet: what the key is, where Klavidor finds
 /// it, and changing it to a random one kept in the vault (design
 /// decisions 9 and 10).
 Future<void> showPivManagementKeySheet(BuildContext context, PivController piv) => showAppBottomSheet<void>(
@@ -31,7 +31,7 @@ Future<void> showPivManagementKeySheet(BuildContext context, PivController piv) 
 /// The note that keeps [key], a management key of [type], for the
 /// security key named [keyId] whose model is [model], set on [date]: in
 /// the app's language at the time, as the person reads it, with the
-/// `piv` object Kemlock finds it by.
+/// `piv` object Klavidor finds it by.
 SecureNote pivManagementKeyNote(
   Messages messages, {
   required String model,

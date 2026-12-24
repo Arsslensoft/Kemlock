@@ -1,5 +1,5 @@
-// The server spaces of a vault that syncs with Kemlock Server (docs/plans/add-server-spaces.md, task 5.1): the source the
-// Spaces sheet lists, built from the sync host's session. A vault with no Kemlock Server, or none open (locked, or offline
+// The server spaces of a vault that syncs with Klavidor Server (docs/plans/add-server-spaces.md, task 5.1): the source the
+// Spaces sheet lists, built from the sync host's session. A vault with no Klavidor Server, or none open (locked, or offline
 // mode), has none, so the list shows no section.
 
 library;
@@ -30,7 +30,7 @@ import 'sync_store.dart';
 /// The check of a space's chain signatures, which a test replaces with a cheap one.
 final spaceChainCryptoProvider = Provider<ChainCrypto>((ref) => const RealChainCrypto());
 
-/// The open vault's server spaces, or null when it doesn't sync with Kemlock Server.
+/// The open vault's server spaces, or null when it doesn't sync with Klavidor Server.
 final kemlockServerSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) {
   final host = ref.watch(kemlockHostProvider);
   final target = ref.watch(syncProvider.select((sync) => sync.settings?.kemlock));
@@ -77,7 +77,7 @@ final kemlockServerSpacesSourceProvider = Provider<ServerSpacesSource?>((ref) {
         ref.read(spacePoliciesProvider.notifier).name(space, name);
       }
     },
-    // The notices of the policies a member was told live with the vault's Kemlock settings, as the duplicate cleaner's do
+    // The notices of the policies a member was told live with the vault's Klavidor settings, as the duplicate cleaner's do
     noticesSeen: () => ref.mounted ? ref.read(syncProvider).settings?.kemlock?.matchingSeen ?? const {} : const {},
     markNoticeSeen: (key, value) async {
       if (!ref.mounted) {

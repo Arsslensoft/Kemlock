@@ -1,5 +1,5 @@
 // The vault of `legacy-v0.1.0.json` (never regenerated) moved through the
-// fake Kemlock API. Its ids, such as `acc-1`, aren't UUIDs: each travels as its legacy-id UUID, and the entry keeps
+// fake Klavidor API. Its ids, such as `acc-1`, aren't UUIDs: each travels as its legacy-id UUID, and the entry keeps
 // its own id inside, which the check reads back.
 import 'dart:convert';
 import 'dart:io';

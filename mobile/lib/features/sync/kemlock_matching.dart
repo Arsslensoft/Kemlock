@@ -3,7 +3,7 @@
 /// matching on, and the notice every member sees when they do.
 ///
 /// - [kemlockMatchingProvider] turns matching on or off for an owner, reads its settings and shares "Not
-///   duplicates", over the Kemlock host's session. Tests override the host, not this.
+///   duplicates", over the Klavidor host's session. Tests override the host, not this.
 /// - [kemlockHintsProvider] holds the server's groups of the vault's logins from the last run. They are hints: the
 ///   cleaner opens the items and compares them before it shows any (`duplicate_server.dart`).
 /// - [kemlockDedupSpacesProvider] lists the server spaces the account is in, with its role in each. It is empty

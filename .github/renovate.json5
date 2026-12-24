@@ -12,7 +12,7 @@
   // the checksum is its own.
   //
   // By hand still: a new release of a base image, which Renovate lists on its dashboard issue and
-  // opens only when it is ticked there, and the Dart that Kemlock-core and the browser extension
+  // opens only when it is ticked there, and the Dart that Klavidor-core and the browser extension
   // check with, which follows the app's Flutter.
   extends: ['config:best-practices'],
   enabledManagers: ['custom.regex', 'dockerfile'],

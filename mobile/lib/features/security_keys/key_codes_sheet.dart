@@ -29,7 +29,7 @@ KeyRunner sheetKeyRunner(SecurityKeyController controller) =>
 /// "Codes", in the Security key sheet's "Also on this key": with the count
 /// of the accounts the vault remembers of the key's code application, once
 /// the sheet has seen which one the key carries and the vault knows any;
-/// and off for a key whose code application Kemlock cannot read.
+/// and off for a key whose code application Klavidor cannot read.
 class KeyCodesRow extends ConsumerWidget {
   const KeyCodesRow({super.key, required this.controller, this.first = true});
 

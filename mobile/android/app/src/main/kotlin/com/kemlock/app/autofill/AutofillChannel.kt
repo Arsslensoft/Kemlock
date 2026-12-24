@@ -122,7 +122,7 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     /**
-     * Android 8 to 10, once a process: removes the key and every vault's files a Kemlock from
+     * Android 8 to 10, once a process: removes the key and every vault's files a Klavidor from
      * before wrote there, whose key opened with the PIN too. Nothing fills from them any more.
      */
     @RequiresApi(Build.VERSION_CODES.O)
@@ -174,7 +174,7 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
         )
     }
 
-    /** Opens Android's screen for choosing the autofill service, with Kemlock offered. */
+    /** Opens Android's screen for choosing the autofill service, with Klavidor offered. */
     @RequiresApi(Build.VERSION_CODES.O)
     private fun turnOn(): Boolean = try {
         activity.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, "package:${activity.packageName}".toUri()))
@@ -203,8 +203,8 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     /**
-     * Whether this phone takes passkeys from Kemlock (Android 14 and up, where the provider is
-     * built in), and whether Kemlock is one of its enabled providers.
+     * Whether this phone takes passkeys from Klavidor (Android 14 and up, where the provider is
+     * built in), and whether Klavidor is one of its enabled providers.
      */
     private fun passkeyStatus(): Map<String, Any> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || !appContext.resources.getBoolean(R.bool.passkeys_supported)) {
@@ -220,7 +220,7 @@ class AutofillChannel(private val activity: Activity, messenger: BinaryMessenger
     }
 
     /**
-     * Opens the phone's settings for where passkeys are saved: the screen that offers Kemlock as
+     * Opens the phone's settings for where passkeys are saved: the screen that offers Klavidor as
      * a provider, else the phone's settings. False below Android 14.
      */
     private fun openPasskeySettings(): Boolean {

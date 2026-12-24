@@ -1,6 +1,6 @@
 # The rules of the Secret scan workflow (.github/workflows/secret-scan.yml): gitleaks' default
 # rules, with the files that hold keys and tokens on purpose set aside.
-title = "Kemlock gitleaks rules"
+title = "Klavidor gitleaks rules"
 
 [extend]
 useDefault = true

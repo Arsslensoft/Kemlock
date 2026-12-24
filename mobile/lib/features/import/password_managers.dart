@@ -1,6 +1,6 @@
-// The password managers the app imports from, read by Kemlock-core: Bitwarden (also its password-protected export), 1Password,
+// The password managers the app imports from, read by Klavidor-core: Bitwarden (also its password-protected export), 1Password,
 // LastPass, Dashlane, Proton Pass, Enpass, the browsers' CSV files and a CSV whose columns the person maps. The rest of the import
-// code here (`import_merge.dart`, `importers.dart`) is Kemlock-core's too; this file turns what a manager's export held into the
+// code here (`import_merge.dart`, `importers.dart`) is Klavidor-core's too; this file turns what a manager's export held into the
 // same `ImportPreview`, so the import sheet reads these files the way it reads the others:
 // a [detectManager] before the older detection, a [readManager] that gives the app's [ImportPreview].
 //
@@ -19,7 +19,7 @@ import 'formats/import_extras.dart';
 import 'import_merge.dart';
 import 'importers.dart' show ImportError, ImportErrorCode;
 
-/// The password managers and CSV files Kemlock-core reads.
+/// The password managers and CSV files Klavidor-core reads.
 enum ManagerSource {
   bitwarden(core.ImportSource.bitwarden),
   onePassword(core.ImportSource.onePassword),
@@ -42,7 +42,7 @@ enum ManagerSource {
 /// What a file was found to be, without reading it: the manager, and whether it needs a password.
 typedef DetectedManager = ({ManagerSource source, bool encrypted});
 
-/// The manager [text] is an export of, or null when it is not one (a Kemlock export, an authenticator's backup, a list of links, a
+/// The manager [text] is an export of, or null when it is not one (a Klavidor export, an authenticator's backup, a list of links, a
 /// Credential Exchange file: the older detection tells those).
 DetectedManager? detectManager(String text) {
   final found = core.detectImport(text);
@@ -61,7 +61,7 @@ String? managerArchiveText(Uint8List bytes) => core.foreignArchiveText(bytes);
 /// The names of the files in a manager's zip that no import takes, an item's attached files among them; none for any other file.
 List<String> managerArchiveLeftOut(Uint8List bytes) => core.foreignArchiveLeftOut(bytes);
 
-/// The text of a file that is no archive, as Kemlock-core decodes it: UTF-8, UTF-16 or Windows-1252, without a byte order mark.
+/// The text of a file that is no archive, as Klavidor-core decodes it: UTF-8, UTF-16 or Windows-1252, without a byte order mark.
 String decodeImportText(Uint8List bytes) => core.openImportFile(bytes).text;
 
 /// Whether [error] is a manager's archive that can't be opened.

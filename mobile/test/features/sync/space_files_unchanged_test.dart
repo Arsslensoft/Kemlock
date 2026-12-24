@@ -1,4 +1,4 @@
-// The WebDAV space file and the `bmc-space:` invite stay what the app has always written, with spaces on Kemlock Server and the
+// The WebDAV space file and the `bmc-space:` invite stay what the app has always written, with spaces on Klavidor Server and the
 // bridge in place (docs/plans/add-server-spaces.md, design 7 and task 8.5). They are released formats that older phones read:
 //
 // - every case of `test/fixtures/sync/sync.json`, which the TypeScript app wrote, still opens to what it records, and is written

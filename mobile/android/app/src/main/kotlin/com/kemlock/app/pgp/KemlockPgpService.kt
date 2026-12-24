@@ -20,13 +20,13 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 /**
- * Kemlock as an OpenPGP app for Android mail apps (openspec: add-pgp-mail-provider): the bound
+ * Klavidor as an OpenPGP app for Android mail apps (openspec: add-pgp-mail-provider): the bound
  * service of OpenKeychain's interface, `IOpenPgpService2`, found by its action. It does no
  * cryptography and decides nothing: each `execute` goes to Dart over `com.kemlock.app/mail`, on
  * the main thread while the binder thread waits, and Dart answers with the open vault's keys or
  * says the person is needed. The service then keeps the request in memory under a random id and
  * hands the mail app an immutable, one-shot PendingIntent to [MailRequestActivity], which only the
- * mail app, in front, can start. Kemlock never starts an activity itself.
+ * mail app, in front, can start. Klavidor never starts an activity itself.
  *
  * Input is read whole into memory, up to [MAX_INPUT] (decision 10); nothing is written to storage.
  * It is read only once Dart, asked first without it, wants it ([PgpRequest.exchange]).
@@ -222,7 +222,7 @@ class KemlockPgpService : Service() {
         /** How long it waits for Dart's answer: a large mail to an RSA key takes a while. */
         const val ANSWER_MINUTES = 3L
 
-        /** The calls one app may have under way at once; one more is told Kemlock is busy. */
+        /** The calls one app may have under way at once; one more is told Klavidor is busy. */
         const val CALLS_PER_CALLER = 4
 
         /** The requests waiting for the person, for ten minutes at most, and eight for each app. */

@@ -285,7 +285,7 @@ void main() {
       return (app, controller);
     }
 
-    /// The key Kemlock changed: every packet of [key] and a new subkey.
+    /// The key Klavidor changed: every packet of [key] and a new subkey.
     Future<VaultKey> grown(VaultKey key) async {
       final made = await crypto.makeKey(
         crypto.PgpChangeRequest(

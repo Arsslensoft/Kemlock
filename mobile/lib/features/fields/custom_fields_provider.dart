@@ -20,8 +20,8 @@ class _LastDefinitions {
 
 final _lastDefinitionsProvider = Provider<_LastDefinitions>((ref) => _LastDefinitions());
 
-/// The custom fields the admin of the vault's Kemlock Server account offers (`GET /kem/v1/custom-fields`), read when the
-/// vault syncs with that account and again after each run. It is null when there is no Kemlock Server account, or none
+/// The custom fields the admin of the vault's Klavidor Server account offers (`GET /kem/v1/custom-fields`), read when the
+/// vault syncs with that account and again after each run. It is null when there is no Klavidor Server account, or none
 /// was ever read on this run and the server can't be asked (offline mode, a locked vault, no network): the editor then
 /// offers nothing from an admin, lets the person add their own, and leaves the admin fields an item holds as they are.
 /// A server that can't be reached after an earlier answer gives that answer.

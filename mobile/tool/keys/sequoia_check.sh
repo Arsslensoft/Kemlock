@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that Sequoia accepts the standard post-quantum PGP key Kemlock
+# Checks that Sequoia accepts the standard post-quantum PGP key Klavidor
 # generates (task 4.6 of add-post-quantum-pgp): RFC 9980's version 6 key,
 # ML-DSA-65+Ed25519 with an ML-KEM-768+X25519 subkey, made by
 # tool/keys/write_pgp_keys.dart. With sq 1.5.0 or later it:
@@ -67,11 +67,11 @@ grep -q 'Authenticated signature made by' "$WORK/verify" || fail "signature not 
 echo "sign and verify: ok"
 echo "PASS: sq read, checked and used the standard key"
 
-# What Kemlock wrote to and with the standard key, when
+# What Klavidor wrote to and with the standard key, when
 # tool/keys/write_pq_messages.dart wrote it beside the keys
 if [ -d "$KEYS/messages" ]; then
   M=$KEYS/messages
-  echo "== Kemlock's messages"
+  echo "== Klavidor's messages"
   for file in to-standard.asc to-all.gpg; do
     # to-all.gpg is not signed, so no signer is asked for
     signer=""
@@ -92,5 +92,5 @@ if [ -d "$KEYS/messages" ]; then
   $SQ verify --signer-file "$KEY.public.asc" --cleartext --output /dev/null "$M/standard.clear.asc" > "$WORK/verify" 2>&1 || fail "standard.clear.asc: $(cat "$WORK/verify")"
   cat "$WORK/verify"
   grep -q 'Authenticated signature made by' "$WORK/verify" || fail "standard.clear.asc is not good"
-  echo "PASS: sq opened and verified what Kemlock wrote"
+  echo "PASS: sq opened and verified what Klavidor wrote"
 fi

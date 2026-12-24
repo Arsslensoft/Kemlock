@@ -1,4 +1,4 @@
-/// The vault items a QR transfer can carry beside the codes (docs in Kemlock-core, `docs/qr-transfer.md`), and what the
+/// The vault items a QR transfer can carry beside the codes (docs in Klavidor-core, `docs/qr-transfer.md`), and what the
 /// export sheet makes of the vault for them: the kinds the person ticked, less what a space's rules keep out of exports.
 /// Attached files never travel, and neither do the accounts kept on a security key.
 library;

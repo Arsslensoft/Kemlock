@@ -1,4 +1,4 @@
-/// What the Kemlock Server account sheets share: running a call with the open account, the words for what went wrong, and
+/// What the Klavidor Server account sheets share: running a call with the open account, the words for what went wrong, and
 /// the fields every proof and password step has.
 library;
 
@@ -101,7 +101,7 @@ String accountProblemText(BuildContext context, Object error) => switch (error) 
   _ => kemlockProblemText(context, error),
 };
 
-/// Runs [action] with the connection to the server in use and the open account, for the vault's Kemlock Server target.
+/// Runs [action] with the connection to the server in use and the open account, for the vault's Klavidor Server target.
 /// Throws a `sessionEnded` [KmError] when the vault has none (signed out, locked, offline).
 Future<T> kemlockAccountRun<T>(WidgetRef ref, Future<T> Function(KmConnection connection, KmAccount account) action) {
   final host = ref.read(kemlockHostProvider);

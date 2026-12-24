@@ -8,7 +8,7 @@ import '../../ui/ui.dart';
 import 'website_rule_fields.dart';
 
 /// Asks for a website and its rule, or changes [rule]'s, and gives back the
-/// website as Kemlock keeps it, or null when the person cancels. The address
+/// website as Klavidor keeps it, or null when the person cancels. The address
 /// the rule can't take is refused in the field, with why, and Add waits for one
 /// it can ([kind] is what the website is held on; see [WebsiteRuleFields]).
 Future<WebsiteRule?> showWebsiteRuleDialog(

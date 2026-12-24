@@ -3,7 +3,7 @@
 # on Android, Vision on iOS), PDFium through pdfrx. These are the libraries the free build leaves out, so nothing else in
 # the app imports them.
 name: kemlock_parts
-description: "Kemlock's store build parts: the scanner, text recognition and pdfrx."
+description: "Klavidor's store build parts: the scanner, text recognition and pdfrx."
 publish_to: "none"
 version: 1.0.0
 

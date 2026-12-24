@@ -83,7 +83,7 @@ import 'vault_providers.dart';
 import 'vault_registry.dart';
 import 'vault_store.dart';
 
-/// The id of the report settings item: the account's, when the vault syncs to a Kemlock Server account ([accountId]), else the
+/// The id of the report settings item: the account's, when the vault syncs to a Klavidor Server account ([accountId]), else the
 /// vault's own ([vaultId]).
 String reportSettingsIdFor(String? accountId, String vaultId) =>
     accountId != null ? settingsItemId(accountId) : localSettingsItemId(vaultId);
@@ -238,7 +238,7 @@ class VaultState {
   /// The vault's File items outside the Trash.
   List<VaultFile> get files => _live(allFiles);
 
-  /// The items in the Trash, and what can be done to them (`trash.dart` of Kemlock-core).
+  /// The items in the Trash, and what can be done to them (`trash.dart` of Klavidor-core).
   TrashLists get trash => TrashLists(
     logins: allLogins,
     cards: allCards,
@@ -772,7 +772,7 @@ class VaultController extends Notifier<VaultState> {
     return done;
   }
 
-  /// Takes Kemlock out of other apps' lists, as an erase or the last vault's deletion does. An iPhone has no such list
+  /// Takes Klavidor out of other apps' lists, as an erase or the last vault's deletion does. An iPhone has no such list
   /// and no plugin for it, which is nothing left to remove: counted as a failure, the mark would never go.
   Future<void> _clearExports() async {
     try {
@@ -2590,7 +2590,7 @@ class VaultController extends Notifier<VaultState> {
     await _saveEdits(edits);
   }
 
-  /// The vault's Kemlock Server account as an owner, for the `account:` of the core's link functions; null when the vault
+  /// The vault's Klavidor Server account as an owner, for the `account:` of the core's link functions; null when the vault
   /// does not sync to a server.
   Owner? get _linkAccount => ref.read(linkAccountProvider);
 

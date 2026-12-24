@@ -1,15 +1,15 @@
 name: Feature request
-description: An idea for something Kemlock could do, or do better.
+description: An idea for something Klavidor could do, or do better.
 title: "feat: "
 labels: ["enhancement", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for the idea. Kemlock keeps people's codes and passwords, so a feature is judged by
+        Thank you for the idea. Klavidor keeps people's codes and passwords, so a feature is judged by
         what it does to their safety and to the vaults already on their phones as much as by its use.
         Features that touch the crypto or a format (the vault, exports, sync files, QR transfers) need
-        a plan before code: see [CONTRIBUTING.md](https://github.com/Arsslensoft/Kemlock/blob/main/CONTRIBUTING.md).
+        a plan before code: see [CONTRIBUTING.md](https://github.com/Arsslensoft/Klavidor/blob/main/CONTRIBUTING.md).
 
   - type: checkboxes
     id: checks
@@ -30,7 +30,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like Kemlock to do?
+      label: What would you like Klavidor to do?
     validations:
       required: true
 

@@ -21,7 +21,7 @@ import '../../../security_key/soft_key.dart';
 import 'fake_kemlock_accounts.dart';
 import 'fake_kemlock_server.dart';
 
-const _device = KmDeviceInfo(name: 'Kemlock on Pixel 9', kind: 'kemlock-android');
+const _device = KmDeviceInfo(name: 'Klavidor on Pixel 9', kind: 'kemlock-android');
 final _server = Uri.parse('https://kem.example.com');
 
 Uint8List _bytes(int length, int start) => Uint8List.fromList(List.generate(length, (i) => (start + i) & 255));
@@ -93,7 +93,7 @@ void main() {
     test('is SHA-256 of "WebAuthn PRF", a zero byte and the input', () {
       // Computed outside the app: input 0, 1, ... 31
       expect(hex(webAuthnPrfSalt(_bytes(32, 0))), 'dc1f4f3b3d759586245d5de7e2e115d2a056a2df27109db7cef9b4b3a89bb106');
-      // Kemlock's own input, SHA-256("kemlock/v1/prf-salt")
+      // Klavidor's own input, SHA-256("kemlock/v1/prf-salt")
       expect(hex(prfEvalInput), '22f3a59b4a8c0212d1d1ecd26e0a4ad3676e5e862543c138bee7668602589417');
       expect(hex(webAuthnPrfSalt(prfEvalInput)), '838d430720bbe32f2003c794a1ae293d09aa8bd7b42ed6bff627d35ea86ee1f7');
     });
@@ -285,7 +285,7 @@ void main() {
       final step = await kmPasskeySignIn(signIn, asserter, 'me@example.com', prfEvalInput);
       final done = step as KmSignedIn;
       expect(done.account!.rootKey, _account.root);
-      expect(asserter.inputs.single, prfEvalInput, reason: 'the PRF is asked for Kemlock\'s fixed input');
+      expect(asserter.inputs.single, prfEvalInput, reason: 'the PRF is asked for Klavidor\'s fixed input');
       expect(server.requests.map((r) => r.url.path), isNot(contains('/kem/v1/account/passkeys')), reason: 'no list of wraps is read');
     });
 

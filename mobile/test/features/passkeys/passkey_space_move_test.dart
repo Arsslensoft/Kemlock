@@ -15,7 +15,7 @@ import '../export/transfer_harness.dart';
 import '../spaces/chain_kit.dart';
 import '../sync/sync_screen_kit.dart';
 
-// Moving a passkey between the vault and the spaces (Kemlock-core's docs/space-passkeys.md): a key this member may not be given can't
+// Moving a passkey between the vault and the spaces (Klavidor-core's docs/space-passkeys.md): a key this member may not be given can't
 // leave its space, and a space that closed its passkeys to sign-in takes none.
 class _Vault extends RecordingVault {
   _Vault({super.passkeys});

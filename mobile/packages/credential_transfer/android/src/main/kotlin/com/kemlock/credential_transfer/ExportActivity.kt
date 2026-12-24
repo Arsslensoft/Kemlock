@@ -17,7 +17,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /**
- * What the system's selector opens when the person picks a Kemlock entry in another app's import
+ * What the system's selector opens when the person picks a Klavidor entry in another app's import
  * (openspec: plan add-credential-exchange, design decision 11, task 8.4). It is exported, so any
  * app can start it: before it does anything it makes the two checks of [ExportCheck], the calling
  * package and the entry's secret id, and a request that fails either ends with a cancel and no Dart
@@ -86,7 +86,7 @@ class ExportActivity : Activity(), ExportReplier {
         val request = IntentHandler.retrieveProviderImportCredentialsRequest(intent) ?: return null
         val verdict = ExportCheck.verdict(callingPackage, request.credId, ExportNonces(PreferencesNonceStore(this)), ::isSystemApp)
         if (verdict !is ExportVerdict.Allowed) return null
-        // The importer names the URI the export is written to: never one of Kemlock's own providers
+        // The importer names the URI the export is written to: never one of Klavidor's own providers
         val target = request.uri
         if (!ExportCheck.targetAllowed(target.scheme, target.authority, ownAuthorities())) return null
         val importer = request.callingAppInfo.packageName
@@ -214,7 +214,7 @@ class ExportActivity : Activity(), ExportReplier {
 
     private fun end() {
         ExportRequests.closed(this)
-        // Whether answered or cancelled: nothing of the transfer stays in Kemlock's cache
+        // Whether answered or cancelled: nothing of the transfer stays in Klavidor's cache
         TransferFiles.deleteAfterExport(cacheDir)
         // The app's screen on top, if it is still up
         finishActivity(REQUEST_SCREEN)
@@ -226,7 +226,7 @@ class ExportActivity : Activity(), ExportReplier {
         ended = true
         ExportRequests.closed(this)
         // However the activity went, answered, cancelled, closed by the system or with its task: end() isn't the only
-        // way here, and what the library left in Kemlock's cache must not outlive it
+        // way here, and what the library left in Klavidor's cache must not outlive it
         TransferFiles.deleteAfterExport(cacheDir)
         super.onDestroy()
     }

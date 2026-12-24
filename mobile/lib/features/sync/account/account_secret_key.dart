@@ -1,4 +1,4 @@
-/// The Secret Key of a Kemlock Server account on this phone, and the Emergency Sheet that keeps a copy of it.
+/// The Secret Key of a Klavidor Server account on this phone, and the Emergency Sheet that keeps a copy of it.
 ///
 /// An account with a Secret Key (2SKD) needs it with the master password to sign in on a new device, and for the changes that
 /// prove the password again (a new password, a new address, erasing the account). The server never has it. This phone keeps
@@ -213,7 +213,7 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       final sheet = _sheet();
       if (sheet == null) return;
       final bytes = Uint8List.fromList(utf8.encode(sheet.toPrintableText()));
-      final result = await ref.read(fileServiceProvider).saveFile('kemlock-emergency-sheet.txt', bytes, mimeType: 'text/plain');
+      final result = await ref.read(fileServiceProvider).saveFile('klavidor-emergency-sheet.txt', bytes, mimeType: 'text/plain');
       if (mounted && result is! SaveCancelled) setState(() => _notice = context.t('kemlock.acct.secretKey.saved'));
     });
   }
@@ -247,9 +247,9 @@ class _KemlockSecretKeySheetState extends ConsumerState<KemlockSecretKeySheet> {
       Future<Uint8List> layout(PdfPageFormat format) => buildEmergencySheetPdf(page, format, fonts);
       if (await printer.canPrint()) {
         // The print dialog hides the app; it mustn't lock behind it
-        await holds.withHeld(() => printer.printPdf(name: 'Kemlock Emergency Sheet', layout: layout));
+        await holds.withHeld(() => printer.printPdf(name: 'Klavidor Emergency Sheet', layout: layout));
       } else {
-        await files.shareFile('kemlock-emergency-sheet.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
+        await files.shareFile('klavidor-emergency-sheet.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
       }
     });
   }

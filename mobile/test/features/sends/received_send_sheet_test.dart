@@ -1,6 +1,6 @@
 // A Send link another app shares: it opens at once, asks for a password only when the server says so, shows a
 // text where Copy goes through the secret clipboard, saves it as a note, and fetches a file once however often it is
-// saved. The server is a MockClient that answers as Kemlock Server's public routes do.
+// saved. The server is a MockClient that answers as Klavidor Server's public routes do.
 import 'dart:convert';
 import 'dart:typed_data';
 

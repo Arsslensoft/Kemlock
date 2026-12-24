@@ -80,7 +80,7 @@ class KeyCodesState {
 
   /// By the id of the key as the phone found it ([SecurityKeyDevice.id]):
   /// its code application as it last answered, or null when it has none
-  /// Kemlock can read. A key not tried since the vault was opened is absent.
+  /// Klavidor can read. A key not tried since the vault was opened is absent.
   final Map<String, KeyCodesApp?> apps;
 
   /// By [KeyAccount.id]: the codes read, the earliest first.
@@ -172,7 +172,7 @@ enum KeyCodesOutcome {
   /// The key accepted the password and failed its own proof.
   untrustedKey,
 
-  /// The key has no code application Kemlock can read.
+  /// The key has no code application Klavidor can read.
   unsupported,
 
   /// The key left, or stopped answering, before the end.
@@ -412,7 +412,7 @@ class KeyCodesController extends Notifier<KeyCodesState> {
     } on SecurityKeyNfcOff {
       return const KeyCodesResult(KeyCodesOutcome.nfcOff);
     } on OathError catch (error) {
-      // An answer to the selection that does not parse: not the application Kemlock reads.
+      // An answer to the selection that does not parse: not the application Klavidor reads.
       if (opened == null && error.failure == OathFailure.malformed) _noteNoApp(generation, plug);
       return KeyCodesResult(
         switch (error.failure) {
@@ -452,7 +452,7 @@ class KeyCodesController extends Notifier<KeyCodesState> {
     state = state.copyWith(apps: {...state.apps, plug: null});
   }
 
-  /// Looks whether the key on [connection] has a code application Kemlock
+  /// Looks whether the key on [connection] has a code application Klavidor
   /// reads, and notes what it said in [KeyCodesState.apps], so the
   /// Security key sheet's "Codes" row shows its count, or that it keeps no
   /// codes, before it is tapped. It only selects the application: nothing
@@ -467,7 +467,7 @@ class KeyCodesController extends Notifier<KeyCodesState> {
     } on SecurityKeyNoApplication {
       _noteNoApp(generation, plug);
     } on OathError catch (error) {
-      // An answer to the selection that does not parse: not the application Kemlock reads.
+      // An answer to the selection that does not parse: not the application Klavidor reads.
       if (error.failure == OathFailure.malformed) _noteNoApp(generation, plug);
     } catch (_) {
       // The key left or would not say: the row stays as it was, and a tap asks again.

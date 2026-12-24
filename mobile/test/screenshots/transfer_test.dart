@@ -80,7 +80,7 @@ void main() {
       final kit = makeKit(2, 3);
       final key = RecoveryKey(kitId: kit.kitId, key: kit.key, threshold: 2, shares: 3, createdAt: '2026-10-16T09:00:00.000Z');
       files.nextPick = FakeFiles.text(
-        'kemlock-export-2026-10-16T09-00-00.json',
+        'klavidor-export-2026-10-16T09-00-00.json',
         await exportVault(_accounts, const [], 'pw', recoveryKey: key, deriveKey: fastKdf),
       );
       await tapOn(tester, find.text(t('import.browse')));

@@ -24,7 +24,7 @@ Finder get _anyTransferError => find.byWidgetPredicate(
 
 void main() {
   group('on Android, in the store build', skip: buildKind == BuildKind.free ? 'the free build has no system list' : null, () {
-    testWidgets('offers the system list, asks for the kinds Kemlock keeps, and previews what the exporter sent', (tester) async {
+    testWidgets('offers the system list, asks for the kinds Klavidor keeps, and previews what the exporter sent', (tester) async {
       final transfer = FakeCredentialTransfer(answer: _example);
       await openSheet(tester, showImportSheet, vault: RecordingVault(), overrides: [transfer.asOverride]);
       expect(find.text(t('import.transfer.android.title')), findsOneWidget);
@@ -33,7 +33,7 @@ void main() {
       await tapOn(tester, _androidButton);
 
       expect(transfer.asked.single, credentialTypesKept);
-      // Not what Kemlock can't keep
+      // Not what Klavidor can't keep
       for (final type in ['file', 'wifi', 'api-key', 'generated-password', 'item-reference']) {
         expect(transfer.asked.single, isNot(contains(type)), reason: type);
       }
@@ -130,7 +130,7 @@ void main() {
       }
     }
 
-    testWidgets('says where an export starts, with no button, because Kemlock cannot start one', (tester) async {
+    testWidgets('says where an export starts, with no button, because Klavidor cannot start one', (tester) async {
       await openOnIos(tester, FakeIosCredentialExchange());
 
       expect(find.text(t('import.transfer.ios.title')), findsOneWidget);

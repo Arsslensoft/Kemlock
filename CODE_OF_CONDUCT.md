@@ -62,7 +62,7 @@ Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement at
 contact@arsslensoft.com. If the report is about the maintainer, or you would rather
 not write to that address, open a private report with a
-[GitHub security advisory](https://github.com/Arsslensoft/Kemlock/security/advisories/new)
+[GitHub security advisory](https://github.com/Arsslensoft/Klavidor/security/advisories/new)
 and say that it is about conduct, not a vulnerability.
 All complaints will be reviewed and investigated promptly and fairly.
 

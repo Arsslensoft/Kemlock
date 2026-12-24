@@ -28,5 +28,5 @@ final hibpUserAgentProvider = FutureProvider<String>((ref) async {
   }
 });
 
-/// `Kemlock/1.1.0`, or `Kemlock` without a [version].
-String hibpUserAgent(String? version) => version == null || version.isEmpty ? 'Kemlock' : 'Kemlock/$version';
+/// `Klavidor/1.1.0`, or `Klavidor` without a [version].
+String hibpUserAgent(String? version) => version == null || version.isEmpty ? 'Klavidor' : 'Klavidor/$version';

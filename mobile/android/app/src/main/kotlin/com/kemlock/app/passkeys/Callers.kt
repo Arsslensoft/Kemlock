@@ -242,7 +242,7 @@ class AssetLinks(
 class OfflineException : IOException("Offline mode is on")
 
 /**
- * [inner] behind Kemlock's offline mode (openspec: add-offline-mode, decision 7): while [offline]
+ * [inner] behind Klavidor's offline mode (openspec: add-offline-mode, decision 7): while [offline]
  * says it is on, nothing is fetched and [OfflineException] is thrown, so an app is refused, with
  * that as the reason. A browser is checked against the bundled list and needs no fetch. A stale
  * answer is not used in its place: who may sign in is a security decision.

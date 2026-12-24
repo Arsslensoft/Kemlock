@@ -73,7 +73,7 @@ void main() {
   });
 
   test('leaves out an item with no item id yet, and offers nothing to link one to', () {
-    // An id that is not a UUID has no item id until a Kemlock Server account makes one
+    // An id that is not a UUID has no item id until a Klavidor Server account makes one
     const legacy = SecureNote(id: 'legacy-note', title: 'Old note', addedAt: 0);
     final lists = Lists(logins: [login()], notes: [note(), legacy]);
 

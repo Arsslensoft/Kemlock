@@ -29,7 +29,7 @@ struct AccountListModel {
 
 /// The accounts to fill from, searchable, with the website's own first. When
 /// none is the website's, the person can remember their pick for it, and is
-/// told Kemlock doesn't know the site for that account.
+/// told Klavidor doesn't know the site for that account.
 struct AccountListView: View {
   let model: AccountListModel
   let onPick: (AccountRow, Bool) -> Void
@@ -71,7 +71,7 @@ struct AccountListView: View {
         }
       }
       .searchable(text: $query, prompt: Text("list.search"))
-      .navigationTitle("Kemlock")
+      .navigationTitle("Klavidor")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("cancel", action: onCancel) }
@@ -102,7 +102,7 @@ private struct AccountButton: View {
 
 /// The logins to fill from, searchable, with the website's own first. When
 /// none is the website's, the person can remember their pick for it, and is
-/// told Kemlock doesn't know the site for these logins.
+/// told Klavidor doesn't know the site for these logins.
 struct LoginListView: View {
   let model: LoginListModel
   let onPick: (VaultLogin, Bool) -> Void
@@ -138,7 +138,7 @@ struct LoginListView: View {
         }
       }
       .searchable(text: $query, prompt: Text("list.search"))
-      .navigationTitle("Kemlock")
+      .navigationTitle("Klavidor")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("cancel", action: onCancel) }
@@ -193,7 +193,7 @@ struct WarningView: View {
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .navigationTitle("Kemlock")
+      .navigationTitle("Klavidor")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("cancel", action: onCancel) }
@@ -229,7 +229,7 @@ struct WaitingView: View {
   }
 }
 
-/// A plain message, such as asking to open Kemlock, with a button to close.
+/// A plain message, such as asking to open Klavidor, with a button to close.
 struct MessageView: View {
   let message: Text
   let onClose: () -> Void
@@ -242,7 +242,7 @@ struct MessageView: View {
       }
       .padding(24)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .navigationTitle("Kemlock")
+      .navigationTitle("Klavidor")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("close", action: onClose) }

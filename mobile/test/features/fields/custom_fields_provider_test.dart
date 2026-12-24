@@ -37,7 +37,7 @@ http.Response _answer({bool allowOwn = true}) => http.Response(
   headers: {'content-type': 'application/json'},
 );
 
-/// A container whose vault syncs to [target] (none for a vault with no Kemlock Server account), over a server that answers
+/// A container whose vault syncs to [target] (none for a vault with no Klavidor Server account), over a server that answers
 /// `GET /custom-fields` through its `respond` hook.
 Future<({ProviderContainer container, FakeKemlockServer server})> _open({KemlockTarget? target = _target, bool running = false}) async {
   final server = FakeKemlockServer(userId: _account);
@@ -101,7 +101,7 @@ void main() {
     expect(opened.server.requests.where((request) => request.url.path == '/kem/v1/custom-fields'), isEmpty);
   });
 
-  test('with no Kemlock Server account, it is null and nothing is asked', () async {
+  test('with no Klavidor Server account, it is null and nothing is asked', () async {
     final opened = await _open(target: null);
 
     expect(await opened.container.read(kmCustomFieldsProvider.future), isNull);

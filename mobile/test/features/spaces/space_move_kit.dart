@@ -1,4 +1,4 @@
-// What the tests of moving a WebDAV space to Kemlock Server share (docs/plans/add-server-spaces.md, tasks 8.1 to 8.5): an
+// What the tests of moving a WebDAV space to Klavidor Server share (docs/plans/add-server-spaces.md, tasks 8.1 to 8.5): an
 // account with real keys, a phone of it on the fake server, the WebDAV space of the plan's example, and a family of entries
 // whose ids are the ones a WebDAV space really holds: UUIDs, 16-hex ids and 0.1.0's `acc-1`.
 import 'dart:convert';

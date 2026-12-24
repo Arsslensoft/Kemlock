@@ -1,5 +1,5 @@
-/// Another app's request for Kemlock's items on Android (openspec: plan add-credential-exchange,
-/// task 8.4): Kemlock listed as an export source, the request the exported activity passes on once
+/// Another app's request for Klavidor's items on Android (openspec: plan add-credential-exchange,
+/// task 8.4): Klavidor listed as an export source, the request the exported activity passes on once
 /// it has checked the caller and the entry, and the line the lock screen shows while one waits for a
 /// vault. The request carries no secret and no item: Dart reads nothing of the vault until the
 /// vault is open and the person has passed the owner check in the sheet, and then answers through
@@ -127,7 +127,7 @@ class AndroidExportTarget implements CredentialExportTarget {
 /// is switched on, in the store build on Android. A failed registration is not shown: there is
 /// nothing the person can do about it, and the entries stay as they were.
 ///
-/// While export is switched off it asks once to take Kemlock out of the lists if any entry is registered (the plugin
+/// While export is switched off it asks once to take Klavidor out of the lists if any entry is registered (the plugin
 /// answers that from the ids it keeps), so that a release that had export on and is switched back off is no longer
 /// offered by the selector. A build that never had it on has no entry, and nothing is touched. It runs once per start,
 /// and once it has cleared, the entries are gone and later starts touch nothing.

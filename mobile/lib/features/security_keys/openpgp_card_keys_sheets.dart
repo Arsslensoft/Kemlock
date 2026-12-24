@@ -334,7 +334,7 @@ enum CardKeyKind {
   };
 }
 
-/// The kinds [snapshot]'s card can make, Kemlock can use, in the order
+/// The kinds [snapshot]'s card can make, Klavidor can use, in the order
 /// offered: those its algorithm list has for every place, or, for a card
 /// without the list (before version 3.4), the one its places are set to.
 List<CardKeyKind> cardKeyKinds(CardSnapshot snapshot) {

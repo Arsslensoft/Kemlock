@@ -38,7 +38,7 @@ void main() {
 
     final saved = files.saved.single;
     final backup = utf8.decode(saved.bytes);
-    expect(saved.name, matches(RegExp(r'^kemlock-export-.*\.json$')));
+    expect(saved.name, matches(RegExp(r'^klavidor-export-.*\.json$')));
     expect(backup, isNot(contains(rfcSecret)));
     expect(backup, isNot(contains('GitHub')));
 

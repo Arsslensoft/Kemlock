@@ -1,5 +1,5 @@
 /// A passkey made on the server's page that the server then didn't take. It opens nothing: the person is told, and it is
-/// taken out of the vault where Kemlock holds it.
+/// taken out of the vault where Klavidor holds it.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

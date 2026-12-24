@@ -7,7 +7,7 @@ import 'package:kemlock/models/passkey.dart';
 
 import 'chain_kit.dart';
 
-// Who may sign in with a passkey of a space and who may be given its key (Kemlock-core's docs/space-passkeys.md), as
+// Who may sign in with a passkey of a space and who may be given its key (Klavidor-core's docs/space-passkeys.md), as
 // `HiddenPasswords.canUsePasskey`, `canExportPasskeyKey` and `canEdit` answer for the open vault. They fail closed like `hides`.
 void main() {
   final space = uuid(0x5a);

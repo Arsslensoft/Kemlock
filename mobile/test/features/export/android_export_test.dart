@@ -418,7 +418,7 @@ void main() {
   });
 
   group('the registration', () {
-    test('lists the vaults the lock screen offers, with the types Kemlock writes and no more', () async {
+    test('lists the vaults the lock screen offers, with the types Klavidor writes and no more', () async {
       final export = FakeCredentialExport();
       final store = KeyValueStore.memory();
       final container = _container(export, store: store);
@@ -444,7 +444,7 @@ void main() {
       expect(export.registrations, isEmpty);
     });
 
-    test('asks once to take Kemlock out of the lists while export is switched off', () async {
+    test('asks once to take Klavidor out of the lists while export is switched off', () async {
       final export = FakeCredentialExport();
       final container = _container(export, enabled: false);
 

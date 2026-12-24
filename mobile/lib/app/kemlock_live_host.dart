@@ -13,8 +13,8 @@ import '../features/sync/sync_store.dart';
 import '../platform/network.dart';
 import '../platform/pinned_http.dart' show CertificatePins;
 
-/// Keeps Kemlock Server's live socket, `/kem/v1/live`, open while the app is in front with the vault unlocked and
-/// Kemlock Server sync on (add-kemlock-server-sync, design 13). The server's `sync` frame runs the scheduler as a
+/// Keeps Klavidor Server's live socket, `/kem/v1/live`, open while the app is in front with the vault unlocked and
+/// Klavidor Server sync on (add-kemlock-server-sync, design 13). The server's `sync` frame runs the scheduler as a
 /// push nudge does, and its `approval` frame reads the requests. Hiding the app, locking the vault, turning sync
 /// off or turning offline mode on closes the socket; showing, unlocking or turning offline mode off opens it
 /// again, with the back-off of [KmLive] after a failure. The five-minute schedule is the floor under it.

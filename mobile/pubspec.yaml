@@ -28,12 +28,12 @@ dependencies:
   cryptography: ^2.9.0
   http: ^1.7.0
   # The platform-free Dart the app shares with the browser extension: the crypto, the models, the
-  # vault store and the sync engines. Pinned to a commit of Kemlock-core; each old path in lib/
+  # vault store and the sync engines. Pinned to a commit of Klavidor-core; each old path in lib/
   # exports its file from here.
   kemlock_core:
     git:
-      url: https://github.com/Arsslensoft/Kemlock-core.git
-      ref: 68bfbf3f83838e31fa74e46397521989bd9680ce
+      url: https://github.com/Arsslensoft/Klavidor-core.git
+      ref: e0c9a03b3248d1d05d58be319bbc61fbdbed030c
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
   kemlock_ports:
     path: packages/kemlock_ports
@@ -76,8 +76,8 @@ flutter:
 
   assets:
     - assets/brand/kemlock-icon.svg
-    - assets/brand/kemlock-wordmark-dark.svg
-    - assets/brand/kemlock-wordmark-light.svg
+    - assets/brand/klavidor-wordmark-dark.svg
+    - assets/brand/klavidor-wordmark-light.svg
     - assets/data/
     - assets/data/reports/
     - assets/i18n/

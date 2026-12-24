@@ -1,4 +1,4 @@
-// The groups Kemlock Server suggests, as the cleaner takes them (add-duplicate-cleaner, task 7.3): hints that are
+// The groups Klavidor Server suggests, as the cleaner takes them (add-duplicate-cleaner, task 7.3): hints that are
 // opened and compared on the phone before any shows, a "Not duplicates" that another phone shared, and the answers a
 // phone shares and takes back.
 import 'package:flutter_test/flutter_test.dart';

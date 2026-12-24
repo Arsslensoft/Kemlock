@@ -33,7 +33,7 @@ enum DeviceKeyError: Error, Equatable {
   }
 }
 
-/// The Secure Enclave keys behind the Kemlock Server session: one P-256 key per tag, kept as a permanent key
+/// The Secure Enclave keys behind the Klavidor Server session: one P-256 key per tag, kept as a permanent key
 /// whose application tag is `com.kemlock.app.devicekey.<tag>`. The key is accessible after the first unlock, on
 /// this phone only (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), and needs no user presence
 /// (`.privateKeyUsage` alone), so a sync needs no prompt. A signing key signs DPoP proofs (ECDSA, SHA-256, DER);
@@ -200,7 +200,7 @@ enum DeviceKeychain {
     return removed
   }
 
-  /// Deletes every Kemlock device key (application tag prefixed with [prefix]) across both the
+  /// Deletes every Klavidor device key (application tag prefixed with [prefix]) across both the
   /// app-private and legacy shared access groups, leaving AutoFill and unlock keys untouched.
   /// False when the Keychain refused to list or delete a key.
   @discardableResult

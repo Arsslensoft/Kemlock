@@ -33,7 +33,7 @@ struct VaultChoiceView: View {
           Text(user.isEmpty ? site : "\(user) · \(site)")
         }
       }
-      .navigationTitle("Kemlock")
+      .navigationTitle("Klavidor")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("cancel", action: onCancel) }
@@ -42,7 +42,7 @@ struct VaultChoiceView: View {
   }
 }
 
-/// The passkeys a site may sign in with when Kemlock holds several: by user
+/// The passkeys a site may sign in with when Klavidor holds several: by user
 /// name, with the display name, and the vault when they come from several.
 struct PasskeyListView: View {
   let passkeys: [VaultPasskey]
@@ -77,7 +77,7 @@ struct PasskeyListView: View {
           }
         }
       }
-      .navigationTitle("Kemlock")
+      .navigationTitle("Klavidor")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("cancel", action: onCancel) }
