@@ -76,7 +76,7 @@ release's tag:
 ```bash
 git clone https://github.com/Arsslensoft/Klavidor.git && cd Klavidor
 git checkout v1.2.0
-mobile/tool/release/verify.sh v1.2.0 ~/Downloads/kemlock-1.2.0-arm64-v8a.apk
+mobile/tool/release/verify.sh v1.2.0 ~/Downloads/klavidor-1.2.0-arm64-v8a.apk
 ```
 
 It rebuilds the tag, checks the APK is signed by Klavidor's release key, and copies the
@@ -104,7 +104,7 @@ It is also in [`mobile/tool/release/release-key.sha256`](../mobile/tool/release/
 which `verify.sh` reads. To see who signed an APK you hold:
 
 ```bash
-apksigner verify --print-certs kemlock-1.2.0-arm64-v8a.apk
+apksigner verify --print-certs klavidor-1.2.0-arm64-v8a.apk
 ```
 
 and compare the `certificate SHA-256 digest` with the one above. Each release also lists the

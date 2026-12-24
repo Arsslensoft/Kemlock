@@ -21,7 +21,6 @@ const PLACES = {
   "mobile/README.md": 1,
   "mobile/tool/docker/Containerfile": 2,
   "mobile/tool/docker/flutter.sh": 1,
-  "mobile/tool/fdroid/com.arsslensoft.klavidor.yml": 3,
   "mobile/tool/release/Containerfile": 2,
 };
 const DOWNLOADS = ["mobile/tool/docker/Containerfile", "mobile/tool/release/Containerfile"];

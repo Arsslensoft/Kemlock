@@ -22,6 +22,10 @@ git clone --quiet --no-checkout "$repo" "$src"
 git -C "$src" -c advice.detachedHead=false checkout --quiet "refs/tags/$tag"
 cd "$src/mobile"
 
+# F-Droid builds with its pub cache inside the checkout, where its scanner reads the packages. The path ends up in
+# compiled libraries, so both builds use the same one.
+export PUB_CACHE="$src/mobile/.pub-cache"
+
 tool/build/use_free.sh
 printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$ANDROID_HOME" "$FLUTTER_ROOT" > android/local.properties
 flutter pub get --enforce-lockfile
@@ -29,9 +33,9 @@ flutter build apk --release --split-per-abi
 
 version="$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)"
 mkdir -p "$out"
-rm -f "$out"/kemlock-*.apk "$out/SHA256SUMS"
+rm -f "$out"/klavidor-*.apk "$out/SHA256SUMS"
 for abi in armeabi-v7a arm64-v8a x86_64; do
-  cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$out/kemlock-$version-$abi-unsigned.apk"
+  cp "build/app/outputs/flutter-apk/app-$abi-release.apk" "$out/klavidor-$version-$abi-unsigned.apk"
 done
-dart run tool/release/check_free.dart "$out"/kemlock-*.apk
-(cd "$out" && sha256sum kemlock-*.apk > SHA256SUMS && cat SHA256SUMS)
+dart run tool/release/check_free.dart "$out"/klavidor-*.apk
+(cd "$out" && sha256sum klavidor-*.apk > SHA256SUMS && cat SHA256SUMS)

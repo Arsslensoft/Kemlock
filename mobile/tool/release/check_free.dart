@@ -62,7 +62,7 @@ List<String> problemsOf(Uint8List apk) {
   return problems;
 }
 
-/// The type descriptors of the classes [dex] defines, such as `Lcom/kemlock/app/MainActivity;`.
+/// The type descriptors of the classes [dex] defines, such as `Lcom/arsslensoft/klavidor/MainActivity;`.
 /// Throws [FormatException] for a file that is not DEX.
 List<String> definedClasses(Uint8List dex) {
   if (dex.length < 0x70 || String.fromCharCodes(dex, 0, 4) != 'dex\n') throw const FormatException('not a DEX file');
