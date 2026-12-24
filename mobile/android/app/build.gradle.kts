@@ -18,8 +18,9 @@ val releaseKey = Properties().apply {
 val signReleaseWithDebugKey = providers.gradleProperty("kemlock.signReleaseWithDebugKey").orNull == "true"
 
 android {
-    // The Kotlin package, from the app's first name. It names classes only: the app's id is applicationId below.
-    namespace = "com.kemlock.app"
+    // The Kotlin package. The system stores class names that begin with it, such as the person's choice of autofill
+    // service, so it can't change once the app is public.
+    namespace = "com.arsslensoft.klavidor"
     // 37 for flutter_local_notifications, which schedules the key reminders.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion

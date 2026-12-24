@@ -26,5 +26,5 @@ flutter:
   plugin:
     platforms:
       android:
-        package: com.kemlock.unified_push
+        package: com.arsslensoft.klavidor.unified_push
         pluginClass: UnifiedPushPlugin

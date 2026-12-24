@@ -1,7 +1,7 @@
 // `java` alone names Gradle's java extension inside a build script, so the package is imported
 import java.util.Base64
 
-group = "com.kemlock.credential_transfer"
+group = "com.arsslensoft.klavidor.credential_transfer"
 version = "1.0-SNAPSHOT"
 
 buildscript {
@@ -50,7 +50,7 @@ fun dartDefineOn(name: String): Boolean = dartDefines.lastOrNull { it.startsWith
 val credentialExportOn: Boolean = dartDefineOn("KEMLOCK_CREDENTIAL_EXPORT_ANDROID") || dartDefineOn("KEMLOCK_CREDENTIAL_EXPORT")
 
 android {
-    namespace = "com.kemlock.credential_transfer"
+    namespace = "com.arsslensoft.klavidor.credential_transfer"
     compileSdk = 37
 
     defaultConfig {
