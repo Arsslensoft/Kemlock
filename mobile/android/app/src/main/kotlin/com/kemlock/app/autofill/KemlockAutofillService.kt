@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.Signature
+import android.graphics.BlendMode
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
@@ -574,10 +575,12 @@ class KemlockAutofillService : AutofillService() {
         val spec = specs[minOf(position, specs.size - 1)]
         if (!UiVersions.getVersions(spec.style).contains(UiVersions.INLINE_UI_VERSION_1)) return null
         val attribution = PendingIntent.getActivity(this, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        // DST keeps the icon's own colours: a keyboard tints it otherwise, and a full-colour icon becomes a blot
+        val icon = Icon.createWithResource(this, R.mipmap.ic_launcher).setTintBlendMode(BlendMode.DST)
         val slice = InlineSuggestionUi.newContentBuilder(attribution)
             .setTitle(title)
             .setSubtitle(subtitle)
-            .setStartIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+            .setStartIcon(icon)
             .setContentDescription(getString(R.string.autofill_suggestion_description, title))
             .build()
             .slice
