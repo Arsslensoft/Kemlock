@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Refreshes the password rules of known sites the Android autofill service follows when it
 # suggests a strong password (android/app/src/main/assets/password-manager-resources, read by
-# com.kemlock.app.passwords.SiteRules): a site that takes 16 characters at most gets 16. Run it
+# com.arsslensoft.klavidor.passwords.SiteRules): a site that takes 16 characters at most gets 16. Run it
 # from mobile/ before each release, and commit the files if they changed:
 #
 #   tool/autofill/update_password_rules.sh

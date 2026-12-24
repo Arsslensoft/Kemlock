@@ -1,4 +1,4 @@
-group = "com.kemlock.unified_push"
+group = "com.arsslensoft.klavidor.unified_push"
 version = "1.0-SNAPSHOT"
 
 buildscript {
@@ -32,7 +32,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.kemlock.unified_push"
+    namespace = "com.arsslensoft.klavidor.unified_push"
     compileSdk = 37
 
     defaultConfig {

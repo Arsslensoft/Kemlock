@@ -20,7 +20,7 @@
      needs that browser's version code, which the owner has to read from a release, not guess. -->
 <autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:settingsActivity="com.kemlock.app.MainActivity"
+    android:settingsActivity="com.arsslensoft.klavidor.MainActivity"
     android:supportsInlineSuggestions="true"
     tools:ignore="UnusedAttribute">
     <compatibility-package android:name="app.vanadium.browser" android:maxLongVersionCode="10000000000" />

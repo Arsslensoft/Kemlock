@@ -23,7 +23,7 @@ shift
 repo="${REPO:-$root}"
 engine="${CONTAINER_ENGINE:-docker}"
 
-expected="${KEMLOCK_RELEASE_KEY_SHA256:-$(grep -v '^#' "$here/release-key.sha256" | tr -d '[:space:]')}"
+expected="${KLAVIDOR_RELEASE_KEY_SHA256:-$(grep -v '^#' "$here/release-key.sha256" | tr -d '[:space:]')}"
 if [ -z "$expected" ] || [ "$expected" = unset ]; then
   echo "verify.sh: release-key.sha256 records no release key yet" >&2
   exit 3
@@ -31,7 +31,7 @@ fi
 
 # One image per version of the environment's files, so a checkout of an older
 # tag builds in its own environment.
-image="kemlock-release:$(cat "$here/Containerfile" "$here/tools.sha256" "$here/tree_sum.sh" "$here/build.sh" | sha256sum | cut -c1-12)"
+image="klavidor-release:$(cat "$here/Containerfile" "$here/tools.sha256" "$here/tree_sum.sh" "$here/build.sh" | sha256sum | cut -c1-12)"
 "$engine" image inspect "$image" >/dev/null 2>&1 || "$engine" build -t "$image" -f "$here/Containerfile" "$here"
 
 out="$(mktemp -d)"
@@ -77,7 +77,7 @@ fi
       continue
     fi
     abi="$(unzip -Z1 "$published" | sed -n "s|^lib/\([^/]*\)/libflutter.so$|\1|p" | head -1)"
-    rebuilt="$(ls kemlock-*-"$abi"-unsigned.apk)"
+    rebuilt="$(ls klavidor-*-"$abi"-unsigned.apk)"
     # --unsigned: the rebuild is unsigned, and only the published signature, copied onto it, must verify
     if apksigcopier compare --unsigned "$published" "$rebuilt" >/dev/null 2>&1; then
       echo "$name: match, the rebuild of $tag ($rebuilt) signed by Klavidor'"'"'s key"

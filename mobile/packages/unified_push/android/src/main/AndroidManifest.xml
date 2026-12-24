@@ -6,7 +6,7 @@
         <!-- Receives what the person's distributor sends: a new endpoint, a lost registration, a failed one and
              each push message. Not exported: the connector binds to it from inside the app. -->
         <service
-            android:name="com.kemlock.unified_push.KemlockPushService"
+            android:name="com.arsslensoft.klavidor.unified_push.KemlockPushService"
             android:exported="false">
             <intent-filter>
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />

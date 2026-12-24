@@ -764,7 +764,7 @@ void main() {
     final named = [
       {
         'relation': ['delegate_permission/common.get_login_creds'],
-        'target': {'namespace': 'android_app', 'package_name': 'com.kemlock.app'},
+        'target': {'namespace': 'android_app', 'package_name': 'com.arsslensoft.klavidor'},
       },
     ];
 
@@ -866,7 +866,7 @@ class _Passkeys implements KmPlatformPasskeys {
   void Function()? onGet;
 
   @override
-  Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.kemlock.app');
+  Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.arsslensoft.klavidor');
 
   @override
   Future<String> get(String requestJson) async {

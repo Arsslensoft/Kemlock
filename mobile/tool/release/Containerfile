@@ -3,10 +3,10 @@
 # the base image by digest, Debian's packages by one day's snapshot, and each
 # tool by a checksum, so the same file gives the same image a year from now.
 #
-#   docker build -t kemlock-release -f tool/release/Containerfile tool/release
+#   docker build -t klavidor-release -f tool/release/Containerfile tool/release
 #
 # The paths are those of F-Droid's build server, so that a path that ends up
-# in a build is the same in both: the app at /home/vagrant/build/com.kemlock.app,
+# in a build is the same in both: the app at /home/vagrant/build/com.arsslensoft.klavidor,
 # Flutter at /home/vagrant/build/srclib/flutter, the SDK at /opt/android-sdk.
 # build.sh, run in it, makes the APKs; verify.sh wraps both for a stranger.
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c

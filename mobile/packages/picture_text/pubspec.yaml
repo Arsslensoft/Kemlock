@@ -23,7 +23,7 @@ flutter:
   plugin:
     platforms:
       android:
-        package: com.kemlock.picture_text
+        package: com.arsslensoft.klavidor.picture_text
         pluginClass: PictureTextPlugin
       ios:
         pluginClass: PictureTextPlugin

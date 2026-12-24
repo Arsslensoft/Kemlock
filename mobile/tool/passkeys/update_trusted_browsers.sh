@@ -2,7 +2,7 @@
 # Refreshes the passkey provider's list of trusted browsers: Google's list of the browsers
 # Credential Manager hands a website's origin to, which the Android app bundles as
 # android/app/src/main/res/raw/passkey_browsers.json and reads in CallerCheck
-# (android/app/src/main/kotlin/com/kemlock/app/passkeys/Callers.kt). Run it from mobile/
+# (android/app/src/main/kotlin/com/arsslensoft/klavidor/passkeys/Callers.kt). Run it from mobile/
 # before each release, and commit the file if it changed:
 #
 #   tool/passkeys/update_trusted_browsers.sh

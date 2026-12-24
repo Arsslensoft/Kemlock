@@ -65,7 +65,7 @@ A release is built in one container, described completely in
 A tool or dependency that no longer matches its recorded checksum stops the build with an
 error naming it. The build reads nothing of the moment or the machine, and no secret,
 account or key: [`build.sh`](../mobile/tool/release/build.sh) clones the tag to
-`/home/vagrant/build/com.kemlock.app`, the path F-Droid's build server uses, and builds it
+`/home/vagrant/build/com.arsslensoft.klavidor`, the path F-Droid's build server uses, and builds it
 with nothing but the public repo.
 
 ## Checking a release
@@ -76,7 +76,7 @@ release's tag:
 ```bash
 git clone https://github.com/Arsslensoft/Klavidor.git && cd Klavidor
 git checkout v1.2.0
-mobile/tool/release/verify.sh v1.2.0 ~/Downloads/kemlock-1.2.0-arm64-v8a.apk
+mobile/tool/release/verify.sh v1.2.0 ~/Downloads/klavidor-1.2.0-arm64-v8a.apk
 ```
 
 It rebuilds the tag, checks the APK is signed by Klavidor's release key, and copies the
@@ -104,7 +104,7 @@ It is also in [`mobile/tool/release/release-key.sha256`](../mobile/tool/release/
 which `verify.sh` reads. To see who signed an APK you hold:
 
 ```bash
-apksigner verify --print-certs kemlock-1.2.0-arm64-v8a.apk
+apksigner verify --print-certs klavidor-1.2.0-arm64-v8a.apk
 ```
 
 and compare the `certificate SHA-256 digest` with the one above. Each release also lists the

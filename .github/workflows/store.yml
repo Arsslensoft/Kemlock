@@ -117,7 +117,7 @@ jobs:
         run: |
           version=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)
           export RELEASE_NAME="$version ($BUILD_NUMBER)"
-          node tool/release/play_upload.mjs com.kemlock.app build/app/outputs/bundle/release/app-release.aab "$TRACK"
+          node tool/release/play_upload.mjs com.arsslensoft.klavidor build/app/outputs/bundle/release/app-release.aab "$TRACK"
 
   ios:
     name: TestFlight

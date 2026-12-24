@@ -18,8 +18,9 @@ val releaseKey = Properties().apply {
 val signReleaseWithDebugKey = providers.gradleProperty("kemlock.signReleaseWithDebugKey").orNull == "true"
 
 android {
-    // The same id as the Capacitor app, so this ships as an update to the same store listing.
-    namespace = "com.kemlock.app"
+    // The Kotlin package. The system stores class names that begin with it, such as the person's choice of autofill
+    // service, so it can't change once the app is public.
+    namespace = "com.arsslensoft.klavidor"
     // 37 for flutter_local_notifications, which schedules the key reminders.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
@@ -38,7 +39,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kemlock.app"
+        // What phones and stores know the app by. It can never change once the app is public.
+        applicationId = "com.arsslensoft.klavidor"
         minSdk = 24
         targetSdk = 36
         // From pubspec.yaml's version; the build number is above the last Capacitor build's versionCode.

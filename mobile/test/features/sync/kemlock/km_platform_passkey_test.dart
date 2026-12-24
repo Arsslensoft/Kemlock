@@ -24,7 +24,7 @@ import '../../../fakes/fake_device_keys.dart';
 import 'fake_kemlock_accounts.dart';
 import 'km_phone_kit.dart';
 
-const _package = 'com.kemlock.app';
+const _package = 'com.arsslensoft.klavidor';
 const _channel = MethodChannel('com.kemlock.app/platform_passkeys');
 
 final _options = KmPasskeyOptions(

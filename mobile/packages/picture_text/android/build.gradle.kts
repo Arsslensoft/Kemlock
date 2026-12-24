@@ -1,4 +1,4 @@
-group = "com.kemlock.picture_text"
+group = "com.arsslensoft.klavidor.picture_text"
 version = "1.0-SNAPSHOT"
 
 buildscript {
@@ -32,7 +32,7 @@ kotlin {
 }
 
 android {
-    namespace = "com.kemlock.picture_text"
+    namespace = "com.arsslensoft.klavidor.picture_text"
     compileSdk = 37
 
     defaultConfig {

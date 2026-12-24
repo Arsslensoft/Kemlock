@@ -23,7 +23,7 @@
              there is, including that it refuses a URI of Klavidor's own providers.
              No screen of its own, out of the recent apps. -->
         <activity
-            android:name="com.kemlock.credential_transfer.ExportActivity"
+            android:name="com.arsslensoft.klavidor.credential_transfer.ExportActivity"
             android:enabled="@bool/credential_export_enabled"
             android:exported="true"
             android:excludeFromRecents="true"
