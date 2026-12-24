@@ -124,7 +124,8 @@ jobs:
     # Not on pull requests: a macOS runner and a full Xcode build of the app take too long for
     # every one. It runs on every push to main and weekly, so it is not a required check.
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && (!github.event.repository.private || vars.GHAS_ENABLED == 'true') }}
-    runs-on: macos-26
+    # An Intel Mac, as in ci.yml: GitHub can be so short of arm64 ones that it cancels the job unstarted.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     # CodeQL's Swift tracing of a Flutter build is the part most likely to need a change; until it
     # has run clean on this repository, its failure does not fail the workflow.
