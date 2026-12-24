@@ -347,7 +347,11 @@ jobs:
           iphone=$(xcrun simctl list devices available -j | python3 -c 'import json, sys
           devices = json.load(sys.stdin)["devices"]
           print(next(d["udid"] for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")))')
+          # One simulator, started before the tests. Xcode would otherwise run them on several copies of it,
+          # and fails when a copy takes over 60 seconds to start, which happens on this machine.
+          xcrun simctl bootstatus "$iphone" -b
           xcodebuild test -workspace Runner.xcworkspace -scheme Runner -only-testing:RunnerTests \
+            -parallel-testing-enabled NO \
             -destination "id=$iphone,arch=x86_64" EXCLUDED_ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
             SYMROOT="$PWD/../build/ios"
 
