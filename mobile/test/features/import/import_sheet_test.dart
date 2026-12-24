@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/import/import_sheet.dart';
 import 'package:kemlock/features/recovery/recovery_shares.dart';
@@ -189,7 +190,8 @@ void main() {
       await sheet.choose(exportVaultPlaintext([imported], [newService]));
       expect(find.text(t('import.plaintext.detected')), findsOneWidget);
       await tapOn(tester, find.text(t('import.read')));
-      expect(find.text('Also importing 1 backup service.'), findsOneWidget);
+      expect(find.text(t('import.info.services', {'count': 1})), findsOneWidget);
+      expect(find.byKey(const ValueKey('import-others')), findsNothing);
       await tapOn(tester, find.text(t('import.button.merge', {'count': 1})));
 
       expect(sheet.lastImport.accounts, [existing, imported]);
@@ -204,6 +206,8 @@ void main() {
 
       await sheet.choose(exportVaultPlaintext([duplicate], [], logins: const [login]));
       await tapOn(tester, find.text(t('import.read')));
+      expect(find.text(t('export.chip.logins', {'count': 1})), findsOneWidget);
+      expect(find.text(t('import.info.others', {'newCount': 1, 'dupCount': 0})), findsOneWidget);
       // The account is a duplicate, but the login alone is reason enough to import
       await tapOn(tester, find.text(t('import.button.items')));
 

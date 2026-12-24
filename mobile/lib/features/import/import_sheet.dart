@@ -565,17 +565,17 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         : newKeys(preview, vault.allKeys).length +
               newNotes(preview, vault.allNotes).length +
               newPasskeys(preview, vault.allPasskeys).length;
+    // The logins, cards, identities and files the review counts together
+    final others = preview == null ? 0 : preview.logins.length + preview.cards.length + preview.identities.length + preview.files.length;
+    final addedOthers = preview == null
+        ? 0
+        : newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: mode, sites: sites).length +
+              newCards(preview, vault.allCards).length +
+              newIdentities(preview, vault.allIdentities).length +
+              newFiles(preview, vault.allFiles).length;
     // What a file of contacts, on-key accounts or logins alone adds, which is reason enough to import it.
     final addedAll =
-        addedItems +
-        addedContacts +
-        (preview == null
-            ? 0
-            : newKeyAccounts(preview, vault.allKeyAccounts).length +
-                  newLogins(preview, vault.allLogins, accounts: vault.accounts, mode: mode, sites: sites).length +
-                  newCards(preview, vault.allCards).length +
-                  newIdentities(preview, vault.allIdentities).length +
-                  newFiles(preview, vault.allFiles).length);
+        addedItems + addedContacts + (preview == null ? 0 : newKeyAccounts(preview, vault.allKeyAccounts).length + addedOthers);
     final missingFiles = preview == null
         ? const <String>[]
         : [
@@ -802,13 +802,6 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
               severity: AlertSeverity.info,
               child: Text(context.t('import.info.items', {'newCount': addedItems, 'dupCount': preview.items - addedItems})),
             ),
-            if (missingFiles.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              AppAlert(
-                severity: AlertSeverity.warning,
-                child: Text(context.t('import.missingFiles', {'count': missingFiles.length, 'files': missingFiles.join(', ')})),
-              ),
-            ],
           ] else if (preview.passkeys.isNotEmpty) ...[
             const SizedBox(height: 8),
             AppAlert(
@@ -816,6 +809,33 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
               child: Text(
                 context.t('import.info.passkeys', {'newCount': addedPasskeys, 'dupCount': preview.passkeys.length - addedPasskeys}),
               ),
+            ),
+          ],
+          // Another app's entries have their own summary
+          if (!cxf && others > 0) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (preview.logins.isNotEmpty) TransferTag(context.t('export.chip.logins', {'count': preview.logins.length})),
+                if (preview.cards.isNotEmpty) TransferTag(context.t('export.chip.cards', {'count': preview.cards.length})),
+                if (preview.identities.isNotEmpty) TransferTag(context.t('export.chip.identities', {'count': preview.identities.length})),
+                if (preview.files.isNotEmpty) TransferTag(context.t('import.chip.fileItems', {'count': preview.files.length})),
+              ],
+            ),
+            const SizedBox(height: 8),
+            AppAlert(
+              key: const ValueKey('import-others'),
+              severity: AlertSeverity.info,
+              child: Text(context.t('import.info.others', {'newCount': addedOthers, 'dupCount': others - addedOthers})),
+            ),
+          ],
+          if (missingFiles.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            AppAlert(
+              severity: AlertSeverity.warning,
+              child: Text(context.t('import.missingFiles', {'count': missingFiles.length, 'files': missingFiles.join(', ')})),
             ),
           ],
           if (preview.contacts.isNotEmpty) ...[
@@ -863,11 +883,10 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
             const SizedBox(height: 8),
             AppAlert(
               severity: AlertSeverity.info,
-              // In English only, as the dialog had it.
               child: Text(
                 merge
-                    ? 'Also importing ${counts.newServices} backup service${counts.newServices != 1 ? 's' : ''}.'
-                    : 'Also replacing backup services with ${preview.backupServices.length} from file.',
+                    ? context.t('import.info.services', {'count': counts.newServices})
+                    : context.t('import.info.servicesReplaced', {'count': preview.backupServices.length}),
               ),
             ),
           ],
