@@ -48,13 +48,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: actions
           build-mode: none
           queries: security-extended
 
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:actions
 
@@ -71,13 +71,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: python
           build-mode: none
           queries: security-extended
 
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:python
 
@@ -98,7 +98,7 @@ jobs:
       # Flutter writes android/local.properties and the plugin list the Gradle build reads.
       - uses: ./.github/actions/setup-flutter
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: java-kotlin
           build-mode: manual
@@ -115,7 +115,7 @@ jobs:
           JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon --no-build-cache --dependency-verification strict \
             :app:compileDebugKotlin :app:compileDebugJavaWithJavac :credential_transfer:compileDebugKotlin :picture_text:compileDebugKotlin :unified_push:compileDebugKotlin
 
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:java-kotlin
 
@@ -124,7 +124,8 @@ jobs:
     # Not on pull requests: a macOS runner and a full Xcode build of the app take too long for
     # every one. It runs on every push to main and weekly, so it is not a required check.
     if: ${{ github.event_name != 'pull_request' && github.event_name != 'merge_group' && (!github.event.repository.private || vars.GHAS_ENABLED == 'true') }}
-    runs-on: macos-26
+    # An Intel Mac, as in ci.yml: GitHub can be so short of arm64 ones that it cancels the job unstarted.
+    runs-on: macos-26-intel
     timeout-minutes: 90
     # CodeQL's Swift tracing of a Flutter build is the part most likely to need a change; until it
     # has run clean on this repository, its failure does not fail the workflow.
@@ -140,16 +141,27 @@ jobs:
 
       - uses: ./.github/actions/setup-flutter
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      # Everything is built once before CodeQL starts, so that it reads only this repository's Swift:
+      # tracing the packages too overloads the machine until GitHub loses it.
+      - name: Build the app and its packages
+        working-directory: mobile
+        run: |
+          flutter build ios --simulator --debug --no-codesign --config-only
+          ../tool/ci/build_ios_for_codeql.sh
+
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: swift
           build-mode: manual
           queries: security-extended
 
-      - name: Build the iOS app for the simulator
+      # Runs Xcode directly: started by Flutter, it is out of reach of CodeQL's tracing on an arm64 Mac.
+      - name: Build the app's own Swift again, traced
         working-directory: mobile
-        run: flutter build ios --simulator --debug --no-codesign
+        run: |
+          rm -rf build/codeql/Build/Intermediates.noindex/Runner.build
+          ../tool/ci/build_ios_for_codeql.sh
 
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:swift
