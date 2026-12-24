@@ -247,9 +247,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
       children: [
         _Heading(
           name: login.name,
-          // With a website to fill and AutoFill off, there is nothing to say: it is not on for this login
+          // With a website to fill and AutoFill off, there is nothing to say: it is not on for this login. Nor is there to
+          // someone who may not give it a website
           autofill: domains.isEmpty
-              ? context.t(login.rules.isEmpty ? 'logins.autofill.none' : 'websiteRules.phones.none')
+              ? readOnly && login.rules.isEmpty
+                    ? null
+                    : context.t(login.rules.isEmpty ? 'logins.autofill.none' : 'websiteRules.phones.none')
               : fills
               ? context.t('logins.autofill.active')
               : null,

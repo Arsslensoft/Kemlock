@@ -97,7 +97,13 @@ void main() {
   testWidgets('a login', (tester) async {
     final app = await open(tester);
     final login = app.state.logins.single;
-    await expectGated(tester, app, (context) => showLoginSheet(context, login), ['logins.edit', 'logins.delete', 'logins.linkCode']);
+    // The last says to give it a website, which only someone who may edit it can
+    await expectGated(tester, app, (context) => showLoginSheet(context, login), [
+      'logins.edit',
+      'logins.delete',
+      'logins.linkCode',
+      'logins.autofill.none',
+    ]);
   });
 
   testWidgets('a login with no code offers to add one only where the space takes the link', (tester) async {
