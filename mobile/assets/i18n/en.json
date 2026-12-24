@@ -2748,6 +2748,8 @@
   "settings.value.on": "On",
   "settings.value.off": "Off",
   "settings.sync.hint": "Through your own WebDAV server or Kemlock Server",
+  "settings.sync.unreached": "Couldn’t reach the server. Last synced {when}",
+  "settings.sync.unreachedNever": "Couldn’t reach the server. Not synced yet",
   "settings.spaces.hint": "Share accounts with family or a team",
   "settings.health.kitMe": "One piece, kept by you",
   "settings.health.kitPeople": "Any {needed} of {total} pieces",

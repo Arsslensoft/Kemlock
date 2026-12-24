@@ -2748,6 +2748,8 @@
   "settings.value.on": "Activé",
   "settings.value.off": "Désactivé",
   "settings.sync.hint": "Via votre propre serveur WebDAV ou Kemlock Server",
+  "settings.sync.unreached": "Impossible de joindre le serveur. Dernière synchronisation : {when}",
+  "settings.sync.unreachedNever": "Impossible de joindre le serveur. Pas encore synchronisé",
   "settings.spaces.hint": "Partager des comptes avec la famille ou une équipe",
   "settings.health.kitMe": "Une pièce, conservée par vous",
   "settings.health.kitPeople": "{needed} pièces sur {total}",

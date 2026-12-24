@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,6 +23,16 @@ bool needsPerson(SyncProblem? problem) => switch (problem) {
 
 /// Whether something that syncs has stopped on such a problem.
 bool syncStopped(SyncSnapshot sync) => sync.status.values.any((status) => needsPerson(status.problem));
+
+/// When what syncs last got through, while its latest try didn't reach the server or was refused by it for now: the time is
+/// null when none ever did, and the answer is null while each try got through. Such a problem is tried again by itself, but a
+/// certificate this phone doesn't trust looks the same, and lasts.
+({int? lastSyncAt})? syncUnreached(SyncSnapshot sync) {
+  final failing = sync.status.values.where((s) => s.problem == SyncProblem.network || s.problem == SyncProblem.server);
+  if (failing.isEmpty) return null;
+  // The list of spaces fails with no time of its own beside the account's entries, which have one
+  return (lastSyncAt: failing.map((s) => s.lastSyncAt).nonNulls.maxOrNull);
+}
 
 /// Takes the entries of the server space [space] off this phone, and what was kept of syncing it: for a space the
 /// account left or was removed from. Everyone still in it keeps what reached it; an entry that never did becomes the
