@@ -216,6 +216,17 @@ void main() {
       expect(sheet.lastImport.accounts, [existing]);
     });
 
+    testWidgets('says which items are of a shared space the vault isn’t in, and that they won’t sync', (tester) async {
+      final sheet = await _open(tester);
+      const own = Login(id: 'l1', name: 'GitHub', username: 'octocat', password: 'hunter2', addedAt: 0);
+      const shared = Login(id: 'l2', name: 'Wi-Fi', username: 'home', password: 'hunter3', spaceId: 'space-1', addedAt: 0);
+
+      await sheet.choose(exportVaultPlaintext([], [], logins: const [own, shared]));
+      await tapOn(tester, find.text(t('import.read')));
+
+      expect(find.text(t('import.info.awaySpace', {'count': 1})), findsOneWidget);
+    });
+
     testWidgets('opens an encrypted export', (tester) async {
       final sheet = await _open(tester);
 

@@ -248,6 +248,7 @@
   "import.error.archive.damaged": "This archive is damaged and can’t be opened.",
   "import.info.items": "{newCount, plural, =0 {No new keys, notes or passkeys} one {# new key, note or passkey} other {# new keys, notes and passkeys}} will be added{dupCount, plural, =0 {} other {; # already in the vault}}. They are only ever added, never replaced.",
   "import.info.others": "{newCount, plural, =0 {No new logins, cards, identities or files} one {# new login, card, identity or file} other {# new logins, cards, identities and files}} will be added{dupCount, plural, =0 {} other {; # already in the vault}}. They are only ever added, never replaced.",
+  "import.info.awaySpace": "{count, plural, one {# item is} other {# items are}} from a shared space this vault isn’t in. {count, plural, one {It comes} other {They come}} in on this device only, and won’t sync until this vault joins that space.",
   "import.info.services": "Also importing {count, plural, one {# backup service} other {# backup services}}.",
   "import.info.servicesReplaced": "Also replacing backup services with {count} from file.",
   "import.chip.fileItems": "{count, plural, one {# file} other {# files}}",
