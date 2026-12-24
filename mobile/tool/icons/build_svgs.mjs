@@ -2,12 +2,11 @@
 // owner's design canvas). Run with `node tool/icons/build_svgs.mjs` from
 // mobile/; render.sh then draws the platform rasters from them.
 //
-// The mark is drawn in a 100 x 100 box: a rounded tile in a vertical gunmetal
-// gradient, and on it a K in the accent colour, translated 2 left, with a
-// keyhole cut in its stem. The design adds a noise filter to the tile and a
-// shadow to the K; SVG filters are skipped here because rasterisers and
-// flutter_svg handle them badly. The large icon fakes the K's shadow with a few
-// offset copies, and the small one (<= 48) drops it, as the design does.
+// The icon is drawn in a 100 x 100 box: a rounded tile in one flat blue, and on
+// it a white K, translated 2 left, with a keyhole cut in its stem. It is the
+// same as the unlocked icon in the browser's toolbar (tool/icons/unlocked.svg
+// in Kemlock-browser). The icon has no gradient, sheen or shadow; only the
+// wordmark's letters are metal.
 //
 // The wordmark's "emlock" is set in Geist SemiBold and turned into outlines
 // here (no <text>), so it draws the same everywhere without the font.
@@ -22,6 +21,9 @@ mkdirSync(out, { recursive: true });
 
 const ACCENT = '#5AA9FF';
 const ACCENT_INK = '#1F6FD1';
+// The icon's tile and its K.
+const TILE = '#1F6FEB';
+const WHITE = '#FFFFFF';
 
 const n = (v) => String(Math.round(v * 1000) / 1000);
 
@@ -30,16 +32,7 @@ const gradient = (id, y1, y2, stops) =>
   stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('') +
   `</linearGradient>`;
 
-const gunmetal = (id, y2 = 100) =>
-  gradient(id, 0, y2, [
-    [0, '#5E646E'],
-    [0.44, '#353A41'],
-    [0.5, '#15181C'],
-    [0.57, '#262A30'],
-    [0.85, '#1E2126'],
-    [1, '#16181C'],
-  ]);
-
+// The wordmark's letters: steel on dark, gunmetal on light.
 const steel = gradient('steel', 18, 82, [
   [0, '#FAFBFD'],
   [0.28, '#DCE1E8'],
@@ -84,22 +77,15 @@ function keyholePath(cx = 32.5) {
 const stemRect = 'M28 20h9a4 4 0 0 1 4 4v52a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4V24a4 4 0 0 1 4-4z';
 const chevron = 'M72 26L48 50l24 24';
 
-// The K in the 100-unit box, translated 2 left. `hole`: 'cut' makes the keyhole
-// transparent, a colour fills it with that (the tile's gradient, as the design
-// does), null leaves it out (favicon).
-function glyph({ fill, hole, shadow = false, extra = '' }) {
-  const k = (f, o = '') =>
-    `<path${o} fill="${f}" fill-rule="evenodd" d="${stemRect}${hole === 'cut' ? keyholePath() : ''}"/>` +
-    `<path${o} d="${chevron}" fill="none" stroke="${f}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>`;
-  let s = '';
-  if (shadow) {
-    for (const dy of [0.5, 1, 1.5]) s += `<g transform="translate(0 ${dy})">${k('#000', ' opacity="0.16"')}</g>`;
-  }
-  s += k(fill);
-  if (hole && hole !== 'cut') {
-    s += `<circle cx="32.5" cy="45" r="4.6" fill="${hole}"/><path d="M30.4 47l-1.2 10h6.6l-1.2-10z" fill="${hole}"/>`;
-  }
-  return `<g transform="translate(-2 0)">${s}</g>${extra}`;
+// The K in the 100-unit box, translated 2 left. The keyhole is cut out, so what
+// is behind the K shows through it; `keyhole: false` leaves it out (favicon).
+function glyph(fill, { keyhole = true } = {}) {
+  return (
+    `<g transform="translate(-2 0)">` +
+    `<path fill="${fill}" fill-rule="evenodd" d="${stemRect}${keyhole ? keyholePath() : ''}"/>` +
+    `<path d="${chevron}" fill="none" stroke="${fill}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `</g>`
+  );
 }
 
 const svg = (viewBox, body, defs = '', label = 'Kemlock') =>
@@ -110,51 +96,34 @@ const svg = (viewBox, body, defs = '', label = 'Kemlock') =>
 
 const files = {};
 
-// The app icon: the rounded tile, the K, the keyhole in the tile's gradient.
-files['kemlock-icon.svg'] = svg(
-  '0 0 100 100',
-  `<rect width="100" height="100" rx="22.5" fill="url(#tile)"/>` + glyph({ fill: ACCENT, hole: 'url(#tile)', shadow: true }),
-  gunmetal('tile'),
-);
-// 48 and under: no shadow.
-files['kemlock-icon-small.svg'] = svg(
-  '0 0 100 100',
-  `<rect width="100" height="100" rx="22.5" fill="url(#tile)"/>` + glyph({ fill: ACCENT, hole: 'url(#tile)' }),
-  gunmetal('tile'),
-);
+// The icon: the rounded tile and the K.
+files['kemlock-icon.svg'] = svg('0 0 100 100', `<rect width="100" height="100" rx="30" fill="${TILE}"/>` + glyph(WHITE));
 // The 16 and 32 favicon: no keyhole.
 files['kemlock-favicon.svg'] = svg(
   '0 0 100 100',
-  `<rect width="100" height="100" rx="22.5" fill="url(#tile)"/>` + glyph({ fill: ACCENT, hole: null }),
-  gunmetal('tile'),
+  `<rect width="100" height="100" rx="30" fill="${TILE}"/>` + glyph(WHITE, { keyhole: false }),
 );
 // iOS and maskable icons: the tile fills the square, the platform rounds it.
-files['kemlock-icon-square.svg'] = svg(
-  '0 0 100 100',
-  `<rect width="100" height="100" fill="url(#tile)"/>` + glyph({ fill: ACCENT, hole: 'url(#tile)', shadow: true }),
-  gunmetal('tile'),
-);
+files['kemlock-icon-square.svg'] = svg('0 0 100 100', `<rect width="100" height="100" fill="${TILE}"/>` + glyph(WHITE));
 // Android's round launcher icon, for launchers without adaptive icons.
 files['kemlock-icon-round.svg'] = svg(
   '0 0 100 100',
-  `<circle cx="50" cy="50" r="50" fill="url(#tile)"/>` +
-    `<g transform="translate(50 50) scale(0.9) translate(-50 -50)">${glyph({ fill: ACCENT, hole: 'url(#tile)' })}</g>`,
-  gunmetal('tile'),
+  `<circle cx="50" cy="50" r="50" fill="${TILE}"/>` +
+    `<g transform="translate(50 50) scale(0.9) translate(-50 -50)">${glyph(WHITE)}</g>`,
 );
 
 // Android adaptive icon layers, on the 108 dp canvas. The K sits inside the
 // 66 dp safe zone; the keyhole is cut, so the background shows through it.
 const AD = 0.84;
-const adaptiveGlyph = (fill) =>
-  `<g transform="translate(54 54) scale(${AD}) translate(-50 -50)">${glyph({ fill, hole: 'cut' })}</g>`;
-files['kemlock-icon-foreground.svg'] = svg('0 0 108 108', adaptiveGlyph(ACCENT));
-files['kemlock-icon-background.svg'] = svg('0 0 108 108', `<rect width="108" height="108" fill="url(#tile)"/>`, gunmetal('tile', 108));
+const adaptiveGlyph = (fill) => `<g transform="translate(54 54) scale(${AD}) translate(-50 -50)">${glyph(fill)}</g>`;
+files['kemlock-icon-foreground.svg'] = svg('0 0 108 108', adaptiveGlyph(WHITE));
+files['kemlock-icon-background.svg'] = svg('0 0 108 108', `<rect width="108" height="108" fill="${TILE}"/>`);
 // Android 13 themed icons: one colour, the system tints it from the alpha.
 files['kemlock-icon-monochrome.svg'] = svg('0 0 108 108', adaptiveGlyph('#000'));
 
 // The K alone, for in-app use on a themed ground (keyhole cut).
-files['kemlock-mark-dark.svg'] = svg('20 16 60 68', glyph({ fill: ACCENT, hole: 'cut' }));
-files['kemlock-mark-light.svg'] = svg('20 16 60 68', glyph({ fill: ACCENT_INK, hole: 'cut' }));
+files['kemlock-mark-dark.svg'] = svg('20 16 60 68', glyph(ACCENT));
+files['kemlock-mark-light.svg'] = svg('20 16 60 68', glyph(ACCENT_INK));
 
 // ---- The wordmark: the K, then "emlock" in Geist SemiBold as outlines.
 
@@ -349,7 +318,7 @@ let wordEnd = 0;
 const wordmark = (accent, textFill, defs) =>
   svg(
     `18 12 ${n(Math.ceil(wordEnd) + 2 - 18)} 76`,
-    glyph({ fill: accent, hole: 'cut' }) + `<path fill="${textFill}" d="${textD}"/>`,
+    glyph(accent) + `<path fill="${textFill}" d="${textD}"/>`,
     defs,
     'Kemlock',
   );

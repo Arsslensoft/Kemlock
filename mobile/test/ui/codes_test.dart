@@ -293,11 +293,6 @@ void main() {
       expect(assetOf(tester, find.byType(BrandMark)), BrandMark.asset);
       expect(find.descendant(of: find.byType(BrandMark), matching: find.byType(ExcludeSemantics)), findsOneWidget);
     });
-
-    testWidgets('uses the plainer small icon at 48 and under', (tester) async {
-      await pumpOnPage(tester, const BrandMark(size: 48));
-      expect(assetOf(tester, find.byType(BrandMark)), BrandMark.smallAsset);
-    });
   });
 
   group('BrandWordmark', () {
