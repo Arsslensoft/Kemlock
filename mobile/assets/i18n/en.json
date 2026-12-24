@@ -249,7 +249,7 @@
   "import.info.items": "{newCount, plural, =0 {No new keys, notes or passkeys} one {# new key, note or passkey} other {# new keys, notes and passkeys}} will be added{dupCount, plural, =0 {} other {; # already in the vault}}. They are only ever added, never replaced.",
   "import.info.others": "{newCount, plural, =0 {No new logins, cards, identities or files} one {# new login, card, identity or file} other {# new logins, cards, identities and files}} will be added{dupCount, plural, =0 {} other {; # already in the vault}}. They are only ever added, never replaced.",
   "import.info.awaySpace": "{count, plural, one {# item is} other {# items are}} from a shared space this vault isn’t in. {count, plural, one {It comes} other {They come}} in on this device only, and won’t sync until this vault joins that space.",
-  "import.info.services": "Also importing {count, plural, one {# backup service} other {# backup services}}.",
+  "import.info.services": "{count, plural, =0 {The backup services in the file are already in the vault} one {Also importing # backup service} other {Also importing # backup services}}.",
   "import.info.servicesReplaced": "Also replacing backup services with {count} from file.",
   "import.chip.fileItems": "{count, plural, one {# file} other {# files}}",
   "import.missingFiles": "{count, plural, one {This attached file isn’t in the export, so its note comes in without it:} other {These # attached files aren’t in the export, so their notes come in without them:}} {files}",

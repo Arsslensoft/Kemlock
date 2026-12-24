@@ -573,7 +573,7 @@
       [{"count":-1},"-1 item is from a shared space this vault isn’t in. It comes in on this device only, and won’t sync until this vault joins that space."]
     ],
     "import.info.services": [
-      [{"count":0},"Also importing 0 backup services."],
+      [{"count":0},"The backup services in the file are already in the vault."],
       [{"count":1},"Also importing 1 backup service."],
       [{"count":2},"Also importing 2 backup services."],
       [{"count":3},"Also importing 3 backup services."],
@@ -3295,7 +3295,7 @@
       [{"count":-1},"-1 élément vient d’un espace partagé dont ce coffre ne fait pas partie. Il est importé sur cet appareil seulement, sans synchronisation tant que ce coffre n’a pas rejoint cet espace."]
     ],
     "import.info.services": [
-      [{"count":0},"0 service de secours sera aussi importé."],
+      [{"count":0},"Les services de secours du fichier sont déjà dans le coffre."],
       [{"count":1},"1 service de secours sera aussi importé."],
       [{"count":2},"2 services de secours seront aussi importés."],
       [{"count":3},"3 services de secours seront aussi importés."],

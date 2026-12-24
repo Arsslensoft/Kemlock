@@ -249,7 +249,7 @@
   "import.info.items": "{newCount, plural, =0 {Aucune nouvelle clé, note ou clé d’accès ne sera ajoutée} one {# nouvel élément sera ajouté} other {# nouveaux éléments seront ajoutés}}{dupCount, plural, =0 {} other {\u00a0; # déjà dans le coffre}}. Ils sont toujours ajoutés, jamais remplacés.",
   "import.info.others": "{newCount, plural, =0 {Aucun nouvel identifiant, carte, identité ou fichier ne sera ajouté} one {# nouvel identifiant, carte, identité ou fichier sera ajouté} other {# nouveaux identifiants, cartes, identités et fichiers seront ajoutés}}{dupCount, plural, =0 {} other {\u00a0; # déjà dans le coffre}}. Ils sont toujours ajoutés, jamais remplacés.",
   "import.info.awaySpace": "{count, plural, one {# élément vient} other {# éléments viennent}} d’un espace partagé dont ce coffre ne fait pas partie. {count, plural, one {Il est importé} other {Ils sont importés}} sur cet appareil seulement, sans synchronisation tant que ce coffre n’a pas rejoint cet espace.",
-  "import.info.services": "{count, plural, one {# service de secours sera aussi importé} other {# services de secours seront aussi importés}}.",
+  "import.info.services": "{count, plural, =0 {Les services de secours du fichier sont déjà dans le coffre} one {# service de secours sera aussi importé} other {# services de secours seront aussi importés}}.",
   "import.info.servicesReplaced": "Les services de secours sont aussi remplacés par ceux du fichier\u00a0: {count}.",
   "import.chip.fileItems": "{count, plural, one {# fichier} other {# fichiers}}",
   "import.missingFiles": "{count, plural, one {Ce fichier joint n’est pas dans l’export, sa note arrive donc sans lui\u00a0:} other {Ces # fichiers joints ne sont pas dans l’export, leurs notes arrivent donc sans eux\u00a0:}} {files}",
