@@ -1,6 +1,0 @@
-Kemlock s'appelle maintenant Klavidor. C'est la même application : votre coffre, vos codes et vos mots de passe restent en place, et elle se met à jour normalement.
-
-• Les mots de passe d'abord, avec les codes, le générateur et les réglages à portée de doigt
-• Une invitation à un espace partagé dit qui l'a envoyée
-• Une nouvelle icône, plus simple
-• De nombreuses corrections après un audit complet et un essai sur téléphone

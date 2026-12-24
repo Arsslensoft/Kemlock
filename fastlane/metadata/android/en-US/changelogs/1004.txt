@@ -1,0 +1,8 @@
+First release of Klavidor for Android.
+
+• Passwords, two-factor codes, recovery codes, passkeys, SSH and OpenPGP keys and notes in one encrypted vault on your phone
+• Autofill for other apps and websites
+• Sync through your own WebDAV folder or Klavidor Server
+• Encrypted exports, QR transfer to another phone and a Recovery Kit
+• Offline mode, which stops every network request
+• Built from free software only
