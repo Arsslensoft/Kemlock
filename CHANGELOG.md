@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/Arsslensoft/Klavidor/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **android:** use the app id com.arsslensoft.klavidor ([#88](https://github.com/Arsslensoft/Klavidor/issues/88)) ([d822707](https://github.com/Arsslensoft/Klavidor/commit/d8227075d467d0037ccc905fe08a2cc3e49d139d))
+
 ## [0.2.0](https://github.com/Arsslensoft/Klavidor/compare/v0.1.0...v0.2.0) (2026-12-24)
 
 
