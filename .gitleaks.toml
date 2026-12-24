@@ -37,4 +37,7 @@ regexes = [
   '''^Zm9vYmFyYmF6cXV4LV8wMTIzNDU2Nzg5$''',
   '''^foobarbazqux-_0123456789$''',
   '''^BTBZMqHH6r4Tts7J_aSIgg$''',
+  # The code's secret and the passkey's user id of mobile/test/fixtures/import/cxf/sample.json
+  '''^D54DGJ5XOBQA3PLKCJ7Q222IN34GIKO2$''',
+  '''^aHhiAbUL_l0ylJjCZAQabgIfBfiTBy4HKg_onLlVJvc$''',
 ]
