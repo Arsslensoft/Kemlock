@@ -20,6 +20,9 @@ class FakeApprovalNotice implements ApprovalNotice {
   /// How often the notice was shown.
   int shown = 0;
 
+  /// How long the last notice was to stand, null when not said.
+  Duration? standsFor;
+
   final _taps = StreamController<void>.broadcast();
 
   @override
@@ -29,10 +32,11 @@ class FakeApprovalNotice implements ApprovalNotice {
   }
 
   @override
-  Future<void> show() async {
+  Future<void> show({Duration? standsFor}) async {
     if (!granted) {
       return;
     }
+    this.standsFor = standsFor;
     showing = true;
     shown++;
   }

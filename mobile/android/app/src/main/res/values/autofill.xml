@@ -29,6 +29,8 @@
     <string name="autofill_choose_login">Choose the login for %1$s.</string>
     <string name="autofill_choose_any_login">Choose a login.</string>
     <string name="autofill_unknown_login">No login is known for %1$s. Check the address or the app before you fill a password.</string>
+    <string name="autofill_unverified_label">%1$s (not verified)</string>
+    <string name="autofill_unverified_page">This app says the page is %1$s. Kemlock can’t check that. Choose a login only if you trust this app.</string>
     <string name="autofill_remember_login">Suggest this login here next time</string>
     <string name="autofill_reopen_logins">Biometrics changed on this phone, so filling passwords is off for now. Open Kemlock and unlock your vault to turn it back on.</string>
     <string name="autofill_no_logins">No passwords to fill yet. Turn passwords on for a vault in Kemlock’s AutoFill settings.</string>

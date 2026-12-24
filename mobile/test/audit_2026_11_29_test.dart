@@ -196,6 +196,9 @@ void main() {
 
   group('KM-4: locked-vault approval push alerts outside ShellRoute', () {
     test('kemlockPushBridgeProvider raises approval notification when vault is locked', () async {
+      // The bridge listens to the app's lifecycle. The binding answers every HTTP request itself; the next group needs a real one
+      TestWidgetsFlutterBinding.ensureInitialized();
+      HttpOverrides.global = null;
       final store = KeyValueStore.memory();
       final vaults = VaultRegistry(store);
       final vaultStore = VaultStore(store, vaults, deriveKey: fastKdf, unlockKeys: FakeUnlockKeys());

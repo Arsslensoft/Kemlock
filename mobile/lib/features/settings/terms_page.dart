@@ -8,7 +8,7 @@ import '../../ui/ui.dart';
 import 'about_page.dart';
 
 /// When the terms last changed.
-final termsUpdated = DateTime(2026, 11, 23);
+final termsUpdated = DateTime(2026, 12, 22);
 
 const _termsSections = [
   (titleId: 'app.terms.s1.title', bodyId: 'app.terms.s1.body'),
@@ -38,30 +38,28 @@ class TermsPage extends StatelessWidget {
     final p = context.palette;
     final b = context.bmc;
     final updated = DateFormat.yMMMMd(Localizations.localeOf(context).toLanguageTag()).format(termsUpdated);
-    return BackToSettings(
-      child: ShellPage(
-        children: [
-          ScreenHeader(title: context.t('app.terms.title'), backLabel: context.t('nav.back'), onBack: () => context.go('/settings')),
-          const SizedBox(height: 24),
-          Text(context.t('app.terms.lastUpdated', {'date': updated}), style: AppType.caption.copyWith(color: b.faint)),
-          const SizedBox(height: 8),
-          Text(context.t('app.terms.intro'), style: AppType.body1.copyWith(color: p.textSecondary)),
-          _Heading(icon: Icons.gavel_rounded, text: context.t('app.terms.section.terms')),
-          const _SectionList(sections: _termsSections),
-          _Heading(icon: Icons.privacy_tip_outlined, text: context.t('app.terms.section.privacy')),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(context.t('app.privacy.intro'), style: AppType.body1.copyWith(color: p.textSecondary)),
-          ),
-          const _SectionList(sections: _privacySections),
-          const SizedBox(height: 24),
-          Text(
-            context.t('app.terms.contact', {'name': developerName}),
-            textAlign: TextAlign.center,
-            style: AppType.body2.copyWith(color: b.faint),
-          ),
-        ],
-      ),
+    return ShellPage(
+      children: [
+        ScreenHeader(title: context.t('app.terms.title'), backLabel: context.t('nav.back'), onBack: () => context.go('/settings')),
+        const SizedBox(height: 24),
+        Text(context.t('app.terms.lastUpdated', {'date': updated}), style: AppType.caption.copyWith(color: b.faint)),
+        const SizedBox(height: 8),
+        Text(context.t('app.terms.intro'), style: AppType.body1.copyWith(color: p.textSecondary)),
+        _Heading(icon: Icons.gavel_rounded, text: context.t('app.terms.section.terms')),
+        const _SectionList(sections: _termsSections),
+        _Heading(icon: Icons.privacy_tip_outlined, text: context.t('app.terms.section.privacy')),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(context.t('app.privacy.intro'), style: AppType.body1.copyWith(color: p.textSecondary)),
+        ),
+        const _SectionList(sections: _privacySections),
+        const SizedBox(height: 24),
+        Text(
+          context.t('app.terms.contact', {'name': developerName}),
+          textAlign: TextAlign.center,
+          style: AppType.body2.copyWith(color: b.faint),
+        ),
+      ],
     );
   }
 }

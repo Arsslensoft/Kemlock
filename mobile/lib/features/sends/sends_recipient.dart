@@ -98,7 +98,8 @@ String? shownSenderEmail(String? email) {
 class SendsRecipient {
   SendsRecipient({required this.clientFor, this.proofRunner = isolateArgon2id});
 
-  /// The gated client factory (`kemlockClientFactoryProvider`), asked with no pin.
+  /// The gated client factory (`kemlockClientFactoryProvider`), asked with no pin. The sheet gives one of its own for a
+  /// server whose certificate the person trusted there.
   final http.Client Function(String? pin) clientFor;
 
   /// Runs Argon2id for the password proof.

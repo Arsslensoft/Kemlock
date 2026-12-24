@@ -1,6 +1,6 @@
 // Reads backup codes out of a file on this phone, as `codeImport.ts` did: a text
 // file as it is, and a PDF's text and a screenshot's or photo's through this build's readers
-// (`kemlock_parts`: pdfrx and ML Kit in the store build, none in the free build; openspec:
+// (`kemlock_parts`: pdfrx and picture_text in the store build, none in the free build; openspec:
 // add-fdroid-release). They run on the phone, so nothing leaves it. The readers sit behind
 // providers, so tests put fakes in their place (test/fakes/fake_code_readers.dart).
 
@@ -49,8 +49,8 @@ class CodeFileReader {
 }
 
 /// Whether this build reads backup codes out of screenshots and photos: the store build
-/// does, through ML Kit, and the free build doesn't (openspec: add-fdroid-release, design
-/// decision 4). Tests whose fake readers read them say so.
+/// does, through the phone's text recognition, and the free build doesn't (openspec:
+/// add-fdroid-release, design decision 4). Tests whose fake readers read them say so.
 final readsPicturesProvider = Provider<bool>((ref) => canReadPictures);
 
 /// Whether this build reads backup codes out of PDFs: the store build does, through

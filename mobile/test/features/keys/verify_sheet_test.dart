@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -71,6 +72,28 @@ void main() {
     expect(find.descendant(of: result, matching: find.text(t(id, args))), findsOneWidget);
     expect(tester.widget<AppAlert>(result).severity, severity);
   }
+
+  testWidgets('drops the verdict of a check whose input changed while it ran', (tester) async {
+    final answer = Completer<SshCheck>();
+    final ssh = SshApp(tester)..checker = ({signature, required message, namespace = '', git = false}) => answer.future;
+    await ssh.startWith(const []);
+    await ssh.app.controller.addNote(const SecureNote(id: 'n1', title: 'A note', text: '', addedAt: 0));
+    await tester.pump(const Duration(seconds: 10));
+    await ssh.settle();
+    await ssh.openVerify();
+    await type(ssh, 'keys.verify.signature', 'a signature');
+    ssh.files.nextPick = _picked('hello.txt');
+    await ssh.tap(find.byKey(const ValueKey('verify-file')));
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+
+    await type(ssh, 'keys.verify.signature', 'another signature');
+    answer.complete(const SshCheck.failed(SshCheckProblem.notSsh));
+    await tester.pump();
+
+    expect(result, findsNothing);
+  });
 
   group('a good signature', () {
     testWidgets('made by a key of the vault says it is your key, by name', (tester) async {

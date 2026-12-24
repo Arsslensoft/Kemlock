@@ -49,6 +49,22 @@ void main() {
       expect(items.total, 4);
     });
 
+    test('finds and orders names whatever their accents', () {
+      const state = VaultState(
+        phase: VaultPhase.unlocked,
+        notes: [
+          SecureNote(id: 'a', title: 'Zoom', text: '', addedAt: 1),
+          SecureNote(id: 'b', title: 'École', text: '', addedAt: 2),
+          SecureNote(id: 'c', title: 'Café', text: '', addedAt: 3),
+        ],
+        vault: VaultInfo(id: 'main'),
+      );
+
+      expect(_titles(vaultListItems(state).rest), ['Café', 'École', 'Zoom']);
+      expect(_titles(vaultListItems(state, query: 'cafe').rest), ['Café']);
+      expect(_titles(vaultListItems(state, query: 'éco').rest), ['École']);
+    });
+
     test("shows a note's first line under its title", () {
       final passport = vaultListItems(_state).rest.first;
 
@@ -454,8 +470,8 @@ void main() {
         contactOf(signOnly, id: 'c3', name: 'Old Friend', checkedAt: lastYear),
       ]);
 
-      expect(find.text('Checked on 3 November'), findsOneWidget);
-      expect(find.text('Checked on 3 November 2025'), findsOneWidget);
+      expect(find.text('Checked on November 3'), findsOneWidget);
+      expect(find.text('Checked on November 3, 2025'), findsOneWidget);
       final unchecked = tester.widget<Text>(find.text(t('contacts.notChecked')));
       expect(unchecked.style!.color, tester.element(find.text(t('contacts.notChecked'))).palette.warning);
       // By name, each with its initials on the tile

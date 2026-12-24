@@ -231,11 +231,12 @@ class _ToastPillState extends State<_ToastPill> with SingleTickerProviderStateMi
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onAction,
                 child: Container(
-                  height: 34,
+                  constraints: const BoxConstraints(minHeight: 34),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(color: p.paper, borderRadius: BorderRadius.circular(17)),
                   child: Center(
                     widthFactor: 1,
+                    heightFactor: 1,
                     child: Text(
                       action.label,
                       style: TextStyle(fontFamily: fontSans, fontSize: 13.5, fontWeight: FontWeight.w600, color: b.accentText),

@@ -570,7 +570,18 @@ class PgpSwitchRow extends StatelessWidget {
           children: [
             Expanded(
               child: onTap == null
-                  ? Padding(padding: const EdgeInsets.only(left: 14), child: words)
+                  // The words switch it too, as on a GroupRow; a screen reader has the switch itself
+                  ? InkWell(
+                      onTap: onChanged == null ? null : () => onChanged!(!value),
+                      excludeFromSemantics: true,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 54),
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 14),
+                          child: Center(child: words),
+                        ),
+                      ),
+                    )
                   : Semantics(
                       button: true,
                       child: InkWell(

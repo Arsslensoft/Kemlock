@@ -16,6 +16,7 @@ import '../autofill/website_dialog.dart';
 import '../autofill/website_hints.dart';
 import '../backup/two_factor_directory.dart';
 import '../links/link_account.dart';
+import '../spaces/hidden_passwords.dart';
 import 'websites_editor.dart';
 
 /// The websites AutoFill suggests an account's code on (openspec:
@@ -73,12 +74,15 @@ class AccountWebsites extends ConsumerWidget {
       );
     }
     final own = account.rules;
-    // What Kemlock found by itself, as people read hosts: without the mark for exact hosts
-    final found = [
+    final readOnly = refusesWriteOf(ref, account);
+    // What Kemlock found by itself, as people read hosts: without the mark for exact hosts, and without `www.`, as a rule's
+    // host is compared
+    final found = {
       for (final domain in autofillDomains(account.issuer, directory: directory, suffixes: suffixes))
-        if (!own.any((rule) => rule.host == domain.replaceFirst('=', ''))) domain.replaceFirst('=', ''),
-    ];
+        domain.replaceFirst(RegExp(r'^=?(?:www\.)?'), ''),
+    }.where((host) => !own.any((rule) => rule.host == host)).toList();
     final otherApps = otherAppsLines(context.t, own, WebsiteKind.account, suffixes: suffixes);
+    if (readOnly && found.isEmpty && own.isEmpty && otherApps.isEmpty) return const SizedBox.shrink();
     final name = account.issuer.isNotEmpty ? account.issuer : account.label;
 
     return Padding(
@@ -104,29 +108,32 @@ class AccountWebsites extends ConsumerWidget {
                   icon: const Icon(Icons.public_rounded),
                   primary: rule.uri,
                   secondary: websiteHint(context.t, rule, WebsiteKind.account, suffixes: suffixes),
-                  control: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: context.t('websiteRules.edit.title'),
-                        icon: const Icon(Icons.tune_rounded, size: 20),
-                        onPressed: () => unawaited(_edit(context, own, rule, suffixes)),
-                      ),
-                      TextButton(
-                        onPressed: () => _remove(own, rule),
-                        style: TextButton.styleFrom(foregroundColor: p.error),
-                        child: Text(context.t('accountWebsites.remove')),
-                      ),
-                    ],
-                  ),
+                  control: readOnly
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: context.t('websiteRules.edit.title'),
+                              icon: const Icon(Icons.tune_rounded, size: 20),
+                              onPressed: () => unawaited(_edit(context, own, rule, suffixes)),
+                            ),
+                            TextButton(
+                              onPressed: () => _remove(own, rule),
+                              style: TextButton.styleFrom(foregroundColor: p.error),
+                              child: Text(context.t('accountWebsites.remove')),
+                            ),
+                          ],
+                        ),
                 ),
-              GroupRow(
-                first: found.isEmpty && own.isEmpty,
-                accent: true,
-                icon: const Icon(Icons.add_rounded),
-                primary: context.t('accountWebsites.add'),
-                onTap: () => unawaited(_add(context, own, suffixes)),
-              ),
+              if (!readOnly)
+                GroupRow(
+                  first: found.isEmpty && own.isEmpty,
+                  accent: true,
+                  icon: const Icon(Icons.add_rounded),
+                  primary: context.t('accountWebsites.add'),
+                  onTap: () => unawaited(_add(context, own, suffixes)),
+                ),
             ],
           ),
           Padding(

@@ -42,8 +42,11 @@ import '../security/security_page.dart';
 import '../security_keys/security_key_sheet.dart';
 import '../security_keys/spike_page.dart';
 import '../spaces/account_security_sheet.dart';
+import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/spaces_sheet.dart';
+import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet.dart';
+import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'app_version.dart';
@@ -94,10 +97,16 @@ class SettingsPage extends ConsumerWidget {
     final offerBiometric = !hidden && (biometric || (ref.watch(biometricUnlockAvailableProvider).value ?? false));
     final vaultLabel = state.vault.name ?? context.t('vaults.defaultName');
     final syncOn = sync?.syncsOwnEntries ?? false;
-    final spaceCount = sync?.spaces.length ?? 0;
+    final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
+    // The WebDAV spaces and the server's, one that moved counted once
+    final listed = ref.watch(syncProvider.select((s) => s.listedSpaces));
+    final spaceCount = {
+      for (final space in sync?.spaces ?? const <Space>[]) serverSpaceUuidOrNull(space.id) ?? space.id,
+      ...?listed,
+    }.length;
 
     final lastBackupAt = prefs.lastBackupAt;
-    final unbacked = entriesSince(state.accounts, state.backupServices, lastBackupAt);
+    final unbacked = entriesSince(addedTimes(state), lastBackupAt);
     final lastBackup = lastBackupAt == null
         ? ''
         : DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(DateTime.fromMillisecondsSinceEpoch(lastBackupAt));
@@ -208,8 +217,8 @@ class SettingsPage extends ConsumerWidget {
               primary: context.t('unlockMethod.title'),
               // "Password and security key" wraps rather than pushing the row off the screen
               value: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 120),
-                child: Text(unlockModeLabel(context, opens), textAlign: TextAlign.end),
+                constraints: BoxConstraints(maxWidth: rowStacks(context) ? double.infinity : 120),
+                child: Text(unlockModeLabel(context, opens), textAlign: rowStacks(context) ? TextAlign.start : TextAlign.end),
               ),
               onTap: () => unawaited(showUnlockMethodSheet(context)),
             ),
@@ -254,7 +263,10 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.keyboard_alt_outlined),
               primary: context.t('settings.autofill'),
               secondary: context.t('settings.autofill.hint'),
-              value: onOff(prefs.autofill && !hidden),
+              // Codes, logins, passkeys, cards and identities are each turned on alone
+              value: onOff(
+                !hidden && (prefs.autofill || prefs.passwords || prefs.passkeys || prefs.autofillCards || prefs.autofillIdentities),
+              ),
               onTap: () => unawaited(showAutofillSheet(context)),
             ),
             _AutoLockRow(minutes: prefs.autoLockMinutes),
@@ -342,7 +354,7 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.inventory_2_outlined),
               primary: context.t('vaults.title'),
               value: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 140),
+                constraints: BoxConstraints(maxWidth: rowStacks(context) ? double.infinity : 140),
                 child: Text(vaultLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               onTap: () => unawaited(showVaultsSheet(context)),
@@ -350,9 +362,13 @@ class SettingsPage extends ConsumerWidget {
             GroupRow(
               icon: const Icon(Icons.cloud_sync_outlined),
               primary: context.t('sync.title'),
-              secondary: context.t('settings.sync.hint'),
-              value: offline ? null : onOff(syncOn),
-              tag: offline ? const _PausedTag() : null,
+              secondary: context.t(stopped ? 'sync.stopped' : 'settings.sync.hint'),
+              value: offline || stopped ? null : onOff(syncOn),
+              tag: offline
+                  ? const _PausedTag()
+                  : stopped
+                  ? StatusTag(label: context.t('sync.stopped.tag'), tone: StatusTone.warning)
+                  : null,
               onTap: () => unawaited(showSyncSheet(context)),
             ),
             GroupRow(
@@ -434,12 +450,12 @@ class SettingsPage extends ConsumerWidget {
               first: true,
               icon: const Icon(Icons.info_outline_rounded),
               primary: context.t('settings.about'),
-              onTap: () => context.go('/about'),
+              onTap: () => context.go('/settings/about'),
             ),
             GroupRow(
               icon: const Icon(Icons.description_outlined),
               primary: context.t('app.terms.title'),
-              onTap: () => context.go('/terms'),
+              onTap: () => context.go('/settings/terms'),
             ),
           ],
         ),
@@ -565,12 +581,16 @@ class _PausedTag extends StatelessWidget {
 }
 
 /// A switch at the end of a row, named for screen readers.
-class _LabelledSwitch extends StatelessWidget {
+class _LabelledSwitch extends StatelessWidget implements RowToggle {
   const _LabelledSwitch({required this.label, required this.value, required this.onChanged});
 
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
+
+  @override
+  VoidCallback get toggle =>
+      () => onChanged(!value);
 
   @override
   Widget build(BuildContext context) => Semantics(

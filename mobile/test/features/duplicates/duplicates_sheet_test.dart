@@ -145,6 +145,9 @@ void main() {
       expect(find.text(_t('duplicates.undo.hint')), findsOneWidget);
       expect(app.state.notes, hasLength(1));
 
+      // The merge's toast would sit over the button: let it go
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(_t('duplicates.undo.button')));
       await tester.pumpAndSettle();
 

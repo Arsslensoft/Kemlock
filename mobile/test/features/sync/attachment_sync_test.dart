@@ -78,7 +78,10 @@ Future<_Phone> _phone(FakeWebDav server, {String? key}) async {
     webDav: container.read(webDavProvider),
     session: session,
     getLists: () => phone.lists,
-    applySynced: (lists) async => phone.lists = lists,
+    applySynced: (lists, _) async {
+      phone.lists = lists;
+      return true;
+    },
     files: AttachmentSync(webDav: container.read(webDavProvider), store: attachments, vaultId: 'main'),
     fetchFiles: (_, files) => phone.fetched.add([for (final file in files) file.id]),
     startTimer: (_, _) => _NoTimer(),
@@ -127,7 +130,7 @@ void main() {
     expect(utf8.decode(server.blobs[blobPath('f1')]!, allowMalformed: true), isNot(contains('passport')));
   });
 
-  test('holds the document back when an upload fails, and tries again next run', () async {
+  test('leaves the item of a failed upload out of the document, says so, and tries again next run', () async {
     final phone = await _phone(server);
     final file = await phone.attach('f1', 'scan');
     phone.lists = Lists(
@@ -140,10 +143,11 @@ void main() {
 
     await phone.run();
 
-    // The document written at unlock, before the note, is all the server has
+    // The run went through, without the note whose file isn't there
     expect((await remote(phone)).notes, isEmpty);
     expect(server.blobs, isEmpty);
-    expect(phone.snapshot.status[personalScope]?.problem, SyncProblem.server);
+    expect(phone.snapshot.status[personalScope]?.problem, isNull);
+    expect(phone.snapshot.status[personalScope]?.unsent, 1);
     expect(phone.lists.notes.single.files.single.id, 'f1');
 
     server.respond = null;

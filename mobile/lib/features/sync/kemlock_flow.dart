@@ -234,8 +234,10 @@ class KmSetupFlow {
   Future<KmAccount?> enrolKeys(KmSignedIn signed) =>
       signIn.enrolKeys(signed.session, trust, kmTrustTag(vaultId, signed.session.userId), newAccount: signed.newAccount);
 
-  /// This phone's own request for approval from another device.
-  KmApprovalFlow approval(List<String> words) => KmApprovalFlow(signIn, words: words, clock: clock);
+  /// This phone's own request for approval from another device. [accountId] is the account it signed in as, which
+  /// the answer has to be for.
+  KmApprovalFlow approval(List<String> words, {String? accountId}) =>
+      KmApprovalFlow(signIn, words: words, clock: clock, accountId: accountId);
 
   /// Seals the sign-in and returns the target the settings keep. With [trustPhone], also keeps a copy of the
   /// root key on the server that only this phone's hardware opens; a phone with no hardware key, or a server
@@ -264,6 +266,32 @@ class KmSetupFlow {
     return (target: target, trusted: trusted);
   }
 
+  /// Takes [deviceId], the one this phone was before it signed in again, off the account's devices with the new
+  /// [session], so dead ones don't pile up. A server that refuses, or no longer knows it, is not an error.
+  Future<void> forgetDevice(KmSession session, String deviceId) async {
+    final signIn = _signIn;
+    if (signIn == null || deviceId.isEmpty || deviceId == session.deviceId) return;
+    try {
+      await signIn.auth.signOutDevice(signIn.server, session.tokens.access, deviceId);
+    } catch (_) {
+      // It stays listed until the person removes it
+    }
+  }
+
+  /// The address [session]'s account signs in with, or null when the server doesn't say. It is asked of the account
+  /// rather than taken from what was typed: a browser may have signed someone else in.
+  Future<String?> emailOf(KmSession session) async {
+    final signIn = _signIn;
+    if (signIn == null) return null;
+    try {
+      final answer = await signIn.api.call('GET', signIn.server, '/account/profile', token: session.tokens.access);
+      final email = answer?['email'];
+      return email is String && email.isNotEmpty ? email : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Stores the Secret Key the person gave for the account that just signed in, by its server and id.
   Future<void> _keepSecretKey(KmSession session) async {
     final entry = _entry;
@@ -273,6 +301,19 @@ class KmSetupFlow {
     final v2 = entry.v2;
     if (v1 != null) await keys.saveSecretKey(server, session.userId, v1);
     if (v2 != null) await keys.saveSecretKeyV2(server, session.userId, v2);
+  }
+
+  /// Ends a sign-in that opened the account and can't be kept: wipes its keys and ends the session on the server.
+  /// A server that can't be reached is not an error.
+  Future<void> abandon(KmSession session, KmAccount? account) async {
+    account?.wipeSecrets();
+    final signIn = _signIn;
+    if (signIn == null) return;
+    try {
+      await signIn.auth.signOutDevice(signIn.server, session.tokens.access, session.deviceId);
+    } catch (_) {
+      // The session is forgotten here either way
+    }
   }
 
   /// Lets go of the attempt: wipes what it holds and closes its client.

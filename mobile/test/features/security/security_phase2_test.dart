@@ -426,6 +426,22 @@ void main() {
       expect(readHealthIgnore(app.state.keys.single.extra), {'expired': entry}, reason: 'a shared key the account can’t edit is not saved');
       expect(app.container.read(localHealthIgnoreProvider), isNot(contains('k1')));
     });
+
+    testWidgets('a dismissal the vault locked on writes nothing', (tester) async {
+      const entry = HealthIgnoreEntry(at: 1, context: '2026-01-31');
+      final app = await _open(tester, logins: [_weak], cards: const [_expiredCard]);
+      final key = app.vaults.vaultKey(keyLocalHealthIgnore);
+      final before = app.store.getItem(key);
+
+      await tester.runAsync(() async {
+        final done = app.container.read(localHealthIgnoreProvider.notifier).dismiss('c1', 'expired', entry);
+        app.controller.lock(clearClipboard: false);
+        await done;
+      });
+      await tester.pumpAndSettle();
+
+      expect(app.store.getItem(key), before);
+    });
   });
 
   group('the old-passwords setting', () {

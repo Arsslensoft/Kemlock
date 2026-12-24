@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show SemanticsRole;
@@ -26,8 +27,13 @@ import 'recovery_sheet_layout.dart';
 
 /// Makes, shows, prints and replaces the open vault's Recovery Kit,
 /// `RecoveryKitDialog.tsx`.
-Future<void> showRecoveryKitSheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('recovery.kit.title'), builder: (_) => const RecoveryKitSheet());
+Future<void> showRecoveryKitSheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('recovery.kit.title'),
+  // A drag would take the pieces off the screen without the question a lost kit deserves
+  enableDrag: false,
+  builder: (_) => const RecoveryKitSheet(),
+);
 
 /// Makes the new kit a replacement of the vault's key pair needs, of
 /// [threshold] and [shares] as the old one was (openspec:
@@ -39,6 +45,7 @@ Future<RecoveryKey?> showReplacementKitSheet(BuildContext context, {required int
     showAppBottomSheet<RecoveryKey>(
       context,
       label: context.t('recovery.kit.title'),
+      enableDrag: false,
       builder: (_) => RecoveryKitSheet(replacement: (threshold: threshold, shares: shares)),
     );
 
@@ -52,7 +59,9 @@ enum _Who { me, people }
 /// people they trust ("any 2 of 3"). A new kit's pieces
 /// are then shown one at a time, as a QR code and as text, and printed one
 /// page per piece. The pieces exist only on screen and on paper: once the
-/// sheet closes nothing keeps them.
+/// sheet closes nothing keeps them. So the new kit replaces the old one only
+/// once the person says they saved every piece: a sheet closed before that,
+/// a lock included, leaves the vault with the kit it had.
 class RecoveryKitSheet extends ConsumerStatefulWidget {
   const RecoveryKitSheet({super.key, this.replacement});
 
@@ -81,6 +90,9 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
 
   /// A key replacement's new kit, until the person has saved its pieces.
   RecoveryKey? _replacementKit;
+
+  /// The new kit of the open vault, not written until the person has saved its pieces.
+  RecoveryKey? _newKit;
   bool _saved = false;
 
   @override
@@ -120,18 +132,35 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
       final threshold = mine ? 1 : _threshold;
       final shares = mine ? 1 : _shares;
       final kit = makeKit(threshold, shares);
-      final store = ref.read(vaultStoreProvider);
-      await store.setRecoveryKey(
-        session,
-        RecoveryKey(kitId: kit.kitId, key: kit.key, threshold: threshold, shares: shares, createdAt: isoString(ref.read(clockProvider)())),
-      );
-      if (!mounted) return;
+      final createdAt = isoString(ref.read(clockProvider)());
       setState(() {
+        _newKit = RecoveryKey(kitId: kit.kitId, key: kit.key, threshold: threshold, shares: shares, createdAt: createdAt);
         _pieces = kit.pieces;
         _shown = 0;
-        _info = store.recoveryKitInfo();
+        _saved = false;
+        _info = RecoveryKitInfo(kitId: kit.kitId, threshold: threshold, shares: shares, createdAt: createdAt);
         _step = _Step.pieces;
       });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'recovery.kit.error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Writes the new kit, whose pieces the person saved, and closes.
+  Future<void> _keep(RecoveryKey kit) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final navigator = Navigator.of(context);
+    try {
+      final session = ref.read(vaultControllerProvider).session;
+      if (session == null) throw StateError('The vault is locked.');
+      await ref.read(vaultStoreProvider).setRecoveryKey(session, kit);
+      if (mounted) navigator.pop();
     } catch (_) {
       if (mounted) setState(() => _error = 'recovery.kit.error');
     } finally {
@@ -269,7 +298,8 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
               title: Text(context.t('recovery.kit.withCodes'), style: AppType.body1.copyWith(color: p.text)),
             ),
           AppAlert(severity: AlertSeverity.info, child: Text(context.t('recovery.kit.onceHint'))),
-          if (_replacementKit != null)
+          if (_newKit != null) Text(context.t('recovery.kit.takesEffect'), style: body),
+          if (_replacementKit != null || _newKit != null)
             CheckboxListTile(
               value: _saved,
               onChanged: (value) => setState(() => _saved = value ?? false),
@@ -292,7 +322,13 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
               child: Text(context.t('recovery.kit.replacement.use')),
             ),
           ],
-          null => [FilledButton(onPressed: _close, child: Text(context.t('enableBiometric.done')))],
+          null => [
+            InkTextButton(label: context.t('changePw.cancel'), onPressed: _busy ? null : _close),
+            FilledButton(
+              onPressed: _saved && !_busy ? () => unawaited(_keep(_newKit!)) : null,
+              child: Text(context.t('enableBiometric.done')),
+            ),
+          ],
         },
       ),
       _ => (
@@ -361,7 +397,8 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
     };
 
     return PopScope(
-      canPop: !_busy,
+      // Pieces on show are left by the buttons only, never by a tap outside or the back gesture
+      canPop: !_busy && _step != _Step.pieces,
       child: RecoverySheetLayout(
         title: context.t('recovery.kit.title'),
         content: GapColumn(children: [?error, ...content]),

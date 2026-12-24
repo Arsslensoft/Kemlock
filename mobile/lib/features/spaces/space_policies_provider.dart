@@ -11,6 +11,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../vault/vault_controller.dart';
+import '../sync/sync_store.dart' show syncProvider;
 import 'remembered_export_policies.dart';
 import 'space_policies.dart';
 import 'space_state.dart';
@@ -26,8 +27,15 @@ class SpacePoliciesNotifier extends Notifier<SpacePolicies> {
 
   /// Takes the chain a run or a read of [space] verified, for [account], who signed in with [email].
   /// [accepted] is what the server's list said of an invitation (null when the caller read only the chain).
-  void report(String space, String account, SpaceState chain, {String? email, bool? accepted}) =>
-      state = state.remembering(space, account, chain, email: email, accepted: accepted);
+  void report(String space, String account, SpaceState chain, {String? email, bool? accepted}) {
+    var next = state.remembering(space, account, chain, email: email, accepted: accepted);
+    // Until a name opens, the messages name the space as it was last read
+    if (next.nameOf(space) == null) {
+      final kept = ref.read(syncProvider).spaceNames.spaces[space];
+      if (kept != null) next = next.naming(space, kept);
+    }
+    state = next;
+  }
 
   /// [report] for a chain whose fingerprint this device compared, which also leaves its export policy in the vault, for the
   /// file exports to follow when a chain can't be read (`rememberedExportPoliciesProvider`).

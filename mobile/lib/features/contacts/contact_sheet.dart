@@ -16,8 +16,10 @@ import '../../models/custom_field.dart';
 import '../../models/json.dart';
 import '../../platform/files.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../history/item_history_section.dart';
 import '../keys/key_bridge.dart';
 import '../keys/key_standing.dart';
@@ -25,6 +27,7 @@ import '../keys/key_widgets.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/sync_merge.dart' show canonical;
 import 'add_contact_sheet.dart';
 import 'contact_check.dart';
 import 'contact_keys.dart';
@@ -38,7 +41,8 @@ Future<void> showContactSheet(BuildContext context, Contact contact) => showAppB
   context,
   label: contact.name,
   builder: (_) => ContactSheet(contactId: contact.id),
-  inDetailPane: true,
+  // Edited in place, so modal: opening another item, another tab or a turned tablet would drop what was typed
+  enableDrag: false,
 );
 
 /// Someone's public key (openspec: add-pgp-contacts, decision 16): whether
@@ -59,7 +63,13 @@ class ContactSheet extends ConsumerStatefulWidget {
 }
 
 class _ContactSheetState extends ConsumerState<ContactSheet> {
-  late final Contact? _initial = ref.read(vaultControllerProvider).contacts.firstWhereOrNull((c) => c.id == widget.contactId);
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.contactId;
+
+  late final Contact? _initial = ref.read(vaultControllerProvider).contacts.firstWhereOrNull((c) => c.id == _id);
   late final _name = TextEditingController(text: _initial?.name ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
   late final _person = PersonFields(_initial);
@@ -67,12 +77,16 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?_initial?.fields];
 
+  /// The person as the form gave them when it opened: only what is changed from it is saved over the vault's.
+  Contact? _opened;
+
   @override
   void initState() {
     super.initState();
     _name.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
     _person.addListener(() => setState(() {}));
+    if (_initial case final initial?) _opened = _edited(initial);
   }
 
   @override
@@ -106,7 +120,8 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   }
 
   Future<void> _save(Contact contact) async {
-    if (await ref.read(vaultControllerProvider.notifier).updateContact(_edited(contact)) && mounted) Navigator.of(context).pop();
+    final saved = await ref.read(vaultControllerProvider.notifier).updateContact(_edited(contact), from: _initial, opened: _opened);
+    if (saved && mounted) closeSaved(context);
   }
 
   /// Takes the key off the person, who stays with their details; the check goes with the key. Asks first.
@@ -140,9 +155,20 @@ class _ContactSheetState extends ConsumerState<ContactSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  bool _unsaved() {
+    final initial = _initial;
+    final opened = _opened;
+    return initial != null && opened != null && canonical(_edited(initial).toJson()) != canonical(opened.toJson());
+  }
+
+  Widget _form(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final contact = ref.watch(vaultControllerProvider.select((state) => state.contacts.firstWhereOrNull((c) => c.id == widget.contactId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final contact = ref.watch(vaultControllerProvider.select((state) => state.contacts.firstWhereOrNull((c) => c.id == id)));
     if (contact == null) {
       return Padding(
         padding: const EdgeInsets.all(24),

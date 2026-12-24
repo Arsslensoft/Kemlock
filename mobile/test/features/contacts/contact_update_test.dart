@@ -58,7 +58,7 @@ void main() {
     await update(contacts, grace2);
 
     expect(find.text(t('contacts.update.title')), findsOneWidget);
-    final date = DateFormat('d MMMM y', 'en').format(DateTime.fromMillisecondsSinceEpoch(1893517200 * 1000));
+    final date = DateFormat.yMMMMd('en').format(DateTime.fromMillisecondsSinceEpoch(1893517200 * 1000));
     final words = wordsOf(tester, 'update-changes');
     expect(words, contains(t('contacts.update.expiry', {'date': date})));
     expect(words, contains(t('contacts.update.subkeys', {'count': 1})));
@@ -73,7 +73,7 @@ void main() {
     expect(find.byType(ContactReviewSheet), findsNothing);
     // The sheet underneath shows the key as it is now
     expect(find.byType(ContactSheet), findsOneWidget);
-    expect(find.text(DateFormat('d MMM y', 'en').format(DateTime.fromMillisecondsSinceEpoch(1893517200 * 1000))), findsOneWidget);
+    expect(find.text(DateFormat.yMMMd('en').format(DateTime.fromMillisecondsSinceEpoch(1893517200 * 1000))), findsOneWidget);
   });
 
   testWidgets('the revoked copy, then the old copy, leaves it revoked', (tester) async {

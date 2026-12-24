@@ -13,6 +13,7 @@ import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/spaces/server_spaces.dart' show SpaceSyncError, SpaceSyncIssue;
 import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
+import 'package:kemlock/features/spaces/space_manifest.dart' show SpaceManifestProblem;
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
@@ -58,7 +59,7 @@ class _Backend implements KemlockBackend {
       throw failure;
     }
     final doc = SyncDoc(accounts: local.accounts);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'own$calls'}, skipped: 0);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'own$calls'}, skipped: 0, takenIds: const <String>[]);
   }
 
   @override
@@ -124,7 +125,7 @@ class _Spaces implements KemlockSpacesBackend {
       throw failure;
     }
     final doc = SyncDoc(accounts: [...local.accounts, ...?added[space]]);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': '$space#${runs.length}'}, skipped: 1);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': '$space#${runs.length}'}, skipped: 1, takenIds: const <String>[]);
   }
 }
 
@@ -189,7 +190,10 @@ Future<_Setup> _setup({
       webDav: container.read(webDavProvider),
       session: s.session,
       getLists: () => s.lists,
-      applySynced: (lists) async => s.lists = lists,
+      applySynced: (lists, _) async {
+        s.lists = lists;
+        return true;
+      },
       kemlock: backend,
       serverSpaces: spaces,
       ownEntriesPaused: () => s.moving,
@@ -294,6 +298,30 @@ void main() {
     expect(s.backend.calls, 1);
   });
 
+  test('keeps the entries of a space the server stops listing, and says they are there to be removed', () async {
+    final s = await _setup(
+      local: [
+        _acct('mine'),
+        _acct('a1', spaceId: _spaceA),
+      ],
+    );
+    expect(s.container.read(syncProvider).leftSpaces, isEmpty);
+
+    // Removed from the space, or it was deleted: the server leaves it off the list
+    s.spaces.confirmed = const [];
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(s.container.read(syncProvider).leftSpaces, {_spaceA});
+    expect(_ids(s.lists), ['a1', 'mine'], reason: 'the server’s word alone takes nothing off the phone');
+
+    s.spaces.confirmed = const [_spaceA];
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(s.container.read(syncProvider).leftSpaces, isEmpty);
+  });
+
   test('runs no space for a vault that is not signed in to Kemlock Server', () async {
     final s = await _setup(
       settings: const SyncSettings(
@@ -380,6 +408,18 @@ void main() {
 
     expect(s.status[_spaceB]?.problem, isNull);
     expect(s.status[_spaceA]?.problem, SyncProblem.spaceCantBeChecked);
+  });
+
+  test('says when a space stopped because a former editor signed its list last', () async {
+    final s = await _setup(confirmed: const [_spaceA, _spaceB]);
+
+    s.spaces.failures[_spaceA] = const SpaceSyncError(SpaceSyncIssue.older, manifest: SpaceManifestProblem.formerSigner);
+    s.spaces.failures[_spaceB] = const SpaceSyncError(SpaceSyncIssue.older, manifest: SpaceManifestProblem.rolledBack);
+    s.store.requestSync();
+    await s.scheduler.idle;
+
+    expect(s.status[_spaceA]?.formerSigner, isTrue);
+    expect(s.status[_spaceB]?.formerSigner, isFalse);
   });
 
   test('a space whose chain fails to verify stops alone: the vault’s own scope and the other spaces sync, and its entries stay', () async {

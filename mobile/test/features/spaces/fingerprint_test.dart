@@ -4,6 +4,7 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/spaces/account_security_sheet.dart';
 import 'package:kemlock/features/spaces/fingerprint.dart';
 import 'package:kemlock/features/spaces/fingerprint_view.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart' show listedNumbers;
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -102,6 +103,35 @@ void main() {
 
         expect(find.byType(QrImageView), findsNothing);
         expect(find.byKey(fingerprintGroupKey(11)), findsOneWidget);
+      });
+
+      testWidgets('numbers the groups for a device that asks for some by number', (tester) async {
+        await pumpScreen(
+          tester,
+          Scaffold(body: FingerprintView(fingerprint: cases.first.fingerprint, showQr: false, numbered: true)),
+          locale: locale,
+        );
+
+        for (var number = 1; number <= 12; number++) {
+          expect(find.text('$number'), findsOneWidget);
+          expect((tester.widget(find.byKey(fingerprintGroupKey(number - 1))) as Text).data, cases.first.groups[number - 1]);
+        }
+      });
+
+      testWidgets('lists any number of asked groups as a sentence does', (tester) async {
+        late String listed;
+        await pumpScreen(
+          tester,
+          Builder(
+            builder: (context) {
+              listed = listedNumbers(context, const [2, 5, 9, 11]);
+              return const SizedBox();
+            },
+          ),
+          locale: locale,
+        );
+
+        expect(listed, locale == AppLocale.en ? '2, 5, 9 and 11' : '2, 5, 9 et 11');
       });
 
       testWidgets('the Account security sheet shows the account’s fingerprint and key version', (tester) async {

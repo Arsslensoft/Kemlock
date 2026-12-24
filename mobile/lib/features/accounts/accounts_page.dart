@@ -21,6 +21,7 @@ import '../backup/recovery_codes.dart';
 import '../security_keys/key_codes.dart';
 import '../security_keys/key_codes_flow.dart';
 import '../settings/prefs.dart';
+import '../spaces/hidden_passwords.dart';
 import 'account_card.dart';
 import 'account_sheet.dart';
 import 'add_account_sheet.dart';
@@ -283,10 +284,10 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final activeTag = _tag != null && allTags.contains(_tag) ? _tag : null;
     final tagged = activeTag == null ? accounts : accounts.where((a) => a.tags?.contains(activeTag) ?? false);
 
-    final q = _query.text.trim().toLowerCase();
+    final q = fold(_query.text);
     final matches = q.isEmpty
         ? const <OtpAccount>[]
-        : _sorted(tagged.where((a) => '${a.name ?? ''} ${a.issuer} ${a.label}'.toLowerCase().contains(q)), _byName);
+        : _sorted(tagged.where((a) => fold('${a.name ?? ''} ${a.issuer} ${a.label}').contains(q)), _byName);
     final pinned = q.isNotEmpty ? const <OtpAccount>[] : _sorted(tagged.where((a) => a.pinned == true), compare);
     final rest = q.isNotEmpty ? matches : _sorted(tagged.where((a) => a.pinned != true), compare);
 
@@ -295,7 +296,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
     final keyGroups = <String, List<KeyAccount>>{};
     for (final a in keyAccounts) {
       if (activeTag != null && !(a.tags?.contains(activeTag) ?? false)) continue;
-      if (q.isNotEmpty && !'${a.issuer} ${a.label} ${a.tags?.join(' ') ?? ''} ${a.note ?? ''}'.toLowerCase().contains(q)) continue;
+      if (q.isNotEmpty && !fold('${a.issuer} ${a.label} ${a.tags?.join(' ') ?? ''} ${a.note ?? ''}').contains(q)) continue;
       (keyGroups[a.device] ??= []).add(a);
     }
     for (final group in keyGroups.values) {
@@ -311,7 +312,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
         ? services
         : [
             for (final service in services)
-              if ('${backupTitle(service)} ${service.serviceName}'.toLowerCase().contains(search)) service,
+              if (fold('${backupTitle(service)} ${service.serviceName}').contains(search)) service,
           ];
     final showRecovery = !reordering && activeTag == null && (found.isNotEmpty || (search.isEmpty && total > 0));
 
@@ -326,6 +327,9 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
       unawaited(_vault.reorderAccounts([for (final a in ordered) a.id]));
     }
 
+    // A code of a space the person may not change keeps its place: the order is kept on the code itself
+    final access = ref.watch(hiddenPasswordsProvider);
+
     Widget list(List<OtpAccount> list, int offset, _Section section) => _ListCard(
       children: [
         for (final (i, account) in list.indexed)
@@ -334,8 +338,8 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                   key: ValueKey(account.id),
                   account: account,
                   divider: i > 0,
-                  canMoveUp: i > 0,
-                  canMoveDown: i < list.length - 1,
+                  canMoveUp: i > 0 && !access.refusesWrite(account),
+                  canMoveDown: i < list.length - 1 && !access.refusesWrite(account),
                   onMove: (delta) => move(section, i, delta),
                 )
               : AccountCard(
@@ -344,7 +348,7 @@ class _AccountsPageState extends ConsumerState<AccountsPage> {
                   index: offset + i,
                   divider: i > 0,
                   onDelete: (id) => unawaited(_delete(id)),
-                  onUpdate: (updated) => unawaited(_vault.updateAccount(updated)),
+                  onUpdate: (updated, {collection, from}) => unawaited(_vault.updateAccount(updated, collection: collection, from: from)),
                   onCopied: _copied,
                   allTags: allTags,
                 ),

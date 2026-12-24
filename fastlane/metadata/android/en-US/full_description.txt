@@ -1,4 +1,4 @@
-Kemlock keeps your one-time codes, recovery codes, keys, notes and passkeys in a vault on your phone, encrypted with your master password and post-quantum cryptography (ML-KEM-1024 and AES-256-GCM). There is no Kemlock account and no Kemlock server.
+Kemlock keeps your one-time codes, recovery codes, keys, notes and passkeys in a vault on your phone, encrypted with your master password and post-quantum cryptography (ML-KEM-1024 and AES-256-GCM). There is no Kemlock cloud, and you need no account: one exists only on a Kemlock Server that you or someone you chose runs.
 
 <b>What it does</b>
 <ul>
@@ -16,16 +16,22 @@ Kemlock is free software under the AGPLv3, and every feature is free for everyon
 <ul>
 <li>QR codes are scanned with Flutter's camera plugin and ZXing, not Google ML Kit.</li>
 <li>Recovery codes are read from text files, pasted or typed. Reading them from pictures and PDFs needs libraries that are not free software, so this build leaves it out.</li>
-<li>There are no Google Play services, so no Google Play credential transfer and no push notifications.</li>
+<li>There are no Google Play services, so no Google Play credential transfer. Push notifications work through UnifiedPush.</li>
 </ul>
 Each release can be rebuilt from its tag to the same file; the repo's docs/reproducible-builds.md says how.
 
 <b>What goes over the network, and to whom</b>
-Nothing, unless you turn it on:
+Only what the features you use need:
 <ul>
-<li>Sync talks only to the WebDAV or Kemlock server you name, and sends it your vault encrypted.</li>
-<li>The breach alerts and the password leak check ask Have I Been Pwned, a service whose software is not free. Both are off until you turn them on; the leak check sends five characters of a hash of the new master password, never the password.</li>
+<li>Sync, sharing and Sends talk only to the WebDAV folder or Kemlock Server you name (and the copies of that server it lists), and send your vault encrypted. A Kemlock Server account holds your email address and your devices' names.</li>
+<li>Push notifications from a Kemlock Server come through the UnifiedPush app you install. They are on until you turn them off.</li>
+<li>The exposed password check, off until you turn it on, asks Have I Been Pwned, a service whose software is not free, about your logins' passwords and new master passwords: five characters of a hash of each, never a password.</li>
+<li>Updates of the security report's lists, off until you turn them on, come from Have I Been Pwned and 2fa.directory.</li>
+<li>Checking your account's email for breaches sends the address to your Kemlock Server, which asks Have I Been Pwned.</li>
+<li>An email alias service you connect gets your API key and, except DuckDuckGo, the website's domain.</li>
 <li>Finding someone's OpenPGP key by email asks their domain, then keys.openpgp.org after you agree.</li>
+<li>When an app asks to fill a login or use a passkey, Kemlock may download the website's list of its apps.</li>
+<li>Opening a Send link asks the server in it. Links you open go to your browser.</li>
 </ul>
 There are no ads, no analytics and no crash reports.
 

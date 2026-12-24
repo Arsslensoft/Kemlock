@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only found by name (lib/platform/reminders.dart, the unified_push plugin), so a release build would drop it as unused, and
+     then no notification of the app shows. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@drawable/ic_stat_key" />

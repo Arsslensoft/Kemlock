@@ -103,6 +103,9 @@ class SecurityKeyController extends ChangeNotifier {
   bool _removedNotice = false;
   bool _started = false;
   bool _disposed = false;
+
+  /// The vault locked: nothing more goes to a key, not even what was waiting.
+  bool _locked = false;
   Object? _readError;
   Uint8List? _pin;
 
@@ -158,6 +161,7 @@ class SecurityKeyController extends ChangeNotifier {
 
   /// Starts looking for a key.
   Future<void> start() async {
+    _locked = false;
     await hub.start();
     if (_disposed) return;
     _started = true;
@@ -167,6 +171,7 @@ class SecurityKeyController extends ChangeNotifier {
   /// The vault locked: the session with the key is closed and everything
   /// read or typed is forgotten.
   Future<void> lock() async {
+    _locked = true;
     _forgetKey();
     _removedNotice = false;
     _readError = null;
@@ -317,8 +322,14 @@ class SecurityKeyController extends ChangeNotifier {
   /// Runs [action] on the key's connection without opening its FIDO
   /// application, for the sections that use another of its applications:
   /// on the key connected, or on the one the person presents next.
-  Future<T> runOnConnection<T>(Future<T> Function(SecurityKeyConnection connection) action, {bool viaNfc = false}) =>
-      _runOn(action, viaNfc: viaNfc);
+  Future<T> runOnConnection<T>(
+    Future<T> Function(SecurityKeyConnection connection) action, {
+    bool viaNfc = false,
+    bool Function()? wanted,
+  }) => _runOn((connection) {
+    checkWanted(wanted);
+    return action(connection);
+  }, viaNfc: viaNfc);
 
   /// Runs [action] on the key: on the one connected, or on the one the
   /// person presents next. The key's FIDO application is opened and read
@@ -328,11 +339,23 @@ class SecurityKeyController extends ChangeNotifier {
   ///
   /// Throws [FidoUnavailable] for a key with no FIDO2 on this link, and
   /// whatever the exchange throws; [SecurityKeyCancelled] is not an error
-  /// to show.
-  Future<T> run<T>(Future<T> Function(KeySession session) action, {bool? viaNfc}) =>
-      _runOn((connection) async => action(await _open(connection)), viaNfc: viaNfc ?? (_key?.problem == KeyFidoProblem.needsNfc));
+  /// to show. With [wanted], it is thrown in place of [action] when that no
+  /// longer holds as the key is there.
+  Future<T> run<T>(Future<T> Function(KeySession session) action, {bool? viaNfc, bool Function()? wanted}) => _runOn((connection) async {
+    final session = await _open(connection);
+    checkWanted(wanted);
+    return action(session);
+  }, viaNfc: viaNfc ?? (_key?.problem == KeyFidoProblem.needsNfc));
+
+  /// Throws [SecurityKeyCancelled] when nothing more may be sent to a key:
+  /// the vault locked, or what asked for it is gone ([wanted]).
+  void checkWanted(bool Function()? wanted) {
+    if (_locked || _disposed || !(wanted?.call() ?? true)) throw const SecurityKeyCancelled();
+  }
 
   Future<T> _runOn<T>(Future<T> Function(SecurityKeyConnection connection) action, {required bool viaNfc}) async {
+    // A locked vault starts no search for a key
+    checkWanted(null);
     _running++;
     _readError = null;
     _removedNotice = false;
@@ -479,4 +502,11 @@ class SecurityKeyController extends ChangeNotifier {
 
   /// The person cancels the wait for a key, or the request in flight.
   Future<void> cancel() => hub.cancel();
+
+  /// Ends a wait for a key, as the sheet that asked for it closes. An
+  /// exchange under way is left to finish: stopped half way it could leave
+  /// the key part written.
+  Future<void> cancelWait() async {
+    if (hub.isWaiting) await hub.cancel();
+  }
 }

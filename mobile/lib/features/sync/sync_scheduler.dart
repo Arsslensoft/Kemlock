@@ -24,14 +24,19 @@ library;
 
 import 'dart:async';
 
+import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/secure_note.dart';
+import '../../vault/lock_safe_vault_store.dart';
 import '../../vault/pending_deletions.dart';
 import '../../vault/vault_store.dart';
+import '../spaces/server_spaces.dart' show SpaceSyncError;
 import '../spaces/space_bridge.dart';
 import '../spaces/space_head_store.dart';
+import '../spaces/space_manifest.dart' show SpaceManifestProblem;
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
 import 'kemlock/km_backend.dart';
+import 'kemlock/km_files.dart' show kmUnsentFilesOf;
 import 'kemlock/km_models.dart';
 import 'kemlock/km_sync.dart' show KmSyncError;
 import 'space_bridge_run.dart';
@@ -67,6 +72,7 @@ class SyncScheduler {
     this.anchors,
     this.deletions,
     this.afterSync,
+    this.renewIds,
     this._clock = DateTime.now,
     this._startTimer = Timer.new,
     this._startPeriodicTimer = Timer.periodic,
@@ -81,8 +87,9 @@ class SyncScheduler {
   /// The vault's latest accounts and backup services.
   final Lists Function() getLists;
 
-  /// Stores lists that sync merged, without counting them as a user change.
-  final Future<void> Function(Lists lists) applySynced;
+  /// Stores lists that sync merged over [base], the lists the run read, without counting them as a user change. False when
+  /// nothing of them was taken, the vault's lists no longer being [base] or its session replaced: nothing of the run is kept then.
+  final Future<bool> Function(Lists lists, Lists base) applySynced;
 
   /// Syncs with Kemlock Server, when the settings say so.
   final KemlockBackend? kemlock;
@@ -118,6 +125,10 @@ class SyncScheduler {
   /// device restored would be deleted, and the deletion would beat the restore everywhere).
   final Future<void> Function()? afterSync;
 
+  /// Gives the items whose ids the server refused new ones, by the owner of the scope that sent them
+  /// (`VaultController.renewRefused`); false when that could not be saved.
+  final Future<bool> Function(Map<Owner, Set<String>> refused)? renewIds;
+
   final DateTime Function() _clock;
   final StartTimer _startTimer;
   final StartPeriodicTimer _startPeriodicTimer;
@@ -131,6 +142,13 @@ class SyncScheduler {
 
   bool _running = false;
   bool _again = false;
+
+  /// Whether ids were already given anew for what the server refused, with no run since that it took whole.
+  var _renewed = false;
+
+  /// Whether giving new ids failed since the last periodic sync: the failed try counts as a change, which starts the next run,
+  /// so it is left to the periodic sync or to the app coming to the front.
+  var _renewFailed = false;
   int _busy = 0;
   final _idleWaiters = <Completer<void>>[];
 
@@ -148,7 +166,9 @@ class SyncScheduler {
     _started = true;
     _stopRequests = store.onSyncRequest(_trigger);
     _period = _startPeriodicTimer(syncPeriod, (_) {
-      if (_visible) _trigger();
+      if (!_visible) return;
+      _renewFailed = false;
+      _trigger();
     });
     try {
       await store.load(session);
@@ -172,7 +192,9 @@ class SyncScheduler {
   /// the front syncs, and the five-minute syncs only run while in front.
   void setVisible(bool visible) {
     _visible = visible;
-    if (visible) _trigger();
+    if (!visible) return;
+    _renewFailed = false;
+    _trigger();
   }
 
   /// Stops syncing and forgets the settings, when the vault locks or its
@@ -245,11 +267,24 @@ class SyncScheduler {
     store.setRunning(true);
     try {
       final revision = _revision;
-      final states = await store.loadScopeStates(session);
-      var lists = getLists();
+      // Before anything is read, so that a change made meanwhile is kept
+      store.restartedScopes.clear();
+      store.forgottenScopes.clear();
+      store.renamedIds.clear();
+      // The lists before the states: an item given a new id has its collection in the states by the time it is in the lists
+      final base = getLists();
+      final states = store.withPlaced(await store.loadScopeStates(session));
+      // The scopes this run went through, the only ones it writes back: another's state may be newer by the time it ends
+      final ran = <String, ScopeState>{};
+      var lists = base;
       final statuses = <(String, ScopeStatus)>[];
       var choiceUsed = false;
       _restarted.clear();
+      // What the scopes a run took nothing of knew: their deletions were not carried, so their dates stay
+      final untouched = <String>{};
+      // Ids the server holds as another owner's, by the owner of the scope that sent them: left out of their run, to be given
+      // new ones
+      final refused = <Owner, Set<String>>{};
       // What this run dates the deletions at; the ids are settled when the run carries them
       final deletedAt = deletions?.dates ?? const <String, int>{};
 
@@ -262,16 +297,44 @@ class SyncScheduler {
             deletedAt.isEmpty ? held : ScopeState(known: held.known, lastSyncAt: held.lastSyncAt, extra: held.extra, deletedAt: deletedAt),
             _clock().millisecondsSinceEpoch,
           );
+          if (result == null) {
+            // Nothing of the scope is applied or kept: its entries, the ids it knew and its state stay as they were
+            untouched.addAll(held.known);
+            statuses.add((key, ScopeStatus(lastSyncAt: held.lastSyncAt, unsent: kmUnsentFilesOf(held.extra).length)));
+            return true;
+          }
           // What the document holds under the id of an entry kept in another scope stays out of this
           // one, and out of what it held: the next run must not write it down as deleted here
           final keptOut = heldElsewhere(lists, scope, result.doc);
           lists = applyScope(lists, scope, result.doc);
           final at = _clock().millisecondsSinceEpoch;
-          final known = keptOut.isEmpty ? result.known : [...result.known.where((id) => !keptOut.contains(id))];
-          states[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
+          // Nor is an id the phone holds only outside the scope newly known to it, however old the copy that came under it:
+          // the scope never held it here, and the next run would read its absence as a deletion for everyone. One the
+          // scope knew already is an item moved out on purpose, whose deletion is still to be sent
+          final inside = {...scopeLists(lists, scope).ids};
+          final outside = {...lists.ids}.difference(inside);
+          final known = [
+            for (final id in result.known)
+              if (!keptOut.contains(id) && (!outside.contains(id) || held.known.contains(id))) id,
+          ];
+          states[key] = ran[key] = ScopeState(known: known, lastSyncAt: at, extra: result.state);
+          if (result.refused.isNotEmpty) {
+            // Only a scope on the server refuses one: the vault's own, or a space's under its UUID
+            final owner = key == kemlockScope ? Owner.user(settings.kemlock!.accountId) : Owner.space(serverSpaceUuidOrNull(key)!);
+            (refused[owner] ??= {}).addAll(result.refused);
+          }
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
-          statuses.add((key, ScopeStatus(lastSyncAt: at, problem: failure == null ? null : problemOf(failure), count: result.count)));
+          statuses.add((
+            key,
+            ScopeStatus(
+              lastSyncAt: at,
+              problem: failure == null ? null : problemOf(failure),
+              formerSigner: _formerSigner(failure),
+              count: result.count,
+              unsent: kmUnsentFilesOf(result.state).length,
+            ),
+          ));
           if (key == kemlockScope) {
             choiceUsed = true;
           }
@@ -279,7 +342,12 @@ class SyncScheduler {
         } catch (e) {
           statuses.add((
             key,
-            ScopeStatus(lastSyncAt: states[key]?.lastSyncAt, problem: problemOf(e), count: e is KmSyncError ? e.count : 0),
+            ScopeStatus(
+              lastSyncAt: states[key]?.lastSyncAt,
+              problem: problemOf(e),
+              count: e is KmSyncError ? e.count : 0,
+              formerSigner: _formerSigner(e),
+            ),
           ));
           return false;
         }
@@ -301,6 +369,20 @@ class SyncScheduler {
           statuses.add((kemlockSpacesScope, ScopeStatus(problem: problemOf(e))));
         }
       }
+      // A server space synced before and not listed starts over, before the list that says it is gone is kept: its items may
+      // then be taken home or deleted here, none of which may reach the other members if it is listed again
+      if (confirmed != null && !_disposed) {
+        final listed = {
+          ...confirmed,
+          for (final space in davSpaces) ...[space.id, ?serverSpaceUuidOrNull(space.id)],
+        };
+        for (final key in [...states.keys]) {
+          if (!isServerSpaceId(key) || listed.contains(key) || _disposed) continue;
+          states[key] = await store.restartScope(key, session) ?? const ScopeState(known: []);
+        }
+      }
+      // What later tells a space that is gone from one not heard of yet
+      if (confirmed != null && !_disposed) await store.keepListedSpaces(confirmed, session);
 
       // A WebDAV space under the same id keeps its own scope, and so does the server space it moved to, which the phone
       // knows by the space's WebDAV id and the server by its legacy-id UUID; an id that isn't a space's UUID is never one
@@ -402,14 +484,44 @@ class SyncScheduler {
         _again = true;
         return;
       }
-      if (!sameLists(lists, getLists())) await applySynced(lists);
-      await store.saveScopeStates(states, session);
+      if (!sameLists(lists, getLists()) && !await applySynced(lists, base)) {
+        // The ids this run would hold must not be kept: entries it brought, missing here, would read as deleted
+        _again = true;
+        return;
+      }
+      // Disposed while the lists were written, as when the key pair is replaced
+      if (_disposed) return;
+      // A scope started over while this run went (an item taken home) stays so, not as the run read it before, and items put
+      // in a space or given new ids meanwhile keep their collections
+      final stored = await store.saveRunStates(ran, session);
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
       _restarted.forEach(store.clearMissingFileChoice);
       _restarted.clear();
+      // Once for what the server refused, and once more only after a run it took whole: a server that refuses every id
+      // would otherwise have them made anew for good
+      if (refused.isEmpty) {
+        _renewed = _renewFailed = false;
+      } else if (!_renewed && !_renewFailed && renewIds != null) {
+        // Not said done when it failed, so that a later run tries again
+        if (await renewIds!(refused)) {
+          _renewed = true;
+          _again = true;
+        } else {
+          _renewFailed = true;
+        }
+        if (_disposed) return;
+      }
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
+      }
+      if (confirmed != null) {
+        // A server space synced before and no longer listed: the account was removed from it, or it was deleted. The
+        // server's word alone takes nothing off the phone, so the person is asked
+        store.setLeftSpaces({
+          for (final key in stored.keys)
+            if (isServerSpaceId(key) && !taken.contains(key) && scopeLists(lists, key).ids.isNotEmpty) key,
+        });
       }
       if (noted.isNotEmpty) {
         // What the moved spaces learned of their WebDAV copy: offered, joined or closed. Kept last, so a phone that stops before
@@ -437,9 +549,11 @@ class SyncScheduler {
       }
       if (!_disposed && statuses.every((status) => status.$2.problem == null)) {
         // Every scope went through: the deletions are carried, and the Trash is purged on what was merged
-        deletions?.settle(deletedAt.keys);
+        deletions?.settle(deletedAt.keys.where((id) => !untouched.contains(id)));
         await afterSync?.call();
       }
+    } on SessionWipedError {
+      // The vault locked while the result was written: the next unlock syncs again
     } finally {
       _running = false;
       // Once disposed, the store was unloaded and may belong to the next session's scheduler
@@ -459,7 +573,7 @@ class SyncScheduler {
     if (readOnly) {
       // A bridged space whose server can't be asked: the file is read and never written, since the copy may be closed
       final read = await readWebDavOnce(webDav, target, local, state, now);
-      return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null);
+      return (doc: read.doc, known: read.known, state: read.state, count: 0, failure: null, refused: const <String>[]);
     }
     final store = carriesAnchors ? anchors : null;
     final held = store == null ? null : await _heldAnchors(store);
@@ -479,7 +593,7 @@ class SyncScheduler {
     if (store != null && held != null) {
       await _keepAnchors(store, held, run.doc.extra[syncAnchorsKey]);
     }
-    return (doc: run.doc, known: run.known, state: run.state, count: 0, failure: null);
+    return (doc: run.doc, known: run.known, state: run.state, count: 0, failure: null, refused: const <String>[]);
   };
 
   /// The anchors [store] holds, or null when they can't be read: a run then carries none and saves none, so it
@@ -506,7 +620,7 @@ class SyncScheduler {
 
   _RunScope _kemlockScope(KemlockBackend backend, KemlockTarget target) => (local, state, now) async {
     final result = await backend.sync(target, local, state, now: now, choice: store.removalChoice);
-    return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null);
+    return (doc: result.doc, known: result.known, state: result.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
 
   /// One server space's run. The removal choice is for the vault's own entries and is not passed on: a "keep" that stopped
@@ -515,8 +629,15 @@ class SyncScheduler {
   _RunScope _serverSpaceScope(KemlockSpacesBackend backend, KemlockTarget target, String space) => (local, state, now) async {
     // A space that never had a WebDAV copy carries no closure: what a run throws is its problem as it is
     final result = await backend.syncSpace(target, space, local, state, now: now);
-    return (doc: result.doc, known: result.known, state: takeBridgeSignal(result.state).state, count: result.skipped, failure: null);
+    final taken = takeBridgeSignal(result.state);
+    if (_holdsNothing(taken.signal)) return null;
+    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
+
+  /// Whether a run of a space said it holds nothing of it here: no fingerprint was compared for it, as after a restore was
+  /// accepted, or its chain doesn't show this account as a confirmed member. The answer is then empty, and taking it would
+  /// take the space's entries off this phone.
+  static bool _holdsNothing(BridgeSignal? signal) => signal == BridgeSignal.uncompared || signal == BridgeSignal.gone;
 
   /// One run of a moved WebDAV space whose copies are both synced (`runBridged`): [writeFile] false for a phone that found the
   /// space and merges the file in once. The server knows the space by [uuid] and its entries as that space's, so they go
@@ -547,7 +668,7 @@ class SyncScheduler {
     );
     if (restart && run.failure == null) _restarted.add(space.id);
     told(run.signal, run.reason);
-    return (doc: run.doc, known: run.known, state: run.state, count: run.skipped, failure: run.failure);
+    return (doc: run.doc, known: run.known, state: run.state, count: run.skipped, failure: run.failure, refused: [...run.takenIds]);
   };
 
   /// One run of a moved space that no longer syncs its file: the server space alone, under the WebDAV id on the phone.
@@ -568,12 +689,8 @@ class SyncScheduler {
     }
     final taken = takeBridgeSignal(result.state);
     told(taken.signal, taken.reason);
-    if (taken.signal == BridgeSignal.gone || taken.signal == BridgeSignal.uncompared) {
-      // This account isn't a confirmed member, or no fingerprint was compared for the space: the empty answer deletes nothing here,
-      // as in a bridged run, and the entries and the ids the scope knew stay as they were
-      return (doc: listsAsDoc(local), known: state.known, state: state.extra, count: 0, failure: null);
-    }
-    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null);
+    if (_holdsNothing(taken.signal)) return null;
+    return (doc: result.doc, known: result.known, state: taken.state, count: result.skipped, failure: null, refused: [...result.takenIds]);
   };
 
   /// [base], the note of a moved space, once a run said [signal] of its WebDAV copy: closed for the reason it gave, or for
@@ -612,10 +729,13 @@ class SyncScheduler {
 
 /// One scope's sync: this device's entries in it and what it held after the
 /// last sync, to the merged document, the ids it holds, the state to keep
-/// for next time, a count to show (the items left alone), and the failure of one side of a moved space that synced on
-/// the other (null otherwise).
-typedef _RunScope = Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure})> Function(
-  Lists local,
-  ScopeState state,
-  int now,
-);
+/// for next time, a count to show (the items left alone), the failure of one side of a moved space that synced on
+/// the other (null otherwise), and the ids the server refused as another owner's.
+typedef _RunScope =
+    Future<({SyncDoc doc, List<String> known, Map<String, Object?> state, int count, Object? failure, List<String> refused})?> Function(
+      Lists local,
+      ScopeState state,
+      int now,
+    );
+
+bool _formerSigner(Object? error) => error is SpaceSyncError && error.manifest == SpaceManifestProblem.formerSigner;

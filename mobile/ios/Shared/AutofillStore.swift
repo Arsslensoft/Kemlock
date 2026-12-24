@@ -17,7 +17,9 @@ import Security
 /// - `<vault>.passkeys/<credential id>`: a passkey the extension made, its site
 ///   and user name in the clear and its record sealed to [AutofillKey], so it
 ///   signs in before the app has moved it into the vault (see `MadePasskey`);
-/// - `key.state`: the biometrics the key was made with, to tell when it stopped opening anything.
+/// - `key.state`: the biometrics the key was made with, as the app reads them, to tell when it stopped opening anything;
+/// - `key.extension.state`: the same as the extension reads them, once the key has opened a copy there. iOS mixes the
+///   bundle id into what it says of the biometrics, so neither may be compared with the other's.
 ///
 /// Beside `Autofill/`, `inbox/<vault>/<credential id>.json` holds each passkey
 /// the extension made, sealed to the vault's inbox key (`PasskeyInbox`), until
@@ -65,6 +67,7 @@ struct AutofillStore {
   func madeURL(_ vault: String, credentialId: Data) -> URL { madeFolder(vault).appendingPathComponent(credentialId.base64URL) }
   func passkeyVaultURL(_ vault: String) -> URL { folder.appendingPathComponent("\(vault).passkeys.json") }
   var stateURL: URL { folder.appendingPathComponent("key.state") }
+  var extensionStateURL: URL { folder.appendingPathComponent("key.extension.state") }
 
   /// The breach list for the warning before a fill, beside the folder like the inbox: public data
   /// the app hands over once per list, which a reset of the key must not take with it.
@@ -101,15 +104,71 @@ struct AutofillStore {
 
   func read(_ url: URL) -> Data? { try? Data(contentsOf: url) }
 
-  func remove(_ url: URL) { try? FileManager.default.removeItem(at: url) }
-
-  /// Removes the vault's files, its passkeys and the passkeys waiting in its inbox.
-  func removeVault(_ vault: String) {
-    let urls = [copyURL(vault), indexURL(vault), picksURL(vault), plainPicksURL(vault), passkeyVaultURL(vault), madeFolder(vault), inboxFolder(vault)]
-    for url in urls { remove(url) }
+  /// What [url] holds, nil when there is no such file. Throws when it is there and can't be read, as
+  /// every file here is while the phone is locked.
+  func readIfPresent(_ url: URL) throws -> Data? {
+    do {
+      return try Data(contentsOf: url)
+    } catch CocoaError.fileReadNoSuchFile {
+      return nil
+    } catch CocoaError.fileNoSuchFile {
+      return nil
+    }
   }
 
-  func removeAll() { remove(folder) }
+  /// Whether the files can't be read now, as while the phone is locked. What they say is then
+  /// unknown, not empty.
+  var isSealed: Bool {
+    do {
+      _ = try readIfPresent(stateURL)
+      return false
+    } catch {
+      return true
+    }
+  }
+
+  func remove(_ url: URL) { try? FileManager.default.removeItem(at: url) }
+
+  /// Removes [urls], folders with what is in them, and says whether nothing of them is left: removing
+  /// fails without a word, and an erase has to know.
+  private func removed(_ urls: [URL]) -> Bool {
+    for url in urls { remove(url) }
+    return urls.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
+  }
+
+  /// Removes the vault's files, its passkeys and the passkeys waiting in its inbox; false when some
+  /// of it stays.
+  @discardableResult
+  func removeVault(_ vault: String) -> Bool {
+    let urls = [copyURL(vault), indexURL(vault), picksURL(vault), plainPicksURL(vault), passkeyVaultURL(vault), madeFolder(vault), inboxFolder(vault)]
+    return removed(urls + [renamesURL(vault)])
+  }
+
+  /// Items of [vault] were given new ids, old to new. The sealed picks can't be
+  /// rewritten without the key, so the ids are kept, in the clear as they name
+  /// nothing but themselves, until the picks are next opened and say the new
+  /// ones (`openPicks`).
+  func renameIds(_ vault: String, ids: [String: String]) {
+    if FileManager.default.fileExists(atPath: picksURL(vault).path) {
+      // A pick not rewritten yet names its item by the oldest id, so what is kept for that one stands
+      let all = ids.merging(renames(vault).mapValues { ids[$0] ?? $0 }) { _, held in held }
+      if let data = try? JSONSerialization.data(withJSONObject: all) { try? write(data, to: renamesURL(vault)) }
+    }
+    let url = plainPicksURL(vault)
+    guard let data = read(url), let plain = try? AutofillPlainPicks(json: data) else { return }
+    let picks = plain.picks.map { AutofillPick(target: $0.target, account: ids[$0.account] ?? $0.account) }
+    if let json = try? AutofillPlainPicks(picks: picks).json() { try? write(json, to: url) }
+  }
+
+  private func renamesURL(_ vault: String) -> URL { picksURL(vault).appendingPathExtension("renames") }
+
+  private func renames(_ vault: String) -> [String: String] {
+    guard let data = read(renamesURL(vault)) else { return [:] }
+    return (try? JSONSerialization.jsonObject(with: data)) as? [String: String] ?? [:]
+  }
+
+  @discardableResult
+  func removeAll() -> Bool { removed([folder]) }
 
   // ─── The app's side ────────────────────────────────────────────────────────
 
@@ -130,8 +189,11 @@ struct AutofillStore {
   ) throws {
     guard Self.isVaultId(vault) else { throw AutofillKeyError.failed("Not a vault id") }
     guard AutofillKey.biometricsAvailable(), let state = AutofillKey.biometricState() else { throw AutofillKeyError.noBiometrics }
-    var key = AutofillKey.find()
-    if key == nil || read(stateURL) != state {
+    // While the phone is locked the key and the files can't be read, which says nothing of the
+    // biometrics: both throw, and nothing is removed
+    var key = try AutofillKey.existing()
+    let made = try readIfPresent(stateURL)
+    if key == nil || made != state {
       removeAll()
       key = try AutofillKey.create()
       try write(state, to: stateURL)
@@ -189,16 +251,20 @@ struct AutofillStore {
     }
   }
 
-  /// Removes every vault's files and the key. The inboxes stay: see [removeEverything].
-  func reset() {
-    removeAll()
-    AutofillKey.delete()
+  /// Removes every vault's files and the key, which goes even when a file stays; false when one is
+  /// still there. The inboxes stay: see [removeEverything].
+  @discardableResult
+  func reset() -> Bool {
+    let gone = removeAll()
+    return AutofillKey.delete() && gone
   }
 
-  /// Removes every vault's files, the key and the passkeys waiting in the inboxes, when every vault is wiped.
-  func removeEverything() {
-    reset()
-    remove(inboxRoot)
+  /// Removes every vault's files, the key and the passkeys waiting in the inboxes, when every vault
+  /// is wiped; false when some of it stays.
+  @discardableResult
+  func removeEverything() -> Bool {
+    let gone = reset()
+    return removed([inboxRoot]) && gone
   }
 
   /// Keeps [domains], the breach list's, for the warning before a fill. Public data, so in the clear.
@@ -211,10 +277,32 @@ struct AutofillStore {
   /// The domains of the sites a breach took passwords from, as the app last wrote them; none before it did.
   func breachedSites() -> BreachedSites { BreachedSites.read(breachedURL) }
 
-  /// Whether the key still opens the copies: it exists, and biometrics are as they were when it was made.
-  func keyIsCurrent() -> Bool {
-    guard let saved = read(stateURL), AutofillKey.find() != nil else { return false }
-    return AutofillKey.biometricState() == saved
+  /// Whether the key still opens the copies, as far as can be told without using it: it exists, and
+  /// biometrics are as they were when it last opened one here. The app's `key.state` is no help: iOS
+  /// gives each bundle id a fingerprint of its own for the same faces and fingers. A key the
+  /// extension hasn't used yet is therefore tried ([confirmKey]), and the Keychain itself refuses
+  /// one whose biometrics changed (`.biometryCurrentSet`).
+  func keyIsCurrent(state: Data? = AutofillKey.biometricState()) -> Bool {
+    guard read(stateURL) != nil, AutofillKey.find() != nil, let state else { return false }
+    guard let seen = read(extensionStateURL) else { return true }
+    return seen == state
+  }
+
+  /// After Face ID or Touch ID: whether the key [context] unlocked opens the copies. The first time
+  /// it does, the biometrics are kept as the extension reads them, for [keyIsCurrent] to compare
+  /// from then on; after that nothing is decrypted here.
+  func confirmKey(context: LAContext) -> Bool {
+    if read(extensionStateURL) != nil { return true }
+    guard let key = AutofillKey.find(context: context) else { return false }
+    return confirmKey(with: key, state: AutofillKey.biometricState())
+  }
+
+  func confirmKey(with key: SecKey, state: Data?) -> Bool {
+    if read(extensionStateURL) != nil { return true }
+    guard (try? openCopies(with: key)) != nil else { return false }
+    // With no copy yet, nothing has shown that the key works
+    if let state, !vaults().isEmpty { try? write(state, to: extensionStateURL) }
+    return true
   }
 
   /// Whether the key is here but biometrics can't be read to compare, because Face ID or Touch
@@ -224,7 +312,8 @@ struct AutofillStore {
     read(stateURL) != nil && AutofillKey.find() != nil && AutofillKey.biometricsLockedOut()
   }
 
-  /// Every vault's copy, decrypted with the key [context] unlocked. A copy that won't open is left out.
+  /// Every vault's copy, decrypted with the key [context] unlocked. A copy that won't open is left out; when none
+  /// of them decrypts, the key doesn't open them and its error is thrown.
   func openCopies(context: LAContext) throws -> [AutofillCopy] {
     guard let key = AutofillKey.find(context: context) else { throw AutofillKeyError.stale }
     return try openCopies(with: key)
@@ -232,11 +321,20 @@ struct AutofillStore {
 
   func openCopies(with key: SecKey) throws -> [AutofillCopy] {
     var copies: [AutofillCopy] = []
+    var decrypted = false
+    var failure: Error?
     for vault in vaults() {
       guard let sealed = read(copyURL(vault)) else { continue }
-      let plain = try AutofillKey.decrypt(sealed, with: key)
-      if let copy = try? AutofillCopy(json: plain), copy.vault == vault { copies.append(copy) }
+      do {
+        let plain = try AutofillKey.decrypt(sealed, with: key)
+        decrypted = true
+        if let copy = try? AutofillCopy(json: plain), copy.vault == vault { copies.append(copy) }
+      } catch {
+        // One vault's damaged copy, which mustn't be read as biometrics having changed for every vault
+        failure = error
+      }
     }
+    if !decrypted, let failure { throw failure }
     return copies
   }
 
@@ -254,14 +352,20 @@ struct AutofillStore {
       guard let sealed = Data(base64Encoded: String(line)), let plain = try? AutofillKey.decrypt(sealed, with: key) else { return nil }
       return try? AutofillPick(lineJSON: plain)
     }
-    let compacted = Self.compactPicks(decoded)
-    if compacted.count < rawLines.count {
+    let renamed = renames(vault)
+    let compacted = Self.compactPicks(decoded.map { AutofillPick(target: $0.target, account: renamed[$0.account] ?? $0.account) })
+    if !renamed.isEmpty || compacted.count < rawLines.count {
       let url = picksURL(vault)
+      var written = false
       if compacted.isEmpty {
         remove(url)
+        written = true
       } else if let lines = try? compacted.map({ try AutofillKey.encrypt(try $0.lineJSON(), to: key).base64EncodedString() }) {
-        try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)
+        written = (try? write(Data((lines.joined(separator: "\n") + "\n").utf8), to: url)) != nil
       }
+      // The picks say the new ids now. Kept, the ids would send a pick made later for an old one, which may be an item
+      // again, to the other item
+      if written, renames(vault) == renamed { remove(renamesURL(vault)) }
     }
     return compacted
   }

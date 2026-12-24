@@ -72,6 +72,8 @@ class AcceptSpaceSheet extends StatefulWidget {
     this.onReject,
     this.scan,
     this.leaveFirst,
+    this.restored = false,
+    this.account,
   });
 
   /// What the device does at first contact, from `firstContact` on the verified chain.
@@ -107,11 +109,18 @@ class AcceptSpaceSheet extends StatefulWidget {
   final String? spaceName;
 
   /// Declines the invitation for good. Without it, Decline only leaves the invitation unanswered ([onDecline]).
-  final VoidCallback? onReject;
+  final FutureOr<void> Function()? onReject;
 
   /// The space the account has to leave before it may join this one (one space per member), or null. The Accept button is
   /// not offered while it is set, and the screen says which space to leave.
   final LeaveFirst? leaveFirst;
+
+  /// The space's server was restored from a backup and the shorter chain accepted: the comparison is asked again, in
+  /// words that speak of no invitation.
+  final bool restored;
+
+  /// The account whose app this is: after a restore, a space it is alone in asks for its own fingerprint.
+  final String? account;
 
   @override
   State<AcceptSpaceSheet> createState() => _AcceptSpaceSheetState();
@@ -127,19 +136,34 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
   var _scanUnreadable = false;
   var _busy = false;
 
-  Future<void> _matched() async {
-    setState(() => _busy = true);
+  /// The last step didn't go through, with no network or a server that refused it.
+  var _failed = false;
+
+  /// Runs a step that asks the server, and says so when it fails: an invitation that looks declined and isn't would be
+  /// left open.
+  Future<void> _ask(FutureOr<void> Function() action) async {
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
     try {
-      await widget.onCompared();
+      await action();
+    } catch (_) {
       if (mounted) {
-        setState(() => _step = _Step.matched);
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
+        setState(() => _failed = true);
       }
     }
+    if (mounted) {
+      setState(() => _busy = false);
+    }
   }
+
+  Future<void> _matched() => _ask(() async {
+    await widget.onCompared();
+    if (mounted) {
+      setState(() => _step = _Step.matched);
+    }
+  });
 
   Future<void> _scan() async {
     final text = await widget.scan!();
@@ -160,16 +184,9 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
     }
   }
 
-  Future<void> _accept() async {
-    setState(() => _busy = true);
-    try {
-      await widget.onAccept();
-    } finally {
-      if (mounted) {
-        setState(() => _busy = false);
-      }
-    }
-  }
+  Future<void> _accept() => _ask(widget.onAccept);
+
+  Future<void> _reject() => _ask(widget.onReject!);
 
   @override
   Widget build(BuildContext context) {
@@ -178,7 +195,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
     final who = widget.invited ? 'inviter' : 'confirmer';
     return SyncSheetFrame(
       icon: const Icon(Icons.verified_user_rounded),
-      title: context.t('accept.title'),
+      title: context.t(widget.restored ? 'accept.titleRestored' : 'accept.title'),
       actions: switch (_step) {
         _Step.compare when contact.canCompare => [
           TextButton(key: acceptNotNowKey, onPressed: _busy ? null : _decline, child: Text(context.t('accept.notNow'))),
@@ -187,7 +204,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
         _Step.matched => [
           TextButton(
             key: acceptDeclineKey,
-            onPressed: _busy ? null : (widget.onReject ?? widget.onDecline),
+            onPressed: _busy ? null : (widget.onReject == null ? widget.onDecline : () => unawaited(_reject())),
             child: Text(context.t('accept.decline')),
           ),
           // One space per member: nothing to accept until the other space is left
@@ -198,14 +215,23 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
       },
       children: [
         switch (_step) {
-          _Step.pick => SheetText(context.t('accept.pick')),
+          _Step.pick => SheetText(context.t(widget.restored ? 'accept.pickRestored' : 'accept.pick')),
           _Step.compare when !contact.canCompare => AppAlert(severity: AlertSeverity.warning, child: Text(context.t('accept.cantCompare'))),
+          _Step.compare when widget.restored && contact.person == widget.account => SheetText(context.t('accept.compareSelf')),
+          _Step.compare when widget.restored => SheetText(context.t('accept.compareRestored', {'person': person})),
           _Step.compare => SheetText(context.t('accept.compare', {'who': who, 'person': person})),
           _Step.matched when contact.kind == ContactKind.vouched => SheetText(context.t('accept.vouched')),
           _Step.matched when contact.kind == ContactKind.creator => SheetText(context.t('accept.creator')),
-          _Step.matched => AppAlert(severity: AlertSeverity.success, child: Text(context.t('accept.matched'))),
-          _Step.refused => AppAlert(severity: AlertSeverity.error, child: Text(context.t('accept.mismatch'))),
+          _Step.matched => AppAlert(
+            severity: AlertSeverity.success,
+            child: Text(context.t(widget.restored ? 'accept.matchedRestored' : 'accept.matched')),
+          ),
+          _Step.refused => AppAlert(
+            severity: AlertSeverity.error,
+            child: Text(context.t(widget.restored ? 'accept.mismatchRestored' : 'accept.mismatch')),
+          ),
         },
+        if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.error', {'problem': 'other'}))),
         if (_step == _Step.pick)
           for (final owner in contact.candidates)
             OutlinedButton(

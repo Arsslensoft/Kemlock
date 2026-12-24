@@ -12,17 +12,16 @@ import '../export/export_sheet.dart';
 import '../settings/prefs.dart';
 import 'backup_status.dart';
 
-/// Reminds the user that recently added codes and recovery codes aren't in any backup yet, on the Codes and Vault tabs. It takes
+/// Reminds the user that recently added items aren't in any backup yet, on the Codes and Vault tabs. It takes
 /// no room under [nudgeAt] of them, and dismissing it on one tab puts it away on both.
 class BackupNudge extends ConsumerWidget {
   const BackupNudge({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = ref.watch(vaultControllerProvider.select((state) => state.accounts));
-    final services = ref.watch(vaultControllerProvider.select((state) => state.backupServices));
     final backedUpUntil = ref.watch(prefsProvider.select((prefs) => math.max(prefs.lastBackupAt ?? 0, prefs.backupNudgeDismissedAt ?? 0)));
-    final count = entriesSince(accounts, services, backedUpUntil == 0 ? null : backedUpUntil);
+    final since = backedUpUntil == 0 ? null : backedUpUntil;
+    final count = ref.watch(vaultControllerProvider.select((state) => entriesSince(addedTimes(state), since)));
     if (count < nudgeAt) return const SizedBox.shrink();
     final p = context.palette;
     final b = context.bmc;

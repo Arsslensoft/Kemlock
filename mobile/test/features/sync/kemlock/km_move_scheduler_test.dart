@@ -37,7 +37,13 @@ class _Backend implements KemlockBackend {
   @override
   Future<KmSyncResult> sync(KemlockTarget target, Lists local, ScopeState state, {required int now, RemovalChoice? choice}) async {
     calls++;
-    return (doc: SyncDoc(accounts: local.accounts), known: local.ids.toList(), state: const <String, Object?>{}, skipped: 0);
+    return (
+      doc: SyncDoc(accounts: local.accounts),
+      known: local.ids.toList(),
+      state: const <String, Object?>{},
+      skipped: 0,
+      takenIds: const <String>[],
+    );
   }
 
   @override
@@ -81,7 +87,7 @@ void main() {
       getLists: () => const Lists(
         accounts: [OtpAccount(id: 'a', issuer: 'a', label: '', secret: 'JBSWY3DPEHPK3PXP', addedAt: 1)],
       ),
-      applySynced: (lists) async {},
+      applySynced: (lists, _) async => true,
       kemlock: backend,
       ownEntriesPaused: () => moving,
       startTimer: (delay, callback) => _Timer(),

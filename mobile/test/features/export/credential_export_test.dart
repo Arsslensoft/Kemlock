@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/crypto/account/encoding.dart' show Owner;
 import 'package:kemlock/features/export/credential_export.dart';
 import 'package:kemlock/features/export/credential_export_sheet.dart';
 import 'package:kemlock/features/export/export_sheet.dart';
@@ -20,10 +21,12 @@ import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/payment_card.dart';
+import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_entry.dart';
 import 'package:kemlock/models/website_rule.dart';
 import 'package:kemlock/platform/credential_exchange.dart';
 import 'package:kemlock/vault/vault_controller.dart';
+import 'package:kemlock_core/vault/item_links.dart' show linkIdOf;
 
 import '../../fakes/fake_credential_exchange.dart';
 import '../../fakes/fake_owner_check.dart';
@@ -756,6 +759,25 @@ void main() {
       expect([for (final login in plan.all.logins) login.id], ['l1', 'l5']);
     });
 
+    test('ties a code to a login with an old id through the account the vault syncs as', () {
+      final owner = Owner.user('11111111-1111-4111-8111-111111111111');
+      final code = _code.copyWith(linkedLoginId: linkIdOf(_login, account: owner));
+      final plan = planCredentialExport(
+        VaultState(
+          phase: VaultPhase.unlocked,
+          accounts: [code],
+          logins: const [_login],
+          vault: const VaultInfo(id: 'test'),
+        ),
+        inServerSpace: (id) => false,
+        owner: owner,
+      );
+
+      expect(plan.pick({ExportKind.logins, ExportKind.codes}).owner, owner);
+      // The code goes inside its login's item, not as one of its own
+      expect(plan.sending({ExportKind.logins, ExportKind.codes}), 1);
+    });
+
     test('a server space whose chain allows export still stays out of Credential Exchange, uncounted as blocked', () {
       final space = uuid(0x5a);
       final held = const SpacePolicies().remembering(space, Person(2).id, spaceWithPolicies(0x5a, Person(2)));
@@ -807,6 +829,23 @@ void main() {
   });
 
   group('the plan', () {
+    test('counts the notes whose attached files stay behind', () {
+      const file = NoteAttachment(id: 'f1', name: 'scan.pdf', size: 1, key: 'AA==', addedAt: 0);
+      final plan = planCredentialExport(
+        const VaultState(
+          phase: VaultPhase.unlocked,
+          notes: [
+            SecureNote(id: 'n1', title: 'Passport', text: '', attachments: [file, file], addedAt: 0),
+            SecureNote(id: 'n2', title: 'Plain', text: '', addedAt: 0),
+          ],
+          vault: VaultInfo(id: 'test'),
+        ),
+        inServerSpace: (_) => false,
+      );
+
+      expect(plan.notCarried[ExportNotCarried.attachments], 1);
+    });
+
     test('counts a passkey of another algorithm as left out, and not as something to send', () {
       const es256 = Passkey(
         id: 'p1',

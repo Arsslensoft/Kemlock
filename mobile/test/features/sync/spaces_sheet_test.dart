@@ -2,8 +2,10 @@
 // syncDialogs.test.tsx, and the rest of what the sheet does.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/scan/qr_viewfinder.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/spaces_sheet.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
@@ -182,6 +184,31 @@ void main() {
     expect(find.text(t('sync.problem.insecure')), findsOneWidget);
     expect(find.text(t('spaces.create.title')), findsOneWidget);
     expect(kit.settings?.spaces, isEmpty);
+  });
+
+  testWidgets('a new space on a self-signed server offers to compare its certificate, and so does one that stopped', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSpacesSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    var refused = true;
+    kit.server.respond = (request) async => refused ? throw http.ClientException('CERTIFICATE_VERIFY_FAILED') : kit.server.handle(request);
+    await kit.open(tester);
+
+    await _create(tester, kit, 'Family');
+    expect(find.text('AB12'), findsOneWidget);
+    expect(kit.settings?.spaces ?? const <Space>[], isEmpty);
+    refused = false;
+    // Trusting it makes the space, with no second tap on Create
+    await tapButton(tester, t('kemlock.cert.trust'));
+    final space = kit.settings!.spaces.single;
+    expect(kit.container.read(certificatePinsProvider).pinFor(Uri.parse(folder)), 'AB12');
+
+    // Its certificate changed since
+    kit.container.read(certificatePinsProvider).trust(Uri.parse(folder), 'CD34');
+    await tapButton(tester, t('enableBiometric.done'));
+    kit.sync.setScopeStatus(space.id, const ScopeStatus(problem: SyncProblem.network));
+    await tester.pumpAndSettle();
+    expect(find.text('AB12'), findsOneWidget);
+    expect(find.text(t('kemlock.cert.changed')), findsOneWidget);
   });
 
   testWidgets('creates a space only once it has a name and a folder', (tester) async {
@@ -372,8 +399,12 @@ void main() {
     await _tapOnCard(tester, 'Family', t('spaces.leave'));
     expect(find.text(t('spaces.leave.title', {'name': 'Family'})), findsOneWidget);
     expect(find.text(t('spaces.leave.body')), findsOneWidget);
+    final revision = kit.vaultState.revision;
+    final held = kit.vaultState.lists;
     await tapButton(tester, t('spaces.leave.confirm'));
 
+    expect(kit.vaultState.revision, greaterThan(revision), reason: 'a sync that ran meanwhile is dropped by this');
+    expect(await kit.vault.applySynced(held, held), isFalse, reason: 'and one already writing what it read before is not taken');
     expect(kit.settings?.spaces, [team]);
     expect(kit.vaultState.accounts.map((a) => a.id), ['mine']);
     expect(kit.vaultState.backupServices, isEmpty);

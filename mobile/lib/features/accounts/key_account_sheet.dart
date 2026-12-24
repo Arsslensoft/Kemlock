@@ -11,6 +11,7 @@ import '../../models/key_account.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../security_keys/key_codes_flow.dart';
 import '../spaces/hidden_passwords.dart';
@@ -24,7 +25,8 @@ Future<void> showKeyAccountSheet(BuildContext context, {required KeyAccount acco
       context,
       label: keyAccountTitle(context, account),
       builder: (_) => KeyAccountSheet(account: account, allTags: allTags),
-      inDetailPane: true,
+      // Edited in place, so modal: opening another item, another tab or a turned tablet would drop what was typed
+      enableDrag: false,
     );
 
 /// What the vault knows of an on-key account: its issuer and name, which
@@ -49,10 +51,15 @@ class _KeyAccountSheetState extends ConsumerState<KeyAccountSheet> {
   late var _customFields = <CustomField>[...widget.account.fields];
   final _tagInput = GlobalKey<TagInputState>();
 
+  /// The account as the form opened on it or last saved it, and what the form gave of it then.
+  late KeyAccount _base = widget.account;
+  late KeyAccount _opened;
+
   @override
   void initState() {
     super.initState();
     _note.addListener(() => setState(() {}));
+    _opened = _draft(_base, _tags);
   }
 
   @override
@@ -66,20 +73,45 @@ class _KeyAccountSheetState extends ConsumerState<KeyAccountSheet> {
       !const ListEquality<String>().equals(_tags, account.tags ?? const []) ||
       !jsonEquals(writeFields(_customFields), writeFields(account.fields));
 
+  KeyAccount _draft(KeyAccount base, List<String> tags) {
+    final note = _note.text.trim();
+    return base.copyWith(note: note.isNotEmpty ? note : unset, tags: tags.isNotEmpty ? tags : unset, fields: _customFields);
+  }
+
+  bool _unsaved() => _differ(_draft(_base, _tags), _opened).any((differs) => differs);
+
+  /// Whether the note, the tags and the custom fields of [a] and [b] differ.
+  List<bool> _differ(KeyAccount a, KeyAccount b) => [
+    a.note != b.note,
+    !const ListEquality<String>().equals(a.tags ?? const [], b.tags ?? const []),
+    !jsonEquals(writeFields(a.fields), writeFields(b.fields)),
+  ];
+
   Future<void> _save(KeyAccount account) async {
     // A tag still in the field counts, as leaving the field would have added it
     final tags = _tagInput.currentState?.commitDraft() ?? _tags;
-    final note = _note.text.trim();
-    final saved = await ref
-        .read(vaultControllerProvider.notifier)
-        .updateKeyAccount(
-          account.copyWith(note: note.isNotEmpty ? note : unset, tags: tags.isNotEmpty ? tags : unset, fields: _customFields),
-        );
-    if (saved && mounted) setState(() => _tags = tags);
+    final draft = _draft(_base, tags);
+    // Only what the person changed goes over the account as the vault holds it now
+    final [note, tagged, fields] = _differ(draft, _opened);
+    var next = account;
+    if (note) next = next.copyWith(note: draft.note ?? unset);
+    if (tagged) next = next.copyWith(tags: draft.tags ?? unset);
+    if (fields) next = next.copyWith(fields: draft.fields);
+    final saved = await ref.read(vaultControllerProvider.notifier).updateKeyAccount(next);
+    if (saved && mounted) {
+      // What the form shows is what was saved: a later save applies only what changes from it
+      setState(() {
+        _tags = tags;
+        _base = next;
+        _opened = _draft(next, tags);
+      });
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
     // The vault's copy, so a saved tag shows at once; the one given when the vault no longer has it

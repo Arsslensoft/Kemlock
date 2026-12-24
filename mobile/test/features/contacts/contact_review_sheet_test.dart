@@ -40,7 +40,7 @@ void main() {
     expect(find.text('GH'), findsOneWidget);
     expect(find.text(t('contacts.review.source')), findsOneWidget);
     expect(find.text(t('contacts.source.qr')), findsOneWidget);
-    final expires = DateFormat('d MMM y', 'en').format(DateTime.fromMillisecondsSinceEpoch(1826420030 * 1000));
+    final expires = DateFormat.yMMMd('en').format(DateTime.fromMillisecondsSinceEpoch(1826420030 * 1000));
     expect(find.text('Ed25519 · ${t('contacts.review.expires', {'date': expires})}'), findsOneWidget);
     expect(find.text(t('contacts.review.fingerprint').toUpperCase()), findsOneWidget);
     expect(find.text(t('contacts.review.advice', {'name': 'Grace Hopper', 'count': 10})), findsOneWidget);
@@ -151,9 +151,9 @@ void main() {
 
     await contacts.review([expired]);
 
-    final date = DateFormat('d MMMM y', 'en').format(DateTime.utc(2020, 12, 31, 12).toLocal());
+    final date = DateFormat.yMMMMd('en').format(DateTime.utc(2020, 12, 31, 12).toLocal());
     expect(find.text(t('contacts.review.expired', {'date': date})), findsOneWidget);
-    final short = DateFormat('d MMM y', 'en').format(DateTime.utc(2020, 12, 31, 12).toLocal());
+    final short = DateFormat.yMMMd('en').format(DateTime.utc(2020, 12, 31, 12).toLocal());
     expect(find.text('Ed25519 · ${t('contacts.review.expiredOn', {'date': short})}'), findsOneWidget);
   });
 
@@ -294,7 +294,7 @@ void main() {
 
       expect(find.text(t('contacts.update.title')), findsOneWidget);
       expect(_checked, findsNothing);
-      final date = DateFormat('d MMMM y', 'en').format(DateTime.fromMillisecondsSinceEpoch(1893517200 * 1000));
+      final date = DateFormat.yMMMMd('en').format(DateTime.fromMillisecondsSinceEpoch(1893517200 * 1000));
       final words = tester
           .widget<Text>(find.descendant(of: find.byKey(const ValueKey('update-changes')), matching: find.byType(Text)))
           .data!;

@@ -4,6 +4,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_crypto.dart';
 import 'package:kemlock/features/sync/sync_merge.dart';
@@ -11,7 +12,9 @@ import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/features/sync/vaultwarden/vw_models.dart';
+import 'package:kemlock/features/sync/webdav.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,6 +102,28 @@ void main() {
     expect(kit.server.requests, isEmpty);
   });
 
+  testWidgets('Next goes through the folder’s fields to the passphrase, also when it is scrolled out behind the buttons', (tester) async {
+    await _open(tester);
+    // A phone with its keyboard up
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 850);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 330);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    FocusNode focusOf(String id) =>
+        tester.widget<EditableText>(find.descendant(of: field(t(id)), matching: find.byType(EditableText))).focusNode;
+
+    await tester.ensureVisible(field(t('sync.field.url')));
+    await tester.pumpAndSettle();
+    await tester.tap(field(t('sync.field.url')));
+    await tester.pumpAndSettle();
+    for (final id in ['sync.field.username', 'sync.field.password', 'sync.field.passphrase']) {
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(focusOf(id).hasFocus, isTrue, reason: id);
+    }
+  });
+
   testWidgets('keeps the passphrase from the phone’s password manager and the keyboard’s learning', (tester) async {
     await _open(tester);
 
@@ -106,6 +131,64 @@ void main() {
     // Null keeps it out of autofill, which the empty default doesn't
     expect(passphrase.autofillHints, isNull);
     expect(passphrase.enableIMEPersonalizedLearning, isFalse);
+  });
+
+  testWidgets('a certificate the phone refuses is not called an unreachable server', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    kit.server.respond = (request) async => throw http.ClientException('CERTIFICATE_VERIFY_FAILED');
+    await kit.open(tester);
+
+    await _turnOn(tester, kit);
+
+    expect(find.text(t('sync.problem.certificate')), findsOneWidget);
+    expect(find.text(t('sync.problem.network')), findsNothing);
+    expect(kit.settings?.personal, isNull);
+    // Shown with its fingerprint, and trusted only by the person's own tap, for that one server
+    expect(find.text('AB12'), findsOneWidget);
+    final pins = kit.container.read(certificatePinsProvider);
+    expect(pins.pinFor(Uri.parse(folder)), isNull);
+    await tapButton(tester, t('kemlock.cert.trust'));
+    expect(pins.pinFor(Uri.parse(folder)), 'AB12');
+    expect(pins.pinFor(Uri.parse('https://other.example.com/')), isNull);
+    // Nothing was saved, as when the setup is left here: the certificate goes at the next start
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse(folder)), isNull);
+  });
+
+  testWidgets('a trusted certificate is shown with the connection, and can be taken back there', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet);
+    final pins = kit.container.read(certificatePinsProvider)..trust(Uri.parse(folder), 'AB12');
+    await kit.save(
+      SyncSettings(
+        personal: SyncTarget(
+          dav: const DavAccount(url: folder, username: 'me', password: 'app-pw'),
+          file: syncFile,
+          key: b64(randomBytes(32)),
+        ),
+      ),
+    );
+    await kit.open(tester);
+    expect(find.text(t('kemlock.cert.trusted', {'host': 'dav.example.com'})), findsOneWidget);
+
+    await tapButton(tester, t('kemlock.cert.forget'));
+
+    expect(pins.trustedFor(Uri.parse(folder), 'AB12'), isNull);
+    expect(find.text(t('kemlock.cert.trusted', {'host': 'dav.example.com'})), findsNothing);
+  });
+
+  testWidgets('a server whose certificate is the trusted one, and that doesn’t answer, is unreachable, not refused', (tester) async {
+    final kit = SyncSheetKit();
+    await kit.pump(tester, showSyncSheet, overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12')]);
+    kit.container.read(certificatePinsProvider).trust(Uri.parse(folder), 'ab12');
+    kit.server.respond = (request) async => throw http.ClientException('timed out');
+    await kit.open(tester);
+
+    await _turnOn(tester, kit);
+
+    expect(find.text(t('sync.problem.network')), findsOneWidget);
+    expect(find.text(t('sync.problem.certificate')), findsNothing);
+    expect(find.text(t('kemlock.cert.trust')), findsNothing);
   });
 
   testWidgets('joins an existing sync only with its passphrase', (tester) async {
@@ -143,11 +226,22 @@ void main() {
     await _turnOn(tester, kit);
 
     await tapButton(tester, t('sync.off'));
+    await tapButton(tester, t('sync.off.confirm'));
 
     expect(kit.settings?.personal, isNull);
     expect(kit.settings?.spaces, isEmpty);
     expect(find.text(t('sync.connect')), findsOneWidget);
     expect(find.text(t('sync.on.hint')), findsNothing);
+  });
+
+  testWidgets('turning sync off asks first, and Cancel leaves it on', (tester) async {
+    final kit = await _open(tester);
+    await _turnOn(tester, kit);
+
+    await tapButton(tester, t('sync.off'));
+    await tapButton(tester, t('changePw.cancel'));
+
+    expect(kit.settings?.personal, isNotNull);
   });
 
   testWidgets('asks for a passphrase of at least 8 characters', (tester) async {

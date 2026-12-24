@@ -408,6 +408,7 @@ class _CardGenerateSheetState extends ConsumerState<CardGenerateSheet> {
     } on ArgumentError {
       return;
     }
+    final route = ModalRoute.of(context);
     final messages = context.messages;
     // A place in use loses its key: said, and confirmed, before anything is sent
     if (CardPlace.values.any(snapshot.data.holdsKey)) {
@@ -432,25 +433,33 @@ class _CardGenerateSheetState extends ConsumerState<CardGenerateSheet> {
     Uint8List? public;
     CardSnapshot? read;
     try {
-      // Only on the card whose places the warning was about
-      await widget.card.run((session) async {
-        for (final place in CardPlace.values) {
-          final wanted = kind.attributes(place);
-          final current = session.read.data.attributes[place];
-          if (current == null || !kind.matches(place, current)) await session.setAlgorithm(place, wanted);
-        }
-        for (final place in CardPlace.values) {
-          await session.generate(place);
-          started = true;
-        }
-        await session.refresh();
-        final packets = await cardKeyPackets(session, missingTime: now, writeMissing: true);
-        public = await cardTransferablePublicKey(session, packets, userId: userId, now: now);
-        // One test signature, checked as every card signature is
-        final digest = Uint8List.fromList(hash.sha512.convert([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]).bytes);
-        await cardSign(session, packets[CardPlace.signature]!, digest);
-        read = session.read;
-      }, only: snapshot);
+      // Only on the card whose places the warning was about, and only while this sheet is open
+      await whileSheetOpen(
+        route,
+        widget.card.keys,
+        (open) => widget.card.run(
+          (session) async {
+            for (final place in CardPlace.values) {
+              final wanted = kind.attributes(place);
+              final current = session.read.data.attributes[place];
+              if (current == null || !kind.matches(place, current)) await session.setAlgorithm(place, wanted);
+            }
+            for (final place in CardPlace.values) {
+              await session.generate(place);
+              started = true;
+            }
+            await session.refresh();
+            final packets = await cardKeyPackets(session, missingTime: now, writeMissing: true);
+            public = await cardTransferablePublicKey(session, packets, userId: userId, now: now);
+            // One test signature, checked as every card signature is
+            final digest = Uint8List.fromList(hash.sha512.convert([for (var i = 0; i < 32; i++) Random.secure().nextInt(256)]).bytes);
+            await cardSign(session, packets[CardPlace.signature]!, digest);
+            read = session.read;
+          },
+          only: snapshot,
+          wanted: open,
+        ),
+      );
     } on SecurityKeyCancelled {
       if (started && mounted) setState(() => _incomplete = true);
     } catch (error) {

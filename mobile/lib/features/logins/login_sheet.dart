@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock_core/features/reports/report_types.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/now.dart';
@@ -14,6 +15,7 @@ import '../../models/login.dart';
 import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/account_sheet.dart' show displayName;
 import '../accounts/add_account_sheet.dart' show showAddAccountSheet;
@@ -24,6 +26,7 @@ import '../autofill/website_rule_fields.dart' show websiteRuleId;
 import '../backup/coverage.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
+import '../links/link_account.dart';
 import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
@@ -33,6 +36,7 @@ import '../security/security_report.dart';
 import '../sends/new_send_sheet.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'code_picker.dart';
@@ -68,12 +72,20 @@ class LoginSheet extends ConsumerStatefulWidget {
 }
 
 class _LoginSheetState extends ConsumerState<LoginSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.loginId;
+
   var _shown = false;
-  final _shownPrevious = <int>{};
+
+  /// The previous passwords shown, by value and time: a sync puts new ones in front, moving their places.
+  final _shownPrevious = <PreviousPassword>{};
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
-      ref.read(lastUsedProvider.notifier).record(widget.loginId);
+      ref.read(lastUsedProvider.notifier).record(_id);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -93,7 +105,7 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
 
   bool _mayCopy() {
     final state = ref.read(vaultControllerProvider);
-    final login = state.logins.firstWhereOrNull((l) => l.id == widget.loginId);
+    final login = state.logins.firstWhereOrNull((l) => l.id == _id);
     return state.isUnlocked && login != null && !ref.read(hiddenPasswordsProvider).hides(login);
   }
 
@@ -123,9 +135,9 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     if (mounted) setState(() => _shown = !_shown);
   }
 
-  Future<void> _togglePrevious(int i) async {
-    if (!_shownPrevious.contains(i) && !await _mayReveal()) return;
-    if (mounted) setState(() => _shownPrevious.contains(i) ? _shownPrevious.remove(i) : _shownPrevious.add(i));
+  Future<void> _togglePrevious(PreviousPassword old) async {
+    if (!_shownPrevious.contains(old) && !await _mayReveal()) return;
+    if (mounted) setState(() => _shownPrevious.contains(old) ? _shownPrevious.remove(old) : _shownPrevious.add(old));
   }
 
   Future<void> _deletePrevious(Login login, PreviousPassword previous) async {
@@ -143,11 +155,12 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
   }
 
   Future<void> _delete(Login login) async {
+    final hasCode = ref.read(vaultControllerProvider).accounts.any((account) => account.id == login.accountId);
     final confirmed = await showConfirmDialog(
       context,
       icon: const Icon(Icons.delete_outline_rounded),
       title: context.t('logins.delete.title'),
-      body: Text(context.t('logins.delete.body', {'name': login.name})),
+      body: Text(context.t(hasCode ? 'logins.delete.body' : 'logins.delete.body.noCode', {'name': login.name})),
       confirmLabel: context.t('logins.delete.confirm'),
       cancelLabel: context.t('logins.cancel'),
     );
@@ -161,29 +174,52 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
     await dismissFinding(context, Finding(kind: FindingKind.noTwoStep, itemIds: [login.id]));
   }
 
+  /// Adds a code and links it to this login, or links the vault's own when it holds that secret already.
+  Future<void> _addCode() async {
+    final added = await showAddAccountSheet(context);
+    if (added == null || !mounted) return;
+    final state = ref.read(vaultControllerProvider);
+    // By more than the secret: a timed and a counter code of one secret are two codes, and the one just added may have been
+    // refused as already there
+    final account = state.accounts.lastWhereOrNull(
+      (account) => account.secret == added.secret && account.issuer == added.issuer && account.kind == added.kind,
+    );
+    final login = state.logins.firstWhereOrNull((login) => login.id == _id);
+    if (account == null || login == null || login.accountId != null) return;
+    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: account.id), from: login);
+  }
+
   Future<void> _link(Login login) async {
     final picked = await showCodePicker(context);
     if (picked == null || picked.isEmpty) return;
-    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: picked));
+    // The picker was open a while: only the link goes over the login as it is now
+    await ref.read(vaultControllerProvider.notifier).updateLogin(login.copyWith(accountId: picked), from: login);
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
     final b = context.bmc;
-    final login = ref.watch(vaultControllerProvider.select((state) => state.logins.firstWhereOrNull((l) => l.id == widget.loginId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final login = ref.watch(vaultControllerProvider.select((state) => state.logins.firstWhereOrNull((l) => l.id == id)));
     if (login == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
         child: Text(context.t('logins.missing'), style: AppType.body1.copyWith(color: p.textSecondary)),
       );
     }
-    final account = ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((a) => a.id == login.accountId)));
+    final owner = ref.watch(linkAccountProvider);
+    final account = ref.watch(vaultControllerProvider.select((state) => codeOfLogin(login, state.accounts, account: owner)));
     final locale = Localizations.localeOf(context).toLanguageTag();
-    String date(int ms) => DateFormat.MMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(ms));
+    // With the year: a password may have been changed years ago
+    String date(int ms) => DateFormat.yMMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(ms));
     final password = login.password;
     // A grant of "passwords hidden" in a server space: no Show and no Copy, and AutoFill still fills it
     final hidden = ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(login)));
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, login);
     final domains = loginDomains(login, suffixes: ref.watch(publicSuffixListProvider).value);
     final fills = ref.watch(fillsLoginsProvider);
     final mono = AppType.mono();
@@ -348,26 +384,25 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(context.t('health.login.noCode')),
-                          Wrap(
-                            spacing: 4,
-                            children: [
-                              TextButton(
-                                onPressed: () => unawaited(showAddAccountSheet(context)),
-                                child: Text(context.t('health.login.addCode')),
-                              ),
-                              TextButton(
-                                onPressed: () => unawaited(_stopCodeWarning(login)),
-                                child: Text(context.t('health.login.noWarn')),
-                              ),
-                            ],
-                          ),
+                          // A login the space lets this account only view takes neither the link nor the choice
+                          if (!readOnly)
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                TextButton(onPressed: () => unawaited(_addCode()), child: Text(context.t('health.login.addCode'))),
+                                TextButton(
+                                  onPressed: () => unawaited(_stopCodeWarning(login)),
+                                  child: Text(context.t('health.login.noWarn')),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),
                   ),
                 if (account != null)
                   _LinkedCode(account: account, loginName: login.name, onCopy: (code) => unawaited(_copy(code, 'logins.copied.code')))
-                else
+                else if (!readOnly)
                   Group(
                     children: [
                       GroupRow(
@@ -425,21 +460,22 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                           key: ValueKey('previous:$i'),
                           first: i == 0,
                           primary: context.t('logins.previous.until', {'date': date(old.until)}),
-                          secondary: _shownPrevious.contains(i) && !hidden ? old.password : _dots,
+                          secondary: _shownPrevious.contains(old) && !hidden ? old.password : _dots,
                           secondaryStyle: mono,
-                          secondarySemanticsLabel: _shownPrevious.contains(i) && !hidden ? null : context.t('logins.hidden'),
+                          secondarySemanticsLabel: _shownPrevious.contains(old) && !hidden ? null : context.t('logins.hidden'),
                           control: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               if (!hidden) ...[
-                                RevealPasswordButton(shown: _shownPrevious.contains(i), onPressed: () => unawaited(_togglePrevious(i))),
-                                copyPasswordButton(old.password, shown: _shownPrevious.contains(i)),
+                                RevealPasswordButton(shown: _shownPrevious.contains(old), onPressed: () => unawaited(_togglePrevious(old))),
+                                copyPasswordButton(old.password, shown: _shownPrevious.contains(old)),
                               ],
-                              IconButton(
-                                tooltip: context.t('logins.previous.delete'),
-                                icon: Icon(Icons.delete_outline_rounded, size: 20, color: p.error),
-                                onPressed: () => unawaited(_deletePrevious(login, old)),
-                              ),
+                              if (!readOnly)
+                                IconButton(
+                                  tooltip: context.t('logins.previous.delete'),
+                                  icon: Icon(Icons.delete_outline_rounded, size: 20, color: p.error),
+                                  onPressed: () => unawaited(_deletePrevious(login, old)),
+                                ),
                             ],
                           ),
                         ),
@@ -450,23 +486,29 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                 LinkedItemsSection(entry: login),
                 ItemHistorySection(entry: login),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showLoginEditSheet(context, login: login)),
-                  child: Text(context.t('logins.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('logins.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(login)),
-                    ),
-                  ],
-                ),
+                SpaceLine(entry: login),
+                SpaceGoneNotice(entry: login),
+                if (readOnly)
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showLoginEditSheet(context, login: login)),
+                    child: Text(context.t('logins.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('logins.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(login)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

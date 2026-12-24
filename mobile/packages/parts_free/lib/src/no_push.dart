@@ -23,7 +23,7 @@ class NoPushTokens implements PushTokens {
   Future<PushToken?> pushToken() async => null;
 
   @override
-  Stream<PushNudge> get onMessage => const Stream.empty();
+  Stream<PushMessage> get onMessage => const Stream.empty();
 
   @override
   Stream<void> get onTokenChanged => const Stream.empty();

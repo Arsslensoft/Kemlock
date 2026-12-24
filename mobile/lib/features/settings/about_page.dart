@@ -42,128 +42,134 @@ class AboutPage extends ConsumerWidget {
     // The name in bold inside the sentence, wherever the language puts it
     final developer = context.t('app.about.developer', {'name': '\u{0}'}).split('\u{0}');
 
-    return BackToSettings(
-      child: ShellPage(
-        children: [
-          ScreenHeader(
-            title: context.t('app.settings.section.about'),
-            backLabel: context.t('nav.back'),
-            onBack: () => context.go('/settings'),
+    return ShellPage(
+      children: [
+        ScreenHeader(
+          title: context.t('app.settings.section.about'),
+          backLabel: context.t('nav.back'),
+          onBack: () => context.go('/settings'),
+        ),
+        const SizedBox(height: 32),
+        Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [BoxShadow(color: b.accentSoft, offset: const Offset(0, 12), blurRadius: 32)],
+            ),
+            child: const BrandMark(size: 72),
           ),
-          const SizedBox(height: 32),
+        ),
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          child: Text(
+            context.t('app.title'),
+            textAlign: TextAlign.center,
+            style: AppType.h2.copyWith(color: p.text),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          context.t('app.about.tagline'),
+          textAlign: TextAlign.center,
+          style: AppType.body2.copyWith(color: p.textSecondary),
+        ),
+        if (version != null) ...[
+          const SizedBox(height: 12),
           Center(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: b.accentSoft, offset: const Offset(0, 12), blurRadius: 32)],
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 26),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(color: b.accentSoft, borderRadius: BorderRadius.circular(13)),
+              // As wide as the text: a Container with an alignment would fill the line
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(context.t('settings.version', {'version': version}), style: AppType.mono(fontSize: 11.5, color: b.accentText)),
               ),
-              child: const BrandMark(size: 72),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Semantics(
-            header: true,
-            child: Text(
-              context.t('app.title'),
-              textAlign: TextAlign.center,
-              style: AppType.h2.copyWith(color: p.text),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.t('app.about.tagline'),
-            textAlign: TextAlign.center,
-            style: AppType.body2.copyWith(color: p.textSecondary),
-          ),
-          if (version != null) ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Container(
-                height: 26,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(color: b.accentSoft, borderRadius: BorderRadius.circular(13)),
-                // As wide as the text: a Container with an alignment would fill the line
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    context.t('settings.version', {'version': version}),
-                    style: AppType.mono(fontSize: 11.5, color: b.accentText),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 8),
-          // Which build this is, known without the network (openspec: add-fdroid-release, design decision 12)
-          Text(
-            context.t(buildKind == BuildKind.free ? 'about.build.free' : 'about.build.store'),
-            textAlign: TextAlign.center,
-            style: AppType.caption.copyWith(color: p.textSecondary),
-          ),
-          const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: developer.first),
-                const TextSpan(
-                  text: developerName,
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                if (developer.length > 1) TextSpan(text: developer.sublist(1).join()),
-              ],
-            ),
-            textAlign: TextAlign.center,
-            style: AppType.caption.copyWith(color: b.faint),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 24, 8, 0),
-            child: Text(
-              context.t('app.about.description'),
-              textAlign: TextAlign.center,
-              style: AppType.body1.copyWith(color: p.textSecondary),
-            ),
-          ),
-          SectionLabel(context.t('app.about.features.title')),
-          for (final (i, feature) in _features.indexed)
-            _InfoCard(
-              icon: feature.icon,
-              title: context.t(feature.titleId),
-              body: context.t(feature.bodyId),
-              delay: Duration(milliseconds: i * 60),
-            ),
-          SectionLabel(context.t('about.section.promise')),
-          for (final (i, promise) in _promises.indexed)
-            _InfoCard(
-              icon: promise.icon,
-              title: context.t(promise.titleId),
-              body: context.t(promise.bodyId),
-              delay: Duration(milliseconds: 240 + i * 60),
-            ),
-          SectionLabel(context.t('about.section.credits')),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Text(context.t('about.credits'), style: AppType.caption.copyWith(color: p.textSecondary)),
-          ),
-          const SizedBox(height: 14),
-          GroupCard(
-            child: GroupRow(
-              first: true,
-              icon: const Icon(Icons.verified_outlined),
-              primary: context.t('about.build.check'),
-              onTap: () => unawaited(ref.read(linkOpenerProvider).open(context, reproducibleBuildsPage)),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Center(
-            child: TextButton.icon(
-              onPressed: () => context.go('/terms'),
-              style: TextButton.styleFrom(foregroundColor: p.textSecondary),
-              icon: const Icon(Icons.description_outlined),
-              label: Text(context.t('app.terms.title')),
             ),
           ),
         ],
-      ),
+        const SizedBox(height: 8),
+        // Which build this is, known without the network (openspec: add-fdroid-release, design decision 12)
+        Text(
+          context.t(buildKind == BuildKind.free ? 'about.build.free' : 'about.build.store'),
+          textAlign: TextAlign.center,
+          style: AppType.caption.copyWith(color: p.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: developer.first),
+              const TextSpan(
+                text: developerName,
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (developer.length > 1) TextSpan(text: developer.sublist(1).join()),
+            ],
+          ),
+          textAlign: TextAlign.center,
+          style: AppType.caption.copyWith(color: b.faint),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 24, 8, 0),
+          child: Text(
+            context.t('app.about.description'),
+            textAlign: TextAlign.center,
+            style: AppType.body1.copyWith(color: p.textSecondary),
+          ),
+        ),
+        SectionLabel(context.t('app.about.features.title')),
+        for (final (i, feature) in _features.indexed)
+          _InfoCard(
+            icon: feature.icon,
+            title: context.t(feature.titleId),
+            body: context.t(feature.bodyId),
+            delay: Duration(milliseconds: i * 60),
+          ),
+        SectionLabel(context.t('about.section.promise')),
+        for (final (i, promise) in _promises.indexed)
+          _InfoCard(
+            icon: promise.icon,
+            title: context.t(promise.titleId),
+            body: context.t(promise.bodyId),
+            delay: Duration(milliseconds: 240 + i * 60),
+          ),
+        SectionLabel(context.t('about.section.credits')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(context.t('about.credits'), style: AppType.caption.copyWith(color: p.textSecondary)),
+        ),
+        const SizedBox(height: 14),
+        GroupCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GroupRow(
+                first: true,
+                icon: const Icon(Icons.verified_outlined),
+                primary: context.t('about.build.check'),
+                onTap: () => unawaited(ref.read(linkOpenerProvider).open(context, reproducibleBuildsPage)),
+              ),
+              GroupRow(
+                icon: const Icon(Icons.article_outlined),
+                primary: context.t('about.licences'),
+                onTap: () => showLicensePage(context: context, applicationName: context.t('app.title'), applicationVersion: version),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: TextButton.icon(
+            onPressed: () => context.go('/settings/terms'),
+            style: TextButton.styleFrom(foregroundColor: p.textSecondary),
+            icon: const Icon(Icons.description_outlined),
+            label: Text(context.t('app.terms.title')),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -225,21 +231,4 @@ class _InfoCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Sends the phone's back gesture on a page pushed from Settings (About,
-/// Terms) back to Settings, as the page's own back button does.
-class BackToSettings extends StatelessWidget {
-  const BackToSettings({super.key, required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) context.go('/settings');
-    },
-    child: child,
-  );
 }

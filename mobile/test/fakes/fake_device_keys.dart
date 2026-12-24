@@ -103,6 +103,7 @@ class FakeDeviceKeys implements DeviceKeys {
   @override
   Future<void> deleteAll() async {
     calls.add('deleteAll');
+    _maybeFail();
     signing.clear();
     wrapping.clear();
   }

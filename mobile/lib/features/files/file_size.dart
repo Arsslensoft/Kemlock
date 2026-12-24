@@ -6,8 +6,8 @@ import '../../models/vault_file.dart';
 import '../notes/note_files.dart' show fileSizeText;
 import 'file_added.dart';
 
-/// A day as the language writes it ("14 Mar 2031"), from epoch milliseconds.
-String fileDateText(int millis, String locale) => DateFormat('d MMM y', locale).format(DateTime.fromMillisecondsSinceEpoch(millis));
+/// A day as the language writes it ("Mar 14, 2031"), from epoch milliseconds.
+String fileDateText(int millis, String locale) => DateFormat.yMMMd(locale).format(DateTime.fromMillisecondsSinceEpoch(millis));
 
 /// The line under a File item in the vault list: its size and the day it was added.
 String fileLine(BuildContext context, VaultFile item, String locale) =>

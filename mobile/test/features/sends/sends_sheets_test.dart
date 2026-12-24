@@ -185,6 +185,20 @@ void main() {
       expect(_onPressed(tester, t('sends.make')), isNull);
     });
 
+    testWidgets('asks before Back drops a picked file', (tester) async {
+      final app = _SheetsApp(tester, _FakeService());
+      await app.start();
+      await app.openNewSend();
+      app.files.nextPick = PickedFile(name: 'scan.pdf', bytes: Uint8List(3));
+      await tapOn(tester, find.text(t('sends.new.file')));
+      await tapOn(tester, find.text(t('sends.file.choose')));
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('app.unsaved.title')), findsOneWidget);
+    });
+
     testWidgets("doesn't offer an expiry after the deletion", (tester) async {
       final app = _SheetsApp(tester, _FakeService());
       await app.start();
@@ -316,6 +330,7 @@ void main() {
       none.app.container.read(offlineProvider.notifier).set(true);
       await tester.pumpAndSettle();
       expect(find.text(t('sends.offline')), findsOneWidget);
+      expect(_onPressed(tester, t('sends.open')), isNull, reason: 'opening one reads it from its server');
     });
 
     testWidgets('an ended session and a home that is away are said', (tester) async {

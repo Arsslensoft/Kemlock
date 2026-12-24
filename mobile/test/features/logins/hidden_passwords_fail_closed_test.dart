@@ -91,8 +91,12 @@ void main() {
     expect(inLogin(find.byTooltip(t('logins.copy.password'))), findsNothing);
   });
 
-  testWidgets('the edit sheet of a server space login before its chain reports shows no password and saves it unchanged', (tester) async {
+  testWidgets('the edit sheet of a login whose passwords a grant hides shows none and saves it unchanged', (tester) async {
+    // Before the chain reports there is no Edit at all: the account may not be one that writes the space
     final app = await openLogin(tester);
+    expect(inLogin(find.text(t('logins.edit'))), findsNothing);
+    app.container.read(hiddenPasswordsProvider.notifier).remember(space, holdFor(CollectionPermission.editHidePasswords));
+    await tester.pumpAndSettle();
     await tapOn(tester, inLogin(find.text(t('logins.edit'))));
 
     expect(inEdit(field(t('logins.field.password'))), findsNothing);

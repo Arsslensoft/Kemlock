@@ -92,7 +92,7 @@ void main() {
 
   group('a change of the phone’s push token', () {
     FakePushTokens unifiedPush({PushToken? token}) => FakePushTokens.unifiedPush(token: token);
-    const endpoint = (kind: pushKindUnifiedPush, token: 'https://ntfy.example.com/upNew');
+    const endpoint = (kind: pushKindUnifiedPush, token: 'https://ntfy.example.com/upNew', keys: null);
 
     Future<void> changed(WidgetTester tester, FakePushTokens push) async {
       push.changes.add(null);

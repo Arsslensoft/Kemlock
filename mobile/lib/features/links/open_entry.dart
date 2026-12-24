@@ -56,7 +56,7 @@ Future<void> openLinkedEntry(BuildContext context, WidgetRef ref, VaultEntry<Obj
       await showAccountSheet(
         context,
         account: account,
-        onUpdate: (updated) => unawaited(vault.updateAccount(updated)),
+        onUpdate: (updated, {collection, from}) => unawaited(vault.updateAccount(updated, collection: collection, from: from)),
         onDelete: (id) => unawaited(_confirmDeleteAccount(context, ref, id)),
       );
     case final SecureNote note:

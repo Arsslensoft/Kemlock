@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/lock/enable_biometric_sheet.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
+import 'package:kemlock/platform/biometric_name.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:local_auth/local_auth.dart';
 
 import '../../fakes/fake_unlock_keys.dart';
 import '../../helpers/test_app.dart';
@@ -32,11 +34,19 @@ void main() {
     expect(find.bySemanticsLabel(t('enableBiometric.unlock', {'label': label})), findsWidgets);
   });
 
-  testWidgets('calls them Face ID or Touch ID on an iPhone', (tester) async {
+  testWidgets('calls them what this iPhone does', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
-      await open(tester, LockPhone(biometrics: PromptBiometrics()));
-      final label = t('enableBiometric.platform.ios.label');
+      await open(
+        tester,
+        LockPhone(
+          biometrics: PromptBiometrics(),
+          extra: [
+            biometricLabelProvider.overrideWith((ref) async => iosBiometricLabel([BiometricType.face])),
+          ],
+        ),
+      );
+      const label = 'Face ID';
 
       expect(find.text(t('enableBiometric.unlock', {'label': label})), findsOneWidget);
       expect(find.text(t('enableBiometric.platform.ios.hint')), findsOneWidget);

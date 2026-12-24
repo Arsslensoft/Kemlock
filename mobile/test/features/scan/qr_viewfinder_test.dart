@@ -4,11 +4,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/scan/qr_viewfinder.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
+import 'package:kemlock/platform/app_settings.dart';
 import 'package:kemlock/platform/scanner_source.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_scanner.dart';
 import '../../helpers/test_app.dart';
+
+class _FakeSettings implements AppSettings {
+  var opened = 0;
+
+  @override
+  Future<bool> open() async {
+    opened++;
+    return true;
+  }
+}
 
 void main() {
   testWidgets('starts the camera once it is shown and says what to point it at', (tester) async {
@@ -46,6 +57,32 @@ void main() {
     expect(find.text(t('qrScanner.error.denied')), findsOneWidget);
     expect(find.byIcon(Icons.flip_camera_ios_rounded), findsNothing);
     expect(find.byIcon(Icons.flashlight_on_rounded), findsNothing);
+  });
+
+  testWidgets('opens the phone\'s settings for a refused camera', (tester) async {
+    final settings = _FakeSettings();
+    final scanner = FakeScanner()..deny();
+    await pumpOnPage(
+      tester,
+      QrViewfinder(onScan: (_) {}),
+      overrides: [scanner.asOverride, appSettingsProvider.overrideWithValue(settings)],
+    );
+
+    await tester.tap(find.text(t('qrScanner.openSettings')));
+
+    expect(settings.opened, 1);
+  });
+
+  testWidgets('starts the camera again from Try again after it was refused', (tester) async {
+    final scanner = FakeScanner()..deny();
+    await pumpOnPage(tester, QrViewfinder(onScan: (_) {}), overrides: [scanner.asOverride]);
+
+    await tester.tap(find.text(t('qrScanner.retry')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(scanner.current.starts, 2);
+    expect(scanner.isScanning, isTrue);
   });
 
   testWidgets('reports each code it reads once', (tester) async {

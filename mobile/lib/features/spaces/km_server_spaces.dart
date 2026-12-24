@@ -21,8 +21,7 @@
 // Behind the sheet's seams (`space_invites.dart`): the lookup of an invitee by email (`GET .../lookup?email=`), whose
 // bundle signature is checked, and the resend of an invitation. The offers of
 // members who accepted come from `GET .../members` (`space_members.dart`): their bundle, whose self-signature is checked,
-// is compared and confirmed from the sheet. What no route gives yet stays out: the replacement of keys (which needs every
-// name's text).
+// is compared and confirmed from the sheet.
 
 library;
 
@@ -31,6 +30,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/features/spaces/space_mover.dart' show KmSpaceMover;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
 import 'package:kemlock_core/models/space_report_meta.dart';
@@ -38,29 +38,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/ids.dart';
 import '../../crypto/account/bundle.dart';
-import '../../crypto/account/encoding.dart' show uuidBytes;
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../../vault/vault_controller.dart' show vaultControllerProvider;
+import '../settings/auto_lock.dart' show autoLockHoldsProvider;
+import '../settings/prefs.dart' show prefsProvider;
 import '../sync/kemlock/km_account.dart';
 import '../sync/kemlock/km_api.dart';
 import '../sync/kemlock/km_backend.dart' show KmSyncResult;
 import '../sync/kemlock/km_cache.dart';
 import '../sync/kemlock/km_files.dart' show KmFileStore, KmFiles;
-import '../sync/kemlock/km_kinds.dart' show kmEntriesOf, kmEntryId;
-import '../sync/kemlock/km_move_plan.dart' show kmEntryHash;
 import '../sync/removal_guard.dart' show RemovalChoice;
 import '../sync/sync.dart' show ScopeState, Space;
 import '../sync/sync_merge.dart' show Lists;
+import '../sync/sync_stopped.dart' show removeSpaceFromPhone;
 import '../sync/sync_store.dart' show syncProvider;
+import '../vault/owner_check.dart' show ownerCheckProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
+import 'restored_space_view.dart';
 import 'server_space_sheet.dart';
 import 'server_spaces.dart';
 import 'server_spaces_list.dart';
 import 'space_actions.dart';
 import 'space_bridge.dart';
 import 'space_chain.dart';
-import 'space_chain_client.dart';
 import 'space_contact.dart';
 import 'space_head_store.dart';
 import 'space_invites.dart';
@@ -74,6 +76,7 @@ import 'space_overview.dart';
 import 'space_pending.dart';
 import 'space_policies.dart' show LeaveFirst, SingleSpaceRefused;
 import 'space_reports_source.dart';
+import 'space_restore.dart';
 import 'space_scope.dart';
 import 'space_state.dart';
 import 'space_verify.dart' show ChainAnchor;
@@ -85,9 +88,6 @@ typedef KmSessionRun = Future<T> Function<T>(Future<T> Function(KmConnection con
 /// The storage key of a server space's cache, under the vault's own suffix.
 String kmSpaceCacheKey(String space) => 'backmycodes_kemlock_space_$space';
 
-/// The name of the collection every new space starts with.
-const everyoneName = 'Everyone';
-
 /// The spaces of one signed-in account on its Kemlock Server.
 class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSource {
   KmServerSpaces({
@@ -95,14 +95,15 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     required this.run,
     required this.loadValue,
     required this.saveValue,
+    this.flushValues,
     this.loadAnchors,
     this.saveAnchors,
     this.homeDown,
     this.homeUrl,
     this.ownBundle,
     this.chainCrypto = const RealChainCrypto(),
-    this.manifestCrypto = const RealSpaceManifestCrypto(),
-    this.signRecord = signChainEntry,
+    this.manifestCrypto,
+    this.signRecord,
     this.clock = DateTime.now,
     this.onChain,
     this.onComparedChain,
@@ -127,6 +128,9 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   final Future<Object?> Function(String key) loadValue;
   final Future<void> Function(String key, Object? value) saveValue;
 
+  /// Waits for what was saved to reach the phone's storage ([KmCacheStore.flush]).
+  final Future<void> Function()? flushValues;
+
   /// The anchors of the account's spaces' chains in their stored form (`kmAnchorsOf`), or none to keep none.
   final Future<Map<String, Object?>?> Function()? loadAnchors;
   final Future<void> Function(Map<String, Object?> anchors)? saveAnchors;
@@ -141,8 +145,10 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   final Future<KeyBundle?> Function()? ownBundle;
 
   final ChainCrypto chainCrypto;
-  final SpaceManifestCrypto manifestCrypto;
-  final Future<SignedChainEntry> Function(SpaceChainEntry entry, Uint8List sig1PrivateKey) signRecord;
+
+  /// Null for the production ones, which the core picks by the account's signing suite.
+  final SpaceManifestCrypto? manifestCrypto;
+  final Future<SignedChainEntry> Function(SpaceChainEntry entry, Uint8List sig1PrivateKey)? signRecord;
   final DateTime Function() clock;
 
   /// Told every chain a space of this account verified (`KmSpaceSync.onChain`).
@@ -177,13 +183,15 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   KmSpaceSync _sync(String space, KmConnection connection, KmAccount account, {bool joining = false, bool bridged = false}) {
     final store = files;
+    final cache = KmCacheStore(kmSpaceCacheKey(space), load: loadValue, save: saveValue, flush: flushValues);
     return KmSpaceSync(
       connection: connection,
       server: connection.server,
       account: account,
       space: space,
-      loadCache: () async => KmCache.fromJson(await loadValue(kmSpaceCacheKey(space))),
-      saveCache: (cache) => saveValue(kmSpaceCacheKey(space), cache.toJson()),
+      loadCache: cache.read,
+      saveCache: cache.write,
+      saveSent: cache.writeSent,
       loadAnchor: (id) async {
         final load = loadAnchors;
         return load == null ? null : SpaceAnchors.fromJson(await load()).of(id);
@@ -201,6 +209,18 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
         final held = SpaceAnchors.fromJson(await load());
         await save(held.remembering(id, anchor, afterFence: afterFence, compared: compared).toJson());
       },
+      loadRestores: (id) async {
+        final load = loadAnchors;
+        return load == null ? const [] : SpaceAnchors.fromJson(await load()).restoresOf(id);
+      },
+      saveRestore: (id, restore) async {
+        final load = loadAnchors;
+        final save = saveAnchors;
+        if (load == null || save == null) {
+          return;
+        }
+        await save(SpaceAnchors.fromJson(await load()).restoring(id, restore).toJson());
+      },
       chainCrypto: chainCrypto,
       manifestCrypto: manifestCrypto,
       signRecord: signRecord,
@@ -214,6 +234,18 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       files: store == null ? null : KmFiles(store: store, connection: connection, server: connection.server),
     );
   }
+
+  /// Makes spaces and moves WebDAV spaces over the engine of [_sync]: core's, which the browser extension runs too.
+  late final _mover = KmSpaceMover(
+    run: run,
+    syncOf: (space, connection, account) => _sync(space, connection, account),
+    listedState: (connection, space) async => [
+      for (final listed in await _listed(connection))
+        if (listed.id == space) listed.state,
+    ].firstOrNull,
+    signRecord: signRecord,
+    clock: clock,
+  );
 
   /// The account's spaces, as the server lists them.
   Future<List<ListedSpace>> _listed(KmConnection connection) async {
@@ -250,7 +282,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     bool bridged = false,
   }) => run((connection, account) async {
     final result = await _sync(space, connection, account, joining: joining, bridged: bridged).sync(local, state, now: now, choice: choice);
-    return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped);
+    return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped, takenIds: result.takenIds);
   });
 
   /// Whether the server space [space], found for a WebDAV space this phone holds, may be offered to the person to merge into, and
@@ -284,6 +316,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       SpaceState? state;
       String? name;
       var compared = false;
+      var rolledBack = false;
       try {
         state = await sync.chainState();
         compared = await sync.isCompared();
@@ -300,7 +333,14 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
             name = null;
           }
         }
-      } on SpaceSyncError {
+      } on SpaceSyncError catch (e) {
+        state = null;
+        rolledBack = e.issue == SpaceSyncIssue.rolledBack;
+      } on KmError catch (e) {
+        // A failure of one space alone shows as that row; one that holds for every space ends the load
+        if (_holdsForEverySpace(e)) {
+          rethrow;
+        }
         state = null;
       }
       if (name != null) {
@@ -309,11 +349,18 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
       entries.add((
         id: listed.id,
         name: name ?? shortId(listed.id),
-        status: serverSpaceStatus(state, account.accountId, accepted: listed.accepted, compared: compared),
+        status: rolledBack ? 'rolledBack' : serverSpaceStatus(state, account.accountId, accepted: listed.accepted, compared: compared),
       ));
     }
     return entries;
   });
+
+  static bool _holdsForEverySpace(KmError e) => switch (e.problem) {
+    KmProblem.network || KmProblem.sessionEnded || KmProblem.ssoRequired || KmProblem.rateLimited || KmProblem.unsupported => true,
+    // A 403 is about this space, as when the account was just taken out of it
+    KmProblem.auth => e.status != 403,
+    _ => false,
+  };
 
   @override
   Future<ServerSpaceEntry> make(String name) async {
@@ -325,45 +372,41 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     return _make(name);
   }
 
+  /// The space whose creation got no answer, with the name asked for and the record signed: looked for before a space of that
+  /// name is made again.
+  ({String name, String space, SignedChainEntry signed})? _lost;
+
   Future<ServerSpaceEntry> _make(String name) => run((connection, account) async {
-    final space = newUuid();
-    await _create(connection, account, space, name);
+    var space = newUuid();
+    final lost = _lost;
+    if (lost != null && lost.name == name && await _isMade(connection, account, lost.space, lost.signed)) {
+      space = lost.space;
+    } else {
+      await _mover.createSpace(
+        connection,
+        account,
+        space,
+        name,
+        onNoAnswer: (signed) => _lost = (name: name, space: space, signed: signed),
+      );
+    }
+    _lost = null;
     final state = await _sync(space, connection, account).chainState();
     return (id: space, name: name, status: serverSpaceStatus(state, account.accountId));
   });
 
-  /// Makes the space [space] named [name], with "Everyone": its `create` record, with its seals and names, is `records[0]` of the
-  /// chain route of [space], and the server makes the space from it. The keys made for it are wiped when it returns.
-  Future<void> _create(KmConnection connection, KmAccount account, String space, String name) async {
-    // The `create` is a chain record: it goes to the home alone
-    _sync(space, connection, account).requireHome();
-    final bundle = KeyBundle(
-      accountId: uuidBytes(account.accountId),
-      keyVersion: account.keyVersion,
-      kx1PublicKey: account.kx1PublicKey,
-      sig1PublicKey: account.sig1PublicKey,
-    );
-    final built = await buildCreateSpace(
-      account: account.accountId,
-      bundle: bundle,
-      bundleSignature: await signBundle(bundle, account.sig1PrivateKey),
-      space: space,
-      collection: newUuid(),
-      name: name,
-      collectionName: everyoneName,
-      at: _seconds,
-    );
-    final SignedChainEntry signed;
+  /// Whether the space of a creation that got no answer is there after all, and now remembered as this device's.
+  Future<bool> _isMade(KmConnection connection, KmAccount account, String space, SignedChainEntry signed) async {
     try {
-      signed = await signRecord(built.action.entry, account.sig1PrivateKey);
-      // The `create` is records[0] of the chain route of the new id, with its seals and names: the server makes the space
-      await SpaceChainClient(connection: connection, server: connection.server, space: space).append(built.action.request(signed));
-    } finally {
-      built.spaceKey.fillRange(0, built.spaceKey.length, 0);
-      built.collectionKey.fillRange(0, built.collectionKey.length, 0);
+      await _sync(space, connection, account).rememberCreated(signed);
+      return true;
+    } on KmError catch (e) {
+      // Unreachable still says nothing, and a second space is not made on nothing
+      if (e.problem == KmProblem.network) rethrow;
+      return false;
+    } on SpaceSyncError {
+      return false;
     }
-    // The maker knows its own chain: first contact is done by construction, once the chain begins with the record it signed
-    await _sync(space, connection, account).rememberCreated(signed);
   }
 
   @override
@@ -371,75 +414,17 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     required String appSpaceId,
     required String name,
     required Lists local,
+    required Future<Lists> Function(Map<String, String> newIds, Uint8List copyKey) applyNewIds,
     void Function(SpaceMoveStep step, int done, int total)? onProgress,
-  }) => run((connection, account) async {
-    // Every member's app computes the same UUID from the WebDAV id, so a member who holds the file finds the space
-    final uuid = serverSpaceUuid(appSpaceId);
-    final sync = _sync(uuid, connection, account);
-    onProgress?.call(SpaceMoveStep.create, 0, 1);
-    final listed = [
-      for (final space in await _listed(connection))
-        if (space.id == uuid) space,
-    ];
-    if (listed.isEmpty) {
-      await _create(connection, account, uuid, name);
-    } else {
-      // Run again after a stop: the space is there. Another member's space is not this move's to fill
-      if (listed.single.state != 'confirmed') {
-        throw const SpaceMoveError(SpaceMoveProblem.exists);
-      }
-      if ((await sync.chainState()).member(account.accountId)?.role != SpaceRole.owner) {
-        throw const SpaceMoveError(SpaceMoveProblem.notOwner);
-      }
-      // A phone that never compared the space's fingerprint holds nothing of it (a run opens no key), so it can't carry a move on: the
-      // space is opened from the Spaces list first
-      if (!await sync.isCompared()) {
-        throw const SpaceMoveError(SpaceMoveProblem.exists);
-      }
-    }
-    onProgress?.call(SpaceMoveStep.create, 1, 1);
-
-    // The entries go as the server's members know the space, by its UUID; each keeps its own id inside
-    final entries = rescopedTo(local, uuid);
-    final sentIds = {
-      for (final entry in kmEntriesOf(entries))
-        if (kmEntryId(entry).isNotEmpty) kmEntryId(entry),
-    };
-    onProgress?.call(SpaceMoveStep.upload, 0, sentIds.length);
-    // The space's own run: seals each entry into "Everyone", sends them in batches and signs the manifest once. Nothing is
-    // known of the space yet, so nothing counts as deleted. It merges what it sends with what the server already holds (a move
-    // run again after a stop, or another member's edit), so what the server holds after it is the run's merged document, not the
-    // entries that went in
-    final merged = await sync.sync(entries, const ScopeState(known: []), now: _millis);
-    onProgress?.call(SpaceMoveStep.upload, sentIds.length, sentIds.length);
-
-    // What the read-back must find, under the ids that were sent: the hash of each entry of the merged document. An id the merge
-    // dropped was deleted on the server by someone later, and is not expected back
-    final sent = {
-      for (final entry in kmEntriesOf(merged.doc))
-        if (sentIds.contains(kmEntryId(entry))) kmEntryId(entry): kmEntryHash(entry.json),
-    };
-    onProgress?.call(SpaceMoveStep.check, 0, sent.length);
-    final List<String> different;
-    try {
-      different = await sync.compareMoved(sent, now: _millis);
-    } on SpaceSyncError catch (e) {
-      throw SpaceMoveError(SpaceMoveProblem.mismatch, detail: e.detail ?? e.issue.name);
-    }
-    if (different.isNotEmpty) {
-      throw SpaceMoveError(SpaceMoveProblem.mismatch, ids: different);
-    }
-    onProgress?.call(SpaceMoveStep.check, sent.length, sent.length);
-
-    onProgress?.call(SpaceMoveStep.finish, 0, 1);
-    await sync.markBridge(closed: false, now: _millis);
-    onProgress?.call(SpaceMoveStep.finish, 1, 1);
-    return (uuid: uuid, moved: sent.length, doc: merged.doc);
-  });
+  }) => _mover.moveSpace(appSpaceId: appSpaceId, name: name, local: local, applyNewIds: applyNewIds, onProgress: onProgress);
 
   @override
-  Future<void> closeCopy(String appSpaceId) =>
-      run((connection, account) => _sync(serverSpaceUuid(appSpaceId), connection, account).markBridge(closed: true, now: _millis));
+  Future<void> closeCopy(String appSpaceId) => _mover.closeCopy(appSpaceId);
+
+  /// The text of the collections' names of [space], by id, opened through [chain]'s commitments (`KmSpaceSync.openNames`).
+  /// One that can't be shown is left out.
+  Future<Map<String, String>> collectionNames(String space, SpaceState chain) =>
+      run((connection, account) async => (await _sync(space, connection, account).openNames(chain)).collections);
 
   /// The space's chain, read and checked.
   Future<SpaceState> readChain(String space) => run((connection, account) => _sync(space, connection, account).chainState());
@@ -469,8 +454,33 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
 
   /// Stores the anchor of [space]'s chain and records that its fingerprint was compared, once the inviter's (or the
   /// confirmer's) fingerprint matched, or for a chain the account's own key vouches for ([_SpaceViewState._read]).
-  Future<void> rememberAnchor(String space, ChainAnchor anchor) =>
-      run((connection, account) => _sync(space, connection, account).rememberAnchor(anchor));
+  /// After a restore, [comparedAfterRestore] says that a comparison was made for this anchor.
+  Future<void> rememberAnchor(String space, ChainAnchor anchor, {bool comparedAfterRestore = false}) =>
+      run((connection, account) => _sync(space, connection, account).rememberAnchor(anchor, comparedAfterRestore: comparedAfterRestore));
+
+  /// What accepting [space]'s shorter chain would change, after its server was restored (`KmSpaceSync.restorePreview`).
+  Future<SpaceRestorePreview> restorePreview(String space) =>
+      run((connection, account) => _sync(space, connection, account).restorePreview());
+
+  /// Accepts the shorter chain the person was shown in [reviewed].
+  Future<void> acceptRestoredChain(String space, SpaceRestorePreview reviewed) =>
+      run((connection, account) => _sync(space, connection, account).acceptRestoredChain(reviewed));
+
+  /// Whether [space] was restored and its fingerprint not compared since.
+  Future<bool> awaitsRestoreComparison(String space) =>
+      run((connection, account) => _sync(space, connection, account).awaitsRestoreComparison());
+
+  /// The members a restore brought back to [space], for whom nothing is written yet.
+  Future<Set<String>> returnedMembers(String space, SpaceState chain) =>
+      run((connection, account) => _sync(space, connection, account).returnedMembers(chain));
+
+  /// Those of [returnedMembers] nothing says were removed before: the restore could not be compared whole.
+  Future<Set<String>> uncheckedMembers(String space, SpaceState chain) =>
+      run((connection, account) => _sync(space, connection, account).uncheckedMembers(chain));
+
+  /// Writes to [space] go on although a restore brought back [members].
+  Future<void> keepReturned(String space, Set<String> members) =>
+      run((connection, account) => _sync(space, connection, account).keepReturned(members));
 
   /// Whether a fingerprint was compared for [space], here or on another device of the account: first contact is done.
   Future<bool> isCompared(String space) => run((connection, account) => _sync(space, connection, account).isCompared());
@@ -496,6 +506,31 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   /// Accepts or declines the invitation to [space] (`SpaceInviteClient.answer`).
   Future<void> answerInvitation(String space, {required bool accept}) =>
       run((connection, account) => _invites(space, connection).answer(accept: accept));
+
+  /// Replaces the keys of [space] that are marked and this account may replace, and seals its items again under them; a
+  /// run that stopped carries on (`KmSpaceSync.replaceKeys`).
+  Future<({int left, int held, bool reportStale})> replaceKeys(
+    String space,
+    void Function(int done, int total) onBatch, {
+    Set<String> holdUnreadable = const {},
+  }) => run((connection, account) async {
+    final sync = _sync(space, connection, account);
+    final done = await sync.replaceKeys(now: _millis, readNames: sync.readNames, onBatch: onBatch, holdUnreadable: holdUnreadable);
+    return (left: done.left.length, held: done.held, reportStale: done.reportStale);
+  });
+
+  /// What the items [ids] of [space] are called in the copies this phone accepted before. One with none has no entry.
+  Future<Map<String, String>> itemNames(String space, Set<String> ids) async {
+    final cache = KmCache.fromJson(await loadValue(kmSpaceCacheKey(space)));
+    return {
+      for (final id in ids)
+        if ((cache.items[id]?.entry?['name'] ?? cache.items[id]?.entry?['issuer']) case final String name when name.isNotEmpty) id: name,
+    };
+  }
+
+  /// How many items of [space] this account may still seal again under the keys [state] gives.
+  Future<int> itemsUnderOldKey(String space, SpaceState state) =>
+      run((connection, account) => _sync(space, connection, account).itemsUnderOldKey(state));
 
   /// Runs [action] with the account's space key for [space], opened through the chain's commitment and wiped when it returns.
   Future<T> _withSpaceKey<T>(String space, Future<T> Function(KmConnection connection, KmSpaceSync sync, SpaceKeyring keyring) action) =>
@@ -585,6 +620,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
 
   /// What the server tells of the members beside the chain: the bundles to compare and confirm, and the names.
   var _members = const SpaceMembers();
+
+  /// The collections' names by id, opened with the space key.
+  var _collectionNames = const <String, String>{};
   var _failed = false;
 
   /// For an invitation not yet answered: the chain as verified, held back from the device until the fingerprint matched.
@@ -594,6 +632,18 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
 
   /// Whether a fingerprint was compared for the space (first contact), here or on another device of the account.
   var _compared = false;
+
+  /// What the server's shorter chain changes, while the person has not accepted it; null otherwise.
+  SpaceRestorePreview? _restore;
+  var _restoreNames = const <String, String>{};
+  var _restoreChanged = false;
+
+  /// Whether the space was restored and waits for a comparison.
+  var _restored = false;
+
+  /// The members a restore brought back, and those of them it could not be told of whether they had been removed.
+  var _returned = const <String>{};
+  var _unchecked = const <String>{};
 
   /// Whether the chain records another key for this account than the one this phone holds, so it is not the space it seems.
   var _ownKeyMismatch = false;
@@ -615,11 +665,17 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   bool get _unanswered => widget.entry.status == 'invited';
 
   Future<void> _read() async {
+    // Closed during a wait of the caller: nothing is left to show
+    if (!mounted) return;
     final source = widget.source;
     final space = widget.entry.id;
+    final sync = ref.read(syncProvider.notifier);
+    final session = ref.read(vaultControllerProvider).session;
+    final account = sync.snapshot.settings?.kemlock?.accountId;
     try {
       // First contact is the record that a fingerprint was compared, never the presence of an anchor
       final compared = await source.isCompared(space);
+      final restored = await source.awaitsRestoreComparison(space);
       // An invitation, or a space this device hasn't compared, is read for the first-contact screen: the chain as verified,
       // with nothing stored until the digits matched
       final contact = _unanswered || !compared ? await source.readContact(space) : null;
@@ -641,14 +697,38 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           first == null ||
           (first.kind != ContactKind.creator && first.kind != ContactKind.vouched) ||
           (own != null && confirmRecordsOwnBundle(state, source.accountId, own));
+      final shown = restored && first != null ? restoredContact(first, state, contact!.records, source.accountId) : first;
       // Only an admin is told; for anyone else, or when the server can't say, nothing is offered
       var members = const SpaceMembers();
+      var returned = const <String>{};
+      var unchecked = const <String>{};
       if (first == null) {
+        try {
+          returned = await source.returnedMembers(space, state);
+          unchecked = await source.uncheckedMembers(space, state);
+        } catch (_) {
+          // What was read stays held; one that couldn't be told apart reads as removed before
+        }
         try {
           members = await source.readMembers(space, state);
         } catch (_) {
           members = const SpaceMembers();
         }
+      }
+      // Without them a collection shows as the start of its id, and access would be given by guesswork. The space key is
+      // only opened once first contact is done
+      var collectionNames = const <String, String>{};
+      if (first == null) {
+        try {
+          collectionNames = await source.collectionNames(space, state);
+          if (session != null) {
+            unawaited(sync.keepSpaceNames(session, account: account, collections: {space: collectionNames}));
+          }
+        } catch (_) {
+          collectionNames = const {};
+        }
+        // One that couldn't be read now shows as it was last read
+        collectionNames = {...?sync.snapshot.spaceNames.collections[space], ...collectionNames};
       }
       // The record that turned server matching on, which a notice shown once is remembered by
       final since = state.flagSince('duplicateMatching');
@@ -659,19 +739,93 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
           _since = since;
           _matchingSeen = matchingSeen;
           _leaveFirst = leaveFirst;
-          _contact = first == null ? null : contact;
-          _first = first;
+          _contact = shown == null ? null : contact;
+          _first = shown;
+          _restore = null;
+          _restored = restored;
+          _returned = returned;
+          _unchecked = unchecked;
           _state = state;
           _own = own;
           _members = members;
+          _collectionNames = collectionNames;
           _compared = compared;
           _ownKeyMismatch = !ownKey;
+        });
+      }
+    } on SpaceSyncError catch (e) {
+      if (e.issue == SpaceSyncIssue.rolledBack) {
+        await _readRestore();
+      } else if (mounted) {
+        setState(() => _failed = true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _failed = true);
+      }
+    }
+  }
+
+  /// What the server tells of the members, read again after a change made here.
+  Future<void> _readMembers(SpaceState state) async {
+    try {
+      final members = await widget.source.readMembers(widget.entry.id, state);
+      if (mounted) setState(() => _members = members);
+    } catch (_) {
+      // What was read before stays
+    }
+  }
+
+  /// Reads what the server's shorter chain changes, for the person to accept or leave.
+  Future<void> _readRestore() async {
+    final source = widget.source;
+    final space = widget.entry.id;
+    try {
+      final preview = await source.restorePreview(space);
+      var names = const <String, String>{};
+      try {
+        names = (await source.readMembers(space, preview.state)).names;
+      } catch (_) {
+        names = const {};
+      }
+      if (mounted) {
+        setState(() {
+          _restore = preview;
+          _restoreNames = names;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() => _failed = true);
       }
+    }
+  }
+
+  Future<void> _acceptRestore(SpaceRestorePreview reviewed) async {
+    var changed = false;
+    try {
+      await widget.source.acceptRestoredChain(widget.entry.id, reviewed);
+    } on SpaceRestoreError catch (e) {
+      // The server's chain is another one by now: it is read and shown again, or the space opens as it is
+      if (e.problem == SpaceRestoreProblem.compareAgain) rethrow;
+      changed = true;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _restore = null;
+      _restoreChanged = changed;
+      _state = null;
+    });
+    await _read();
+  }
+
+  /// Writes go on although a restore brought back [member].
+  Future<void> _keepReturned(String member) async {
+    await widget.source.keepReturned(widget.entry.id, {member});
+    if (mounted) {
+      ref.read(syncProvider.notifier).requestSync();
     }
   }
 
@@ -700,7 +854,11 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   /// or the account's own key vouches for the chain), and the sheet reads the space again.
   Future<void> _open(ChainAnchor? anchor) async {
     if (anchor != null) {
+      // After a restore the comparison has stored it already; without one, core refuses this
       await widget.source.rememberAnchor(widget.entry.id, anchor);
+      if (_restored && mounted) {
+        ref.read(syncProvider.notifier).requestSync();
+      }
     }
     await _read();
   }
@@ -717,9 +875,11 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       pick: (person) => compareWith(state: state, chain: records, person: person, admittedAt: contact.admittedAt ?? 0),
       scan: () => scanFingerprint(context),
       // The anchor is stored, as compared, only once the digits matched
+      restored: _restored,
+      account: source.accountId,
       onCompared: () async {
         if (anchor != null) {
-          await source.rememberAnchor(widget.entry.id, anchor);
+          await source.rememberAnchor(widget.entry.id, anchor, comparedAfterRestore: _restored);
           if (mounted) {
             setState(() => _compared = true);
           }
@@ -728,7 +888,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       onAccept: () => _unanswered ? _answer(accept: true) : _open(anchor),
       onDecline: () => unawaited(Navigator.of(context).maybePop()),
       // A confirmed member has no invitation to decline: Decline only leaves the sheet
-      onReject: _unanswered ? () => unawaited(_answer(accept: false)) : null,
+      onReject: _unanswered ? () => _answer(accept: false) : null,
       leaveFirst: _leaveFirst,
     );
   }
@@ -742,6 +902,16 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       return Padding(
         padding: const EdgeInsets.all(16),
         child: AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.server.failed'))),
+      );
+    }
+    final restore = _restore;
+    if (restore != null) {
+      return RestoredSpaceView(
+        preview: restore,
+        account: source.accountId,
+        names: _restoreNames,
+        changed: _restoreChanged,
+        onAccept: () => _acceptRestore(restore),
       );
     }
     if (state == null) {
@@ -784,26 +954,61 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       loadHeld: () => source.run((connection, account) => source._sync(space, connection, account).heldItems(now: source._millis)),
       keepHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis)),
       deleteHeld: (id) => source.run((connection, account) => source._sync(space, connection, account).deleteHeld(id, now: source._millis)),
+      heldContent: (id) =>
+          source.run((connection, account) => source._sync(space, connection, account).heldContent(id, now: source._millis)),
+      keepSeen: (id, seen) =>
+          source.run((connection, account) => source._sync(space, connection, account).keepHeld(id, now: source._millis, seen: seen)),
+      mayReveal: () async {
+        if (!ref.read(prefsProvider).askBeforeSecret) return true;
+        final reason = context.t('history.reveal.confirm');
+        return mounted && await ref.read(ownerCheckProvider)(context, ref, reason);
+      },
+      // A role changed, a member removed or a group changed: a run right away writes what that asks of the space, and the
+      // members are read again, as one just invited has a name the first read didn't hold
+      onChanged: (next) {
+        ref.read(syncProvider.notifier).requestSync();
+        unawaited(_readMembers(next));
+      },
       actions: source._actions(space),
       lookupAccount: (email) => source.run((connection, account) => source._invites(space, connection).lookup(email)),
       resendInvite: (member) => source.run((connection, account) => source._invites(space, connection).resend(member)),
       scan: () => scanFingerprint(context),
       data: SpaceSheetData(
         spaceName: widget.entry.name,
+        collectionNames: _collectionNames,
         memberNames: _members.names,
         offers: _members.offers,
         reconfirm: _members.reconfirm,
       ),
       confirmMember: (member, offer) => source.confirmMember(space, member, offer),
+      // A lock would cut the run short halfway, so the app stays unlocked while it goes
+      nameItems: (ids) => source.itemNames(space, ids),
+      replaceKeys: (onBatch, holdUnreadable) async {
+        final sync = ref.read(syncProvider.notifier);
+        try {
+          return await ref.read(autoLockHoldsProvider).withHeld(() => source.replaceKeys(space, onBatch, holdUnreadable: holdUnreadable));
+        } finally {
+          sync.requestSync();
+        }
+      },
+      loadUnderOldKey: (state) => source.itemsUnderOldKey(space, state),
       homeDown: source.homeDown?.call(),
       copyOpen: copyOpen,
       ownBundle: _own,
       compared: _compared,
+      returned: _returned,
+      unchecked: _unchecked,
+      keepReturned: _keepReturned,
       matchingSeen: _matchingSeen,
       markMatchingSeen: since == null || source.markNoticeSeen == null
           ? null
           : () => source.markNoticeSeen!(matchingSeenKey(space), since + 1),
-      onLeft: () => Navigator.of(context).maybePop(),
+      onLeft: () {
+        // The person chose to leave: its items go now, as the run that would take them off never comes, the server no
+        // longer listing the space
+        unawaited(removeSpaceFromPhone(ref, space));
+        unawaited(Navigator.of(context).maybePop());
+      },
       // A manager's report of the space is a page of its own: the sheet closes, and the page opens
       openReport: offersSpaceReport(state, source.accountId, compared: _compared) ? () => _openReport(context, space) : null,
     );

@@ -200,9 +200,11 @@ struct SharedItemFile {
     return newest?.id
   }
 
-  /// Deletes the whole folder: every vault was erased.
-  func clear() {
+  /// Deletes the whole folder: every vault was erased. False when it is still there.
+  @discardableResult
+  func clear() -> Bool {
     try? FileManager.default.removeItem(at: folder)
+    return !FileManager.default.fileExists(atPath: folder.path)
   }
 
   private func remove(_ id: String) {

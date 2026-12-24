@@ -108,6 +108,24 @@ void main() {
     ));
   });
 
+  test('replacing keeps a shared space’s codes, and what is in the Trash', () {
+    final shared = gitlab.copyWith(id: 'shared', spaceId: 's1');
+    final trashed = github.movedToTrash(5);
+    final preview = ImportPreview(accounts: [gitlabAgain], backupServices: const []);
+
+    final replaced = mergeImport(preview, accounts: [gitlab, shared, trashed], services: const [], mode: ImportMode.replace);
+
+    expect(replaced.accounts, [shared, gitlabAgain, trashed]);
+  });
+
+  test('replacing with no code is refused while the vault has codes of its own', () {
+    final lists = ImportPreview(accounts: const [], backupServices: [codes]);
+
+    expect(replacesWithNothing(lists, [gitlab]), isTrue);
+    expect(replacesWithNothing(lists, [gitlab.copyWith(spaceId: 's1')]), isFalse);
+    expect(replacesWithNothing(const ImportPreview(accounts: [], backupServices: []), const []), isTrue);
+  });
+
   test('tells a duplicate by the secret alone, whatever its id, label, issuer or spacing', () {
     expect(isDuplicateAccount(gitlabAgain.copyWith(label: 'someone else'), [gitlab]), isTrue);
     expect(isDuplicateAccount(gitlabAgain.copyWith(issuer: 'gitlab.com'), [gitlab]), isTrue);

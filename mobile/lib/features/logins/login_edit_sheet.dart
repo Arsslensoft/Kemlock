@@ -21,12 +21,15 @@ import '../autofill/website_hints.dart';
 import '../autofill/website_rule_fields.dart';
 import '../backup/two_factor_directory.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../generator/generator_sheet.dart';
 import '../lock/gate_widgets.dart';
 import '../lock/password_strength.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'code_picker.dart';
 import 'login_sites.dart';
@@ -46,6 +49,8 @@ Future<bool> showLoginEditSheet(
     await showAppBottomSheet<bool>(
       context,
       label: context.t(login == null ? 'logins.new.title' : 'logins.edit.title'),
+      // A drag would close it without asking about what was typed
+      enableDrag: false,
       builder: (_) => LoginEditSheet(login: login, accountId: accountId, name: name, password: password, username: username),
     ) ??
     false;
@@ -89,6 +94,10 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   /// The row added last, which takes the focus.
   WebsiteRuleController? _fresh;
   late var _tags = <String>[...?widget.login?.tags];
+  late var _spaceId = widget.login?.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
 
   /// The custom fields, as the editor last gave them.
   late var _fields = <CustomField>[...?widget.login?.fields];
@@ -97,6 +106,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   late String? _picked = widget.login != null ? (widget.login!.accountId ?? '') : widget.accountId;
   late var _show = !_hidden && widget.password != null;
   var _saving = false;
+
+  /// The login as the form gave it when it opened: only what the person changes from it is saved over the vault's login.
+  late final Login _opened;
 
   /// Whether the password field may still hold the saved password, or some
   /// of it: until the field is emptied or the generator fills it.
@@ -114,6 +126,8 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   /// with no password. Opening the sheet again shows it.
   late final bool _hiddenAtOpen = widget.login != null && ref.read(hiddenPasswordsProvider).hides(widget.login!);
 
+  final _passwordFocus = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -124,10 +138,12 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     _password.addListener(() {
       if (_password.text.isEmpty) _holdsSaved = false;
     });
+    _opened = _draft(null);
   }
 
   @override
   void dispose() {
+    _passwordFocus.dispose();
     for (final field in [_name, _username, _password, _note]) {
       field.dispose();
     }
@@ -163,6 +179,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
       note: text(_note) ?? unset,
       tags: _tags.isEmpty ? unset : [..._tags],
       accountId: _accountId(found) ?? unset,
+      spaceId: _spaceId ?? unset,
       fields: _fields,
     );
     // A hidden password is never touched; any other is kept as typed, spaces too
@@ -225,14 +242,21 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
   Future<void> _save(Login draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.login == null ? await controller.addLogin(draft) : await controller.updateLogin(draft);
+    final saved = widget.login == null
+        ? await controller.addLogin(draft, collection: _collection)
+        : await controller.updateLogin(draft, from: widget.login, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop(true);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving, child: _form(context));
+
+  // A new login's id is made anew by each draft
+  bool _unsaved() => canonical(_draft(null).toJson()..remove('id')) != canonical(_opened.toJson()..remove('id'));
+
+  Widget _form(BuildContext context) {
     final b = context.bmc;
     final editing = widget.login;
     final hiddenNow = editing != null && ref.watch(hiddenPasswordsProvider.select((spaces) => spaces.hides(editing)));
@@ -253,6 +277,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
     final canSave = draft.isComplete && websiteOk && changed && !_saving;
     final allTags = {for (final login in ref.watch(vaultControllerProvider.select((state) => state.logins))) ...?login.tags}.toList()
       ..sort();
+    final generate = TextButton(onPressed: () => unawaited(_generate()), child: Text(context.t('generator.open')));
+    // With large text the button beside the eye is wider than the field, and leaves the password no room: it goes under it
+    final generateBelow = MediaQuery.textScalerOf(context).scale(10) > 13;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -264,7 +291,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
         ),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
@@ -311,6 +338,9 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                 TextField(
                   enableIMEPersonalizedLearning: false,
                   controller: _username,
+                  textInputAction: TextInputAction.next,
+                  // To the password, past the dice in the field, which would only close the keyboard
+                  onEditingComplete: _passwordFocus.requestFocus,
                   autocorrect: false,
                   enableSuggestions: false,
                   // Null, as for the website: kept from the phone's password manager
@@ -342,6 +372,7 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                         child: TextField(
                           enableIMEPersonalizedLearning: false,
                           controller: _password,
+                          focusNode: _passwordFocus,
                           obscureText: !_show,
                           autocorrect: false,
                           enableSuggestions: false,
@@ -355,15 +386,13 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 RevealPasswordButton(shown: _show, onPressed: () => unawaited(_toggleShow())),
-                                Padding(
-                                  padding: const EdgeInsetsDirectional.only(end: 6),
-                                  child: TextButton(onPressed: () => unawaited(_generate()), child: Text(context.t('generator.open'))),
-                                ),
+                                if (!generateBelow) Padding(padding: const EdgeInsetsDirectional.only(end: 6), child: generate),
                               ],
                             ),
                           ),
                         ),
                       ),
+                      if (generateBelow) Align(alignment: AlignmentDirectional.centerEnd, child: generate),
                       if (_password.text.isNotEmpty) PasswordStrengthBar(password: _password.text),
                     ],
                   ),
@@ -398,6 +427,17 @@ class _LoginEditSheetState extends ConsumerState<LoginEditSheet> {
                   onChanged: (next) => setState(() => _fields = next),
                   hideSecrets: hidden,
                 ),
+                // Not offered for a password that is hidden from them: moved out of the space it would be theirs to read
+                if (!hidden)
+                  SpacePicker(
+                    entryId: widget.login?.id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 // The sweep marks the main button of the new-login form, once there is something to save
                 Sheen(

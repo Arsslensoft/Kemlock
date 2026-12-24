@@ -17,6 +17,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
+import '../../../vault/vault_controller.dart';
 import '../kemlock/km_api.dart';
 import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_two_step_api.dart';
@@ -24,6 +25,7 @@ import '../kemlock/km_webauthn_create.dart';
 import '../sync_sheet_frame.dart';
 import 'account_support.dart';
 import 'browser_passkey_creator.dart';
+import 'refused_passkey.dart';
 
 /// The secret of an authenticator app in groups of four, easier to type from a screen.
 String groupSecret(String secret) => secret.replaceAll(RegExp(r'\s+'), '').replaceAllMapped(RegExp('.{4}'), (m) => '${m[0]} ').trim();
@@ -296,15 +298,23 @@ class _KemlockTwoStepSheetState extends ConsumerState<KemlockTwoStepSheet> with 
   Future<void> _addKey() async {
     final name = _keyName.text.trim().isEmpty ? context.t('kemlock.acct.twoStep.keyDefault') : _keyName.text.trim();
     final typed = _typed;
+    final creator = RecordingPasskeyCreator(
+      ref.read(kemlockPasskeyCreatorProvider),
+      held: ref.read(vaultControllerProvider.notifier).passkeyIds,
+    );
     final made = await run((connection, account) async {
       // A wrong password is found before the key is touched, not after
       await checkPasswordFirst(ref, connection, typed);
       if (!mounted) return (null,);
-      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: ref.read(kemlockPasskeyCreatorProvider));
+      final enrol = KmWebauthnEnrol(connection: connection, account: account, creator: creator);
       // The proof is made after the key was touched, right before the confirmation: its state or challenge is short-lived
       return (await enrol.addSecurityKey(name, proof: freshProofOf(context, ref, connection, typed)),);
     });
     _forgetPassword();
+    if (made == null && mounted && error != null) {
+      final shown = await afterRefusedPasskey(ref, creator, error!);
+      if (mounted) setState(() => error = shown);
+    }
     // A null answer is an error, already shown; a null key list is the person dismissing the prompt: nothing was stored
     if (made == null || !mounted) return;
     if (made.$1 == null) {

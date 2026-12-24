@@ -235,6 +235,25 @@ void main() {
     });
   });
 
+  testWidgets('the PIN typed for one card never goes to another', (tester) async {
+    card = FakeOpenPgpCard();
+    (rig, _) = await openWithCard(tester);
+    final device = await rig.present(cardKey(card), nfc);
+    await openPgpKeys(rig);
+    await tapRow(tester, 'openpgp-pin');
+    await rig.remove(device);
+    await fill(tester, tr('securityKeys.pin.current'), '123456');
+    await fill(tester, tr('securityKeys.openpgp.field.new.pin'), '654321');
+    await fill(tester, tr('securityKeys.openpgp.field.again.pin'), '654321');
+    await submit(tester, 'securityKeys.openpgp.change.pin');
+
+    final other = FakeOpenPgpCard(serial: 0x87654321);
+    await rig.present(cardKey(other), nfc);
+
+    expect(formError(tester), tr('securityKeys.openpgp.error.otherCard'));
+    expect(other.pinsSent, isEmpty);
+  });
+
   testWidgets('a key taken away during a change says the PIN may be either, and keeps no PIN', (tester) async {
     await open(tester);
     rig.phone.removeWhen = (frame) => frame.length > 1 && frame[1] == 0x24;

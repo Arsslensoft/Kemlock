@@ -16,12 +16,18 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../contacts/contact_keys.dart';
 import '../contacts/contact_review_sheet.dart';
+import '../fields/unsaved_guard.dart';
 import 'key_bridge.dart';
 import 'key_widgets.dart';
 
 /// Brings a private key into the vault from a file or pasted text.
-Future<void> showImportKeySheet(BuildContext context) =>
-    showAppBottomSheet<void>(context, label: context.t('keys.import.title'), builder: (_) => const ImportKeySheet());
+Future<void> showImportKeySheet(BuildContext context) => showAppBottomSheet<void>(
+  context,
+  label: context.t('keys.import.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
+  builder: (_) => const ImportKeySheet(),
+);
 
 /// Reads a key off the UI isolate; tests replace it with one that needs no isolate.
 final keyReaderProvider = Provider<Future<crypto.ParsedKey> Function(Object input, {String? passphrase})>((ref) => readKeyInBackground);
@@ -93,7 +99,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
   }
 
   Future<void> _pick() async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit);
     if (picked == null || !mounted) return;
     _start(picked.bytes, fileName: picked.name);
   }
@@ -159,7 +165,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
         .replaceKeyHalves(held, unb64(combined.privateKey), unb64(combined.publicKey!));
     if (!updated || !mounted) return;
     ref.read(toastsProvider.notifier).show(context.t('keys.change.import.updated', {'name': held.name}));
-    Navigator.of(context).pop();
+    closeSaved(context);
   }
 
   /// What [combined] holds that [held] does not, one line each.
@@ -223,11 +229,16 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
     final kept = _asSsh ? parsed.withKind(crypto.KeyKind.ssh) : parsed;
     final key = vaultKeyOf(kept, id: newUuid(), name: _name.text.trim(), origin: KeyOrigin.imported);
     final added = await ref.read(vaultControllerProvider.notifier).addKey(key);
-    if (added && mounted) Navigator.of(context).pop();
+    if (added && mounted) closeSaved(context);
   }
 
+  /// Whether anything was typed: a file picked was not.
+  bool _typed() => _paste.text.isNotEmpty || _passphrase.text.isNotEmpty;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _typed, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     final parsed = _parsed;
     final error = _error;

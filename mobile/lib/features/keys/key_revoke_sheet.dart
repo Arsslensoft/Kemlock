@@ -16,6 +16,7 @@ import '../../models/vault_key.dart';
 import '../../platform/files.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import 'key_bridge.dart';
 import 'key_edit_gate.dart';
@@ -80,6 +81,9 @@ class KeyRevokeSheet extends ConsumerStatefulWidget {
 }
 
 class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
+  /// The id the item was last found under. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.keyId;
+
   var _reason = crypto.PgpRevocationReason.none;
   final _note = TextEditingController();
   final _paste = TextEditingController();
@@ -140,7 +144,7 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
   }
 
   Future<void> _pick(VaultKey key) async {
-    final picked = await ref.read(fileServiceProvider).pickFile();
+    final picked = await ref.read(fileServiceProvider).pickFile(maxBytes: keyFileLimit);
     if (picked == null || !mounted) return;
     await _apply(key, picked.bytes);
   }
@@ -192,8 +196,11 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final certificate = _certificate;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -202,7 +209,7 @@ class _KeyRevokeSheetState extends ConsumerState<KeyRevokeSheet> {
         DialogHeading(icon: const Icon(Icons.gpp_maybe_outlined), title: context.t('keys.change.revoke.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            padding: const EdgeInsets.fromLTRB(24, floatingLabelRoom, 24, 16),
             child: Rise(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

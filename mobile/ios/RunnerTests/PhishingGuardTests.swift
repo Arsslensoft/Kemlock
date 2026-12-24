@@ -66,7 +66,10 @@ final class PhishingGuardTests: XCTestCase {
 
   func testAHostTheVaultHoldsALoginForIsNotAskedAbout() {
     XCTAssertEqual(kinds(apple, known: [apple]), [])
-    XCTAssertEqual(kinds("www.\(apple)", known: ["=\(apple)"]), [])
+    XCTAssertEqual(kinds(apple, known: ["=\(apple)"]), [])
+    XCTAssertEqual(kinds("www.\(apple)", known: [apple]), [])
+    // A login for that host alone says nothing of what is under it
+    XCTAssertEqual(kinds("www.\(apple)", known: ["=\(apple)"]), [.mixedScript])
   }
 
   func testWarnsOfALookalikeOfASavedSite() {

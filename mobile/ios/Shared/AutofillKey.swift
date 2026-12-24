@@ -33,6 +33,19 @@ enum AutofillKey {
 
   /// The private key's reference, without using it; [context] answers its prompt when it is used.
   static func find(context: LAContext? = nil) -> SecKey? {
+    lookup(context: context).key
+  }
+
+  /// The private key, or nil when the Keychain says there is none. Throws when the Keychain can't
+  /// answer, as while the phone is locked: that is no reason to make another.
+  static func existing() throws -> SecKey? {
+    let (key, status) = lookup(context: nil)
+    if let key { return key }
+    guard status == errSecItemNotFound else { throw AutofillKeyError.failed("Keychain status \(status)") }
+    return nil
+  }
+
+  private static func lookup(context: LAContext?) -> (key: SecKey?, status: OSStatus) {
     var query: [String: Any] = [
       kSecClass as String: kSecClassKey,
       kSecAttrApplicationTag as String: tag,
@@ -43,8 +56,8 @@ enum AutofillKey {
     var item: CFTypeRef?
     var status = SecItemCopyMatching(withGroup(query) as CFDictionary, &item)
     if status == errSecMissingEntitlement { status = SecItemCopyMatching(query as CFDictionary, &item) }
-    guard status == errSecSuccess, let item else { return nil }
-    return (item as! SecKey)  // swiftlint:disable:this force_cast
+    guard status == errSecSuccess, let item else { return (nil, status) }
+    return ((item as! SecKey), status)  // swiftlint:disable:this force_cast
   }
 
   /// Makes a new key, replacing any earlier one.
@@ -84,10 +97,14 @@ enum AutofillKey {
     throw AutofillKeyError.failed(describe(error))
   }
 
-  static func delete() {
+  /// False when the Keychain refused to delete the key.
+  @discardableResult
+  static func delete() -> Bool {
     let query: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: tag]
-    SecItemDelete(withGroup(query) as CFDictionary)
-    SecItemDelete(query as CFDictionary)
+    let grouped = SecItemDelete(withGroup(query) as CFDictionary)
+    let plain = SecItemDelete(query as CFDictionary)
+    // A build with no Keychain, as an unsigned one, keeps no key either
+    return [grouped, plain].allSatisfy { [errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains($0) }
   }
 
   /// [data] encrypted to [privateKey]'s public half; no prompt.

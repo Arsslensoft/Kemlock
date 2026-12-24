@@ -38,7 +38,7 @@ void main() {
       keyVersion: who.keyVersion,
       rootKey: Uint8List(64),
       kx1PrivateKey: Uint8List(64),
-      sig1PrivateKey: Uint8List(64),
+      sig1PrivateKey: Uint8List.fromList(List.filled(64, 9)),
       kx1PublicKey: who.bundle.kx1PublicKey,
       sig1PublicKey: who.bundle.sig1PublicKey,
     );

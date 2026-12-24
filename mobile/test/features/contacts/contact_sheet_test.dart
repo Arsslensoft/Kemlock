@@ -36,9 +36,9 @@ void main() {
   testWidgets('shows the check, the key, where it came from, the fingerprint, the names on it and its subkeys', (tester) async {
     await open(tester, contactOf(grace1, checkedAt: checkedAt, source: ContactSource.file));
 
-    expect(checkLine(tester), 'Checked on 3 November');
+    expect(checkLine(tester), 'Checked on November 3');
     expect(find.text('Ed25519'), findsOneWidget);
-    expect(find.text(DateFormat('d MMM y', 'en').format(DateTime.fromMillisecondsSinceEpoch(1826420030 * 1000))), findsOneWidget);
+    expect(find.text(DateFormat.yMMMd('en').format(DateTime.fromMillisecondsSinceEpoch(1826420030 * 1000))), findsOneWidget);
     expect(find.text(t('contacts.source.file')), findsOneWidget);
     expect(find.text('Grace Hopper <grace@example.org>'), findsOneWidget);
     expect(find.text('894F'), findsOneWidget);
@@ -117,9 +117,9 @@ void main() {
     final contacts = await open(tester, contactOf(expired, name: 'Expired'));
 
     final when = DateTime.utc(2020, 12, 31, 12).toLocal();
-    expect(find.text(t('contacts.review.expired', {'date': DateFormat('d MMMM y', 'en').format(when)})), findsOneWidget);
+    expect(find.text(t('contacts.review.expired', {'date': DateFormat.yMMMMd('en').format(when)})), findsOneWidget);
     expect(
-      find.descendant(of: find.byKey(const ValueKey('contact-expiry')), matching: find.text(DateFormat('d MMM y', 'en').format(when))),
+      find.descendant(of: find.byKey(const ValueKey('contact-expiry')), matching: find.text(DateFormat.yMMMd('en').format(when))),
       findsOneWidget,
     );
 

@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:kemlock/app/tab_bar.dart';
 import 'package:kemlock/features/accounts/account_sheet.dart';
+import 'package:kemlock/features/accounts/add_account_sheet.dart';
 import 'package:kemlock/features/accounts/service_tile.dart';
 import 'package:kemlock/features/generator/generator_sheet.dart';
 import 'package:kemlock/features/generator/word_list.dart';
@@ -11,6 +13,7 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/logins/login_inbox.dart';
 import 'package:kemlock/features/logins/login_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/features/sync/sync_merge.dart' show Lists;
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/generated_password.dart';
 import 'package:kemlock/models/login.dart';
@@ -26,6 +29,7 @@ import '../../fakes/fake_owner_check.dart';
 import '../../flows/flow_kit.dart';
 import '../../helpers/app_harness.dart';
 import '../../helpers/test_app.dart';
+import '../backup/backup_test_kit.dart' show realDirectory;
 
 const _larkspur = Login(
   id: 'l1',
@@ -69,6 +73,20 @@ void main() {
   Finder inSheet(Finder finder) => find.descendant(of: find.byType(LoginSheet), matching: finder);
   Finder inEdit(Finder finder) => find.descendant(of: find.byType(LoginEditSheet), matching: finder);
 
+  testWidgets('says the year a password was changed', (tester) async {
+    final changed = DateTime(2023, 3, 14).millisecondsSinceEpoch;
+    final app = await openLogins(tester);
+    // As a sync brings it: a login added here has its password's date set to now
+    await app.container
+        .read(vaultControllerProvider.notifier)
+        .applySynced(Lists(logins: [logins(app).single.copyWith(passwordChangedAt: changed)]));
+    await tester.pumpAndSettle();
+
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.textContaining(DateFormat.yMMMMd('en').format(DateTime(2023, 3, 14)))), findsOneWidget);
+  });
+
   testWidgets('lists logins under their filter, found by website, with their tags', (tester) async {
     final autofilled = _larkspur.copyWith(
       id: 'l2',
@@ -97,6 +115,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Larkspur Mail'), findsOneWidget);
     expect(find.text('Mastodon'), findsNothing);
+  });
+
+  testWidgets('shows the code that names the login, as the web vault ties them', (tester) async {
+    final app = await openLogins(tester, accounts: [_account]);
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    final account = app.container.read(vaultControllerProvider).accounts.single;
+    await controller.updateAccount(account.copyWith(linkedLoginId: logins(app).single.id));
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Larkspur Mail'));
+
+    expect(inSheet(find.byType(CodeDigits)), findsOneWidget);
+    expect(inSheet(find.text(t('logins.linkCode'))), findsNothing);
+  });
+
+  testWidgets('links a code added from a login to that login', (tester) async {
+    final app = await openLogins(
+      tester,
+      logins: [
+        _larkspur.copyWith(name: 'GitHub', websites: ['github.com']),
+      ],
+      overrides: [realDirectory],
+    );
+    await tapOn(tester, find.text('GitHub'));
+    await tapOn(tester, inSheet(find.text(t('health.login.addCode'))));
+    await tapOn(tester, find.text(t('addAccount.tab.manual')));
+    Finder field(String id) => find.widgetWithText(TextField, t(id)).last;
+    await tester.enterText(field('addAccount.field.issuer'), 'GitHub');
+    await tester.enterText(find.descendant(of: find.byType(AddAccountSheet), matching: find.byType(TextField)).at(3), 'JBSWY3DPEHPK3PXP');
+    await tester.pump();
+    await tapOn(tester, find.text(t('addAccount.add')));
+
+    expect(logins(app).single.accountId, accountId(app));
+  });
+
+  testWidgets('does not link a code of the other kind when the one added from a login was already there', (tester) async {
+    final app = await openLogins(
+      tester,
+      logins: [
+        _larkspur.copyWith(name: 'GitHub', websites: ['github.com']),
+      ],
+      accounts: const [
+        OtpAccount(id: 'c1', issuer: 'GitHub', label: '', secret: 'JBSWY3DPEHPK3PXP', type: OtpType.hotp, counter: 0, addedAt: 0),
+      ],
+      overrides: [realDirectory],
+    );
+    await tapOn(tester, find.text('GitHub'));
+    await tapOn(tester, inSheet(find.text(t('health.login.addCode'))));
+    await tapOn(tester, find.text(t('addAccount.tab.manual')));
+    Finder field(String id) => find.widgetWithText(TextField, t(id)).last;
+    await tester.enterText(field('addAccount.field.issuer'), 'GitHub');
+    await tester.enterText(find.descendant(of: find.byType(AddAccountSheet), matching: find.byType(TextField)).at(3), 'JBSWY3DPEHPK3PXP');
+    await tester.pump();
+    await tapOn(tester, find.text(t('addAccount.add')));
+
+    expect(logins(app).single.accountId, isNull);
   });
 
   testWidgets('does not say AutoFill is on for a login while the phone does not fill from Kemlock', (tester) async {
@@ -318,6 +392,27 @@ void main() {
     expect(tester.widget<FilledButton>(inEdit(find.widgetWithText(FilledButton, t('logins.save')))).onPressed, isNull);
   });
 
+  testWidgets('a previous password that moved in place of a shown one stays hidden', (tester) async {
+    const old = 'Old-larkspur-2025';
+    final app = await openLogins(
+      tester,
+      logins: [
+        _larkspur.copyWith(previousPasswords: [const PreviousPassword(password: old, until: 0)]),
+      ],
+    );
+    await tapOn(tester, find.text('Larkspur Mail'));
+    await tapOn(tester, inSheet(find.byType(RevealPasswordButton)).last);
+    expect(inSheet(find.text(old)), findsOneWidget);
+
+    // As a sync brings another device's change: the password until now goes in front
+    final controller = app.container.read(vaultControllerProvider.notifier);
+    await controller.updateLogin(logins(app).single.copyWith(password: 'New-larkspur-2026'));
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(inSheet(find.text(old)), findsOneWidget);
+    expect(inSheet(find.text(_larkspur.password!)), findsNothing);
+  });
+
   testWidgets('a changed password is listed under Previous passwords', (tester) async {
     final app = await openLogins(tester);
     await tapOn(tester, find.text('Larkspur Mail'));
@@ -338,6 +433,8 @@ void main() {
     await tester.scrollUntilVisible(inSheet(find.text(t('logins.delete'))), 200, scrollable: inSheet(find.byType(Scrollable)).first);
     await tapOn(tester, inSheet(find.text(t('logins.delete'))));
     expect(find.text(t('logins.delete.title')), findsOneWidget);
+    // It has no code, so nothing is said of one
+    expect(find.text(t('logins.delete.body.noCode', {'name': 'Larkspur Mail'})), findsOneWidget);
     await tapOn(tester, find.descendant(of: find.byType(Dialog), matching: find.text(t('logins.delete.confirm'))));
 
     expect(logins(app), isEmpty);
@@ -431,6 +528,17 @@ void main() {
     await tester.enterText(inEdit(field(t('logins.field.website'))), 'https://www.larkspur.example/login');
     await tester.pump();
   }
+
+  testWidgets('Next on the username goes to the password, past the dice between them', (tester) async {
+    await openLogins(tester, logins: const []);
+    await tapOn(tester, find.descendant(of: find.byType(AppTabBar), matching: find.bySemanticsLabel(t('nav.add'))));
+    await tapOn(tester, find.text(t('vault.add.login')));
+    await tapOn(tester, inEdit(field(t('logins.field.username'))));
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(inEdit(field(t('logins.field.password')))).focusNode!.hasFocus, isTrue);
+  });
 
   testWidgets('the username field generates a username, puts it in the field and keeps it in the history', (tester) async {
     final app = await openLogins(

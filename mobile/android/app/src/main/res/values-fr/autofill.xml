@@ -21,6 +21,8 @@
     <string name="autofill_choose_login">Choisissez l’identifiant pour %1$s.</string>
     <string name="autofill_choose_any_login">Choisissez un identifiant.</string>
     <string name="autofill_unknown_login">Aucun identifiant n’est connu pour %1$s. Vérifiez l’adresse ou l’app avant de remplir un mot de passe.</string>
+    <string name="autofill_unverified_label">%1$s (non vérifié)</string>
+    <string name="autofill_unverified_page">Cette app indique que la page est %1$s. Kemlock ne peut pas le vérifier. Ne choisissez un identifiant que si vous faites confiance à cette app.</string>
     <string name="autofill_remember_login">Proposer cet identifiant ici la prochaine fois</string>
     <string name="autofill_reopen_logins">La biométrie de ce téléphone a changé : le remplissage des mots de passe est désactivé pour l’instant. Ouvrez Kemlock et déverrouillez votre coffre pour le réactiver.</string>
     <string name="autofill_no_logins">Aucun mot de passe à remplir pour l’instant. Activez les mots de passe pour un coffre dans les réglages de remplissage automatique de Kemlock.</string>

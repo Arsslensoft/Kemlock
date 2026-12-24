@@ -186,7 +186,7 @@ void main() {
       }
     });
 
-    test('a member who is only invited, and one who was removed, hold nothing of the space', () async {
+    test('a member who is only invited gets nothing and loses nothing, and one who was removed holds nothing', () async {
       final chain = twoMembers()
         ..invite(alice, carol)
         ..remove(alice, bob, replace: [spaceRef, everyoneRef])
@@ -198,7 +198,8 @@ void main() {
       final invited = phone(server, carol, lists: Lists(logins: [login('mine')]));
       final result = await invited.run();
       expect(result.confirmed, isFalse);
-      expect(invited.lists.logins, isEmpty, reason: 'the space’s entries leave a device that is not a confirmed member');
+      expect(invited.lists.logins.map((login) => login.id), ['mine'], reason: 'nothing of the space came, and nothing of the device went');
+      expect(server.items.keys, isNot(contains(serverItemUuid('mine', space))));
 
       final removed = phone(server, bob, lists: Lists(logins: [login('l1')]));
       await removed.run();
@@ -990,7 +991,21 @@ void main() {
 
       await write('l1', 'Carol’s edit', server.items[serverItemUuid('l1', space)]!.revision + 1);
       await write('x1', 'Planted', 1);
-      await a.replace(makeKey: keyBytes);
+      // Neither write is one this phone can accept, so the first run stops and names them, with nothing sent
+      final aside = {serverItemUuid('l1', space), serverItemUuid('x1', space)};
+      final records = server.chain.entries.length;
+      await expectLater(
+        a.replace(makeKey: keyBytes),
+        throwsA(
+          isA<KeyReplacementError>()
+              .having((e) => e.problem, 'problem', KeyReplacementProblem.unreadable)
+              .having((e) => e.items, 'items', aside),
+        ),
+      );
+      expect(server.chain.entries, hasLength(records));
+      expect(server.heldItems, isEmpty);
+      // Run again with them set aside, as the person agrees to in the space's sheet
+      await a.replace(makeKey: keyBytes, holdUnreadable: aside);
     }
 
     test('the list holds what the server named held, and a keep needs a copy this phone accepted', () async {
@@ -1109,7 +1124,7 @@ class KmSpacePhone {
         keyVersion: who.keyVersion,
         rootKey: Uint8List(64),
         kx1PrivateKey: kx1Private,
-        sig1PrivateKey: Uint8List(64),
+        sig1PrivateKey: Uint8List.fromList(List.filled(64, 9)),
         kx1PublicKey: who.bundle.kx1PublicKey,
         sig1PublicKey: who.bundle.sig1PublicKey,
       ),
@@ -1127,14 +1142,17 @@ class KmSpacePhone {
       chainCrypto: const FakeChainCrypto(),
       manifestCrypto: _FakeManifestCrypto(who.bundle.sig1PublicKey),
       signRecord: (entry, _) async => SignedChainEntry(entry, fakeSignature(who.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
+      loadRestores: (space) async => const [],
+      saveRestore: (space, restore) async {},
     );
   }
 
   /// Replaces the keys the chain marks, as this member's app does after a removal. The names are the same text every time.
-  Future<({Set<KeyRef> rotated, int rewritten, int held, int batches})> replace({
+  Future<({Set<KeyRef> rotated, int rewritten, int held, int batches, Set<KeyRef> left, bool reportStale})> replace({
     required KeyMaker makeKey,
     int batchSize = 500,
     void Function(int done, int total)? onBatch,
+    Set<String> holdUnreadable = const {},
   }) => scope.replaceKeys(
     now: tick(),
     readNames: (state, keyring) async => {
@@ -1145,6 +1163,7 @@ class KmSpacePhone {
     makeKey: makeKey,
     batchSize: batchSize,
     onBatch: onBatch,
+    holdUnreadable: holdUnreadable,
   );
 
   KmCache get cache => KmCache.fromJson(stored);

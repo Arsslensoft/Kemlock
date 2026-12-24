@@ -11,6 +11,7 @@ import '../../crypto/keys/keys.dart' as crypto;
 import '../../i18n/messages.dart';
 import '../../models/vault_key.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import 'key_edit_gate.dart';
 
@@ -140,6 +141,9 @@ class KeyExpirySheet extends ConsumerStatefulWidget {
 }
 
 class _KeyExpirySheetState extends ConsumerState<KeyExpirySheet> {
+  /// The id the item was last found under. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.keyId;
+
   var _choice = ExpiryChoice.twoYears;
   DateTime? _picked;
   var _alsoSubkeys = true;
@@ -167,7 +171,10 @@ class _KeyExpirySheetState extends ConsumerState<KeyExpirySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    ref.watch(newIdsProvider);
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     final now = ref.watch(clockProvider)();
     final expires = expiryOf(_choice, now, picked: _picked);
     final notFuture = _choice == ExpiryChoice.onDate && expires != null && !expires.isAfter(now);

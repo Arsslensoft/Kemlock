@@ -14,17 +14,23 @@ import '../../models/json.dart' show unset;
 import '../../models/otp_account.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/edit_rebase.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../backup/coverage.dart';
 import '../breaches/breach_widgets.dart';
 import '../fields/custom_fields_editor.dart';
 import '../fields/custom_fields_view.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../logins/account_login.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
+import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../sync/sync_store.dart';
 import '../vault/owner_check.dart';
 import 'account_websites.dart';
@@ -56,6 +62,10 @@ String accountTitle(BuildContext context, OtpAccount account) {
   return name.isNotEmpty ? name : context.t('accountCard.unknown');
 }
 
+/// A change to an account from its sheet, with the collection picked when the change puts it in a server space, and [from] the
+/// copy the edit form opened on.
+typedef AccountUpdate = void Function(OtpAccount updated, {CollectionPick? collection, OtpAccount? from});
+
 /// Opens an account's detail sheet, `AccountSheet.tsx`: the code in large,
 /// its countdown or HOTP counter and the next code, copying, pinning, the
 /// details, the secret and its QR code behind a tap, editing, and removing.
@@ -68,7 +78,7 @@ Future<void> showAccountSheet(
   required OtpAccount account,
   List<String> allTags = const [],
   required ValueChanged<String> onDelete,
-  required ValueChanged<OtpAccount> onUpdate,
+  required AccountUpdate onUpdate,
   ValueChanged<OtpAccount>? onCopied,
 }) => showAppBottomSheet<void>(
   context,
@@ -93,7 +103,7 @@ class AccountSheet extends ConsumerStatefulWidget {
   final OtpAccount account;
   final List<String> allTags;
   final ValueChanged<String> onDelete;
-  final ValueChanged<OtpAccount> onUpdate;
+  final AccountUpdate onUpdate;
   final ValueChanged<OtpAccount>? onCopied;
 
   @override
@@ -112,13 +122,47 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
   void _toggle(_Panel panel) => setState(() => _panel = _panel == panel ? _Panel.details : panel);
 
+  /// The id the account shown goes by. Once followed to a new name, it isn't taken back by another one under the old id.
+  late var _at = widget.account.id;
+
+  /// The edit form in a sheet of its own, following the account in the vault as this sheet does.
+  void _editApart(OtpAccount account) {
+    var at = account.id;
+    unawaited(
+      showAppBottomSheet<void>(
+        context,
+        label: context.t('accountSheet.edit'),
+        enableDrag: false,
+        builder: (context) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final id = at = followedId(ref, at);
+              return _EditPanel(
+                account:
+                    ref.watch(vaultControllerProvider.select((state) => state.accounts.firstWhereOrNull((other) => other.id == id))) ??
+                    account,
+                allTags: widget.allTags,
+                onCancel: () => Navigator.of(context).pop(),
+                onSave: (changed, {collection, from}) {
+                  widget.onUpdate(changed, collection: collection, from: from);
+                  Navigator.of(context).pop();
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final b = context.bmc;
     // The vault's copy, so a pin or an edit shows at once; the one given when the vault doesn't have it
-    final account =
-        ref.watch(vaultControllerProvider.select((s) => s.accounts.firstWhereOrNull((a) => a.id == widget.account.id))) ?? widget.account;
+    final id = _at = followedId(ref, _at);
+    final account = ref.watch(vaultControllerProvider.select((s) => s.accounts.firstWhereOrNull((a) => a.id == id))) ?? widget.account;
     final nowSec = ref.watch(nowSecondsProvider);
     final name = accountTitle(context, account);
     final subLabel = accountSubLabel(account);
@@ -127,6 +171,10 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
     final urgent = timeBased && remaining <= 5;
     final code = codeAt(account, nowSec);
     final pinned = account.pinned ?? false;
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, account);
+    // The edit form closes with the right to save it
+    final panel = readOnly && _panel == _Panel.edit ? _Panel.details : _panel;
 
     Future<void> copy() async {
       if (!await ref.read(secretClipboardProvider).copy(code)) return;
@@ -209,13 +257,17 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Column(
                         children: [
-                          CodeDigits(
-                            code: code,
-                            style: TextStyle(fontSize: 52, letterSpacing: 0.78, color: urgent ? p.warning : p.text),
+                          // Smaller rather than clipped: eight digits, large text, a narrow phone
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: CodeDigits(
+                              code: code,
+                              style: TextStyle(fontSize: 52, letterSpacing: 0.78, color: urgent ? p.warning : p.text),
+                            ),
                           ),
                           const SizedBox(height: 6),
                           SizedBox(
-                            height: 18,
+                            height: MediaQuery.textScalerOf(context).scale(18),
                             child: ValueListenableBuilder<bool>(
                               valueListenable: _copied,
                               builder: (context, copied, _) => _CrossFade(
@@ -258,10 +310,13 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                   const SizedBox(width: 12),
                   SizedBox(
                     width: 36,
-                    child: Text(
-                      context.t('accountSheet.secondsShort', {'seconds': remaining}),
-                      textAlign: TextAlign.right,
-                      style: AppType.mono(fontSize: 13, fontWeight: FontWeight.w600, color: urgent ? p.warning : b.accentText),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        context.t('accountSheet.secondsShort', {'seconds': remaining}),
+                        style: AppType.mono(fontSize: 13, fontWeight: FontWeight.w600, color: urgent ? p.warning : b.accentText),
+                      ),
                     ),
                   ),
                 ],
@@ -271,23 +326,35 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
             // Up next
             Container(
               margin: const EdgeInsets.only(top: 14),
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              constraints: const BoxConstraints(minHeight: 52),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: p.divider),
               ),
-              child: Row(
+              // Large text puts the code under its label
+              child: OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(context.t('accountSheet.upNext'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                  Text(context.t('accountSheet.upNext'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          formatCode(codeAt(account, nowSec, 1)),
+                          style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w500, color: p.textSecondary),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          context.t('accountCard.nextCodes.in', {'seconds': remaining}),
+                          style: AppType.caption.copyWith(color: b.faint),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    formatCode(codeAt(account, nowSec, 1)),
-                    style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w500, color: p.textSecondary),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(context.t('accountCard.nextCodes.in', {'seconds': remaining}), style: AppType.caption.copyWith(color: b.faint)),
                 ],
               ),
             ),
@@ -341,31 +408,34 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
                     onTap: () => _toggle(_Panel.qr),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionTile(
-                    icon: Icons.edit_rounded,
-                    label: context.t('accountSheet.edit'),
-                    active: _panel == _Panel.edit,
-                    expanded: _panel == _Panel.edit,
-                    onTap: () => _toggle(_Panel.edit),
+                if (!readOnly) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ActionTile(
+                      icon: Icons.edit_rounded,
+                      label: context.t('accountSheet.edit'),
+                      active: _panel == _Panel.edit,
+                      expanded: _panel == _Panel.edit,
+                      // Another item would take this one's place in the detail pane, so there the form opens over everything
+                      onTap: () => InDetailPane.of(context) ? _editApart(account) : _toggle(_Panel.edit),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _ActionTile(
-                    icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                    label: context.t(pinned ? 'accountSheet.pinned' : 'accountSheet.pin'),
-                    active: pinned,
-                    pressed: pinned,
-                    onTap: () => widget.onUpdate(account.copyWith(pinned: !pinned)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ActionTile(
+                      icon: pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                      label: context.t(pinned ? 'accountSheet.pinned' : 'accountSheet.pin'),
+                      active: pinned,
+                      pressed: pinned,
+                      onTap: () => widget.onUpdate(account.copyWith(pinned: !pinned)),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
 
-          switch (_panel) {
+          switch (panel) {
             _Panel.details => _Details(key: const ValueKey(_Panel.details), account: account),
             _Panel.qr => _SecretPanel(key: const ValueKey(_Panel.qr), account: account),
             _Panel.edit => _EditPanel(
@@ -373,8 +443,8 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
               account: account,
               allTags: widget.allTags,
               onCancel: () => setState(() => _panel = _Panel.details),
-              onSave: (changed) {
-                widget.onUpdate(changed);
+              onSave: (changed, {collection, from}) {
+                widget.onUpdate(changed, collection: collection, from: from);
                 setState(() => _panel = _Panel.details);
               },
             ),
@@ -388,28 +458,32 @@ class _AccountSheetState extends ConsumerState<AccountSheet> {
 
           KeyTransferActions(account: account),
 
-          if (_panel != _Panel.edit) CustomFieldsView(fields: account.fields, hideSecrets: hidesSecretsOf(ref, account)),
+          if (panel != _Panel.edit) CustomFieldsView(fields: account.fields, hideSecrets: hidesSecretsOf(ref, account)),
           LinkedItemsSection(entry: account),
 
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: PressScale(
-              child: TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  widget.onDelete(account.id);
-                },
-                style: TextButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  backgroundColor: b.dangerSoft,
-                  foregroundColor: p.error,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          SpaceGoneNotice(entry: account),
+          if (readOnly)
+            const Padding(padding: EdgeInsets.only(top: 16), child: SpaceReadOnlyNotice())
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: PressScale(
+                child: TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onDelete(account.id);
+                  },
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    backgroundColor: b.dangerSoft,
+                    foregroundColor: p.error,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  label: Text(context.t('accountCard.tooltip.remove')),
                 ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                label: Text(context.t('accountCard.tooltip.remove')),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -530,6 +604,8 @@ class _ActionTile extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(
                     label,
+                    // The three tiles share the width, so their labels stop growing before they are cut off
+                    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontFamily: fontSans, fontSize: 12.5, fontWeight: FontWeight.w500, color: foreground),
@@ -578,20 +654,17 @@ class _HotpCounter extends StatelessWidget {
     final p = context.palette;
     return Container(
       margin: const EdgeInsets.only(top: 14),
-      height: 52,
+      constraints: const BoxConstraints(minHeight: 52),
+      alignment: Alignment.center,
       padding: const EdgeInsets.only(left: 16, right: 6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: p.divider),
       ),
-      child: Row(
+      child: OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
         children: [
-          Expanded(
-            child: Text(
-              context.t('accountSheet.counter', {'counter': account.counter ?? 0}),
-              style: AppType.body2.copyWith(color: p.textSecondary),
-            ),
-          ),
+          Text(context.t('accountSheet.counter', {'counter': account.counter ?? 0}), style: AppType.body2.copyWith(color: p.textSecondary)),
           Semantics(
             container: true,
             button: true,
@@ -728,29 +801,45 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final name = Text(label, style: AppType.body2.copyWith(color: p.textSecondary));
     return Semantics(
       container: true,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 46),
-        child: Row(
-          children: [
-            Text(label, style: AppType.body2.copyWith(color: p.textSecondary)),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Padding(
+        // Large text puts the value under its label
+        child: MediaQuery.textScalerOf(context).scale(10) > 13
+            ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: DefaultTextStyle.merge(
-                    style: AppType.body2.copyWith(color: p.text),
-                    textAlign: TextAlign.right,
-                    child: value,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    name,
+                    DefaultTextStyle.merge(
+                      style: AppType.body2.copyWith(color: p.text),
+                      child: value,
+                    ),
+                  ],
                 ),
+              )
+            : Row(
+                children: [
+                  name,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: DefaultTextStyle.merge(
+                          style: AppType.body2.copyWith(color: p.text),
+                          textAlign: TextAlign.right,
+                          child: value,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -970,22 +1059,46 @@ class _EditPanel extends ConsumerStatefulWidget {
   final OtpAccount account;
   final List<String> allTags;
   final VoidCallback onCancel;
-  final ValueChanged<OtpAccount> onSave;
+  final AccountUpdate onSave;
 
   @override
   ConsumerState<_EditPanel> createState() => _EditPanelState();
 }
 
 class _EditPanelState extends ConsumerState<_EditPanel> {
+  /// The account the form opened on, and what the form gave of it then. [widget.account] follows the vault's: only what the
+  /// person changes is saved over it.
+  late final OtpAccount _original;
+  late OtpAccount _opened;
   late final _name = TextEditingController(text: widget.account.name ?? '');
   late final _issuer = TextEditingController(text: widget.account.issuer);
   late final _label = TextEditingController(text: widget.account.label);
   late final _note = TextEditingController(text: widget.account.note ?? '');
   late var _tags = widget.account.tags ?? const <String>[];
   late String? _spaceId = widget.account.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this account alone.
+  CollectionPick? _collection;
   late var _noCodes = widget.account.noBackupCodes ?? false;
   late var _customFields = <CustomField>[...widget.account.fields];
   final _tagInput = GlobalKey<TagInputState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _original = widget.account;
+    _opened = _draft(_original, _tags);
+  }
+
+  @override
+  void didUpdateWidget(_EditPanel old) {
+    super.didUpdateWidget(old);
+    // Taken home from a space while the form is open: saving must not put the item back there
+    if (_spaceId == old.account.spaceId && widget.account.spaceId != old.account.spaceId) {
+      _spaceId = widget.account.spaceId;
+      _opened = _opened.copyWith(spaceId: _spaceId ?? unset);
+    }
+  }
 
   @override
   void dispose() {
@@ -1002,26 +1115,37 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
     if (!_valid) return;
     // A tag still in the field counts, as leaving the field would have added it
     final tags = _tagInput.currentState?.commitDraft() ?? _tags;
-    final note = _note.text.trim();
     widget.onSave(
-      widget.account.copyWith(
-        name: _name.text.trim().isNotEmpty ? _name.text.trim() : unset,
-        issuer: _issuer.text.trim(),
-        label: _label.text.trim(),
-        note: note.isNotEmpty ? note : unset,
-        tags: tags.isNotEmpty ? tags : unset,
-        spaceId: _spaceId ?? unset,
-        noBackupCodes: _noCodes ? true : unset,
-        fields: _customFields,
-      ),
+      rebasedEdit(original: _original, opened: _opened, edited: _draft(_original, tags), current: widget.account),
+      collection: _collection,
+      // A move says which item the form was on, where its old id is another's by now
+      from: _original,
     );
   }
 
+  OtpAccount _draft(OtpAccount base, List<String> tags) {
+    final note = _note.text.trim();
+    return base.copyWith(
+      name: _name.text.trim().isNotEmpty ? _name.text.trim() : unset,
+      issuer: _issuer.text.trim(),
+      label: _label.text.trim(),
+      note: note.isNotEmpty ? note : unset,
+      tags: tags.isNotEmpty ? tags : unset,
+      spaceId: _spaceId ?? unset,
+      noBackupCodes: _noCodes ? true : unset,
+      fields: _customFields,
+    );
+  }
+
+  bool _unsaved() => canonical(_draft(_original, _tags).toJson()) != canonical(_opened.toJson());
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  Widget _form(BuildContext context) {
     final p = context.palette;
     // The space picker takes no room when there is no space to pick and the account is in none
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
     return _PanelBox(
       padding: const EdgeInsets.all(16),
       child: ListenableBuilder(
@@ -1077,7 +1201,15 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
             TagInput(key: _tagInput, value: _tags, onChanged: (next) => setState(() => _tags = next), suggestions: widget.allTags),
             if (hasSpaces || _spaceId != null) ...[
               const SizedBox(height: 14),
-              SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+              SpacePicker(
+                entryId: widget.account.id,
+                value: _spaceId,
+                picked: _collection,
+                onChanged: (id, picked) => setState(() {
+                  _spaceId = id;
+                  _collection = picked;
+                }),
+              ),
             ],
             const SizedBox(height: 6),
             MergeSemantics(
@@ -1099,15 +1231,17 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
               ),
             ),
             const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            // One under the other when the text is too large for both on a line
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 8,
               children: [
                 TextButton(
                   onPressed: widget.onCancel,
                   style: TextButton.styleFrom(foregroundColor: p.text),
                   child: Text(context.t('addAccount.cancel')),
                 ),
-                const SizedBox(width: 8),
                 FilledButton(onPressed: _valid ? _save : null, child: Text(context.t('accountSheet.save'))),
               ],
             ),

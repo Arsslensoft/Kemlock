@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kemlock/features/duplicates/dedup_tagger.dart';
+import 'package:kemlock/features/duplicates/duplicate_merge.dart';
 import 'package:kemlock/features/trash/trash_page.dart';
+import 'package:kemlock/models/contact.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/vault/vault_controller.dart';
@@ -114,6 +117,30 @@ void main() {
     expect(state(app).trashCount, 0);
     expect(state(app).allNotes, isEmpty);
     expect(find.text(t('trash.empty.state.title')), findsOneWidget);
+  });
+
+  testWidgets('lists what a merge moved there of backup codes and contacts, and restores a list of codes', (tester) async {
+    final app = await open(tester);
+    await controller(app).addBackupService('GitLab', ['1', '2']);
+    await controller(app).addBackupService('GitLab again', ['2', '1']);
+    for (final id in ['c1', 'c2']) {
+      final grace = Contact(id: id, name: 'Grace $id', source: ContactSource.manual, email: 'g@example.org', addedAt: 0);
+      await controller(app).addContact(grace);
+    }
+    expect(await controller(app).mergeDuplicates(MergeChoices(dedupItems(services: state(app).backupServices))), isTrue);
+    expect(await controller(app).mergeDuplicates(MergeChoices(dedupItems(contacts: state(app).contacts))), isTrue);
+    await tester.pump(const Duration(seconds: 10));
+    await tapOn(tester, tab('nav.vault'));
+    await tapOn(tester, find.text(t('trash.title')));
+
+    expect(find.textContaining(t('trash.kind.backupCodes')), findsOneWidget);
+    expect(find.textContaining(t('trash.kind.contact')), findsOneWidget);
+    final codes = state(app).allBackupServices.firstWhere((service) => service.trashedAt != null);
+    await tapOn(tester, find.byKey(ValueKey('trash:${codes.id}')));
+    await tapOn(tester, find.byKey(const ValueKey('trash-restore')));
+
+    expect(state(app).backupServices, hasLength(2));
+    expect(state(app).trashCount, 1);
   });
 
   testWidgets('the back arrow returns to the Vault tab', (tester) async {

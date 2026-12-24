@@ -1,4 +1,4 @@
-Kemlock garde vos codes à usage unique, codes de récupération, clés, notes et clés d’accès dans un coffre sur votre téléphone, chiffré avec votre mot de passe principal et une cryptographie post-quantique (ML-KEM-1024 et AES-256-GCM). Il n’y a ni compte Kemlock ni serveur Kemlock.
+Kemlock garde vos codes à usage unique, codes de récupération, clés, notes et clés d’accès dans un coffre sur votre téléphone, chiffré avec votre mot de passe principal et une cryptographie post-quantique (ML-KEM-1024 et AES-256-GCM). Il n’y a pas de cloud Kemlock et aucun compte n’est nécessaire : un compte n’existe que sur un Kemlock Server que vous ou une personne de votre choix faites tourner.
 
 <b>Ce qu’il fait</b>
 <ul>
@@ -16,18 +16,24 @@ Kemlock est un logiciel libre sous licence AGPLv3, et toutes ses fonctionnalité
 <ul>
 <li>Les codes QR sont scannés avec le module caméra de Flutter et ZXing, et non Google ML Kit.</li>
 <li>Les codes de récupération se lisent dans des fichiers texte, se collent ou se tapent. Les lire dans des images ou des PDF demande des bibliothèques qui ne sont pas des logiciels libres ; cette version ne le fait donc pas.</li>
-<li>Il n’y a pas de services Google Play, donc ni transfert d’identifiants par Google Play ni notifications push.</li>
+<li>Il n’y a pas de services Google Play, donc pas de transfert d’identifiants par Google Play. Les notifications push passent par UnifiedPush.</li>
 </ul>
 Chaque version peut être recompilée depuis son étiquette en un fichier identique ; le fichier docs/reproducible-builds.md du dépôt explique comment.
 
 <b>Ce qui passe par le réseau, et vers qui</b>
-Rien, sauf si vous l’activez :
+Seulement ce que demandent les fonctions utilisées :
 <ul>
-<li>La synchronisation ne parle qu’au serveur WebDAV ou Kemlock que vous indiquez, et lui envoie votre coffre chiffré.</li>
-<li>Les alertes de fuites et la vérification de mot de passe interrogent Have I Been Pwned, un service dont le logiciel n’est pas libre. Les deux restent désactivées tant que vous ne les activez pas ; la vérification envoie cinq caractères d’une empreinte du nouveau mot de passe principal, jamais le mot de passe.</li>
-<li>Chercher la clé OpenPGP de quelqu’un par son adresse interroge son domaine, puis keys.openpgp.org après votre accord.</li>
+<li>Synchronisation, partage et Sends : vers le WebDAV ou le Kemlock Server que vous indiquez (et les copies qu’il liste), coffre chiffré. Un compte Kemlock Server contient votre e-mail et les noms de vos appareils.</li>
+<li>Notifications push d’un Kemlock Server : par l’application UnifiedPush installée, activées sauf si vous les coupez.</li>
+<li>Mots de passe exposés (désactivé par défaut) : cinq caractères d’une empreinte de chaque mot de passe (identifiants, nouveaux mots de passe principaux) vont à Have I Been Pwned, service au logiciel non libre.</li>
+<li>Listes du rapport de sécurité (désactivé par défaut) : de Have I Been Pwned et 2fa.directory.</li>
+<li>Vérifier l’e-mail du compte : votre Kemlock Server le demande à Have I Been Pwned.</li>
+<li>Alias d’e-mail : le service reçoit votre clé d’API et, sauf DuckDuckGo, le domaine du site.</li>
+<li>Clé OpenPGP par adresse : son domaine, puis keys.openpgp.org après accord.</li>
+<li>Quand une application demande un identifiant ou une clé d’accès, Kemlock peut télécharger la liste des applications du site.</li>
+<li>Un lien Send interroge son serveur ; les liens ouverts vont au navigateur.</li>
 </ul>
-Il n’y a ni publicité, ni statistiques, ni rapports de plantage.
+Ni publicité, ni statistiques, ni rapports de plantage.
 
 <b>Passer de la version de l’App Store ou de Google Play</b>
 Les deux versions sont signées avec des clés différentes : l’une ne peut pas s’installer par-dessus l’autre. Faites un export chiffré dans l’autre version, désinstallez-la, installez celle-ci et importez le fichier : chaque compte, code de récupération, clé, note et clé d’accès revient.

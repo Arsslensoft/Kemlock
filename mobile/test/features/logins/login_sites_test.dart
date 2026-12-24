@@ -39,6 +39,14 @@ void main() {
     expect(loginDomains(_login(['192.168.1.1']), suffixes: bundledSuffixes), ['=192.168.1.1']);
   });
 
+  test('a login saved on a suffix anyone can open a site under fills on it and its www alone', () {
+    final domains = loginDomains(_login(['pythonanywhere.com']), suffixes: bundledSuffixes);
+
+    expect(domains, ['=pythonanywhere.com', '=www.pythonanywhere.com']);
+    expect(domains.any((domain) => hostMatches('www.pythonanywhere.com', domain)), isTrue);
+    expect(domains.any((domain) => hostMatches('evil.pythonanywhere.com', domain)), isFalse);
+  });
+
   test('without the Public Suffix List, a login fills on its own host, never on a neighbour’s', () {
     // A tenant's host the list knows and AutoFill's own list of tenant hosts doesn't
     final domains = loginDomains(_login(['alice.duckdns.org', 'accounts.larkspur.example']));

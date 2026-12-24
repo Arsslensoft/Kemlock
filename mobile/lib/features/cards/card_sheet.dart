@@ -10,6 +10,7 @@ import '../../i18n/messages.dart';
 import '../../models/payment_card.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../fields/custom_fields_view.dart';
 import '../history/item_history_section.dart';
@@ -17,6 +18,7 @@ import '../links/linked_items_section.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
 import '../vault/last_used.dart';
 import '../vault/owner_check.dart';
 import 'card_edit_sheet.dart';
@@ -50,11 +52,17 @@ class CardSheet extends ConsumerStatefulWidget {
 enum _Secret { number, code, pin }
 
 class _CardSheetState extends ConsumerState<CardSheet> {
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.cardId;
+
   final _shown = <_Secret>{};
 
   Future<void> _copy(String text, String messageId) async {
     if (await ref.read(secretClipboardProvider).copy(text) && mounted) {
-      ref.read(lastUsedProvider.notifier).record(widget.cardId);
+      ref.read(lastUsedProvider.notifier).record(_id);
       ref.read(toastsProvider.notifier).show(context.t(messageId));
     }
   }
@@ -88,8 +96,11 @@ class _CardSheetState extends ConsumerState<CardSheet> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final card = ref.watch(vaultControllerProvider.select((state) => state.cards.firstWhereOrNull((c) => c.id == widget.cardId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final card = ref.watch(vaultControllerProvider.select((state) => state.cards.firstWhereOrNull((c) => c.id == id)));
     if (card == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
@@ -222,23 +233,30 @@ class _CardSheetState extends ConsumerState<CardSheet> {
                 LinkedItemsSection(entry: card),
                 ItemHistorySection(entry: card),
                 const SizedBox(height: 16),
-                OutlinedButton(
-                  style: largeButtonStyle,
-                  onPressed: () => unawaited(showCardEditSheet(context, card: card)),
-                  child: Text(context.t('cards.edit')),
-                ),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('cards.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(card)),
-                    ),
-                  ],
-                ),
+                SpaceLine(entry: card),
+                SpaceGoneNotice(entry: card),
+                // A change the space would not take is not offered: it would stay on this phone alone
+                if (refusesWriteOf(ref, card))
+                  const SpaceReadOnlyNotice()
+                else ...[
+                  OutlinedButton(
+                    style: largeButtonStyle,
+                    onPressed: () => unawaited(showCardEditSheet(context, card: card)),
+                    child: Text(context.t('cards.edit')),
+                  ),
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('cards.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(card)),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

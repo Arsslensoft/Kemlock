@@ -168,7 +168,7 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
                 return@execute
             }
             main.post {
-                if (activity.isFinishing || activity.isDestroyed) {
+                if (cantPrompt()) {
                     key.fill(0)
                     runCatching { UnlockKeystore.delete(vault) }
                     fail(result, UnlockError.Cancelled())
@@ -208,7 +208,7 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
                 return@execute
             }
             main.post {
-                if (activity.isFinishing || activity.isDestroyed) {
+                if (cantPrompt()) {
                     fail(result, UnlockError.Cancelled())
                     return@post
                 }
@@ -237,7 +237,7 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
                 return@execute
             }
             main.post {
-                if (activity.isFinishing || activity.isDestroyed) {
+                if (cantPrompt()) {
                     runCatching { UnlockKeystore.deleteAlias(UnlockKeystore.CONFIRM_ALIAS) }
                     fail(result, UnlockError.Cancelled())
                     return@post
@@ -254,6 +254,13 @@ class UnlockKeyChannel(private val activity: FragmentActivity, messenger: Binary
             }
         }
     }
+
+    /**
+     * Whether a prompt asked for now would never show. In the background the activity's state is saved,
+     * and BiometricPrompt then returns without calling back: the answer would never come.
+     */
+    private fun cantPrompt(): Boolean =
+        activity.isFinishing || activity.isDestroyed || activity.supportFragmentManager.isStateSaved
 
     /** Shows the prompt for [cipher], then answers with what [use] makes of the authorised cipher. */
     private fun prompt(

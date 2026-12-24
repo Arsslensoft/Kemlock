@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/crypto/aes_gcm.dart';
 import 'package:kemlock/features/lock/change_password_sheet.dart';
+import 'package:kemlock/features/lock/unlock_attempts.dart';
 import 'package:kemlock/features/security/report_settings.dart';
 import 'package:kemlock/features/security/security_local.dart';
 import 'package:kemlock/features/settings/prefs.dart';
@@ -117,6 +118,23 @@ void main() {
     await tester.pump();
 
     expect(phone.container.read(spacePoliciesProvider).spaces, isEmpty);
+  });
+
+  testWidgets('counts a new password that opens another vault as a try, and says so', (tester) async {
+    final phone = LockPhone();
+    usePhone(tester);
+    final session = await phone.createVault(tester, 'old-password');
+    await phone.addVault(tester, 'Other', 'other-password', listed: false);
+    await phone.pump(tester, const SheetOpener(showChangePasswordSheet));
+    await phone.controller.open(session);
+    await tapOn(tester, find.text('Open'));
+
+    await fill(tester, current: 'old-password', next: 'other-password', confirm: 'other-password');
+    await tapOn(tester, buttonLabelled(t('changePw.button')));
+
+    expect(find.text(t('vaults.error.passwordInUse')), findsOneWidget);
+    expect(phone.container.read(unlockAttemptsProvider).read(mainVault).count, 1);
+    await expectLater(phone.vaultStore.unlockVault('old-password'), completes);
   });
 
   testWidgets('says when the current password is wrong', (tester) async {

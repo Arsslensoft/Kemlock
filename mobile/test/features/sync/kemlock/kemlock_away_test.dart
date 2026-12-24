@@ -5,9 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock/features/sync/kemlock/km_failover.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
+import 'package:kemlock/features/sync/kemlock_setup.dart';
 import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
+import 'package:kemlock/platform/pinned_http.dart';
 
 import '../../../helpers/test_app.dart';
 import '../sync_screen_kit.dart';
@@ -22,15 +24,32 @@ const _target = KemlockTarget(
   deviceId: '00000000-0000-4000-8000-0000000000d1',
 );
 
-Future<SyncSheetKit> _open(WidgetTester tester) async {
+/// The sheet; [refused] is the server whose certificate the phone doesn't trust, when one is. No socket is opened to ask.
+Future<SyncSheetKit> _open(WidgetTester tester, {String? refused}) async {
   final kit = SyncSheetKit();
-  await kit.pump(tester, showSyncSheet);
+  await kit.pump(
+    tester,
+    showSyncSheet,
+    overrides: [kemlockCertificateProbeProvider.overrideWithValue((server) async => server.host == refused ? 'AB12' : null)],
+  );
   await kit.save(const SyncSettings(kemlock: _target));
   await kit.open(tester);
   return kit;
 }
 
 void main() {
+  testWidgets('a home whose certificate changed while a replica serves can be compared and trusted', (tester) async {
+    final kit = await _open(tester, refused: 'kem.example.com');
+    kit.container.read(kemlockAwayProvider.notifier).set(KmAway(using: _target.servers[1], since: DateTime(2026, 11, 22, 9, 12)));
+    await tester.pumpAndSettle();
+
+    await tapButton(tester, t('kemlock.cert.trust'));
+
+    expect(kit.container.read(certificatePinsProvider).pinFor(Uri.parse('https://kem.example.com')), 'AB12');
+    // The server is a saved connection's, so the certificate is still there at the next start
+    expect((CertificatePins(kit.kv)..sweep()).pinFor(Uri.parse('https://kem.example.com')), 'AB12');
+  });
+
   testWidgets('on the home, nothing is said of a home that is away', (tester) async {
     await _open(tester);
 

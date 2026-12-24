@@ -38,6 +38,8 @@ Future<({T result, PivKeySource used})?> runWithManagementKey<T>(
   Future<T> Function(PivSession session) action,
 ) async {
   final notes = ProviderScope.containerOf(context, listen: false).read(pivNotesProvider);
+  // The sheet that asks: closed, nothing it asked for reaches a key
+  final route = ModalRoute.of(context);
   var skipFactory = false;
   var skipNote = false;
   PivKeyAsk? asked;
@@ -53,10 +55,18 @@ Future<({T result, PivKeySource used})?> runWithManagementKey<T>(
     final used = source;
     try {
       // On the key whose note or factory key was chosen, and no other
-      final result = await piv.run((session) async {
-        await pivProve(session, used);
-        return action(session);
-      }, shown: state);
+      final result = await whileSheetOpen(
+        route,
+        piv.keys,
+        (open) => piv.run(
+          (session) async {
+            await pivProve(session, used);
+            return action(session);
+          },
+          shown: state,
+          wanted: open,
+        ),
+      );
       return (result: result, used: used);
     } on PivVaultKeyRefused {
       skipNote = true;

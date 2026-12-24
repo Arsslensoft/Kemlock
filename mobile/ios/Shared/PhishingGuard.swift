@@ -80,7 +80,8 @@ struct BreachedSites: Equatable {
 /// confusable alphabets, compared with the sites the vault holds logins for, and looked up in the
 /// breach list. A warning never stops a fill: the person reads it, and may fill all the same.
 enum PhishingGuard {
-  /// The warnings for [host], given the [known] domains of the vault's logins and accounts (a leading `=` is ignored) and the [breached] sites.
+  /// The warnings for [host], given the [known] domains of the vault's logins and accounts and the [breached]
+  /// sites. A domain starting with `=` is that host alone: a subdomain of it, which anyone may open, is checked.
   static func assess(host: String, known: [String], breached: BreachedSites) -> [HostWarning] {
     let h = trimmed(host).lowercased()
     guard !h.isEmpty else { return [] }
@@ -89,7 +90,7 @@ enum PhishingGuard {
     // A host a login of the vault is for is the site itself, whatever its letters
     var seen = Set<String>()
     let domains = known.map { trimmed($0.hasPrefix("=") ? String($0.dropFirst()) : $0).lowercased() }.filter { !$0.isEmpty && seen.insert($0).inserted }
-    let isKnown = domains.contains { HostMatch.matches(host: h, domain: $0) }
+    let isKnown = known.contains { HostMatch.matches(host: h, domain: trimmed($0)) }
     if !isKnown {
       let labels = unicode.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
       if labels.contains(where: mixesScripts) {

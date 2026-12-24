@@ -11,6 +11,7 @@ import 'package:kemlock/features/spaces/space_rekey.dart';
 import 'package:kemlock/features/spaces/space_seals.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/spaces/space_verify.dart';
+import 'package:kemlock_core/crypto/account/sig2.dart';
 
 import 'chain_kit.dart';
 
@@ -106,6 +107,24 @@ void main() {
       final withOld = await verifyChain(space: space, entries: [...chain, await next(rekeyed, oldPair.privateKey)]);
       expect(withOld.problem, ChainProblem.badSignature);
       expect(withOld.problemSeq, 2);
+    });
+
+    test('keys of the newer suite cosign with it', () async {
+      final pair = await Sig2.generate(_seq(64, 7));
+      final upgraded = KeyBundle.v2(accountId: uuidBytes(alice), keyVersion: 2, kx1PublicKey: kx1, sig2PublicKey: pair.publicKey);
+      final rekeyed = await buildRekey(
+        state: afterCreate,
+        account: alice,
+        newBundle: upgraded,
+        newBundleSignature: await signBundle(upgraded, pair.privateKey),
+        oldSig1PrivateKey: oldPair.privateKey,
+        newSig1PrivateKey: pair.privateKey,
+        at: 6,
+      );
+
+      final result = await verifyChain(space: space, entries: [create, rekeyed]);
+
+      expect(result.ok, isTrue, reason: result.detail);
     });
 
     test('a rekey whose cosignature is by another key is a bad signature', () async {

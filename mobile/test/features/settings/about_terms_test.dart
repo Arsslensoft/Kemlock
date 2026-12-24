@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/core/build_kind.dart';
 import 'package:kemlock/core/project_links.dart';
 import 'package:kemlock/features/settings/about_page.dart';
 import 'package:kemlock/features/settings/app_version.dart';
+import 'package:kemlock/features/settings/native_licenses.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/i18n/messages.dart';
@@ -16,7 +18,7 @@ import '../backup/backup_test_kit.dart' show FakeLinks;
 
 /// The whole app, unlocked, on a screen tall enough for all of [location].
 Future<TestApp> _open(WidgetTester tester, String location, {List<Override> overrides = const []}) async {
-  tester.view.physicalSize = const Size(800, 4000);
+  tester.view.physicalSize = const Size(800, 8000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = TestApp();
@@ -36,6 +38,8 @@ void main() {
       expect(find.text(t('app.settings.section.about')), findsOneWidget);
       expect(find.text(t('app.title')), findsOneWidget);
       expect(find.text(t('app.about.tagline')), findsOneWidget);
+      // The vault holds more than codes
+      expect(t('app.about.tagline'), startsWith('Your vault.'));
       expect(find.text(t('settings.version', {'version': '1.1.0'})), findsOneWidget);
       expect(find.text(t('app.about.developer', {'name': developerName})), findsOneWidget);
       expect(find.text(t('app.about.description')), findsOneWidget);
@@ -62,6 +66,32 @@ void main() {
       expect(find.text(t('about.section.credits').toUpperCase()), findsOneWidget);
       expect(find.textContaining('CC BY 3.0 US'), findsOneWidget);
       expect(find.textContaining('MPL 2.0'), findsOneWidget);
+    });
+
+    testWidgets('opens the licences of what the app is built from', (tester) async {
+      await _open(tester, '/about');
+      await tester.ensureVisible(find.text(t('about.licences')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(t('about.licences')));
+      // The page spins while it reads the notices, which a test's clock never ends
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(LicensePage), findsOneWidget);
+    });
+
+    test('lists the native libraries, and ML Kit only in the Android store build', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      Future<List<String>> packages(TargetPlatform platform, BuildKind build) async => [
+        await for (final entry in nativeLicences(platform, build)) ...entry.packages,
+      ];
+
+      expect(await packages(TargetPlatform.android, BuildKind.store), containsAll(['AndroidX', 'Tink', 'Google ML Kit', 'PDFium']));
+      final free = await packages(TargetPlatform.android, BuildKind.free);
+      expect(free, contains('AndroidX'));
+      expect(free, isNot(anyOf(contains('Google ML Kit'), contains('PDFium'))));
+      expect(await packages(TargetPlatform.iOS, BuildKind.store), isNot(anyOf(contains('Google ML Kit'), contains('AndroidX'))));
     });
 
     // openspec: add-fdroid-release, "The app says which build it is"
@@ -111,12 +141,35 @@ void main() {
     });
   });
 
+  testWidgets('the addresses they had beside Settings lead to them', (tester) async {
+    await _open(tester, '/about');
+    expect(find.byType(AboutPage), findsOneWidget);
+    await _open(tester, '/terms');
+    expect(find.byType(TermsPage), findsOneWidget);
+  });
+
+  testWidgets('on an iPhone a swipe from the left edge goes back to Settings', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await _open(tester, '/settings/about');
+      expect(find.byType(AboutPage), findsOneWidget);
+
+      await tester.dragFrom(const Offset(5, 600), const Offset(700, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AboutPage), findsNothing);
+      expect(find.byType(SettingsPage), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   group('Terms', () {
     testWidgets('shows every section of the terms and the privacy policy', (tester) async {
       await _open(tester, '/terms');
 
       expect(find.text(t('app.terms.title')), findsOneWidget);
-      expect(find.text(t('app.terms.lastUpdated', {'date': 'November 23, 2026'})), findsOneWidget);
+      expect(find.text(t('app.terms.lastUpdated', {'date': 'December 22, 2026'})), findsOneWidget);
       expect(find.text(t('app.terms.intro')), findsOneWidget);
       expect(find.text(t('app.terms.section.terms').toUpperCase()), findsOneWidget);
       expect(find.text(t('app.terms.section.privacy').toUpperCase()), findsOneWidget);
@@ -146,13 +199,34 @@ void main() {
       expect(french, contains('Kemlock Server'));
     });
 
+    test('the policy names every way the app goes online, and owns up to the accounts and backups', () {
+      final english = t('app.privacy.s2.body');
+      for (final words in [
+        'WebDAV',
+        'email address',
+        'Send link',
+        'Push notifications',
+        'email alias',
+        'OpenPGP',
+        'On Android, when another app asks',
+        'backup',
+        'Vaultwarden',
+      ]) {
+        expect(english, contains(words));
+      }
+      for (final id in ['app.privacy.s1.body', 'app.about.privacy.body']) {
+        expect(t(id), isNot(contains('no accounts')), reason: id);
+        expect(testCatalog.of(AppLocale.fr).t(id), isNot(contains('aucun compte.')), reason: id);
+      }
+    });
+
     testWidgets('dates the terms in the app language', (tester) async {
       final app = await _open(tester, '/terms');
 
       app.container.read(localeProvider.notifier).setLocale(AppLocale.fr);
       await tester.pumpAndSettle();
 
-      expect(find.text(testCatalog.of(AppLocale.fr).t('app.terms.lastUpdated', {'date': '23 novembre 2026'})), findsOneWidget);
+      expect(find.text(testCatalog.of(AppLocale.fr).t('app.terms.lastUpdated', {'date': '22 décembre 2026'})), findsOneWidget);
     });
 
     // openspec: add-fdroid-release, "The app says which build it is"
@@ -201,7 +275,7 @@ void main() {
     final about = shown();
     final app = await _open(tester, '/terms');
     final terms = shown();
-    expect(app.container.read(routerProvider).state.uri.path, '/terms');
+    expect(app.container.read(routerProvider).state.uri.path, '/settings/terms');
 
     for (final (page, text) in [('About', about), ('Terms and Privacy', terms)]) {
       for (final word in ['App Store', 'Google Play', 'StoreKit', 'subscription', 'Premium']) {

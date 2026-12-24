@@ -8,6 +8,7 @@ import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
 import 'package:kemlock/features/sync/account/account_passkeys.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
+import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/ui/ui.dart' show AppAlert;
 import 'package:material_ui/material_ui.dart' show FilledButton, ValueKey;
 
@@ -401,6 +402,86 @@ void main() {
       expect(routes.count('POST /account/passkeys'), 0);
     });
 
+    testWidgets('a passkey the server refuses is said not to be added', (tester) async {
+      final routes = addRoutes(twoStep: true)
+        ..on(
+          'POST /account/passkeys',
+          http.Response(
+            jsonEncode({'type': 'urn:kemlock:problem:invalid-request', 'title': 'invalid', 'status': 400}),
+            400,
+            headers: {'content-type': 'application/problem+json'},
+          ),
+        );
+      final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+      await openAccountWidget(tester, routes, () => const KemlockPasskeysSheet(), overrides: [browser.asOverride]);
+
+      await tester.tap(find.byKey(const ValueKey('passkey-add')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+      await tester.tap(find.byKey(const ValueKey('passkey-make')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
+    });
+
+    for (final (name, rp, held) in [
+      ('one the vault held before the page opened', 'kem.example.com', true),
+      ('one of a site that isn\'t the server\'s', 'example.org', false),
+    ]) {
+      testWidgets('a refusal never takes back $name', (tester) async {
+        final routes = addRoutes(twoStep: true)
+          ..on('POST /account/passkeys/options', {
+            'options': {
+              'challenge': 'Y2g',
+              'rp': {'id': rp, 'name': 'Kemlock'},
+              'user': {'id': 'dQ', 'name': 'me'},
+            },
+          })
+          ..on(
+            'POST /account/passkeys',
+            http.Response(
+              jsonEncode({'type': 'urn:kemlock:problem:invalid-request', 'title': 'invalid', 'status': 400}),
+              400,
+              headers: {'content-type': 'application/problem+json'},
+            ),
+          );
+        final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
+        final kit = await openAccountWidget(
+          tester,
+          routes,
+          () => const KemlockPasskeysSheet(),
+          overrides: [browser.asOverride],
+          before: (kit) async {
+            if (!held) return;
+            await kit.vault.addPasskey(
+              Passkey(
+                id: 'p1',
+                credentialId: newCredentialJson()['rawId']! as String,
+                rpId: rp,
+                userHandle: 'dQ',
+                userName: 'me',
+                privateKey: 'k',
+                addedAt: 1,
+              ),
+            );
+          },
+        );
+
+        await tester.tap(find.byKey(const ValueKey('passkey-add')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('account-proof')), '123456');
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const ValueKey('passkey-make')));
+        await tester.tap(find.byKey(const ValueKey('passkey-make')));
+        await tester.pumpAndSettle();
+
+        expect(kit.vaultState.allPasskeys.where((passkey) => passkey.trashedAt != null), isEmpty);
+        expect(find.text(t('kemlock.acct.passkeys.notAdded', {'reason': t('kemlock.acct.problem.refused')})), findsOneWidget);
+      });
+    }
+
     testWidgets('beside a second step that is on, a fresh code is asked first and sent with the credential', (tester) async {
       final routes = addRoutes(twoStep: true);
       final browser = FakeConnectorBrowser((page) => {'credential': newCredentialJson()});
@@ -488,7 +569,7 @@ void main() {
       final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(403, 'sign-in-again'));
       await addWithoutProof(tester, routes);
 
-      expect(find.text(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
+      expect(find.textContaining(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
     });
 
     testWidgets('the same refusal in words only is told the same', (tester) async {
@@ -508,13 +589,13 @@ void main() {
         );
       await addWithoutProof(tester, routes);
 
-      expect(find.text(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
+      expect(find.textContaining(t('kemlock.acct.problem.signInAgain')), findsOneWidget);
     });
 
     testWidgets('an account with nothing to prove it with is told to add a passkey first, by slug or by words', (tester) async {
       final routes = nothingToProve()..on('POST /account/passkeys', problemResponse(400, 'add-passkey-first'));
       await addWithoutProof(tester, routes);
-      expect(find.text(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
+      expect(find.textContaining(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
     });
 
     testWidgets('the words of that refusal, with no slug, are told the same', (tester) async {
@@ -533,7 +614,7 @@ void main() {
           ),
         );
       await addWithoutProof(tester, routes);
-      expect(find.text(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
+      expect(find.textContaining(t('kemlock.acct.problem.addPasskeyFirst')), findsOneWidget);
     });
   });
 }

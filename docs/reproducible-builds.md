@@ -24,8 +24,8 @@ byte for byte with anything a stranger builds, so they are not called reproducib
 - The App Store encrypts every app it delivers, and the decrypted file is not available to
   check.
 
-The store build is built from the same tag, and the checksum of its bundle is published
-with each release, but what reaches a phone from either store cannot be checked this way.
+The store build is built from the same tag, but what reaches a phone from either store
+cannot be checked this way.
 
 ## The two builds
 

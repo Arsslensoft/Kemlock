@@ -25,6 +25,7 @@ import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/features/settings/vaults_sheet.dart';
 import 'package:kemlock/features/sync/sync_sheet.dart';
+import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/vault_key.dart';
@@ -692,6 +693,14 @@ void main() {
     expect(find.descendant(of: _row(t('spaces.title')), matching: find.text('0')), findsOneWidget);
   });
 
+  testWidgets('counts the spaces the server lists', (tester) async {
+    final app = await _openSettings(tester);
+    await app.container.read(syncProvider.notifier).keepListedSpaces(const ['00000000-0000-4000-8000-00000000005a'], app.state.session!);
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: _row(t('spaces.title')), matching: find.text('1')), findsOneWidget);
+  });
+
   testWidgets('changes the look and the language', (tester) async {
     final app = await _openSettings(tester);
 
@@ -1013,8 +1022,8 @@ void main() {
       await open(tester, apps: apps);
       expect(find.text(t('settings.section.mailApps').toUpperCase()), findsOneWidget);
       expect(find.widgetWithText(GroupRow, 'Thunderbird'), findsOneWidget);
-      expect(find.text('Uses Fixture Ed25519 · allowed 2 November'), findsOneWidget);
-      expect(find.text('Uses Fixture Ed25519 · allowed 9 November'), findsOneWidget);
+      expect(find.text('Uses Fixture Ed25519 · allowed November 2'), findsOneWidget);
+      expect(find.text('Uses Fixture Ed25519 · allowed November 9'), findsOneWidget);
       expect(find.text('Th'), findsOneWidget);
       expect(find.text('Fe'), findsOneWidget);
       expect(find.text(t('settings.mailApps.note')), findsOneWidget);
@@ -1040,8 +1049,8 @@ void main() {
           mailApp('eu.faircode.email', 'FairEmail', november9, ['pgp-gone']),
         ],
       );
-      expect(find.text('Uses 2 keys · allowed 2 November'), findsOneWidget);
-      expect(find.text('Uses no key · allowed 9 November'), findsOneWidget);
+      expect(find.text('Uses 2 keys · allowed November 2'), findsOneWidget);
+      expect(find.text('Uses no key · allowed November 9'), findsOneWidget);
     });
 
     testWidgets('Remove deletes the approval, says so, and leaves the other row', (tester) async {
@@ -1209,5 +1218,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(UnlockMethodSheet), findsOneWidget);
     });
+  });
+
+  testWidgets('says AutoFill is on when it fills logins alone', (tester) async {
+    await _openSettings(tester, before: (app, _) async => _setPrefs(app, {'autofill': false, 'passwords': true}));
+    expect(find.descendant(of: _row(t('autofill.title')), matching: find.text(t('settings.value.on'))), findsOneWidget);
   });
 }

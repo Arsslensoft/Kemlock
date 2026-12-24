@@ -21,15 +21,20 @@ import '../../platform/files.dart';
 import '../../platform/secret_clipboard.dart';
 import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../export/space_export.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/custom_fields_view.dart';
+import '../fields/unsaved_guard.dart';
 import '../links/linked_items_section.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/read_only_notice.dart';
+import '../spaces/space_choices.dart';
 import '../sync/kemlock/km_kinds.dart';
 import '../sync/space_picker.dart';
-import '../sync/sync_store.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'card_keys.dart';
 import 'key_bridge.dart';
@@ -46,7 +51,8 @@ Future<void> showKeySheet(BuildContext context, VaultKey key) => showAppBottomSh
   context,
   label: key.name,
   builder: (_) => KeySheet(keyId: key.id),
-  inDetailPane: true,
+  // Edited in place, so modal: opening another item, another tab or a turned tablet would drop what was typed
+  enableDrag: false,
 );
 
 /// Writes a key's private half out; tests replace it with one that needs no isolate.
@@ -78,7 +84,13 @@ class KeySheet extends ConsumerStatefulWidget {
 }
 
 class _KeySheetState extends ConsumerState<KeySheet> {
-  late final VaultKey? _initial = ref.read(vaultControllerProvider).keys.firstWhereOrNull((key) => key.id == widget.keyId);
+  /// The item's id now: one that changes owner may be given a new one.
+  String get _id => _at = ref.read(newIdsProvider.notifier).current(_at);
+
+  /// Where [_id] last led. Once followed to a new name, it isn't taken back by another item under the old one.
+  late String _at = widget.keyId;
+
+  late final VaultKey? _initial = ref.read(vaultControllerProvider).keys.firstWhereOrNull((key) => key.id == _id);
   late final _name = TextEditingController(text: _initial?.name ?? '');
   late final _note = TextEditingController(text: _initial?.note ?? '');
 
@@ -90,11 +102,17 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   late var _customFields = <CustomField>[...?_initial?.fields];
   late String? _spaceId = _initial?.spaceId;
 
+  /// The collection picked in [_spaceId], passed with the save of this key alone.
+  CollectionPick? _collection;
+
   /// A change was saved while the sheet is open (openspec: add-pgp-key-editing).
   var _changed = false;
   String? _refusalFor;
   crypto.PgpEditRefusal? _refusal;
   var _unreadable = false;
+
+  /// The key as the form gave it when it opened: only what the person changes from it is saved over the vault's.
+  VaultKey? _opened;
 
   @override
   void initState() {
@@ -102,6 +120,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
     _name.addListener(() => setState(() {}));
     _note.addListener(() => setState(() {}));
     _expiresOn.addListener(() => setState(() {}));
+    if (_initial case final initial?) _opened = _edited(initial);
   }
 
   @override
@@ -218,9 +237,15 @@ class _KeySheetState extends ConsumerState<KeySheet> {
         if (passphrase == null && !own) return;
         if (!mounted || _exportRefused(key)) return;
         final text = await export(parsed, passphrase: passphrase == '' ? null : passphrase, comment: key.name);
+        // An SSH key's name has no ending of its own, and Android's save dialog then adds ".bin"
+        final ssh = key.kind == KeyKind.ssh;
         final result = await ref
             .read(fileServiceProvider)
-            .saveFile(exportedKeyFileName(key), Uint8List.fromList(utf8.encode(text)), mimeType: 'application/octet-stream');
+            .saveFile(
+              ssh ? '${exportedKeyFileName(key)}.pem' : exportedKeyFileName(key),
+              Uint8List.fromList(utf8.encode(text)),
+              mimeType: ssh ? 'application/x-pem-file' : 'application/octet-stream',
+            );
         if (result is Saved && mounted) _toast('notes.copy.saved', {'location': result.location});
     }
   }
@@ -318,7 +343,10 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   }
 
   Future<void> _save(VaultKey key) async {
-    if (await ref.read(vaultControllerProvider.notifier).updateKey(_edited(key)) && mounted) Navigator.of(context).pop();
+    final saved = await ref
+        .read(vaultControllerProvider.notifier)
+        .updateKey(_edited(key), from: _initial, opened: _opened, collection: _collection);
+    if (saved && mounted) closeSaved(context);
   }
 
   Future<void> _delete(VaultKey key) async {
@@ -327,9 +355,20 @@ class _KeySheetState extends ConsumerState<KeySheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, child: _form(context));
+
+  bool _unsaved() {
+    final initial = _initial;
+    final opened = _opened;
+    return initial != null && opened != null && canonical(_edited(initial).toJson()) != canonical(opened.toJson());
+  }
+
+  Widget _form(BuildContext context) {
+    ref.watch(newIdsProvider);
     final p = context.palette;
-    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == widget.keyId)));
+    // Read before the watch: a selector may not use a ref
+    final id = _at = followedId(ref, _at);
+    final key = ref.watch(vaultControllerProvider.select((state) => state.keys.firstWhereOrNull((key) => key.id == id)));
     if (key == null) {
       return Padding(
         padding: const EdgeInsets.all(24),
@@ -337,12 +376,16 @@ class _KeySheetState extends ConsumerState<KeySheet> {
       );
     }
     final parsed = parsedKeyOf(key);
+    // A change the space would not take is not offered: it would stay on this phone alone
+    final readOnly = refusesWriteOf(ref, key);
+    // A key on a security key may keep parts no place of the card took
+    final cardPartly = key.isOnCard && parsed.pgp != null && cardKeyHoldsSecret(parsed.pgp!);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final sshLine = key.kind == KeyKind.ssh ? crypto.sshPublicKeyLine(parsed, comment: key.name) : null;
     final pem = crypto.publicKeyPem(parsed);
     final changed = _edited(key) != key;
     final allTags = {for (final other in ref.watch(vaultControllerProvider.select((state) => state.keys))) ...?other.tags}.toList()..sort();
-    final hasSpaces = ref.watch(syncProvider.select((sync) => sync.settings?.spaces.isNotEmpty ?? false));
+    final hasSpaces = ref.watch(hasSpacesToPickProvider);
 
     // A PGP key too long for one code shows its fingerprint there instead (openspec: add-pgp-contacts)
     Widget publicRow(String label, String text, String extension, {String? fingerprint}) => Padding(
@@ -417,11 +460,12 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 ],
                 KeyFacts(
                   parsed: parsed,
-                  onSubkey: key.kind == KeyKind.pgp && _refusalOf(key) == null
+                  onSubkey: key.kind == KeyKind.pgp && !readOnly && _refusalOf(key) == null
                       ? (i) => unawaited(_change(() => showKeyExpirySheet(context, key, subkey: parsed.pgp!.subkeys[i].fingerprint)))
                       : null,
                   now: ref.watch(clockProvider)(),
                   cardSerial: key.isOnCard ? cardKeySerial(key) ?? '' : null,
+                  cardPartly: cardPartly,
                   cardGone: key.isOnCard && cardNoLongerHolds(key, ref.watch(cardsSeenProvider)),
                   extra: [
                     if (key.kind != KeyKind.pgp && key.expiresOn != null)
@@ -470,8 +514,8 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                     ],
                   ),
                 ],
-                // A key on a security key has no private half here to show, copy or export
-                if (!key.isOnCard) ...[
+                // A key wholly on a security key has no private half here to show, copy or export
+                if (!key.isOnCard || cardPartly) ...[
                   SectionLabel(context.t('keys.private.title')),
                   Group(
                     children: [
@@ -495,9 +539,22 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                     ],
                   ),
                 ],
-                if (key.kind == KeyKind.pgp) ...[SectionLabel(context.t('keys.change.title')), _changeSection(key, parsed, locale)],
+                if (key.kind == KeyKind.pgp && !readOnly) ...[
+                  SectionLabel(context.t('keys.change.title')),
+                  _changeSection(key, parsed, locale),
+                ],
                 const SizedBox(height: 18),
+                // Taken home, the form must no longer name the space, or saving would put the item back there
+                SpaceGoneNotice(
+                  entry: key,
+                  moved: () => setState(() {
+                    _spaceId = null;
+                    _opened = _opened?.copyWith(spaceId: unset);
+                  }),
+                ),
+                if (readOnly) ...[const SpaceReadOnlyNotice(), const SizedBox(height: 14)],
                 TextField(
+                  readOnly: readOnly,
                   enableIMEPersonalizedLearning: false,
                   controller: _name,
                   decoration: InputDecoration(labelText: context.t('keys.field.name')),
@@ -507,6 +564,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   const SizedBox(height: 14),
                   TextField(
                     key: const ValueKey('key-expires-on-field'),
+                    readOnly: readOnly,
                     enableIMEPersonalizedLearning: false,
                     controller: _expiresOn,
                     keyboardType: TextInputType.datetime,
@@ -522,6 +580,7 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                 ],
                 const SizedBox(height: 14),
                 TextField(
+                  readOnly: readOnly,
                   enableIMEPersonalizedLearning: false,
                   controller: _note,
                   minLines: 2,
@@ -530,38 +589,52 @@ class _KeySheetState extends ConsumerState<KeySheet> {
                   decoration: InputDecoration(labelText: context.t('passkeys.note'), alignLabelWithHint: true),
                 ),
                 const SizedBox(height: 14),
-                CustomFieldsEditor(
-                  kind: itemKindOf(key),
-                  fields: _customFields,
-                  onChanged: (next) => setState(() => _customFields = next),
-                  hideSecrets: hidesSecretsOf(ref, key),
-                ),
-                const SizedBox(height: 14),
-                TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
-                // A space's members get the key, private half and all, as they get an account
-                if (hasSpaces || _spaceId != null) ...[
+                if (readOnly)
+                  CustomFieldsView(fields: _customFields, hideSecrets: hidesSecretsOf(ref, key))
+                else ...[
+                  CustomFieldsEditor(
+                    kind: itemKindOf(key),
+                    fields: _customFields,
+                    onChanged: (next) => setState(() => _customFields = next),
+                    hideSecrets: hidesSecretsOf(ref, key),
+                  ),
                   const SizedBox(height: 14),
-                  SpacePicker(value: _spaceId, onChanged: (id) => setState(() => _spaceId = id)),
+                  TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
+                ],
+                // A space's members get the key, private half and all, as they get an account
+                if (!readOnly && (hasSpaces || _spaceId != null)) ...[
+                  const SizedBox(height: 14),
+                  SpacePicker(
+                    entryId: _id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 ],
                 LinkedItemsSection(entry: key),
-                const SizedBox(height: 8),
-                Group(
-                  children: [
-                    GroupRow(
-                      first: true,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      primary: context.t('keys.delete'),
-                      danger: true,
-                      onTap: () => unawaited(_delete(key)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  style: largeButtonStyle,
-                  onPressed: changed && _expiresOnOk ? () => unawaited(_save(key)) : null,
-                  child: Text(context.t('passkeys.save')),
-                ),
+                if (!readOnly) ...[
+                  const SizedBox(height: 8),
+                  Group(
+                    children: [
+                      GroupRow(
+                        first: true,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        primary: context.t('keys.delete'),
+                        danger: true,
+                        onTap: () => unawaited(_delete(key)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    style: largeButtonStyle,
+                    onPressed: changed && _expiresOnOk ? () => unawaited(_save(key)) : null,
+                    child: Text(context.t('passkeys.save')),
+                  ),
+                ],
               ],
             ),
           ),

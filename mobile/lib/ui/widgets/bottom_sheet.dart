@@ -138,7 +138,14 @@ class AppBottomSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SheetHandle(),
-                          Flexible(child: child),
+                          Flexible(
+                            // The keyboard's Next goes on in the form's own order. By place on the screen, a field scrolled
+                            // out of view comes after the buttons under the form, and Next went to Cancel.
+                            child: FocusTraversalGroup(
+                              policy: WidgetOrderTraversalPolicy(),
+                              child: _ShortSheetScroll(child: child),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -151,6 +158,66 @@ class AppBottomSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The height a form needs for its heading, a field and its buttons.
+const _formMinHeight = 320.0;
+
+/// Gives [child] its own height while the sheet has room for it. With less, as with the keyboard open on a phone held sideways,
+/// the fields between the heading and the buttons had none left: the whole of it is laid out [_formMinHeight] high, more with
+/// larger text, and scrolls. A drag that reaches the end of the form goes on to scroll the whole.
+class _ShortSheetScroll extends StatefulWidget {
+  const _ShortSheetScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ShortSheetScroll> createState() => _ShortSheetScrollState();
+}
+
+class _ShortSheetScrollState extends State<_ShortSheetScroll> {
+  // Keeps what was typed, and the keyboard, as the form moves into the scroll view and back
+  final _child = GlobalKey();
+  final _whole = ScrollController();
+
+  @override
+  void dispose() {
+    _whole.dispose();
+    super.dispose();
+  }
+
+  /// Scrolls the whole by what a drag had left over at an end of the form's own scroll view, which would otherwise keep it.
+  bool _passOn(OverscrollNotification overscroll) {
+    if (overscroll.depth != 0 || overscroll.metrics.axis != Axis.vertical || overscroll.dragDetails == null) return false;
+    final whole = _whole.position;
+    final next = (whole.pixels + overscroll.overscroll).clamp(whole.minScrollExtent, whole.maxScrollExtent);
+    if (next != whole.pixels) _whole.jumpTo(next);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final child = KeyedSubtree(key: _child, child: widget.child);
+      final minHeight = _formMinHeight * math.max(1, MediaQuery.textScalerOf(context).scale(14) / 14);
+      if (constraints.maxHeight >= minHeight) return child;
+      return SingleChildScrollView(
+        primary: false,
+        controller: _whole,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: minHeight),
+          child: NotificationListener<OverscrollNotification>(
+            onNotification: _passOn,
+            // A bouncing scroll view keeps what is left over: the form's clamps, and reports it
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(physics: const ClampingScrollPhysics()),
+              child: child,
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// The grab handle at the top of a sheet: a 38 by 5 pill in line2.

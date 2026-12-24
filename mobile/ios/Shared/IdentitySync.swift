@@ -83,9 +83,11 @@ enum IdentitySync {
 
   /// Replaces the identities once after an update that registers fewer of them (exact-host rules, remembered
   /// picks), since those saved by the version before stay in iOS until something replaces them.
-  static func refreshOnce(defaults: UserDefaults = .standard) {
-    guard !defaults.bool(forKey: migrationKey) else { return }
-    refresh { defaults.set(true, forKey: migrationKey) }
+  static func refreshOnce(defaults: UserDefaults = .standard, store: AutofillStore = .shared()) {
+    // Woken in the background with the phone locked, no index can be read: it would remove every
+    // suggestion and count itself done
+    guard !defaults.bool(forKey: migrationKey), !store.isSealed else { return }
+    refresh(store) { defaults.set(true, forKey: migrationKey) }
   }
 
   /// Replaces what iOS suggests with what [store] holds, when Kemlock is on in AutoFill's settings.

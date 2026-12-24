@@ -13,10 +13,13 @@ import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../accounts/tag_input.dart';
 import '../fields/custom_fields_editor.dart';
+import '../fields/unsaved_guard.dart';
 import '../lock/gate_widgets.dart';
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
 import '../sync/kemlock/km_kinds.dart';
+import '../sync/space_picker.dart';
+import '../sync/sync_merge.dart' show canonical;
 import '../vault/owner_check.dart';
 import 'countries.dart';
 import 'identity_sheet.dart' show documentTypeId;
@@ -25,6 +28,8 @@ import 'identity_sheet.dart' show documentTypeId;
 Future<void> showIdentityEditSheet(BuildContext context, {Identity? identity}) => showAppBottomSheet<void>(
   context,
   label: context.t(identity == null ? 'identities.new.title' : 'identities.edit.title'),
+  // A drag would close it without asking about what was typed
+  enableDrag: false,
   builder: (_) => IdentityEditSheet(identity: identity),
 );
 
@@ -122,11 +127,18 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   };
   late final _documents = [for (final document in widget.identity?.documents ?? const <IdentityDocument>[]) _DocumentDraft(document)];
   late var _tags = <String>[...?widget.identity?.tags];
+  late var _spaceId = widget.identity?.spaceId;
+
+  /// The collection picked in [_spaceId], passed with the save of this item alone.
+  CollectionPick? _collection;
 
   /// The custom fields, as the editor last gave them.
   late var _customFields = <CustomField>[...?widget.identity?.fields];
   var _saving = false;
   var _countryReady = false;
+
+  /// The identity as the form gave it when it opened: only what the person changes from it is saved over the vault's identity.
+  Identity? _opened;
 
   TextEditingController _f(String key) => _fields[key]!;
 
@@ -162,6 +174,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _showCountries(Localizations.localeOf(context).languageCode);
+    _opened ??= _draft();
   }
 
   /// Shows the stored country codes as the countries' names, once the language is known.
@@ -194,6 +207,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
     final documents = [for (final draft in _documents) draft.toDocument()];
     return (base ?? Identity(id: newUuid(), name: '', addedAt: 0)).copyWith(
       name: _f('name').text.trim(),
+      spaceId: _spaceId ?? unset,
       title: text('title') ?? unset,
       givenName: text('given') ?? unset,
       middleName: text('middle') ?? unset,
@@ -223,7 +237,9 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   Future<void> _save(Identity draft) async {
     setState(() => _saving = true);
     final controller = ref.read(vaultControllerProvider.notifier);
-    final saved = widget.identity == null ? await controller.addIdentity(draft) : await controller.updateIdentity(draft);
+    final saved = widget.identity == null
+        ? await controller.addIdentity(draft, collection: _collection)
+        : await controller.updateIdentity(draft, from: widget.identity, opened: _opened, collection: _collection);
     if (!mounted) return;
     setState(() => _saving = false);
     if (saved) Navigator.of(context).pop();
@@ -366,7 +382,12 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedGuard(changed: _unsaved, busy: () => _saving, child: _form(context));
+
+  // A new identity's id is made anew by each draft
+  bool _unsaved() => canonical(_draft().toJson()..remove('id')) != canonical(_opened!.toJson()..remove('id'));
+
+  Widget _form(BuildContext context) {
     final language = Localizations.localeOf(context).languageCode;
     final draft = _draft();
     final incomplete = _f('name').text.trim().isNotEmpty && !draft.isComplete;
@@ -385,7 +406,7 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
         ),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, floatingLabelRoom, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 14,
@@ -446,6 +467,17 @@ class _IdentityEditSheetState extends ConsumerState<IdentityEditSheet> {
                   onChanged: (next) => setState(() => _customFields = next),
                   hideSecrets: hidesSecretsOf(ref, widget.identity),
                 ),
+                // Not offered to who has its secrets hidden: moved out of the space they would be theirs to read
+                if (!hidesSecretsOf(ref, widget.identity))
+                  SpacePicker(
+                    entryId: widget.identity?.id,
+                    value: _spaceId,
+                    picked: _collection,
+                    onChanged: (id, picked) => setState(() {
+                      _spaceId = id;
+                      _collection = picked;
+                    }),
+                  ),
                 TagInput(value: _tags, onChanged: (tags) => setState(() => _tags = tags), suggestions: allTags),
                 FilledButton(
                   style: largeButtonStyle,

@@ -267,7 +267,7 @@ void main() {
           keyVersion: alice.keyVersion,
           rootKey: Uint8List(64),
           kx1PrivateKey: priv,
-          sig1PrivateKey: Uint8List(64),
+          sig1PrivateKey: Uint8List.fromList(List.filled(64, 9)),
           kx1PublicKey: alice.bundle.kx1PublicKey,
           sig1PublicKey: alice.bundle.sig1PublicKey,
         ),
@@ -277,6 +277,8 @@ void main() {
         loadAnchor: (id) async => anchor,
         loadCompared: (id) async => true,
         saveAnchor: (id, moved, {afterFence = false, compared = false}) async {},
+        loadRestores: (id) async => const [],
+        saveRestore: (id, restore) async {},
         chainCrypto: const FakeChainCrypto(),
         manifestCrypto: _FakeManifestCrypto(alice.bundle.sig1PublicKey),
         signRecord: (entry, _) async => SignedChainEntry(entry, fakeSignature(alice.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
@@ -284,7 +286,7 @@ void main() {
 
       Future<KmSyncResult> serverRun(KmSpaceSync scope, Lists entries, ScopeState kept, int now) async {
         final result = await scope.sync(rescopedTo(entries, space), kept, now: now);
-        return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped);
+        return (doc: result.doc, known: result.known, state: result.state, skipped: result.skipped, takenIds: result.takenIds);
       }
 
       return (server: server, engine: engine, run: serverRun);

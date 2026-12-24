@@ -5,6 +5,16 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import java.io.File
 import javax.crypto.Cipher
+import org.json.JSONObject
+
+/**
+ * Deletes [files], folders with what is in them, and says whether nothing of them is left. Deleting fails without a word,
+ * and an erase has to know.
+ */
+internal fun removedAll(vararg files: File): Boolean {
+    files.forEach { it.deleteRecursively() }
+    return files.none { it.exists() }
+}
 
 /**
  * The files autofill reads, in `noBackupFilesDir/autofill`, out of Android's backups: the key
@@ -29,8 +39,8 @@ import javax.crypto.Cipher
  * are on, its logins, with their passwords in the copy alone.
  */
 @RequiresApi(Build.VERSION_CODES.O)
-class AutofillStore(context: Context) {
-    private val dir = File(context.noBackupFilesDir, "autofill")
+class AutofillStore internal constructor(private val dir: File) {
+    constructor(context: Context) : this(File(context.noBackupFilesDir, "autofill"))
 
     private fun file(vault: String, suffix: String): File {
         require(validVault.matches(vault)) { "Not a vault id: $vault" }
@@ -50,6 +60,12 @@ class AutofillStore(context: Context) {
         val index = file(vault, INDEX)
         index.exists() && CopyFormat.holdsLogins(index.readText())
     }
+
+    /**
+     * Whether a login form is worth reading: a vault fills passwords, or saves the ones forms send or
+     * suggests new ones, which a vault with no login yet does too, or it could never take its first.
+     */
+    fun readsLoginForms(): Boolean = fillsLogins() || vaults().any { takesLogins(it) || suggestsPasswords(it) }
 
     /** Whether any vault's index holds cards to offer on payment forms. */
     fun fillsCards(): Boolean = vaults().any { vault ->
@@ -90,6 +106,7 @@ class AutofillStore(context: Context) {
     /** Ensures a valid hardware key and wrapped DEK exist, wiping stale copies first if invalidated. */
     fun ensureKey() {
         if (!AutofillKey.isValid(dir)) {
+            // What stays of the old files opens with no key, and doesn't keep a new one from being made
             removeAll()
             AutofillKey.create(dir)
         }
@@ -122,14 +139,40 @@ class AutofillStore(context: Context) {
         if (takes == null) file(vault, TAKES).delete() else writeAtomically(file(vault, TAKES), takes.toJson())
     }
 
-    fun removeVault(vault: String) {
-        for (suffix in listOf(COPY, INDEX, PICKS, PLAIN_PICKS, NO_CODES, TAKES)) file(vault, suffix).delete()
+    /** Removes the vault's files; false when one is still there. */
+    fun removeVault(vault: String): Boolean =
+        removedAll(*listOf(COPY, INDEX, PICKS, PLAIN_PICKS, NO_CODES, TAKES, RENAMES).map { file(vault, it) }.toTypedArray())
+
+    /**
+     * Items of [vault] were given new ids, old to new. The sealed picks can't be rewritten without the key, so the ids
+     * are kept, in the clear as they name nothing but themselves, until the picks are next opened and say the new ones
+     * ([openWith]).
+     */
+    fun renameIds(vault: String, ids: Map<String, String>) {
+        dir.mkdirs()
+        if (file(vault, PICKS).exists()) {
+            // A pick not rewritten yet names its item by the oldest id, so what is kept for that one stands
+            val all = ids + renames(vault).mapValues { ids[it.value] ?: it.value }
+            writeAtomically(file(vault, RENAMES), JSONObject(all).toString())
+        }
+        val plain = file(vault, PLAIN_PICKS)
+        if (!plain.exists()) return
+        runCatching {
+            val picks = CopyFormat.parsePlainPicks(vault, plain.readText())
+            writeAtomically(plain, CopyFormat.plainPicks(picks.map { it.copy(account = ids[it.account] ?: it.account) }))
+        }
     }
 
-    /** Every vault's files and the key. */
-    fun removeAll() {
-        dir.deleteRecursively()
+    private fun renames(vault: String): Map<String, String> = runCatching {
+        val json = JSONObject(file(vault, RENAMES).readText())
+        json.keys().asSequence().associateWith { json.getString(it) }
+    }.getOrDefault(emptyMap())
+
+    /** Every vault's files and the key, which goes even when a file stays; false when one is still there. */
+    fun removeAll(): Boolean {
+        val gone = removedAll(dir)
         AutofillKey.delete()
+        return gone
     }
 
     /** What suggestions may show before biometrics: the indexes and their plain picks. */
@@ -162,19 +205,41 @@ class AutofillStore(context: Context) {
     /** Every vault's copy and picks, opened using a `CryptoObject`-authorized [cipher] off the main thread. */
     fun open(cipher: Cipher): Opened = unlockDek(cipher).use { dek -> openWith(dek) }
 
-    /** Every vault's copy and picks, opened with [dek], compacting any duplicate or oversized `.picks` files. */
+    /**
+     * Every vault's copy and picks, opened with [dek], compacting any duplicate or oversized `.picks` files, and saying in
+     * them the new ids of items given one. A copy that won't open is left out; when none of them decrypts, the key doesn't
+     * open them and its error is thrown.
+     */
     fun openWith(dek: AutofillDek): Opened {
         val accounts = mutableListOf<CopyAccount>()
         val logins = mutableListOf<LoginEntry>()
         val picks = mutableListOf<Pick>()
         val cards = mutableListOf<CardEntry>()
         val identities = mutableListOf<IdentityEntry>()
+        var decrypted = false
+        var failure: Exception? = null
         for (vault in vaults()) {
-            val copy = String(dek.open(file(vault, COPY).readText()))
-            accounts += CopyFormat.parseCopy(copy)
-            logins += CopyFormat.parseLogins(copy)
-            cards += FormFormat.parseCards(copy)
-            identities += FormFormat.parseIdentities(copy)
+            // One vault's damaged copy mustn't stop AutoFill for the others
+            val copy = try {
+                String(dek.open(file(vault, COPY).readText()))
+            } catch (e: Exception) {
+                failure = e
+                continue
+            }
+            decrypted = true
+            try {
+                // All read before any is added, so a copy that fails halfway adds nothing
+                val codes = CopyFormat.parseCopy(copy)
+                val passwords = CopyFormat.parseLogins(copy)
+                val payments = FormFormat.parseCards(copy)
+                val people = FormFormat.parseIdentities(copy)
+                accounts += codes
+                logins += passwords
+                cards += payments
+                identities += people
+            } catch (_: Exception) {
+                continue
+            }
             val sealed = file(vault, PICKS)
             if (sealed.exists()) {
                 val rawLines = sealed.readLines().filter { it.isNotBlank() }
@@ -185,19 +250,24 @@ class AutofillStore(context: Context) {
                         null
                     }
                 }
-                val compacted = compactPicks(decoded)
+                val renamed = renames(vault)
+                val compacted = compactPicks(decoded.map { it.copy(account = renamed[it.account] ?: it.account) })
                 picks += compacted
-                if (compacted.size < rawLines.size) {
+                if (renamed.isNotEmpty() || compacted.size < rawLines.size) {
                     runCatching {
                         if (compacted.isEmpty()) {
                             sealed.delete()
                         } else {
                             writeAtomically(sealed, compacted.joinToString("\n", postfix = "\n") { dek.seal(it.toJson().toByteArray()) })
                         }
+                        // The picks say the new ids now. Kept, the ids would send a pick made later for an old one, which
+                        // may be an item again, to the other item
+                        if (renames(vault) == renamed) file(vault, RENAMES).delete()
                     }
                 }
             }
         }
+        if (!decrypted) failure?.let { throw it }
         return Opened(accounts, logins, picks, cards, identities)
     }
 
@@ -320,6 +390,7 @@ class AutofillStore(context: Context) {
         private const val PLAIN_PICKS = ".picks.json"
         private const val NO_CODES = ".nocodes"
         private const val TAKES = ".takes.json"
+        private const val RENAMES = ".renames.json"
         private const val BREACHED = "breached.json"
         private val validVault = Regex("^[A-Za-z0-9_-]{1,64}$")
 

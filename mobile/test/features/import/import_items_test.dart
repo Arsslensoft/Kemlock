@@ -147,7 +147,7 @@ void main() {
     expect(find.text(t('export.chip.passkeys', {'count': 1})), findsOneWidget);
     expect(find.text(t('import.info.items', {'newCount': 3, 'dupCount': 0})), findsOneWidget);
     expect(find.textContaining(t('import.missingFiles', {'count': 1, 'files': ''}).trim()), findsNothing);
-    await importIt(tester, 'import.button.merge', {'count': 1});
+    await importIt(tester, 'import.button.items');
 
     expect(vault.itemImports.single.keys, [_key]);
     expect(vault.itemImports.single.notes, [note]);
@@ -161,7 +161,7 @@ void main() {
     final bytes = (await tester.runAsync(archiveOf))!;
     await open(tester);
     await chooseAndOpen(tester, bytes);
-    await importIt(tester, 'import.button.merge', {'count': 1});
+    await importIt(tester, 'import.button.items');
 
     await tapOn(tester, find.text('Open'));
     await chooseAndOpen(tester, bytes);
@@ -201,7 +201,7 @@ void main() {
     await open(tester);
     await openJson();
     expect(find.text(t('export.onKey', {'count': 2})), findsOneWidget);
-    await importIt(tester, 'import.button.merge', {'count': 1});
+    await importIt(tester, 'import.button.items');
     expect(vault.keyAccountImports.single, onKey);
 
     await tapOn(tester, find.text('Open'));
@@ -220,7 +220,7 @@ void main() {
     await chooseAndOpen(tester, (await tester.runAsync(() => archiveOf(withPhoto: false)))!);
 
     expect(find.text(t('import.missingFiles', {'count': 1, 'files': 'Passport › photo.jpg'})), findsOneWidget);
-    await importIt(tester, 'import.button.merge', {'count': 1});
+    await importIt(tester, 'import.button.items');
 
     // The note keeps its record of the photo, which shows as missing; the scan is stored
     expect(vault.itemImports.single.notes.single.files.map((file) => file.name), ['scan.pdf', 'photo.jpg']);
@@ -237,7 +237,7 @@ void main() {
     await open(tester);
 
     await chooseAndOpen(tester, Uint8List.fromList(ZipEncoder().encodeBytes(archive)));
-    await importIt(tester, 'import.button.merge', {'count': 1});
+    await importIt(tester, 'import.button.items');
 
     expect(vault.itemImports.single.notes, hasLength(1));
     expect(attachments.files['test'] ?? const {}, isEmpty);
@@ -342,7 +342,12 @@ void main() {
     final checkedAt = DateTime.utc(2026, 11, 3, 9).millisecondsSinceEpoch;
 
     /// The vault holding [held], and the import sheet open on an encrypted export of [inFile].
-    Future<void> openExportOf(WidgetTester tester, List<Contact> inFile, {List<Contact> held = const []}) async {
+    Future<void> openExportOf(
+      WidgetTester tester,
+      List<Contact> inFile, {
+      List<Contact> held = const [],
+      void Function()? whileReading,
+    }) async {
       vault = RecordingVault(contacts: held);
       final json = (await tester.runAsync(() => exportVault(const [_account], const [], 'pw', contacts: inFile, deriveKey: fastKdf)))!;
       await openSheet(
@@ -352,7 +357,10 @@ void main() {
         files: files,
         overrides: [
           attachmentStoreProvider.overrideWithValue(attachments),
-          publicKeyReaderProvider.overrideWithValue(crypto.readPublicKeys),
+          publicKeyReaderProvider.overrideWithValue((input) async {
+            whileReading?.call();
+            return crypto.readPublicKeys(input);
+          }),
         ],
       );
       files.nextPick = PickedFile(name: 'kemlock-export.json', bytes: Uint8List.fromList(utf8.encode(json)), mimeType: 'application/json');
@@ -368,6 +376,16 @@ void main() {
       });
       await tester.pumpAndSettle();
     }
+
+    testWidgets('nothing is imported when the vault locks while the file is taken in', (tester) async {
+      await openExportOf(tester, [contactOf(grace1)], whileReading: () => vault.lock());
+
+      // With a contact beside the code, the button names no count of accounts
+      await importIt(tester, 'import.button.items');
+
+      expect(vault.imports, isEmpty);
+      expect(vault.contactImports, isEmpty);
+    });
 
     testWidgets('the vault lacks are added, listed by name and fingerprint, and not checked', (tester) async {
       final inFile = [contactOf(grace1, checkedAt: checkedAt, note: 'Compared on a call'), contactOf(alan, id: 'c2', name: 'Alan Turing')];
@@ -385,7 +403,7 @@ void main() {
       // A file can say a key was checked when it never was: off unless the person turns it on
       expect(find.text(t('import.contacts.keepChecks.detail')), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-      await importIt(tester, 'import.button.merge', {'count': 1});
+      await importIt(tester, 'import.button.items');
 
       expect(vault.contactImports.single, [for (final contact in inFile) contact.unchecked()]);
       expect(vault.state.contacts.first.note, 'Compared on a call');
@@ -397,7 +415,7 @@ void main() {
       await openExportOf(tester, inFile);
 
       await tapOn(tester, find.byType(Switch));
-      await importIt(tester, 'import.button.merge', {'count': 1});
+      await importIt(tester, 'import.button.items');
 
       expect(vault.contactImports.single, inFile);
       expect(contactStanding(vault.state.contacts.first, contactsNow).checked, isTrue);
@@ -424,7 +442,7 @@ void main() {
       );
 
       expect(find.text(t('import.info.contacts', {'newCount': 1, 'dupCount': 1})), findsOneWidget);
-      await importIt(tester, 'import.button.merge', {'count': 1});
+      await importIt(tester, 'import.button.items');
 
       expect(vault.contactImports.single.map((c) => c.name), ['Alan Turing']);
       expect(vault.state.contacts.first, here);
@@ -436,7 +454,7 @@ void main() {
       final altered = contactOf('contacts/grace-1.foreign-subkey.public.asc', id: 'bad', name: 'Altered', checkedAt: checkedAt);
       await openExportOf(tester, [altered, contactOf(alan, id: 'c2', name: 'Alan Turing')]);
 
-      await importIt(tester, 'import.button.merge', {'count': 1});
+      await importIt(tester, 'import.button.items');
 
       expect(vault.contactImports.single.map((c) => c.name), ['Alan Turing']);
       expect(vault.imports.single.accounts, [_account]);
@@ -446,7 +464,7 @@ void main() {
       final untrimmed = contactOf('contacts/rsa3072-certified-photo.public.asc', name: 'Certified');
       await openExportOf(tester, [untrimmed]);
 
-      await importIt(tester, 'import.button.merge', {'count': 1});
+      await importIt(tester, 'import.button.items');
 
       expect(vault.contactImports.single.single.publicKey, contactOf(rsa3072).publicKey);
       expect(vault.contactImports.single.single.publicKey.length, lessThan(untrimmed.publicKey.length));

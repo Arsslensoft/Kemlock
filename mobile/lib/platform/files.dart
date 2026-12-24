@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,9 @@ import '../features/settings/auto_lock.dart';
 import 'scratch.dart';
 
 export 'package:kemlock_ports/kemlock_ports.dart' show PickedFile;
+
+/// The largest key or certificate file read into memory.
+const keyFileLimit = 10 * 1024 * 1024;
 
 /// A file the person picked, left where the picker put it and not read:
 /// for files that may be too large to hold, such as one to encrypt.
@@ -75,8 +79,10 @@ String fileNameOnly(String name) {
 abstract interface class FileService {
   /// Lets the person pick one file of the given extensions (any file when
   /// null); null when they cancelled. The file comes read into memory and
-  /// without a path: the copy the picker left in the cache is deleted.
-  Future<PickedFile?> pickFile({List<String>? extensions});
+  /// without a path: the copy the picker left in the cache is deleted. No
+  /// more than [maxBytes] and one is read, so a caller that finds more than
+  /// [maxBytes] refuses the file, however large it is, without holding it.
+  Future<PickedFile?> pickFile({List<String>? extensions, int? maxBytes});
 
   /// Lets the person pick one file of any kind without reading it; null
   /// when they cancelled.
@@ -122,21 +128,29 @@ class PlatformFileService implements FileService {
   final AutoLockHolds _holds;
 
   @override
-  Future<PickedFile?> pickFile({List<String>? extensions}) => _holds.withHeld(() async {
-    final files = await FilePicker.pickFiles(type: extensions == null ? FileType.any : FileType.custom, allowedExtensions: extensions);
-    final file = files.firstOrNull;
+  Future<PickedFile?> pickFile({List<String>? extensions, int? maxBytes}) => _holds.withHeld(() async {
+    final file = await FilePicker.pickFile(type: extensions == null ? FileType.any : FileType.custom, allowedExtensions: extensions);
     if (file == null) return null;
     try {
-      return PickedFile(name: file.name, bytes: await file.xFile.readAsBytes(), mimeType: file.xFile.mimeType);
+      return PickedFile(name: file.name, bytes: await _read(file.xFile, maxBytes), mimeType: file.xFile.mimeType);
     } finally {
       // Read or not, the picker's plain copy doesn't stay in the cache
       deletePickedCopy(file.path, await scratchRoots());
     }
   });
 
+  static Future<Uint8List> _read(XFile file, int? maxBytes) async {
+    if (maxBytes == null) return file.readAsBytes();
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in file.openRead(0, maxBytes + 1)) {
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
+
   @override
   Future<PickedPath?> pickFilePath() => _holds.withHeld(() async {
-    final file = (await FilePicker.pickFiles()).firstOrNull;
+    final file = await FilePicker.pickFile();
     final path = file?.path;
     if (file == null || path == null) return null;
     return PickedPath(name: file.name, size: await file.length() ?? await File(path).length(), path: path);
@@ -186,8 +200,13 @@ class PlatformFileService implements FileService {
   Future<SaveResult> saveFileFrom(String path, String fileName, {String mimeType = 'application/octet-stream'}) =>
       _holds.withHeld(() async {
         if (Platform.isAndroid) {
-          // The system's save dialog takes the content itself
-          final uri = await FilePicker.saveFile(fileName: fileName, bytes: await File(path).readAsBytes(), mimeType: mimeType);
+          // The system's save dialog takes the content itself, a chunk at a time: a backup with its attached files can be larger
+          // than the app may hold
+          final uri = await FilePicker.saveFileFromStream(
+            fileName: fileName,
+            data: File(path).openRead().map((chunk) => chunk is Uint8List ? chunk : Uint8List.fromList(chunk)),
+            mimeType: mimeType,
+          );
           return uri == null ? const SaveCancelled() : Saved(_displayName(uri, fileName));
         }
         final result = await _sharePath(path, fileName, mimeType);
@@ -252,11 +271,15 @@ class PlatformFileService implements FileService {
   }
 
   /// The chosen file's name as the person sees it, from a content URI's last part.
-  static String _displayName(Uri uri, String fallback) {
-    final last = Uri.decodeComponent(uri.pathSegments.lastOrNull ?? '');
-    final name = last.split(RegExp('[:/]')).last;
-    return name.isEmpty ? fallback : name;
-  }
+  static String _displayName(Uri uri, String fallback) => savedFileName(uri, fallback);
+}
+
+/// The name of the file saved at the content [uri]. Some providers name a document by a number alone
+/// (`msf:19` in Downloads), which is no name: [fallback], the one suggested, is said then.
+String savedFileName(Uri uri, String fallback) {
+  final last = Uri.decodeComponent(uri.pathSegments.lastOrNull ?? '');
+  final name = last.split(RegExp('[:/]')).last;
+  return name.isEmpty || RegExp(r'^\d+$').hasMatch(name) ? fallback : name;
 }
 
 final fileServiceProvider = Provider<FileService>((ref) => PlatformFileService(ref.watch(autoLockHoldsProvider)));

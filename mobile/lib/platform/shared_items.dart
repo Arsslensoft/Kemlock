@@ -350,21 +350,29 @@ class PendingShare extends Notifier<SharedItem?> {
   void inUse(String path) => _inUse.add(path);
 
   /// Every vault was erased: the item goes, the `share/` directory is
-  /// emptied, and the native side deletes what it still keeps.
+  /// emptied, and the native side deletes what it still keeps. Throws when
+  /// something of either stays, after both were tried.
   Future<void> wipe() async {
     drop();
     _inUse.clear();
+    Object? left;
+    Directory? root;
     try {
-      final root = await ref.read(shareTempRootProvider)();
-      if (root.existsSync()) root.deleteSync(recursive: true);
+      root = await ref.read(shareTempRootProvider)();
     } on Object {
-      // Nothing to empty, or the system's to clear
+      // No temporary directory to speak of
+    }
+    try {
+      if (root != null && root.existsSync()) root.deleteSync(recursive: true);
+    } on Object catch (error) {
+      left = error;
     }
     try {
       await ref.read(sharedItemsProvider).clear();
-    } on Object {
-      // Nothing native to clear
+    } on Object catch (error) {
+      left = error;
     }
+    if (left != null) throw StateError('A shared item is still on the phone: $left');
   }
 
   /// The app came back to the front: an item shared [sharedItemLife] ago

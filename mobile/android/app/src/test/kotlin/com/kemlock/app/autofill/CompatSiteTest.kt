@@ -14,6 +14,8 @@ private data class BarNode(
     override val value: String? = null,
     override val displayText: String? = null,
     override val children: List<FieldNode<String>> = emptyList(),
+    override val ownView: Boolean = true,
+    override val isWebContent: Boolean = false,
 ) : FieldNode<String> {
     override val autofillHints: List<String> = emptyList()
     override val htmlTag: String? = null
@@ -54,6 +56,18 @@ class CompatSiteTest {
         assertEquals(CompatSite.Address("gitlab.com", "https"), named.address)
         assertEquals(false, named.focused)
         assertNull(CompatSite.find(listOf(BarNode(children = listOf(BarNode(id = "page"))))))
+    }
+
+    @Test
+    fun aPageCantPassOffAnElementAsTheBar() {
+        val bar = BarNode("b", idEntry = "com.android.chrome:id/url_bar", value = "evil.example")
+        val spoof = BarNode("s", idEntry = "url_bar", value = "bank.example", ownView = false)
+        val page = BarNode(isWebContent = true, children = listOf(BarNode("p", idEntry = "url_bar", value = "bank.example")))
+        assertEquals("evil.example", CompatSite.find(listOf(BarNode(children = listOf(spoof, page, bar))))!!.address!!.host)
+        assertNull(CompatSite.find(listOf(BarNode(children = listOf(spoof, page)))))
+        // Two bars that disagree name no site
+        val other = BarNode("o", idEntry = "url_field", value = "bank.example")
+        assertNull(CompatSite.find(listOf(BarNode(children = listOf(bar, other))))!!.address)
     }
 
     @Test

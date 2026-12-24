@@ -103,87 +103,89 @@ class _SendsPageState extends ConsumerState<SendsPage> {
     final sessionEnded = error is KmError && error.problem == KmProblem.sessionEnded;
     return Scaffold(
       backgroundColor: p.background,
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: ShellPage.padding(context),
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: IconButton(
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () => context.go('/vault'),
+      body: StatusBarScrim(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: ShellPage.padding(context),
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => context.go('/vault'),
+                ),
               ),
-            ),
-            PageTitle(title: context.t('sends.title'), subtitle: context.t('sends.subtitle')),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                FilledButton.icon(
-                  onPressed: offline || service == null || away != null ? null : () => unawaited(_new()),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(context.t('sends.new')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => unawaited(showOpenSendSheet(context)),
-                  icon: const Icon(Icons.link_rounded),
-                  label: Text(context.t('sends.open')),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (offline)
-              OfflineAlert(context.t('sends.offline'))
-            else if (service == null)
-              AppAlert(
-                severity: AlertSeverity.info,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('sends.noSync')),
-                    TextButton(onPressed: () => context.go('/settings'), child: Text(context.t('sends.noSync.action'))),
-                  ],
-                ),
-              )
-            else ...[
-              if (away != null)
-                AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sends.away', {'time': sendsTime(context, away.since)}))),
-              if (error != null && away == null)
+              PageTitle(title: context.t('sends.title'), subtitle: context.t('sends.subtitle')),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: offline || service == null || away != null ? null : () => unawaited(_new()),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(context.t('sends.new')),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: offline ? null : () => unawaited(showOpenSendSheet(context)),
+                    icon: const Icon(Icons.link_rounded),
+                    label: Text(context.t('sends.open')),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (offline)
+                OfflineAlert(context.t('sends.offline'))
+              else if (service == null)
                 AppAlert(
-                  severity: AlertSeverity.error,
+                  severity: AlertSeverity.info,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(sessionEnded ? context.t('sends.sessionEnded') : context.t('sends.loadFailed')),
-                      if (!sessionEnded) TextButton(onPressed: () => unawaited(_load()), child: Text(context.t('sends.retry'))),
+                      Text(context.t('sends.noSync')),
+                      TextButton(onPressed: () => context.go('/settings'), child: Text(context.t('sends.noSync.action'))),
                     ],
                   ),
-                ),
-              if (_loading && sends == null) const LinearProgressIndicator(),
-              if (sends != null && sends.isEmpty)
-                EmptyState(
-                  icon: const Icon(Icons.send_rounded),
-                  title: context.t('sends.empty.title'),
-                  body: context.t('sends.empty.body'),
-                ),
-              if (sends != null && sends.isNotEmpty)
-                Group(
-                  children: [
-                    for (final (i, owned) in sends.indexed)
-                      _SendRow(
-                        key: ValueKey('send:${owned.send.id}'),
-                        owned: owned,
-                        first: i == 0,
-                        onTap: () => unawaited(_openRow(owned)),
-                      ),
-                  ],
-                ),
+                )
+              else ...[
+                if (away != null)
+                  AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sends.away', {'time': sendsTime(context, away.since)}))),
+                if (error != null && away == null)
+                  AppAlert(
+                    severity: AlertSeverity.error,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(sessionEnded ? context.t('sends.sessionEnded') : context.t('sends.loadFailed')),
+                        if (!sessionEnded) TextButton(onPressed: () => unawaited(_load()), child: Text(context.t('sends.retry'))),
+                      ],
+                    ),
+                  ),
+                if (_loading && sends == null) const LinearProgressIndicator(),
+                if (sends != null && sends.isEmpty)
+                  EmptyState(
+                    icon: const Icon(Icons.send_rounded),
+                    title: context.t('sends.empty.title'),
+                    body: context.t('sends.empty.body'),
+                  ),
+                if (sends != null && sends.isNotEmpty)
+                  Group(
+                    children: [
+                      for (final (i, owned) in sends.indexed)
+                        _SendRow(
+                          key: ValueKey('send:${owned.send.id}'),
+                          owned: owned,
+                          first: i == 0,
+                          onTap: () => unawaited(_openRow(owned)),
+                        ),
+                    ],
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

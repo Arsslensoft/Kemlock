@@ -14,6 +14,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/models/trash.dart';
 
 import '../fakes/fake_unlock_keys.dart';
 import 'fast_kdf.dart';
@@ -357,6 +358,29 @@ void main() {
       // Another key pair is another key
       expect(await controller().addKey(_key('k3', 'desktop', public: 'MCowBQYDK2VwAyEAbbbb')), isTrue);
       expect(state().keys, hasLength(2));
+    });
+
+    test('in the Trash are offered back instead of refused as held', () async {
+      await openNew();
+      await controller().addKey(_key('k1', 'laptop'));
+      await controller().deleteKey(state().keys.single);
+
+      expect(await controller().addKey(_key('k2', 'desktop')), isFalse);
+      expect(toast()?.message, t('vault.snack.keyInTrash', {'name': 'laptop'}));
+
+      toast()!.onAction!();
+      await pumpEventQueue();
+      expect(state().keys.single.name, 'laptop');
+    });
+
+    test('with a live copy are refused as held, whatever copy is in the Trash', () async {
+      final session = await vaultStore.setupVault('pw');
+      // As a merge leaves them: the copy it took in the Trash, ahead of the one kept
+      await vaultStore.saveKeys([_key('k1', 'old').movedToTrash(1), _key('k2', 'laptop')], session);
+      await controller().open(session);
+
+      expect(await controller().addKey(_key('k3', 'desktop')), isFalse);
+      expect(toast()?.message, t('vault.snack.keyExists', {'name': 'laptop'}));
     });
 
     test('of an unknown algorithm are told apart by their private half', () async {

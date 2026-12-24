@@ -103,10 +103,8 @@ class _DecryptSheetState extends ConsumerState<DecryptSheet> with ClosesOnLock {
   }
 
   Future<void> _paste() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final text = data?.text;
-    if (text == null || !mounted) return;
-    _input.text = text;
+    final text = await pastedText(context, ref);
+    if (text != null && mounted) _input.text = text;
   }
 
   Future<void> _pickFile() async {

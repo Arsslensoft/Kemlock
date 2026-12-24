@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/bytes.dart';
 import '../../i18n/messages.dart';
 import '../../platform/network.dart';
+import '../../platform/pinned_http.dart' show normalizeFingerprint;
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../settings/offline_alert.dart';
+import 'certificate_trust.dart';
 import 'dav_fields.dart';
 import 'kemlock_setup.dart';
 import 'kemlock_sheet.dart';
@@ -56,6 +58,10 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     // The button turns on once there's a passphrase.
     _passphrase.addListener(() => setState(() {}));
   }
+
+  /// The server whose certificate the last try refused, asked about below the form; [_attempt] looks again each time.
+  String? _untrustedUrl;
+  var _attempt = 0;
 
   @override
   void dispose() {
@@ -111,17 +117,53 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
       );
       if (mounted) _passphrase.clear();
     } catch (e) {
-      if (mounted) setState(() => _error = problemText(context, problemOf(e)));
+      final problem = problemOf(e);
+      // "Couldn't reach the server" would send the person after their network when it is the certificate
+      final untrusted = problem == SyncProblem.network && await _certificateRefused(dav.url);
+      if (mounted) {
+        setState(() {
+          _error = untrusted ? context.t('sync.problem.certificate') : problemText(context, problem);
+          if (untrusted) {
+            _untrustedUrl = dav.url;
+            _attempt++;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /// Whether the server at [url] answers with a certificate this phone doesn't trust; false when that can't be told.
+  Future<bool> _certificateRefused(String url) async {
+    final server = Uri.tryParse(url.trim());
+    if (server == null || server.scheme != 'https' || server.host.isEmpty) return false;
+    try {
+      final shown = await ref.read(kemlockCertificateProbeProvider)(server);
+      final trusted = ref.read(certificatePinsProvider).pinFor(server);
+      // The one already trusted is accepted: the server wasn't reached for another reason
+      return shown != null && (trusted == null || normalizeFingerprint(trusted) != normalizeFingerprint(shown));
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _turnOff() async {
-    final settings = ref.read(syncProvider).settings;
+    final personal = ref.read(syncProvider).settings?.personal;
     final session = ref.read(vaultControllerProvider).session;
-    if (settings == null || session == null) return;
+    if (personal == null || session == null) return;
+    final controller = ref.read(vaultControllerProvider.notifier);
     final store = ref.read(syncProvider.notifier);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: context.t('sync.off.title'),
+      body: Text(context.t('sync.off.davBody', {'host': davHost(personal.dav)})),
+      confirmLabel: context.t('sync.off.confirm'),
+      cancelLabel: context.t('changePw.cancel'),
+    );
+    // Read again: the vault may have locked, or a space been joined, while the question was open
+    final settings = store.snapshot.settings;
+    if (!confirmed || !mounted || !controller.stillOpen(session) || settings == null) return;
     await store.saveSettings(settings.copyWith(personal: null), session);
     await store.forgetScope(personalScope, session);
   }
@@ -196,7 +238,13 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
           ),
         ),
         if (sync.running) LinearProgressIndicator(semanticsLabel: context.t('sync.running')),
+        if (status != null && status.unsent > 0)
+          AppAlert(severity: AlertSeverity.warning, child: Text(context.t('sync.unsent', {'count': status.unsent}))),
         if (status?.problem == SyncProblem.missing) MissingFileChoice(scope: personalScope, enabled: !offline),
+        TrustedCertificate(url: personal.dav.url, onTakenBack: ref.read(syncProvider.notifier).requestSync),
+        // A certificate that changed stops the sync; it goes on only once the person has compared the new one
+        if (status?.problem == SyncProblem.network && !offline)
+          CertificateTrust(url: personal.dav.url, onTrusted: ref.read(syncProvider.notifier).requestSync),
         Text(context.t('sync.on.hint'), style: AppType.caption.copyWith(color: p.textSecondary)),
       ],
     );
@@ -214,6 +262,7 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
       SheetText(context.t('sync.body')),
       if (ref.watch(offlineProvider)) OfflineAlert(context.t('sync.offline.setup')),
       if (_error case final error?) AppAlert(severity: AlertSeverity.error, child: Text(error)),
+      if (_untrustedUrl case final url?) CertificateTrust(key: ValueKey(_attempt), url: url, onTrusted: _connect),
       DavFields(value: _dav, enabled: !_busy, onChanged: (dav) => setState(() => _dav = dav)),
       TextField(
         controller: _passphrase,

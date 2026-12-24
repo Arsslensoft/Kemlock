@@ -13,12 +13,13 @@ class AccentTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final b = context.bmc;
     return Container(
-      height: 20,
+      constraints: const BoxConstraints(minHeight: 20),
       padding: const EdgeInsets.symmetric(horizontal: 7),
       decoration: BoxDecoration(color: b.accentSoft, borderRadius: BorderRadius.circular(6)),
       // As wide as the word, wherever it is put.
       child: Center(
         widthFactor: 1,
+        heightFactor: 1,
         child: Text(
           label.toUpperCase(),
           maxLines: 1,

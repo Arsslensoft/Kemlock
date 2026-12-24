@@ -1,9 +1,9 @@
 # The store build's parts (openspec: add-fdroid-release, design decision 1):
-# the QR scanner and text recognition of Google's ML Kit, PDFium through
-# pdfrx. These are the libraries the free build leaves out, so nothing else in
+# the QR scanner of mobile_scanner, text recognition through picture_text (ML Kit
+# on Android, Vision on iOS), PDFium through pdfrx. These are the libraries the free build leaves out, so nothing else in
 # the app imports them.
 name: kemlock_parts
-description: "Kemlock's store build parts: ML Kit's scanner and text recognition, and pdfrx."
+description: "Kemlock's store build parts: the scanner, text recognition and pdfrx."
 publish_to: "none"
 version: 1.0.0
 
@@ -23,7 +23,9 @@ dependencies:
     path: ../unified_push
   path_provider: ^2.1.6
   mobile_scanner: ^7.4.2
-  google_mlkit_text_recognition: ^1.0.3
+  # Text in pictures: ML Kit on Android, Apple's Vision on iOS, where ML Kit must not come in.
+  picture_text:
+    path: ../picture_text
   pdfrx: ^3.7.0
 
 dev_dependencies:

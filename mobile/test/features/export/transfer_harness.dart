@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -39,8 +40,11 @@ class RecordingVault extends VaultController {
     this.logins = const [],
     this.cards = const [],
     this.identities = const [],
-    this.session,
-  });
+    VaultSession? session,
+  }) : session = session ?? _openSession();
+
+  /// An unlocked vault always has a session: without one the sheets take it for a locked vault. Its keys open nothing.
+  static VaultSession _openSession() => VaultSession(publicKey: Uint8List(1568)..[0] = 1, secretKey: Uint8List(3168)..[0] = 1);
 
   final List<OtpAccount> accounts;
   final List<BackupService> services;

@@ -2,6 +2,7 @@
 /// ask the current password again (the server checks it with a fresh OPAQUE login, so a stolen session changes nothing),
 /// and a fresh code of the second step when the account has one on. The root key stays: it is wrapped again under the new
 /// password, so no item is touched. An address change takes effect only when the link mailed to the new address is opened.
+/// The password sheet also sets the first password of an account a server took over without one.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,8 +12,10 @@ import '../../../i18n/messages.dart';
 import '../../../ui/ui.dart';
 import '../../../vault/vault_controller.dart';
 import '../kemlock/km_account_changes.dart';
+import '../kemlock/km_fresh_proof.dart';
 import '../kemlock/km_models.dart' show KemlockTarget;
 import '../kemlock/km_register.dart' show kmMasterPasswordMin;
+import '../kemlock/km_two_step_api.dart';
 import '../sync_sheet_frame.dart';
 import '../sync_store.dart';
 import 'account_support.dart';
@@ -53,6 +56,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
   var _signOutOthers = true;
   var _sent = false;
   var _done = false;
+  var _needsPasskey = false;
 
   @override
   void initState() {
@@ -72,14 +76,16 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
 
   KmProfile get _profile => widget.profile;
 
+  /// The account has no password at this server yet: there is none to ask for or to change.
+  bool get _first => _profile.canSetFirstPassword;
+
   String? get _problem => _next.text.isEmpty ? null : passwordProblem(_current.text, _next.text, _again.text);
 
   bool get _ready =>
       !busy &&
-      _current.text.isNotEmpty &&
       _next.text.isNotEmpty &&
       _problem == null &&
-      (!_profile.twoStep || _proof.text.trim().isNotEmpty);
+      (_first || (_current.text.isNotEmpty && (!_profile.twoStep || _proof.text.trim().isNotEmpty)));
 
   Future<void> _mailCode() async {
     final sent = await run((connection, account) => kemlockAccountChanges(ref, connection).mailProofCode().then((_) => true));
@@ -91,9 +97,29 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+    // Closed while the keys were read: there is no sheet left to say anything on
+    if (!mounted) return held.wipeKeys();
     final bool? changed;
+    setState(() => _needsPasskey = false);
     try {
       changed = await run((connection, account) async {
+        if (_first) {
+          // A passkey or security key of the account proves it, else this phone's copy of the account's signing key
+          final keyed = await KmTwoStepApi(connection).proofWebauthnOptions() != null;
+          if (!keyed && _profile.twoStep) {
+            if (mounted) setState(() => _needsPasskey = true);
+            return false;
+          }
+          if (!mounted) return false;
+          await kemlockAccountChanges(ref, connection).setFirstPassword(
+            profile: _profile,
+            account: account,
+            password: _next.text,
+            passkey: keyed ? KmFreshProof.later(() async => KmFreshProof.webauthn(await proveWebauthn(context, ref, connection))) : null,
+            secretKey: held,
+          );
+          return true;
+        }
         await kemlockAccountChanges(ref, connection).changePassword(
           profile: _profile,
           account: account,
@@ -112,7 +138,7 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
     if (changed == true && mounted) {
       setState(() {
         _done = true;
-        notice = context.t('kemlock.acct.password.done');
+        notice = context.t(_first ? 'kemlock.acct.password.first.done' : 'kemlock.acct.password.done');
         for (final controller in [_current, _next, _again, _proof]) {
           controller.clear();
         }
@@ -127,29 +153,32 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
       canPop: !busy,
       child: SyncSheetFrame(
         icon: const Icon(Icons.password_rounded),
-        title: context.t('kemlock.acct.password.title'),
+        title: context.t(_first ? 'kemlock.acct.password.first.title' : 'kemlock.acct.password.title'),
         actions: [
           accountClose(context, busy: busy),
           if (!_done)
             FilledButton(
               key: const ValueKey('account-password-change'),
               onPressed: _ready ? _change : null,
-              child: Text(context.t('kemlock.acct.password.change')),
+              child: Text(context.t(_first ? 'kemlock.acct.password.first.set' : 'kemlock.acct.password.change')),
             ),
         ],
         children: [
-          SheetText(context.t('kemlock.acct.password.body')),
+          SheetText(context.t(_first ? 'kemlock.acct.password.first.body' : 'kemlock.acct.password.body')),
           ?alert,
           if (!_done) ...[
-            accountField(
-              context,
-              controller: _current,
-              label: context.t('kemlock.acct.password.current'),
-              enabled: !busy,
-              obscure: true,
-              autofill: const [AutofillHints.password],
-              fieldKey: const ValueKey('account-password-current'),
-            ),
+            if (_needsPasskey)
+              AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.password.first.needsPasskey'))),
+            if (!_first)
+              accountField(
+                context,
+                controller: _current,
+                label: context.t('kemlock.acct.password.current'),
+                enabled: !busy,
+                obscure: true,
+                autofill: const [AutofillHints.password],
+                fieldKey: const ValueKey('account-password-current'),
+              ),
             accountField(
               context,
               controller: _next,
@@ -174,14 +203,16 @@ class _KemlockPasswordSheetState extends ConsumerState<KemlockPasswordSheet> wit
                 severity: AlertSeverity.warning,
                 child: Text(context.t('kemlock.acct.password.problem.$problem', {'min': kmMasterPasswordMin})),
               ),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              value: _signOutOthers,
-              onChanged: busy ? null : (on) => setState(() => _signOutOthers = on),
-              title: Text(context.t('kemlock.acct.password.signOutOthers')),
-              subtitle: Text(context.t('kemlock.acct.password.signOutOthersHint')),
-            ),
-            if (_profile.twoStep) ProofField(controller: _proof, enabled: !busy, onSend: _mailCode, sent: _sent, canSend: _profile.mail),
+            if (!_first)
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _signOutOthers,
+                onChanged: busy ? null : (on) => setState(() => _signOutOthers = on),
+                title: Text(context.t('kemlock.acct.password.signOutOthers')),
+                subtitle: Text(context.t('kemlock.acct.password.signOutOthersHint')),
+              ),
+            if (!_first && _profile.twoStep)
+              ProofField(controller: _proof, enabled: !busy, onSend: _mailCode, sent: _sent, canSend: _profile.mail),
             if (_profile.hasSecretKey) SheetText(context.t('kemlock.acct.password.secretKey')),
             if (busy) const LinearProgressIndicator(),
           ],
@@ -245,6 +276,8 @@ class _KemlockEmailSheetState extends ConsumerState<KemlockEmailSheet> with Acco
     final target = kemlockTargetOf(ref);
     if (keys == null || target == null) return;
     final held = await keys.held(Uri.parse(target.home.url), _profile.userId);
+    // Closed while the keys were read: there is no sheet left to say anything on
+    if (!mounted) return held.wipeKeys();
     final KmEmailChange? change;
     try {
       change = await run((connection, account) {

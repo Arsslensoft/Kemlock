@@ -14,35 +14,60 @@ enum ExportMode { encrypted, plaintext }
 /// the sheet runs out of room, and the [actions] at the bottom right under
 /// a hairline (MUI's `DialogContent dividers`).
 class TransferSheet extends StatelessWidget {
-  const TransferSheet({super.key, required this.icon, required this.title, required this.children, required this.actions});
+  const TransferSheet({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.children,
+    required this.actions,
+    this.scrollsWhole = false,
+  });
 
   final IconData icon;
   final String title;
   final List<Widget> children;
   final List<Widget> actions;
 
+  /// Whether the heading and the buttons scroll away with the content, for content that must be seen whole on a low screen.
+  final bool scrollsWhole;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final heading = DialogHeading(icon: Icon(icon), title: title);
+    const padding = EdgeInsets.fromLTRB(24, 4, 24, 20);
+    final content = DefaultTextStyle.merge(
+      style: AppType.body1.copyWith(color: p.text),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    final buttons = [
+      Divider(height: 1, color: p.divider),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+        child: Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 8, children: actions),
+      ),
+    ];
+    if (scrollsWhole) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            heading,
+            Padding(padding: padding, child: content),
+            ...buttons,
+          ],
+        ),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DialogHeading(icon: Icon(icon), title: title),
+        heading,
         Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-            child: DefaultTextStyle.merge(
-              style: AppType.body1.copyWith(color: p.text),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-            ),
-          ),
+          child: SingleChildScrollView(padding: padding, child: content),
         ),
-        Divider(height: 1, color: p.divider),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-          child: Wrap(alignment: WrapAlignment.end, spacing: 10, runSpacing: 8, children: actions),
-        ),
+        ...buttons,
       ],
     );
   }
@@ -99,6 +124,11 @@ class PasswordField extends StatefulWidget {
 class _PasswordFieldState extends State<PasswordField> {
   bool _shown = false;
 
+  void _toNextField(BuildContext context) {
+    final scope = FocusScope.of(context)..nextFocus();
+    if (widget.revealable && widget.enabled) scope.nextFocus();
+  }
+
   // Shown and copied, the password goes through the secret clipboard
   @override
   Widget build(BuildContext context) => SecretSelection(
@@ -115,6 +145,8 @@ class _PasswordFieldState extends State<PasswordField> {
       contextMenuBuilder: secretTextMenu,
       keyboardType: TextInputType.visiblePassword,
       textInputAction: widget.textInputAction,
+      // "Next" goes to the next field, past the eye, which would only close the keyboard
+      onEditingComplete: widget.textInputAction == TextInputAction.next ? () => _toNextField(context) : null,
       decoration: InputDecoration(
         labelText: widget.label,
         helperText: widget.helperText,

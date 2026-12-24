@@ -8,8 +8,10 @@ import '../features/sync/kemlock/km_host.dart';
 import '../features/sync/kemlock/km_live.dart';
 import '../features/sync/kemlock/km_models.dart';
 import '../features/sync/kemlock_approval.dart';
+import '../features/sync/kemlock_nonces.dart';
 import '../features/sync/sync_store.dart';
 import '../platform/network.dart';
+import '../platform/pinned_http.dart' show CertificatePins;
 
 /// Keeps Kemlock Server's live socket, `/kem/v1/live`, open while the app is in front with the vault unlocked and
 /// Kemlock Server sync on (add-kemlock-server-sync, design 13). The server's `sync` frame runs the scheduler as a
@@ -31,14 +33,23 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
   KmLive? _live;
   KmHost? _liveHost;
   String? _liveHome;
+  String? _liveDevice;
+  late final CertificatePins _pins;
 
   @override
   void initState() {
     super.initState();
+    _pins = ref.read(certificatePinsProvider)..listen(_takenBack);
     final state = WidgetsBinding.instance.lifecycleState;
     _front = state == null || state == AppLifecycleState.resumed;
     _lifecycle = AppLifecycleListener(
       onShow: () {
+        _front = true;
+        _update();
+      },
+      // A host built while a system prompt still covered the app, as after a fingerprint unlock, is never shown:
+      // it only resumes
+      onResume: () {
         _front = true;
         _update();
       },
@@ -48,7 +59,11 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       },
     );
     ref.listenManual(kemlockHostProvider, (_, _) => _update());
-    ref.listenManual(syncProvider.select((sync) => sync.settings?.kemlock?.home.url), (_, _) => _update());
+    // The device too: signing in again makes another, and the socket doesn't sit out the back-off its dead one earned
+    ref.listenManual(
+      syncProvider.select((sync) => (sync.settings?.kemlock?.home.url, sync.settings?.kemlock?.deviceId)),
+      (_, _) => _update(),
+    );
     ref.listenManual(offlineProvider, (_, _) => _update());
     WidgetsBinding.instance.addPostFrameCallback((_) => _update());
   }
@@ -61,20 +76,41 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
     final host = ref.read(kemlockHostProvider);
     final target = ref.read(syncProvider).settings?.kemlock;
     final live = _live;
-    if (live != null && (!_front || host == null || target == null || !identical(host, _liveHost) || target.home.url != _liveHome)) {
+    final moved = target != null && (target.home.url != _liveHome || target.deviceId != _liveDevice);
+    if (live != null && (!_front || host == null || target == null || !identical(host, _liveHost) || moved)) {
       _live = null;
+      // A host that was retired is held no longer
+      _liveHost = null;
       unawaited(live.stop());
     }
     if (_front && host != null && target != null && _live == null && !ref.read(offlineProvider)) {
       _liveHost = host;
       _liveHome = target.home.url;
+      _liveDevice = target.deviceId;
       _live = KmLive(
         upgrade: () => host.liveUpgrade(_currentTarget(target)),
-        connect: ref.read(liveSocketConnectorProvider),
+        connect: (url, {headers = const {}, pin}) => connectWithServerNonce(
+          ref.read(liveSocketConnectorProvider),
+          url,
+          headers: headers,
+          // The certificate trusted on this phone since, in place of the saved target's
+          pin: ref.read(certificatePinsProvider).trustedFor(url, pin),
+          resign: () => host.liveUpgrade(_currentTarget(target)),
+        ),
         onFrame: _frame,
         clock: ref.read(clockProvider),
       )..start();
     }
+  }
+
+  /// A certificate was taken back: the socket may rest on it, so it is closed and opened anew.
+  void _takenBack(String _) {
+    final live = _live;
+    if (live == null) return;
+    _live = null;
+    _liveHost = null;
+    unawaited(live.stop());
+    _update();
   }
 
   /// The target as it is now, for an attempt made after the settings changed.
@@ -94,6 +130,7 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
 
   @override
   void dispose() {
+    _pins.unlisten(_takenBack);
     final live = _live;
     _live = null;
     if (live != null) {

@@ -45,10 +45,13 @@ class MovedFamily {
     family.mover.state = ScopeState(known: first.known, lastSyncAt: 1000, extra: withSeenSeq({}, first.seq));
     final local = scopeLists(family.mover.lists, familyId);
     if (markerWritten) {
-      await family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local);
+      await family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds);
     } else {
       server.withheld.add(serverItemUuid('acc-7', familyUuid));
-      await expectLater(family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local), throwsA(isA<SpaceMoveError>()));
+      await expectLater(
+        family.mover.source.moveSpace(appSpaceId: familyId, name: 'Family', local: local, applyNewIds: noNewIds),
+        throwsA(isA<SpaceMoveError>()),
+      );
       server.withheld.clear();
     }
     return family;

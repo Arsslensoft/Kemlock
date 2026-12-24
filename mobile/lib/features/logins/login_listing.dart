@@ -14,13 +14,13 @@ const newLoginDays = 3;
 /// unsecured one in the warning colour, or, with [changeRequested], a login whose password a space's manager asked to change; else a
 /// login AutoFill saved is tagged New for
 /// [newLoginDays] days, its line saying when it was saved; otherwise a login
-/// whose code is linked (to one of [accountIds]) is tagged Code. Both in the
+/// that has a code ([hasCode], `codeOfLogin`) is tagged Code. Both in the
 /// accent colour.
 LoginListing loginListing(
   Messages messages,
   Login login, {
   required DateTime now,
-  required Set<String> accountIds,
+  required bool hasCode,
   required String locale,
   Set<LoginWarning> warnings = const {},
   bool changeRequested = false,
@@ -39,7 +39,7 @@ LoginListing loginListing(
   }
   if (changeRequested) return LoginListing(tag: messages.t('vault.login.tag.requested'), tone: StatusTone.warning, line: line);
   if (autofilled) return LoginListing(tag: messages.t('vault.login.tag.new'), tone: StatusTone.accent, line: line);
-  if (login.accountId != null && accountIds.contains(login.accountId)) {
+  if (hasCode) {
     return LoginListing(tag: messages.t('vault.login.tag.code'), tone: StatusTone.accent);
   }
   return const LoginListing();

@@ -285,9 +285,10 @@ void main() {
       final started = clock.now;
       await flow.start('me@example.com');
       final outcome = await flow.wait();
-      final approved = outcome as KmApproved;
-      expect(approved.signedIn.account!.rootKey, _test.root);
-      expect(approved.signedIn.session.userId, server.userId);
+      final compare = (outcome as KmApproved).compare;
+      final signed = await compare.confirm([for (final group in compare.asked) compare.fingerprint.split(' ')[group - 1]]);
+      expect(signed.account!.rootKey, _test.root);
+      expect(signed.session.userId, server.userId);
       expect(clock.now.difference(started), const Duration(seconds: 40));
       expect(server.polls, 21, reason: 'a poll at 0 s and then every 2 s up to the answer at 40 s');
     });

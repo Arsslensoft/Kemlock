@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../../core/public_suffixes.dart';
+import '../../models/otp_account.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart' show VaultSession;
@@ -26,6 +27,20 @@ import 'duplicate_merge.dart';
 import 'duplicate_rules.dart' show DuplicateReason;
 import 'duplicate_server.dart';
 import 'duplicate_sites.dart';
+
+/// [groups] with the codes of each split into timed and counter ones. The matcher goes by the secret alone, but the two
+/// make different codes from it, and merging them would lose one.
+List<DuplicateGroup> byCodeType(List<DuplicateGroup> groups) => [
+  for (final group in groups)
+    if (group.items.any((item) => item.item is! OtpAccount))
+      group
+    else
+      for (final type in OtpType.values)
+        if (group.items.where((item) => _codeType(item.item) == type).toList() case final same when same.length > 1)
+          DuplicateGroup(reason: group.reason, items: same),
+];
+
+OtpType _codeType(Object account) => (account as OtpAccount).type ?? OtpType.totp;
 
 /// What the last check found.
 @immutable
@@ -157,6 +172,7 @@ class DuplicatesController extends Notifier<DuplicatesState> {
           keyIdentityOf: dedupKeyIdentity,
         );
       }
+      found = byCodeType(found);
       final now = ref.read(clockProvider)().millisecondsSinceEpoch;
       var answers = await store.loadAnswers(session);
       // Records past their 30 days go when the vault opens, which is when the first check runs

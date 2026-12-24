@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/widgets/detail_pane.dart';
+import '../ui/widgets/status_bar_scrim.dart';
 
 /// The frame of a tab's page, as the layout's `<main>` set it: at most
 /// 600 wide and centred, 16 from the sides, clear of the status bar at the
@@ -34,20 +35,26 @@ class ShellPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final around = padding(context);
     final parts = slivers;
-    if (parts == null) return ListView(controller: controller, padding: around, children: children!);
-    return CustomScrollView(
-      controller: controller,
-      slivers: [
-        SliverPadding(padding: EdgeInsets.only(top: around.top)),
-        for (final sliver in parts)
-          SliverPadding(
-            // Told apart as the sliver inside is, which keeps its state when the ones around it come and go
-            key: sliver.key == null ? null : ValueKey('frame:${sliver.key}'),
-            padding: EdgeInsets.only(left: around.left, right: around.right),
-            sliver: sliver,
-          ),
-        SliverPadding(padding: EdgeInsets.only(bottom: around.bottom)),
-      ],
+    if (parts == null) {
+      return StatusBarScrim(
+        child: ListView(controller: controller, padding: around, children: children!),
+      );
+    }
+    return StatusBarScrim(
+      child: CustomScrollView(
+        controller: controller,
+        slivers: [
+          SliverPadding(padding: EdgeInsets.only(top: around.top)),
+          for (final sliver in parts)
+            SliverPadding(
+              // Told apart as the sliver inside is, which keeps its state when the ones around it come and go
+              key: sliver.key == null ? null : ValueKey('frame:${sliver.key}'),
+              padding: EdgeInsets.only(left: around.left, right: around.right),
+              sliver: sliver,
+            ),
+          SliverPadding(padding: EdgeInsets.only(bottom: around.bottom)),
+        ],
+      ),
     );
   }
 }

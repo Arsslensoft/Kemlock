@@ -53,8 +53,12 @@ class SecretClipboard {
   var _hasActiveCopy = false;
 
   /// Copies [text]; false when the phone refused.
-  Future<bool> copy(String text) async {
-    final delay = _delay();
+  ///
+  /// [atLeast] keeps a copy that is meant to be pasted somewhere else, such as an invitation, long enough to get
+  /// there. It never makes a copy that is left alone expire.
+  Future<bool> copy(String text, {Duration? atLeast}) async {
+    final chosen = _delay();
+    final delay = chosen != null && atLeast != null && chosen < atLeast ? atLeast : chosen;
     String? token;
     try {
       token = await _channel.copy(text, delay?.inSeconds);

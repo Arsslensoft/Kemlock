@@ -56,11 +56,14 @@ class SshApp extends KeysApp {
 
   final clipboard = <String>[];
 
+  /// What checks a signature, set before the app starts to hold an answer back.
+  var checker = sshCheck;
+
   @override
   List<Override> get overrides => [
     ...super.overrides,
     sshSignerProvider.overrideWithValue((pkcs8, namespace, message) async => sshsigSign(await readPkcs8(pkcs8), namespace, message)),
-    sshCheckerProvider.overrideWithValue(sshCheck),
+    sshCheckerProvider.overrideWithValue(checker),
   ];
 
   /// Starts the app on the Vault tab with [keys] in its vault.

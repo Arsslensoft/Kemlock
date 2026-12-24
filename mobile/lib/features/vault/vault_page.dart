@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kemlock_core/vault/item_links.dart' show codeOfLogin;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/encrypted_bar.dart';
@@ -36,6 +37,7 @@ import '../keys/key_standing.dart';
 import '../keys/key_widgets.dart';
 import '../keys/ssh_fingerprint.dart';
 import '../keys/verify_sheet.dart';
+import '../links/link_account.dart';
 import '../logins/login_health.dart';
 import '../logins/login_listing.dart';
 import '../logins/login_sheet.dart';
@@ -45,7 +47,10 @@ import '../security/change_password_requests.dart' show changePasswordRequestsPr
 import '../security/security_page.dart' show SecurityEntryRow;
 import '../settings/prefs.dart';
 import '../spaces/hidden_passwords.dart';
+import '../spaces/space_choices.dart';
 import '../spaces/space_policies_provider.dart';
+import '../sync/account/account_emergency_access.dart' show EmergencyRequestsNotice;
+import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
 import '../trash/trash_page.dart' show TrashEntryRow;
 import 'last_used.dart';
@@ -291,7 +296,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
       );
     }
     // Each login's tag: a health warning, else New for a few days after AutoFill saved it, else Code when one is linked
-    final accountIds = {for (final account in state.accounts) account.id};
+    final accounts = state.accounts;
+    final owner = ref.read(linkAccountProvider);
     final health = ref.read(loginHealthProvider);
     // A login a space's manager asked to change is tagged for the members who can change it
     final hidden = ref.read(hiddenPasswordsProvider);
@@ -306,7 +312,7 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           messages,
           login,
           now: now,
-          accountIds: accountIds,
+          hasCode: codeOfLogin(login, accounts, account: owner) != null,
           locale: locale,
           warnings: health.of(login.id),
           changeRequested: requested.contains(login.id),
@@ -396,6 +402,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
     };
     final activeSpace = _space == null || _space == vaultOwnSpace || spaces.contains(_space) ? _space : null;
     final syncSettings = ref.watch(syncProvider.select((sync) => sync.settings));
+    // The server's spaces are named by the server, asked only while there is a space to filter by
+    final serverNames = spaces.isEmpty ? null : ref.watch(serverSpaceNamesProvider).spaces;
     final filter = ref.watch(shownVaultFilterProvider);
     final searching = _searched.trim().isNotEmpty;
     final items = shownVaultItems(
@@ -450,12 +458,18 @@ class _VaultPageState extends ConsumerState<VaultPage> {
           children: [
             const EncryptedBar(),
             PageTitle(title: context.t('vault.title'), count: items.total == 0 ? null : items.total),
+            const SyncStoppedNotice(),
+            const LeftSpacesNotice(),
+            const EmergencyRequestsNotice(),
             if (items.total == 0) ...[
               const VaultStart(key: ValueKey('vault-start'), whole: true),
               // Codes alone leave the vault at its start, and are still to back up
               const BackupNudge(),
             ] else ...[
-              if (offerReminders) _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
+              // While searching, what was found has the room above the keyboard. Its place in the list stays: without it the
+              // search field under it is made anew at the first letter, and loses the keyboard
+              if (offerReminders)
+                searching ? const SizedBox.shrink() : _RemindersOffer(onAnswer: (accept) => unawaited(_answerOffer(accept))),
               const SizedBox(height: 20),
               Row(
                 children: [
@@ -513,7 +527,8 @@ class _VaultPageState extends ConsumerState<VaultPage> {
               if (spaces.isNotEmpty)
                 VaultSpaceFilter(
                   spaces: spaces,
-                  nameOf: (id) => spaceName(syncSettings, id) ?? policies.nameOf(id) ?? context.t('vault.space.unnamed'),
+                  nameOf: (id) =>
+                      spaceName(syncSettings, id) ?? policies.nameOf(id) ?? serverNames?[id] ?? context.t('vault.space.unnamed'),
                   active: activeSpace,
                   ownSpace: vaultOwnSpace,
                   onSelect: (space) => setState(() {
@@ -663,11 +678,13 @@ class _RemindersOffer extends StatelessWidget {
                     child: Text(context.t('keys.reminders.offer.body'), style: AppType.body2.copyWith(color: p.textSecondary)),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // One under the other when the text is too large for both on a line
+                  OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: 4,
                     children: [
                       TextButton(onPressed: () => onAnswer(false), child: Text(context.t('keys.reminders.offer.dismiss'))),
-                      const SizedBox(width: 4),
                       TextButton(onPressed: () => onAnswer(true), child: Text(context.t('keys.reminders.offer.accept'))),
                     ],
                   ),

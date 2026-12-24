@@ -33,6 +33,19 @@ const _titles = [
   'settings.health.excellent',
 ];
 
+/// Which of the status lines fits [score] items in order out of [total]. The fourth says one step is left and the fifth
+/// that none is, so each is given only when that is so.
+int vaultHealthLevel(int score, int total) {
+  if (total == 0) return 4;
+  final level = (score / total * 4).round();
+  if (level < 3) return level;
+  return switch (total - score) {
+    0 => 4,
+    1 => 3,
+    _ => 2,
+  };
+}
+
 /// The score ring and the checklist at the top of Settings,
 /// `VaultHealthCard.tsx`: each item reflects the vault as it is. The ring
 /// and the status turn amber while more than one item is missing.
@@ -48,7 +61,7 @@ class VaultHealthCard extends StatelessWidget {
     final score = items.where((item) => item.ok).length;
     final total = items.length;
     final strong = score >= total - 1;
-    final status = context.t(_titles[total == 0 ? 4 : (score / total * 4).round()]);
+    final status = context.t(_titles[vaultHealthLevel(score, total)]);
     final colourChange = Motion.reduced(context) ? Duration.zero : const Duration(milliseconds: 400);
 
     return Rise(
@@ -144,9 +157,18 @@ class ScoreRing extends StatelessWidget {
               ),
             ),
           ),
-          Text(
-            '$score/$total',
-            style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w600, color: context.palette.text),
+          // Large text is scaled down to the ring's inside rather than cut off
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$score/$total',
+                maxLines: 1,
+                softWrap: false,
+                style: AppType.mono(fontSize: 17, fontWeight: FontWeight.w600, color: context.palette.text),
+              ),
+            ),
           ),
         ],
       ),
@@ -203,6 +225,18 @@ class _HealthLine extends StatelessWidget {
     final b = context.bmc;
     final ok = item.ok;
     final action = item.action;
+    final stacked = rowStacks(context);
+    final button = (ok && !item.actionWhenOk) || action == null
+        ? null
+        : PressScale(
+            child: FilledButton(
+              style: smallButtonStyle.copyWith(
+                shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
+              ),
+              onPressed: action.onPressed,
+              child: Text(action.label),
+            ),
+          );
     return Container(
       constraints: const BoxConstraints(minHeight: 50),
       decoration: BoxDecoration(
@@ -236,22 +270,12 @@ class _HealthLine extends StatelessWidget {
                       style: AppType.body2.copyWith(fontWeight: FontWeight.w500, color: p.text),
                     ),
                     Text(item.detail, style: AppType.caption.copyWith(color: ok ? p.textSecondary : p.warning)),
+                    if (stacked && button != null) Padding(padding: const EdgeInsets.only(top: 6), child: button),
                   ],
                 ),
               ),
             ),
-            if ((!ok || item.actionWhenOk) && action != null) ...[
-              const SizedBox(width: 12),
-              PressScale(
-                child: FilledButton(
-                  style: smallButtonStyle.copyWith(
-                    shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16)))),
-                  ),
-                  onPressed: action.onPressed,
-                  child: Text(action.label),
-                ),
-              ),
-            ],
+            if (!stacked && button != null) ...[const SizedBox(width: 12), button],
           ],
         ),
       ),

@@ -3,6 +3,8 @@
 // Kemlock make of it (the add-cards-identities-and-websites plan, design
 // decision 8). The words are the copy's `websiteRules.*` messages, so the
 // functions take the translator and have no Flutter import.
+import 'package:kemlock_core/features/duplicates/duplicate_sites.dart' show fillingDomain;
+
 import '../../core/public_suffixes.dart';
 import '../../core/website_rules.dart';
 import '../../models/website_rule.dart';
@@ -25,8 +27,12 @@ String _domain(Translate t, String domain) =>
     domain.startsWith('=') ? t('websiteRules.where.only', {'host': domain.substring(1)}) : t('websiteRules.where.under', {'host': domain});
 
 /// Where phones fill [rules], as the hosts the autofill copy holds for them.
-List<String> phoneHosts(List<WebsiteRule> rules, WebsiteKind kind, {PublicSuffixList? suffixes}) =>
-    phoneDomains(rules, kind, registrable: (host) => _registrable(host, suffixes), isShared: isSharedHost);
+List<String> phoneHosts(List<WebsiteRule> rules, WebsiteKind kind, {PublicSuffixList? suffixes}) => phoneDomains(
+  rules,
+  kind,
+  registrable: (host) => fillingDomain(host, suffixes: suffixes),
+  isShared: isSharedHost,
+);
 
 /// Where the browser fills [rule]: the whole address it is saved with, as `fillsOn` answers.
 String browserWhere(Translate t, WebsiteRule rule, {PublicSuffixList? suffixes}) {

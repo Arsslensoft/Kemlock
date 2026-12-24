@@ -41,6 +41,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: The tag is the pubspec's version
+        run: tool/ci/check_release_version.sh
+
       - name: Build the release container
         run: docker build -t kemlock-release -f mobile/tool/release/Containerfile mobile/tool/release
 

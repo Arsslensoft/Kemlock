@@ -231,47 +231,89 @@ void main() {
       expect(rig.card.log.where((line) => line.startsWith('generate')), hasLength(1), reason: 'finishing makes no new key');
     });
 
-    testWidgets('after the sheet is closed, a card with slot metadata still offers Finish; a standard-only one reads Empty', (
-      tester,
-    ) async {
-      for (final maker in [true, false]) {
-        final rig = await openPivRig(
-          tester,
-          card: FakePivCard(makerCommands: maker),
-          kinds: nfc,
-        );
-        await rig.openCertificates();
-        await rig.addTo(PivSlot.cardAuthentication);
-        rig.phone.removeWhen = (frame) => frame.length > 3 && frame[1] == 0x87 && frame[3] == PivSlot.cardAuthentication.key;
-        await _fill(rig, PivSlot.cardAuthentication);
-        expect(find.text(t('piv.generate.dropped')), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel(t('export.close')).last);
-        await tester.pumpAndSettle();
-        rig.phone.removeWhen = null;
-        await rig.keys.present(rig.key, nfc);
-
-        expect(
-          find.descendant(
-            of: find.ancestor(of: find.text('9e'), matching: find.byType(GroupRow)).last,
-            matching: find.text(t('piv.empty')),
-          ),
-          findsOneWidget,
-        );
-        await rig.addTo(PivSlot.cardAuthentication);
-        expect(find.text(t('piv.generate.keyOnly')), maker ? findsOneWidget : findsNothing, reason: 'maker: $maker');
-        expect(find.text(t('piv.generate.finish')), maker ? findsOneWidget : findsNothing);
-        if (maker) {
-          await _fill(rig, PivSlot.cardAuthentication, finish: true);
-          expect(
-            samePublicKey(
-              readCertificate(rig.card.certificate(PivSlot.cardAuthentication)!).publicKey!,
-              publicOf(rig.card.keys[PivSlot.cardAuthentication]!),
-            ),
-            isTrue,
+    testWidgets(
+      'after the sheet is closed, a card with slot metadata says it holds a key and offers Finish; a standard-only one reads Empty',
+      (tester) async {
+        for (final maker in [true, false]) {
+          final rig = await openPivRig(
+            tester,
+            card: FakePivCard(makerCommands: maker),
+            kinds: nfc,
           );
+          await rig.openCertificates();
+          await rig.addTo(PivSlot.cardAuthentication);
+          rig.phone.removeWhen = (frame) => frame.length > 3 && frame[1] == 0x87 && frame[3] == PivSlot.cardAuthentication.key;
+          await _fill(rig, PivSlot.cardAuthentication);
+          if (!maker) {
+            // The card can't say the slot is empty, so it is asked about first
+            await tester.tap(find.widgetWithText(FilledButton, t('piv.generate.replace.confirm')));
+            await tester.pumpAndSettle();
+          }
+          expect(find.text(t('piv.generate.dropped')), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel(t('export.close')).last);
+          await tester.pumpAndSettle();
+          rig.phone.removeWhen = null;
+          await rig.keys.present(rig.key, nfc);
+
+          expect(
+            find.descendant(
+              of: find.ancestor(of: find.text('9e'), matching: find.byType(GroupRow)).last,
+              matching: find.text(t(maker ? 'piv.slot.keyOnly' : 'piv.empty')),
+            ),
+            findsOneWidget,
+          );
+          await rig.addTo(PivSlot.cardAuthentication);
+          expect(find.text(t('piv.generate.keyOnly')), maker ? findsOneWidget : findsNothing, reason: 'maker: $maker');
+          expect(find.text(t('piv.generate.finish')), maker ? findsOneWidget : findsNothing);
+          if (maker) {
+            await _fill(rig, PivSlot.cardAuthentication, finish: true);
+            expect(
+              samePublicKey(
+                readCertificate(rig.card.certificate(PivSlot.cardAuthentication)!).publicKey!,
+                publicOf(rig.card.keys[PivSlot.cardAuthentication]!),
+              ),
+              isTrue,
+            );
+          }
         }
-      }
-    });
+      },
+    );
+  });
+
+  testWidgets('a key with no certificate is not replaced without asking', (tester) async {
+    final card = FakePivCard();
+    card.generate(PivSlot.keyManagement, PivAlgorithm.eccP256);
+    final key = card.keys[PivSlot.keyManagement];
+    final rig = await openPivRig(tester, card: card);
+    await rig.openCertificates();
+    expect(find.text(t('piv.slot.keyOnly')), findsOneWidget);
+
+    await rig.addTo(PivSlot.keyManagement);
+    await rig.keys.tap('piv.generate.instead');
+    expect(find.text(t('piv.generate.hasKey')), findsOneWidget);
+    await _fill(rig, PivSlot.keyManagement);
+
+    expect(find.text(t('piv.generate.replace.body')), findsOneWidget);
+    await tester.tap(find.text(t('export.cancel')).last);
+    await tester.pumpAndSettle();
+    expect(rig.changes, isEmpty);
+    expect(card.keys[PivSlot.keyManagement], same(key));
+  });
+
+  testWidgets('a card that can’t say what a slot holds is asked about before generating', (tester) async {
+    final rig = await openPivRig(tester, card: FakePivCard(makerCommands: false));
+    await rig.openCertificates();
+    await rig.addTo(PivSlot.authentication);
+    expect(find.text(t('piv.generate.mayHold')), findsOneWidget);
+    // Reading a card without metadata tries the factory management key once: only what comes after counts
+    rig.card.log.clear();
+
+    await _fill(rig, PivSlot.authentication);
+
+    expect(find.text(t('piv.generate.replace.maybe')), findsOneWidget);
+    await tester.tap(find.text(t('export.cancel')).last);
+    await tester.pumpAndSettle();
+    expect(rig.changes, isEmpty);
   });
 
   testWidgets('the identifier objects are written on a card without them, and the identifier renewed with each certificate', (

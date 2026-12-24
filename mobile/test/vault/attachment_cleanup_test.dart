@@ -7,6 +7,8 @@ import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/core/toasts.dart';
 import 'package:kemlock/crypto/bytes.dart';
+import 'package:kemlock/features/duplicates/dedup_store.dart';
+import 'package:kemlock/features/duplicates/duplicate_merge.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/vault/attachment_store.dart';
@@ -127,6 +129,39 @@ void main() {
     // The removed one was a day old and named by no note; the fresh one may
     // still be Undone or saved, and the kept one is named
     expect(files.files['main']!.keys.toList()..sort(), ['fresh', 'kept']);
+  });
+
+  test('the files of the items a merge took stay while the merge can be undone', () async {
+    final session = await vaultStore.setupVault('pw');
+    await controller().open(session);
+    final old = now.subtract(const Duration(days: 30));
+    final file = await attach('main', 'f1', at: old);
+    // A record of a merge that deleted the note with the attachment outright, as merges did before they used the Trash
+    final record = MergeRecord(
+      id: 'm1',
+      at: now.millisecondsSinceEpoch,
+      kind: 'note',
+      kept: SecureNote(id: 'n1', title: 'Passport', addedAt: 0).toJson(),
+      removed: [
+        SecureNote(id: 'n2', title: 'Passport', addedAt: 0, attachments: [file]).toJson(),
+      ],
+    );
+    final answers = DedupStore(vaultStore);
+    await answers.saveAnswers((await answers.loadAnswers(session)).withMerge(record), session);
+    controller().lock();
+
+    await controller().open(await vaultStore.unlockVault('pw'));
+    await pumpEventQueue();
+
+    expect(files.files['main']!.keys, ['f1']);
+
+    // Past the 30 days of Undo the file goes like any other
+    now = now.add(const Duration(days: 31));
+    controller().lock();
+    await controller().open(await vaultStore.unlockVault('pw'));
+    await pumpEventQueue();
+
+    expect(files.files['main']?.keys.toList() ?? const <String>[], isEmpty);
   });
 
   test("the sweep leaves other vaults' files alone", () async {

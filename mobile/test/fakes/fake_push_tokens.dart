@@ -20,7 +20,7 @@ class FakePushTokens implements PushTokens {
   FakePushTokens.none() : this(available: false, startAnswer: false);
 
   /// An iPhone's push: a token of kind `apns`, and no distributor to choose.
-  FakePushTokens.apns([String token = 'relay-token']) : this(token: (kind: pushKindApns, token: token));
+  FakePushTokens.apns([String token = 'relay-token']) : this(token: (kind: pushKindApns, token: token, keys: null));
 
   /// An Android phone's push: UnifiedPush through the [installed] distributors.
   FakePushTokens.unifiedPush({PushToken? token, List<PushDistributor> installed = const [], PushDistributor? inUse})
@@ -44,11 +44,17 @@ class FakePushTokens implements PushTokens {
   /// What [start] and [change] answer.
   bool startAnswer;
 
+  /// Runs while the system's screen for choosing a distributor would be up.
+  void Function()? onStart;
+
   /// What was asked, in order: `pushToken`, `start`, `change`, `stop`.
   final calls = <String>[];
 
   /// Nudges as a test makes them arrive.
   final nudges = StreamController<PushNudge>.broadcast();
+
+  /// When the sign-in request of the next nudge ends.
+  DateTime? until;
 
   /// A change of token, as a test makes it arrive.
   final changes = StreamController<void>.broadcast();
@@ -60,7 +66,7 @@ class FakePushTokens implements PushTokens {
   }
 
   @override
-  Stream<PushNudge> get onMessage => nudges.stream;
+  Stream<PushMessage> get onMessage => nudges.stream.map((nudge) => (nudge: nudge, until: until));
 
   @override
   Stream<void> get onTokenChanged => changes.stream;
@@ -71,6 +77,7 @@ class FakePushTokens implements PushTokens {
   @override
   Future<bool> start() async {
     calls.add('start');
+    onStart?.call();
     if (startAnswer && installed.isNotEmpty) inUse ??= installed.first;
     return startAnswer;
   }

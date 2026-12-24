@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
+import '../../vault/new_ids.dart';
 import '../../vault/vault_controller.dart';
 import '../../vault/vault_providers.dart';
 import '../../vault/vault_store.dart' show VaultSession;
@@ -96,13 +99,33 @@ class LastUsedNotifier extends Notifier<Map<String, int>> {
     }
   }
 
+  /// Moves the times of items given a new id to it.
+  Future<void> follow() => _pending = _pending
+      .then((_) async {
+        final session = ref.read(vaultControllerProvider).session;
+        if (session == null) return;
+        await _current();
+        if (!ref.mounted) return;
+        final next = _kept(state);
+        if (mapEquals(next, state)) return;
+        state = next;
+        await _write(next, session);
+      })
+      .catchError((Object _) {});
+
   /// [times] without the items the open vault no longer holds, and no more than [lastUsedKept] of the newest.
   Map<String, int> _kept(Map<String, int> times) {
     final held = _itemIds(ref.read(vaultControllerProvider));
-    final kept = {
-      for (final MapEntry(:key, :value) in times.entries)
-        if (held.contains(key)) key: value,
-    };
+    final renamed = ref.read(newIdsProvider);
+    final kept = <String, int>{};
+    // An item given a new id keeps its time. Joined with one already under that id, it takes the time of that one: the times
+    // under an id no entry has are read first, and an entry's own goes over them
+    for (final moved in const [true, false]) {
+      for (final MapEntry(:key, :value) in times.entries) {
+        final id = held.contains(key) ? key : currentIdIn(renamed, key);
+        if (held.contains(id) && (id != key) == moved) kept[id] = moved ? max(value, kept[id] ?? 0) : value;
+      }
+    }
     if (kept.length <= lastUsedKept) return kept;
     final newest = kept.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return {for (final entry in newest.take(lastUsedKept)) entry.key: entry.value};

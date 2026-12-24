@@ -108,6 +108,85 @@ class _KeyAccountCardState extends ConsumerState<KeyAccountCard> {
             valueListenable: _copied,
             builder: (context, copied, _) {
               final showNext = urgent && !copied && next != null;
+              // Large text leaves no room for the name beside the code, which then goes under it
+              final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
+              final names = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: fontSans,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.15,
+                      height: 1.4,
+                      color: p.text,
+                    ),
+                  ),
+                  if (subLabel.isNotEmpty)
+                    Text(
+                      subLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontFamily: fontSans, fontSize: 13, height: 1.4, color: p.textSecondary),
+                    ),
+                ],
+              );
+              final codeColumn = code == null
+                  ? null
+                  : Column(
+                      crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (fresh != null && account.period != 30) ...[
+                              CountdownRing(remaining: remaining, period: account.period, size: 18, stroke: 2),
+                              const SizedBox(width: 8),
+                            ],
+                            CodeDigits(
+                              code: code,
+                              style: TextStyle(fontSize: code.length == 8 ? 19 : 22, color: urgent ? p.warning : p.text),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: MediaQuery.textScalerOf(context).scale(14),
+                          child: copied
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.check_rounded, size: 13, color: b.accentText),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      context.t('accountCard.tooltip.copied'),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      style: TextStyle(
+                                        fontFamily: fontSans,
+                                        fontSize: 11,
+                                        height: 14 / 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: b.accentText,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : showNext
+                              ? Text(
+                                  context.t('accountCard.next', {'code': formatCode(next.code)}),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: AppType.mono(fontSize: 11, color: b.faint).copyWith(height: 14 / 11),
+                                )
+                              : null,
+                        ),
+                      ],
+                    );
               return AnimatedContainer(
                 duration: reduced ? Duration.zero : const Duration(milliseconds: 450),
                 curve: Ease.standard,
@@ -136,85 +215,20 @@ class _KeyAccountCardState extends ConsumerState<KeyAccountCard> {
                                     KeyAccountTile(name: name),
                                     const SizedBox(width: 14),
                                     Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            name,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontFamily: fontSans,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: -0.15,
-                                              height: 1.4,
-                                              color: p.text,
-                                            ),
-                                          ),
-                                          if (subLabel.isNotEmpty)
-                                            Text(
-                                              subLabel,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(fontFamily: fontSans, fontSize: 13, height: 1.4, color: p.textSecondary),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (code != null) ...[
-                                      const SizedBox(width: 14),
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.end,
-                                        children: [
-                                          Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (fresh != null && account.period != 30) ...[
-                                                CountdownRing(remaining: remaining, period: account.period, size: 18, stroke: 2),
-                                                const SizedBox(width: 8),
+                                      child: stacked
+                                          ? Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                names,
+                                                if (codeColumn != null) ...[
+                                                  const SizedBox(height: 4),
+                                                  FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: codeColumn),
+                                                ],
                                               ],
-                                              CodeDigits(
-                                                code: code,
-                                                style: TextStyle(fontSize: code.length == 8 ? 19 : 22, color: urgent ? p.warning : p.text),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
-                                          SizedBox(
-                                            height: 14,
-                                            child: copied
-                                                ? Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Icon(Icons.check_rounded, size: 13, color: b.accentText),
-                                                      const SizedBox(width: 4),
-                                                      Text(
-                                                        context.t('accountCard.tooltip.copied'),
-                                                        maxLines: 1,
-                                                        softWrap: false,
-                                                        style: TextStyle(
-                                                          fontFamily: fontSans,
-                                                          fontSize: 11,
-                                                          height: 14 / 11,
-                                                          fontWeight: FontWeight.w600,
-                                                          color: b.accentText,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  )
-                                                : showNext
-                                                ? Text(
-                                                    context.t('accountCard.next', {'code': formatCode(next.code)}),
-                                                    maxLines: 1,
-                                                    softWrap: false,
-                                                    style: AppType.mono(fontSize: 11, color: b.faint).copyWith(height: 14 / 11),
-                                                  )
-                                                : null,
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                            )
+                                          : names,
+                                    ),
+                                    if (!stacked && codeColumn != null) ...[const SizedBox(width: 14), codeColumn],
                                   ],
                                 ),
                               ),

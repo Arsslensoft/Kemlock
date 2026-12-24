@@ -3,6 +3,7 @@
 // its own id inside, which the check reads back.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_move.dart';
@@ -67,6 +68,8 @@ void main() {
       oldStore: _Old(),
       lists: () => current,
       oldState: () async => const ScopeState(known: []),
+      applyNewIds: (_) async {},
+      copyKey: Uint8List(32),
       applySynced: (synced) async => current = synced.doc,
       clock: () => DateTime.fromMillisecondsSinceEpoch(moveNow),
     ).run();

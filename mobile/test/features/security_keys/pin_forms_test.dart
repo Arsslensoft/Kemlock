@@ -262,6 +262,40 @@ void main() {
     expect(keyRow('securityKeys.pin.change'), findsOneWidget);
   });
 
+  testWidgets('a "set" form meeting a key that took a PIN since sends it none', (tester) async {
+    final fido = FakeFidoKey();
+    final key = FakeKey(ctap: fido);
+    final rig = await openKeySheet(tester);
+    final device = await rig.present(key, nfc);
+    await rig.remove(device);
+    await rig.tapRow('securityKeys.pin.set');
+    // As a first try that set it and was cut off before the key was read again
+    fido.pin = '123456';
+
+    await _fill(rig, ['123456', '123456'], 'securityKeys.pin.set.save');
+    await rig.present(key, nfc);
+
+    expect(find.text(t('securityKeys.pin.already')), findsOneWidget);
+    expect(KeySheetRig.pinRequests(fido), isEmpty);
+    expect(fido.pin, '123456');
+  });
+
+  testWidgets('the PIN typed for one key never goes to another', (tester) async {
+    final first = FakeKey(ctap: FakeFidoKey(pin: '123456'));
+    final other = FakeFidoKey(pin: '999999', aaguid: List.filled(16, 0x11));
+    final rig = await openKeySheet(tester);
+    final device = await rig.present(first, nfc);
+    await rig.remove(device);
+    await rig.tapRow('securityKeys.pin.change');
+
+    await _fill(rig, ['123456', '654321', '654321'], 'securityKeys.pin.change');
+    await rig.present(FakeKey(ctap: other), nfc);
+
+    expect(find.text(t('securityKeys.pin.otherKey')), findsOneWidget);
+    expect(KeySheetRig.pinRequests(other), isEmpty);
+    expect(other.pin, '999999');
+  });
+
   test('link kinds used here are the two FIDO2 runs over on Android', () {
     expect(nfc.single, SecurityKeyLinkKind.nfc);
     expect(usb, contains(SecurityKeyLinkKind.usbHid));
