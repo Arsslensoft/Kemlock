@@ -21,6 +21,7 @@ void main() {
   // The old name, put together here so that replacing the word in the repository doesn't rewrite what is expected
   final lower = ['kem', 'lock'].join();
   final upper = ['Kem', 'lock'].join();
+  const androidId = 'com.arsslensoft.klavidor';
 
   /// That each of [expected] still stands in the file at [path], from `mobile/`.
   void holds(String path, List<String> expected) {
@@ -69,10 +70,20 @@ void main() {
     ]);
   });
 
+  test('F-Droid’s recipe and the release build use Android’s app id', () {
+    holds('tool/fdroid/$androidId.yml', ['/home/vagrant/build/$androidId,']);
+    holds('tool/release/build.sh', ['src=/home/vagrant/build/$androidId\n']);
+  });
+
   test('Android’s app id, services, keys and preference files', () {
     const manifest = 'android/app/src/main/AndroidManifest.xml';
     final kotlin = 'android/app/src/main/kotlin/com/$lower/app';
-    holds('android/app/build.gradle.kts', ['applicationId = "com.$lower.app"']);
+    // The id is the new name's since 0.2.1, before the app was public. The Kotlin package kept the old one, and the
+    // class names the system stores begin with it.
+    holds('android/app/build.gradle.kts', ['applicationId = "$androidId"', 'namespace = "com.$lower.app"']);
+    for (final settings in ['autofill_service', 'credential_provider']) {
+      holds('android/app/src/main/res/xml/$settings.xml', ['android:settingsActivity="com.$lower.app.MainActivity"']);
+    }
     // The system keeps the person's choice of autofill, passkey, mail and push service by these class names
     holds(manifest, [
       'android:name=".autofill.${upper}AutofillService"',
