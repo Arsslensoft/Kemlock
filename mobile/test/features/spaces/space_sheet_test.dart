@@ -681,7 +681,7 @@ class _Source implements ServerSpacesSource {
   @override
   Future<ServerSpaceEntry> make(String name) async {
     made.add(name);
-    final entry = (id: 'new', name: name, status: 'owner');
+    final entry = (id: 'new', name: name, status: 'owner', inviter: null);
     entries.add(entry);
     return entry;
   }
@@ -696,10 +696,10 @@ void _listTests() {
 
     testWidgets('lists a person’s server spaces apart from their WebDAV ones, each with its status, in ${locale.name}', (tester) async {
       final source = _Source([
-        (id: 'a', name: 'Example Co', status: 'owner'),
-        (id: 'b', name: 'Family', status: 'invited'),
-        (id: 'c', name: 'Odd', status: 'cantBeChecked'),
-        (id: 'd', name: 'Team', status: 'keysNeedReplacing'),
+        (id: 'a', name: 'Example Co', status: 'owner', inviter: null),
+        (id: 'b', name: 'Family', status: 'invited', inviter: null),
+        (id: 'c', name: 'Odd', status: 'cantBeChecked', inviter: null),
+        (id: 'd', name: 'Team', status: 'keysNeedReplacing', inviter: null),
       ]);
       await pumpScreen(
         tester,

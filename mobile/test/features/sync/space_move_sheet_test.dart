@@ -279,7 +279,7 @@ void main() {
   for (final entry in {SpaceCopy.bridged: false, SpaceCopy.joined: false, SpaceCopy.offered: true, SpaceCopy.moving: true}.entries) {
     testWidgets('lists the server space of an invitation on a ${entry.key.name} space: ${entry.value}', (tester) async {
       final uuid = spaceUuid(_id);
-      final source = _ListSource([(id: uuid, name: 'Family', status: 'invited')]);
+      final source = _ListSource([(id: uuid, name: 'Family', status: 'invited', inviter: null)]);
       final kit = SyncSheetKit();
       await kit.pump(tester, showSpacesSheet, overrides: [serverSpacesSourceProvider.overrideWithValue(source)]);
       await kit.save(
@@ -303,7 +303,7 @@ void main() {
 
   testWidgets('lists an invitation to a space this phone holds only in WebDAV, so it can be accepted on this phone', (tester) async {
     final uuid = spaceUuid(_id);
-    final source = _ListSource([(id: uuid, name: 'Family', status: 'invited')]);
+    final source = _ListSource([(id: uuid, name: 'Family', status: 'invited', inviter: null)]);
     final kit = SyncSheetKit();
     await kit.pump(tester, showSpacesSheet, overrides: [serverSpacesSourceProvider.overrideWithValue(source)]);
     await kit.save(SyncSettings(spaces: [_space()]));

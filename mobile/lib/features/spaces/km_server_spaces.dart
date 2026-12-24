@@ -351,10 +351,16 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
         id: listed.id,
         name: name ?? shortId(listed.id),
         status: rolledBack ? 'rolledBack' : serverSpaceStatus(state, account.accountId, accepted: listed.accepted, compared: compared),
+        inviter: _inviterOf(state?.member(account.accountId), listed.inviter),
       ));
     }
     return entries;
   });
+
+  /// [listed], while [me] waits to be confirmed and the verified chain says that same account invited it: an email the
+  /// server gives for anyone else would name the wrong person beside the fingerprint to compare.
+  static SpaceInviter? _inviterOf(SpaceMember? me, SpaceInviter? listed) =>
+      me != null && me.status == MemberStatus.invited && me.invitedBy == listed?.account ? listed : null;
 
   static bool _holdsForEverySpace(KmError e) => switch (e.problem) {
     KmProblem.network || KmProblem.sessionEnded || KmProblem.ssoRequired || KmProblem.rateLimited || KmProblem.unsupported => true,
@@ -393,7 +399,7 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     }
     _lost = null;
     final state = await _sync(space, connection, account).chainState();
-    return (id: space, name: name, status: serverSpaceStatus(state, account.accountId));
+    return (id: space, name: name, status: serverSpaceStatus(state, account.accountId), inviter: null);
   });
 
   /// Whether the space of a creation that got no answer is there after all, and now remembered as this device's.
@@ -884,6 +890,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     await _read();
   }
 
+  /// What to call whoever invited the account, by their id: the one name an invitee is given.
+  Map<String, String> get _inviterName => {if (widget.entry.inviter case final inviter?) inviter.account: inviter.email};
+
   Widget _accept(BuildContext context, SpaceState state, FirstContact contact, List<SignedChainEntry> records, ChainAnchor? anchor) {
     final source = widget.source;
     return AcceptSpaceSheet(
@@ -893,6 +902,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       state: state,
       // An invitee holds no space key, so the name is the start of the id unless the list could open it
       spaceName: widget.entry.name == shortId(widget.entry.id) ? null : widget.entry.name,
+      names: _inviterName,
       pick: (person) => compareWith(state: state, chain: records, person: person, admittedAt: contact.admittedAt ?? 0),
       scan: () => scanFingerprint(context),
       // The anchor is stored, as compared, only once the digits matched
@@ -999,7 +1009,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       data: SpaceSheetData(
         spaceName: withKeptNames([widget.entry], names).single.name,
         collectionNames: _collectionNames,
-        memberNames: _members.names,
+        memberNames: {..._inviterName, ..._members.names},
         offers: _members.offers,
         reconfirm: _members.reconfirm,
       ),

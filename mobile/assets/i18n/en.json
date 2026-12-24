@@ -3857,6 +3857,7 @@
   "spaces.server.leaveOne": "“{single}” allows one space per member, but you are also in “{other}”. Leave one of them.",
   "spaces.server.failed": "Your spaces on Kemlock Server couldn’t be read. Try again later.",
   "spaces.server.row": "{status, select, owner {Owner} admin {Admin} custom {Custom} invited {Invited} accepted {Waiting to be confirmed} cantBeChecked {Can’t be checked} rolledBack {Restored from a backup} compare {Compare fingerprint} keysNeedReplacing {Keys need replacing} other {Member}}",
+  "spaces.server.invitationFrom": "Invitation from {person}",
   "spaces.server.open": "Open",
   "spaces.server.make": "Make a space",
   "spaces.make.title": "Make a space",

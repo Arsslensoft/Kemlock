@@ -78,7 +78,7 @@ void main() {
       final contact = await source.readContact(space);
       await source.rememberAnchor(space, contact.anchor!);
     });
-    await pumpScreen(tester, Scaffold(body: source.sheetFor((id: space, name: 'Example Co', status: 'owner'))));
+    await pumpScreen(tester, Scaffold(body: source.sheetFor((id: space, name: 'Example Co', status: 'owner', inviter: null))));
     await until(tester, find.byType(ServerSpaceSheet));
   }
 

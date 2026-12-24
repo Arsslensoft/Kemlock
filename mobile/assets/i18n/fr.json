@@ -3857,6 +3857,7 @@
   "spaces.server.leaveOne": "« {single} » n’autorise qu’un espace par membre, mais vous êtes aussi dans « {other} ». Quittez l’un des deux.",
   "spaces.server.failed": "Vos espaces sur Kemlock Server n’ont pas pu être lus. Réessayez plus tard.",
   "spaces.server.row": "{status, select, owner {Propriétaire} admin {Administrateur} custom {Personnalisé} invited {Invité} accepted {En attente de confirmation} cantBeChecked {Ne peut pas être vérifié} rolledBack {Restauré depuis une sauvegarde} compare {Empreinte à comparer} keysNeedReplacing {Clés à remplacer} other {Membre}}",
+  "spaces.server.invitationFrom": "Invitation de {person}",
   "spaces.server.open": "Ouvrir",
   "spaces.server.make": "Créer un espace",
   "spaces.make.title": "Créer un espace",
