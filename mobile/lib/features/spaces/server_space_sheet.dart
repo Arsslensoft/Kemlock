@@ -97,6 +97,7 @@ class ServerSpaceSheet extends StatefulWidget {
     this.matchingSeen = false,
     this.markMatchingSeen,
     this.onChanged,
+    this.onConfirmed,
     this.onLeft,
     this.openReport,
     this.copyOpen = false,
@@ -198,6 +199,9 @@ class ServerSpaceSheet extends StatefulWidget {
   final void Function(SpaceState state)? onChanged;
   final VoidCallback? onLeft;
 
+  /// Told when an admin confirmed this account while the sheet was open.
+  final VoidCallback? onConfirmed;
+
   /// Opens the space's security report, for a manager of the space (`canRunSpaceReport`). Left out, the sheet has no such button.
   final VoidCallback? openReport;
 
@@ -267,6 +271,34 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     }
     if (_confirmed) {
       unawaited(_readUnderOld());
+    }
+    if (_waiting) {
+      _asking = Timer.periodic(_askEvery, (_) => unawaited(_askConfirmed()));
+    }
+  }
+
+  /// How often the sheet asks whether the account was confirmed, as it tells the person to keep it open until then. The server
+  /// tells a phone only of the spaces its account is confirmed in, so nothing else says it before the next regular sync.
+  static const _askEvery = Duration(seconds: 10);
+  Timer? _asking;
+  var _asked = false;
+
+  bool get _waiting => _state.member(widget.account)?.status == MemberStatus.invited;
+
+  Future<void> _askConfirmed() async {
+    if (_asked) return;
+    _asked = true;
+    try {
+      final next = await widget.reloadState();
+      if (!mounted || !(next.member(widget.account)?.isConfirmed ?? false)) return;
+      _asking?.cancel();
+      setState(() => _state = next);
+      if (mayReviewPending(next, widget.account)) unawaited(_read());
+      widget.onConfirmed?.call();
+    } catch (_) {
+      // Asked again at the next turn
+    } finally {
+      _asked = false;
     }
   }
 
@@ -474,6 +506,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
 
   @override
   void dispose() {
+    _asking?.cancel();
     _email.dispose();
     super.dispose();
   }
@@ -851,7 +884,7 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
   List<Widget> _mainChildren(BuildContext context) {
     final reviews = mayReviewPending(_state, widget.account);
     final me = _state.member(widget.account);
-    final waiting = me != null && me.status == MemberStatus.invited;
+    final waiting = _waiting;
     final mayInvite =
         widget.actions != null &&
         widget.lookupAccount != null &&

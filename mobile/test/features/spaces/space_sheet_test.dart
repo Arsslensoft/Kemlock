@@ -83,6 +83,8 @@ void main() {
     Future<void> Function(String member)? keepReturned,
     Set<String> unchecked = const {},
     Map<String, String>? names,
+    Future<SpaceState> Function()? reloadState,
+    VoidCallback? onConfirmed,
   }) => Scaffold(
     body: ServerSpaceSheet(
       state: chain,
@@ -91,7 +93,8 @@ void main() {
       approve: (change, record) async {},
       drop: (change) async {},
       sign: (entry) async => SignedChainEntry(entry, fakeSignature(who.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
-      reloadState: () async => chain,
+      reloadState: reloadState ?? () async => chain,
+      onConfirmed: onConfirmed,
       now: () => 2000,
       actions: withActions ? actionsFor(who) : null,
       copyOpen: copyOpen,
@@ -622,6 +625,43 @@ void main() {
       });
     });
   }
+
+  testWidgets('a sheet left open while its member waits shows the space once an admin confirmed them', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    final server = build();
+    var asked = 0;
+    var told = 0;
+    var down = true;
+    await pumpScreen(
+      tester,
+      sheet(
+        theo,
+        reloadState: () async {
+          asked++;
+          if (down) throw StateError('the server is away');
+          return server.state;
+        },
+        onConfirmed: () => told++,
+      ),
+    );
+
+    await tester.pump(const Duration(seconds: 10));
+    down = false;
+    await tester.pump(const Duration(seconds: 10));
+    expect(asked, 2, reason: 'a server that is away is asked again');
+    expect(find.text(messages.t('space.waiting.title')), findsOneWidget);
+    expect(told, 0);
+
+    server.confirm(alice, theo);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    expect(find.text(messages.t('space.waiting.title')), findsNothing);
+    expect(find.text(messages.t('space.members.title')), findsOneWidget);
+    expect(told, 1);
+
+    await tester.pump(const Duration(minutes: 1));
+    expect((asked, told), (3, 1), reason: 'nothing is asked once confirmed');
+  });
 
   _listTests();
 }
