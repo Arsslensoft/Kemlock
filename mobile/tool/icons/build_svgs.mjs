@@ -1,14 +1,14 @@
-// Writes the Kemlock logo masters into assets/brand/ (the keyhole K, from the
+// Writes the Klavidor logo masters into assets/brand/ (the keyhole K, from the
 // owner's design canvas). Run with `node tool/icons/build_svgs.mjs` from
 // mobile/; render.sh then draws the platform rasters from them.
 //
 // The icon is drawn in a 100 x 100 box: a rounded tile in one flat blue, and on
 // it a white K, translated 2 left, with a keyhole cut in its stem. It is the
 // same as the unlocked icon in the browser's toolbar (tool/icons/unlocked.svg
-// in Kemlock-browser). The icon has no gradient, sheen or shadow; only the
+// in Klavidor-browser). The icon has no gradient, sheen or shadow; only the
 // wordmark's letters are metal.
 //
-// The wordmark's "emlock" is set in Geist SemiBold and turned into outlines
+// The wordmark's "lavidor" is set in Geist SemiBold and turned into outlines
 // here (no <text>), so it draws the same everywhere without the font.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -88,7 +88,7 @@ function glyph(fill, { keyhole = true } = {}) {
   );
 }
 
-const svg = (viewBox, body, defs = '', label = 'Kemlock') =>
+const svg = (viewBox, body, defs = '', label = 'Klavidor') =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" role="img" aria-label="${label}">` +
   (defs ? `<defs>${defs}</defs>` : '') +
   body +
@@ -125,7 +125,7 @@ files['kemlock-icon-monochrome.svg'] = svg('0 0 108 108', adaptiveGlyph('#000'))
 files['kemlock-mark-dark.svg'] = svg('20 16 60 68', glyph(ACCENT));
 files['kemlock-mark-light.svg'] = svg('20 16 60 68', glyph(ACCENT_INK));
 
-// ---- The wordmark: the K, then "emlock" in Geist SemiBold as outlines.
+// ---- The wordmark: the K, then "lavidor" in Geist SemiBold as outlines.
 
 function loadFont(path) {
   const b = readFileSync(path);
@@ -300,10 +300,10 @@ const scale = SIZE / font.upm;
 // Where Chromium puts each letter of <text x="82" font-size="86"
 // font-weight="600" letter-spacing="-2.6"> set in this Geist SemiBold (read
 // with getStartPositionOfChar), which includes the font's kerning.
-const LETTER_X = [82, 129.359, 202.531, 224.781, 273.172, 319.594];
+const LETTER_X = [82, 104.766, 149.469, 196.219, 215.906, 265.844, 314.25];
 let textD = '';
 let wordEnd = 0;
-'emlock'.split('').forEach((ch, i) => {
+'lavidor'.split('').forEach((ch, i) => {
   const g = font.glyphId(ch.codePointAt(0));
   for (const c of font.contours(g)) {
     textD += contourPath(c, (x, y) => {
@@ -320,10 +320,10 @@ const wordmark = (accent, textFill, defs) =>
     `18 12 ${n(Math.ceil(wordEnd) + 2 - 18)} 76`,
     glyph(accent) + `<path fill="${textFill}" d="${textD}"/>`,
     defs,
-    'Kemlock',
+    'Klavidor',
   );
-files['kemlock-wordmark-dark.svg'] = wordmark(ACCENT, 'url(#steel)', steel);
-files['kemlock-wordmark-light.svg'] = wordmark(ACCENT_INK, 'url(#gun)', gun);
+files['klavidor-wordmark-dark.svg'] = wordmark(ACCENT, 'url(#steel)', steel);
+files['klavidor-wordmark-light.svg'] = wordmark(ACCENT_INK, 'url(#gun)', gun);
 
 for (const [name, body] of Object.entries(files)) writeFileSync(join(out, name), body);
 console.log(`wrote ${Object.keys(files).length} files to ${out}; wordmark ink ends at x=${n(wordEnd)}`);

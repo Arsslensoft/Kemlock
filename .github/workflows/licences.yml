@@ -1,6 +1,6 @@
 name: Licences
 
-# Two checks that Kemlock, an AGPL-3.0-only program, carries only what its licence allows, and
+# Two checks that Klavidor, an AGPL-3.0-only program, carries only what its licence allows, and
 # says so for every file. Neither has a path filter, so the main branch's ruleset can require both.
 #
 #   Licences  every Dart package the app depends on, for the store build and for the free build,

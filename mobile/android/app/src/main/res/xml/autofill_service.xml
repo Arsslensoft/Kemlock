@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kemlock's autofill service (KemlockAutofillService): fills one-time codes, logins, cards and
+<!-- Klavidor's autofill service (KemlockAutofillService): fills one-time codes, logins, cards and
      identities, and keeps what forms send, with Android's own save prompt. Inline suggestions go in
      the keyboard's strip from Android 11.
 
@@ -7,7 +7,7 @@
      all, before they added autofill support): Android reads it out of their address bar and files
      the request as a compatibility request, with no scheme. They are the browsers of the trusted list
      (res/raw/passkey_browsers.json) that the KeePassDX project also lists, with its version limits
-     (the version past which the browser fills natively). Kemlock treats that address as a website
+     (the version past which the browser fills natively). Klavidor treats that address as a website
      only for these browsers, and warns, before filling, that it can't tell whether the page is https.
 
      In compatibility mode the page's address is on the browser's address bar, a node beside the page's

@@ -18,11 +18,11 @@ object Matching {
      * structure it hands autofill, and taking its word would fill that site's code into it.
      * And only a website the browser loaded over `https` ([webScheme]): anyone on the network
      * can answer for a site over `http`, so such a page, or one whose scheme the browser doesn't
-     * say, is nowhere Kemlock knows, and gets no account by name and no remembered pick. So is
+     * say, is nowhere Klavidor knows, and gets no account by name and no remembered pick. So is
      * a trusted browser's field with no website at all (about:blank, a data: page, the browser's
      * own screens): taken for the browser app, a pick remembered there would be offered on every
      * such page, whoever made it. Any other app showing a web page is nowhere too: one that names
-     * a [webDomain], shows HTML fields or is a browser Kemlock doesn't know ([page]), or asks in
+     * a [webDomain], shows HTML fields or is a browser Klavidor doesn't know ([page]), or asks in
      * compatibility mode, which only browsers do. Taken for the app itself, a login saved or
      * picked there would be offered on every site it shows, and another site's save would change
      * it. Otherwise the app itself, by its original certificate, which matches only the accounts

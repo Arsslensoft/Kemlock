@@ -100,7 +100,7 @@ object DeviceKeyFormat {
 }
 
 /**
- * The Keystore keys behind the Kemlock Server session, alias `kemlock_device_<tag>`: an EC P-256 key that signs
+ * The Keystore keys behind the Klavidor Server session, alias `kemlock_device_<tag>`: an EC P-256 key that signs
  * DPoP proofs (SHA-256 with ECDSA), and an AES-256-GCM key that wraps the trusted-device key. Both are in
  * StrongBox where the phone has one, then in the TEE, and need no user authentication, so a sync needs no prompt.
  * A Keystore that keeps its keys in software (an emulator) is no hardware key: the key is deleted and the phone

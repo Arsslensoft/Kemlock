@@ -30,7 +30,7 @@ object SecretClipboard {
     /**
      * Notes when something else takes the clipboard over after the copy [token] names. Android only
      * tells a foreground app (and lets it read the clip) from version 10, so this sees the person copy
-     * something else while Kemlock is on screen or its process is alive; once Kemlock is in the
+     * something else while Klavidor is on screen or its process is alive; once Klavidor is in the
      * background, a clip it can't read is cleared blind, as before ([SecretClip.shouldClear]).
      */
     private fun watch(manager: ClipboardManager, token: String) {

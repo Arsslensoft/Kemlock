@@ -72,7 +72,7 @@ q --passphrase '' --quick-add-key "$SUB" cv25519 encr 0
 q --passphrase '' --quick-generate-key 'Fixture RSA 1024 <rsa1024@example.org>' rsa1024 cert,sign 0
 R1024=$(gpg --list-keys --with-colons rsa1024@example.org | awk -F: '/^fpr/ {print $10; exit}')
 q --passphrase '' --quick-add-key "$R1024" rsa1024 encr 0
-# NIST P-256, a curve Kemlock names and does not use.
+# NIST P-256, a curve Klavidor names and does not use.
 q --passphrase '' --quick-generate-key 'Fixture NIST P-256 <nistp256@example.org>' nistp256 cert,sign 0
 P256=$(gpg --list-keys --with-colons nistp256@example.org | awk -F: '/^fpr/ {print $10; exit}')
 q --passphrase '' --quick-add-key "$P256" nistp256 encr 0
@@ -165,7 +165,7 @@ q --output message.txt.rsa1024.sig -u $R1024 --detach-sign message.txt
 q --output message.txt.nistp256.sig -u $P256 --detach-sign message.txt
 q --output message.txt.sha1.sig --digest-algo SHA1 --allow-weak-digest-algos -u $RSA --detach-sign message.txt
 
-# ─── What Kemlock refuses by name ─────────────────────────────────────────────
+# ─── What Klavidor refuses by name ─────────────────────────────────────────────
 q --output cast5.gpg --rfc4880 --cipher-algo CAST5 --allow-old-cipher-algos -r $ED --encrypt message.txt || echo "cast5.gpg: not made by this build" >&2
 q --passphrase "$PASS" --output sym-cast5.gpg --rfc4880 --cipher-algo CAST5 --s2k-cipher-algo CAST5 --allow-old-cipher-algos --symmetric message.txt || echo "sym-cast5.gpg: not made by this build" >&2
 # The old form with no integrity protection (tag 9), which GnuPG 2.4 no

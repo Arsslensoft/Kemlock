@@ -1,4 +1,4 @@
-/// The switches for server matching in the Kemlock Server sheet (add-duplicate-cleaner, task 7.2):
+/// The switches for server matching in the Klavidor Server sheet (add-duplicate-cleaner, task 7.2):
 ///
 /// - **The vault's switch.** Off until the person turns it on, and turning it on opens an explainer of what the
 ///   server would learn first; cancelling it sends nothing. Turning it off calls `DELETE /kem/v1/duplicates/tags`,
@@ -25,7 +25,7 @@ import 'kemlock/km_models.dart';
 import 'kemlock_matching.dart';
 import 'sync_store.dart';
 
-/// The matching section of the sheet of a vault that syncs with Kemlock Server.
+/// The matching section of the sheet of a vault that syncs with Klavidor Server.
 class KemlockMatchingSection extends ConsumerStatefulWidget {
   const KemlockMatchingSection({super.key, required this.target});
 

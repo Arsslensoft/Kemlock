@@ -1,5 +1,5 @@
 // A server space's sheet (docs/plans/add-server-spaces.md, task group 5; "Space · Example Co"). This is where an Owner's
-// or Admin's app lists the changes made outside Kemlock clients, with what each would do, and approves or drops them
+// or Admin's app lists the changes made outside Klavidor clients, with what each would do, and approves or drops them
 // (`space_pending.dart`), and lists the items the server holds back after a key replacement, with Keep and Delete
 // (`KmSpaceSync.heldItems`). Above them are the sections of task 5.1 (`space_overview.dart`): the members with their
 // role and state, the collections with their grants, the policies, the keys and Leave; and the actions of tasks 5.2 to

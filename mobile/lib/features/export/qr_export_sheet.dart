@@ -157,7 +157,7 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
         // The print dialog hides the app; it mustn't lock behind it.
         await holds.withHeld(() => printer.printPdf(name: qrPrintTitle(made), layout: layout));
       } else {
-        await files.shareFile('kemlock-qr-export.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
+        await files.shareFile('klavidor-qr-export.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
       }
     } catch (_) {
       // The dialog failed to open; the codes are still on screen to print again.

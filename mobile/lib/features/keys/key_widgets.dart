@@ -11,7 +11,7 @@ import 'key_standing.dart';
 /// What a key is, as the import preview and the key sheet show it: its
 /// kind, algorithm and size, its fingerprint, and for a PGP key its user
 /// IDs, its subkeys and what each is for, and whether it keeps its own
-/// passphrase. A key of an algorithm Kemlock doesn't know shows its
+/// passphrase. A key of an algorithm Klavidor doesn't know shows its
 /// identifier and says that it has no public half or fingerprint to show.
 ///
 /// Given the time [now], a PGP key also says when it expires or that it
@@ -374,7 +374,7 @@ class PublicKeyQr extends StatelessWidget {
   );
 }
 
-/// Shows the public key [text] as a QR code, which is what another Kemlock
+/// Shows the public key [text] as a QR code, which is what another Klavidor
 /// scans to add the key; see [publicKeyQrData] for what a long PGP key's
 /// code holds.
 Future<void> showPublicKeyQr(BuildContext context, String text, {String? fingerprint}) {

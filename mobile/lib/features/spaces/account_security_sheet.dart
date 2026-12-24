@@ -20,7 +20,7 @@ import 'fingerprint_view.dart';
 Future<void> showAccountSecurity(BuildContext context) =>
     showAppBottomSheet<void>(context, label: context.t('accountSecurity.title'), builder: (context) => const AccountSecuritySheet());
 
-/// The sheet. [load] gives the account's public keys; by default the open vault's Kemlock Server account.
+/// The sheet. [load] gives the account's public keys; by default the open vault's Klavidor Server account.
 class AccountSecuritySheet extends ConsumerStatefulWidget {
   const AccountSecuritySheet({super.key, this.load});
 

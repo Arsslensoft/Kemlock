@@ -20,7 +20,7 @@ void main() {
   final credential = _part('credential');
   final point = _bytes(credential, 'point');
 
-  test('the AAGUID is Kemlock’s', () {
+  test('the AAGUID is Klavidor’s', () {
     expect(_fixture['aaguid'], kemlockAaguid);
     expect(kemlockAaguidBytes, hasLength(16));
   });

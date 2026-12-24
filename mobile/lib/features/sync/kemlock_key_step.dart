@@ -1,4 +1,4 @@
-/// A security key's answer to a Kemlock Server passkey challenge, with the PRF
+/// A security key's answer to a Klavidor Server passkey challenge, with the PRF
 /// (add-kemlock-server-sync, task 7.1), over the app's own CTAP stack, NFC or USB,
 /// with the key's `hmac-secret` asked for the secret of WebAuthn's PRF salt.
 ///

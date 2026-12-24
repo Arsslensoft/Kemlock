@@ -1,4 +1,4 @@
-// Every Kemlock Server request passes the offline-mode gate (openspec:
+// Every Klavidor Server request passes the offline-mode gate (openspec:
 // add-offline-mode), through the client the app hands the API.
 import 'dart:convert';
 

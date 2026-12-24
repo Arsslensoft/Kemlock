@@ -46,7 +46,7 @@ const bool credentialExportBuilt = bool.fromEnvironment('KEMLOCK_CREDENTIAL_EXPO
 /// Whether both platforms are on, by the old switch. Tests turn it on to see the sheet; the two providers below read it.
 final credentialExportEnabledProvider = Provider<bool>((ref) => credentialExportBuilt);
 
-/// Whether Android's export is on: the hand-off from another app's import, the entries Kemlock lists, and the requests it
+/// Whether Android's export is on: the hand-off from another app's import, the entries Klavidor lists, and the requests it
 /// answers.
 final credentialExportAndroidEnabledProvider = Provider<bool>(
   (ref) => credentialExportAndroidBuilt || ref.watch(credentialExportEnabledProvider),
@@ -183,7 +183,7 @@ class CredentialExportPlan {
 /// which [hidesKey] says its private key may not be given to the member. This reads each item's kind and space, never a secret. An
 /// item in the Trash ([Trashable.trashedAt]) stays out without being counted, whatever [isTrashed] says; [isTrashed] can only
 /// add to that. An item that leaves holds no version history ([withoutHistory]): the old versions hold the secrets it had
-/// before. [asked] is what the receiving app asked for, which the counts follow. [owner] is the Kemlock Server account's user
+/// before. [asked] is what the receiving app asked for, which the counts follow. [owner] is the Klavidor Server account's user
 /// owner, by which a code is found for a login with an old id.
 CredentialExportPlan planCredentialExport(
   VaultState vault, {
@@ -297,7 +297,7 @@ enum ExportWarning {
 /// Where an export's JSON goes, and who asked for it.
 abstract interface class CredentialExportTarget {
   /// The receiving app, when it is known before anything is sent (an Android request names it); null on
-  /// iOS, where the person picks it in the system's sheet after Kemlock has handed over.
+  /// iOS, where the person picks it in the system's sheet after Klavidor has handed over.
   String? get appName;
 
   /// The receiving app's package name, shown under its name because a label proves nothing; null when the app is
@@ -323,7 +323,7 @@ abstract interface class CredentialExportTarget {
   /// Tells the receiving app nothing is coming. Safe to call more than once, and after [send].
   Future<void> cancel();
 
-  /// Whether the receiving app can still be answered. False once its request ended without Kemlock's say (the app's screen
+  /// Whether the receiving app can still be answered. False once its request ended without Klavidor's say (the app's screen
   /// closed, its task went away, or a newer request replaced it) and once [send] or [cancel] has run; the payload is not
   /// built for a target that is not open. Always true on iOS, where the system's sheet is the one to say.
   bool get isOpen;

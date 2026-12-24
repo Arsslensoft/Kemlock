@@ -84,9 +84,9 @@ gradle.taskGraph.whenReady {
     if (releaseKey.isEmpty && allTasks.any { it.project == project && it.name.endsWith("Release") }) {
         logger.warn(
             if (signReleaseWithDebugKey) {
-                "Kemlock: this release is signed with the DEBUG key (kemlock.signReleaseWithDebugKey). Never distribute it."
+                "Klavidor: this release is signed with the DEBUG key (kemlock.signReleaseWithDebugKey). Never distribute it."
             } else {
-                "Kemlock: android/key.properties is missing, so this release build is unsigned."
+                "Klavidor: android/key.properties is missing, so this release build is unsigned."
             },
         )
     }

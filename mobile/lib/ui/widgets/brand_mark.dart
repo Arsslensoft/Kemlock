@@ -22,7 +22,7 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// The Kemlock wordmark: the keyhole K, then "emlock" in steel on the dark
+/// The Klavidor wordmark: the keyhole K, then "lavidor" in steel on the dark
 /// theme and gunmetal on the light one. [label] is what screen readers say.
 class BrandWordmark extends StatelessWidget {
   const BrandWordmark({super.key, this.height = 24, required this.label});
@@ -30,8 +30,8 @@ class BrandWordmark extends StatelessWidget {
   final double height;
   final String label;
 
-  static const darkAsset = 'assets/brand/kemlock-wordmark-dark.svg';
-  static const lightAsset = 'assets/brand/kemlock-wordmark-light.svg';
+  static const darkAsset = 'assets/brand/klavidor-wordmark-dark.svg';
+  static const lightAsset = 'assets/brand/klavidor-wordmark-light.svg';
 
   @override
   Widget build(BuildContext context) {

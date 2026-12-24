@@ -61,7 +61,7 @@ reviews:
   path_instructions:
     - path: "**"
       instructions: |
-        Kemlock is a post-quantum encrypted authenticator and password manager. Treat as HIGH severity,
+        Klavidor is a post-quantum encrypted authenticator and password manager. Treat as HIGH severity,
         and say so first, anything that could leak a secret (a key, a password, a code, a vault's
         plaintext, a token) to a log, the clipboard, a screenshot, a backup, the network or a
         crash report; weaken or skip a check of the crypto; or change a released format (below).

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that GnuPG accepts the PGP keys Kemlock generates (task 4.9 of the
+# Checks that GnuPG accepts the PGP keys Klavidor generates (task 4.9 of the
 # add-vault-items change, and 4.6 of add-post-quantum-pgp). For an Ed25519,
 # an RSA 4096 and a GnuPG-format post-quantum key (Ed25519 with a Kyber-768
 # with X25519 subkey) made by tool/keys/write_pgp_keys.dart, each in a
@@ -122,13 +122,13 @@ for allow in '' --allow-9980; do
   fi
 done
 
-# What Kemlock wrote to and with the GnuPG-format key, when
+# What Klavidor wrote to and with the GnuPG-format key, when
 # tool/keys/write_pq_messages.dart wrote it beside the keys
 if [ -d "$WORK/keys/messages" ]; then
   M="$WORK/keys/messages"
   home="$WORK/home-pq-gnupg"
   g() { gpg --homedir "$home" --batch --no-tty --pinentry-mode loopback "$@"; }
-  echo "== Kemlock's messages"
+  echo "== Klavidor's messages"
   gpgconf --homedir "$home" --kill gpg-agent
   g --status-fd 1 --trust-model always --passphrase "$PASS" --output "$WORK/to-gnupg.out" --decrypt "$M/to-gnupg.gpg" > "$WORK/status" 2> "$WORK/stderr" || fail "to-gnupg: $(cat "$WORK/stderr")"
   cat "$WORK/stderr"
@@ -151,7 +151,7 @@ if [ -d "$WORK/keys/messages" ]; then
   cat "$WORK/stderr"
   grep -q '^\[GNUPG:\] GOODSIG' "$WORK/status" || fail "gnupg.sig is not good"
   echo "gnupg.sig: good"
-  echo "PASS: GnuPG opened and verified what Kemlock wrote"
+  echo "PASS: GnuPG opened and verified what Klavidor wrote"
 fi
 
 
@@ -162,7 +162,7 @@ fi
 # result is imported alone into a fresh GNUPGHOME, which must take it with
 # no error and no warning (a signing subkey without its cross-certification
 # warns), and every signature must be good. Its listing, with the reason of
-# a revocation, is printed. Each revocation certificate Kemlock made is
+# a revocation, is printed. Each revocation certificate Klavidor made is
 # imported over the key's original public key, which it must revoke. The
 # protected key's new subkeys must open with the key's own passphrase: a
 # message to the new encryption subkey decrypts, and the new signing

@@ -56,7 +56,7 @@ void main() {
     expect(tester.widget<Switch>(_switchOf(t('autofill.names'))).onChanged, isNull, reason: 'nothing to name while it is off');
   });
 
-  testWidgets('turning it on asks the phone to fill from Kemlock and writes the copy', (tester) async {
+  testWidgets('turning it on asks the phone to fill from Klavidor and writes the copy', (tester) async {
     final app = await _openSheet(tester);
 
     await tester.tap(_switchOf(t('autofill.vault')));
@@ -68,7 +68,7 @@ void main() {
     expect(app.autofill.copies[mainVault], isNotNull);
   });
 
-  testWidgets('doesn’t ask the phone again when it already fills from Kemlock', (tester) async {
+  testWidgets('doesn’t ask the phone again when it already fills from Klavidor', (tester) async {
     final app = await _openSheet(tester, status: _on);
 
     await tester.tap(_switchOf(t('autofill.vault')));
@@ -184,7 +184,7 @@ void main() {
       expect(find.text(t('autofill.passwords.fillOnly')), findsNothing);
     });
 
-    testWidgets('turning them on makes the inbox key, asks the phone to fill from Kemlock, and lets it save', (tester) async {
+    testWidgets('turning them on makes the inbox key, asks the phone to fill from Klavidor, and lets it save', (tester) async {
       final app = await _openSheet(tester, status: saves);
 
       await tester.tap(_switchOf(t('autofill.passwords')));
@@ -232,7 +232,7 @@ void main() {
       expect(find.text(t('autofill.forms.kept', {'label': t('enableBiometric.platform.android.label')})), findsOneWidget);
     });
 
-    testWidgets('turning cards on makes the inbox key, asks the phone to fill from Kemlock, and lets it save', (tester) async {
+    testWidgets('turning cards on makes the inbox key, asks the phone to fill from Klavidor, and lets it save', (tester) async {
       final app = await _openSheet(tester);
 
       await tester.tap(_switchOf(t('autofill.cards')));

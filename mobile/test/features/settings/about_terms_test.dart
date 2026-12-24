@@ -190,13 +190,13 @@ void main() {
       expect(english, contains('each password in your vault'));
       expect(english, contains('2FA Directory'));
       expect(english, contains('email address'));
-      expect(english, contains('Kemlock Server'));
+      expect(english, contains('Klavidor Server'));
 
       final french = testCatalog.of(AppLocale.fr).t('app.privacy.s2.body');
       expect(french, contains('chaque mot de passe de votre coffre'));
       expect(french, contains('2FA Directory'));
       expect(french, contains('adresse e-mail'));
-      expect(french, contains('Kemlock Server'));
+      expect(french, contains('Klavidor Server'));
     });
 
     test('the policy names every way the app goes online, and owns up to the accounts and backups', () {

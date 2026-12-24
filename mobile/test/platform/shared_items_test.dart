@@ -1,4 +1,4 @@
-// What other apps share to Kemlock: what the channel hands over, and the
+// What other apps share to Klavidor: what the channel hands over, and the
 // item that waits for a vault to be opened (openspec: add-share-extension).
 
 import 'dart:io';

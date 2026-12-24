@@ -5,7 +5,7 @@
 /// file as the phone keeps it, at `files/<attachment id>`, whose key is
 /// inside the sealed payload, so nothing is encrypted again and the
 /// archive tells only sizes. Unzipped, `export.json` opens in any version
-/// of Kemlock. A plain export never carries files; an archive an older
+/// of Klavidor. A plain export never carries files; an archive an older
 /// version wrote with plain files (`files/<attachment id>/<name>`) still
 /// opens.
 ///

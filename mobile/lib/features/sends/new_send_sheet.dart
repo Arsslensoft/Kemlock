@@ -2,7 +2,7 @@
 /// recipient sees, notes only the owner sees, when it is deleted, whether the link stops earlier, how many times it may
 /// be opened, an optional password and "Hide my email". It makes the Send, then shows its link.
 ///
-/// What a Send can't be made of or from is said on the sheet: offline mode, no Kemlock Server sync, and a phone on a
+/// What a Send can't be made of or from is said on the sheet: offline mode, no Klavidor Server sync, and a phone on a
 /// replica, which the home server's Sends can't be made through. A file over 50 MB is refused before anything is
 /// sealed, an expiry after the deletion isn't offered, and a server's refusal (a policy, a smaller file limit) is shown
 /// in its own words. Everything typed is emptied when the sheet closes.

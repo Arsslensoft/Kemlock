@@ -148,7 +148,7 @@ void main() {
     expect(back.publicKey, b64(keyBytes(grace1)));
   });
 
-  testWidgets('the QR code of a short key holds the armored key another Kemlock scans', (tester) async {
+  testWidgets('the QR code of a short key holds the armored key another Klavidor scans', (tester) async {
     final contacts = await open(tester, contactOf(grace1));
 
     await contacts.tap(find.text(t('keys.public.qr')));

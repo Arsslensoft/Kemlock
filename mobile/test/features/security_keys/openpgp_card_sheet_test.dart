@@ -59,7 +59,7 @@ void main() {
     expect(card.pinsSent, isEmpty);
   });
 
-  testWidgets('names a Brainpool key and says Kemlock cannot use it', (tester) async {
+  testWidgets('names a Brainpool key and says Klavidor cannot use it', (tester) async {
     final card = FakeOpenPgpCard();
     card.load(
       CardPlace.signature,

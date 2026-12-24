@@ -5,7 +5,7 @@ import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A request Kemlock can't read: the site gets an encoding error and nothing is made or signed. */
+/** A request Klavidor can't read: the site gets an encoding error and nothing is made or signed. */
 class BadRequestException(message: String) : Exception(message)
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -30,7 +30,7 @@ private fun descriptors(list: JSONArray?): List<ByteArray> = (0 until (list?.len
     }
 }
 
-/** What a site asks of a new passkey: WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, the part Kemlock reads. */
+/** What a site asks of a new passkey: WebAuthn's `PublicKeyCredentialCreationOptionsJSON`, the part Klavidor reads. */
 @RequiresApi(Build.VERSION_CODES.O)
 class CreationOptions(
     /** The relying party's id; a browser may leave it to the site's host. */
@@ -42,7 +42,7 @@ class CreationOptions(
     val challenge: ByteArray,
     /** The COSE algorithms the site accepts, in its order; empty means WebAuthn's defaults, ES256 among them. */
     val algorithms: List<Int>,
-    /** Credentials the site already has for the account, which Kemlock must not make again. */
+    /** Credentials the site already has for the account, which Klavidor must not make again. */
     val excluded: List<ByteArray>,
     /** The site asks whether the passkey is discoverable. */
     val credProps: Boolean,
@@ -79,7 +79,7 @@ class CreationOptions(
     }
 }
 
-/** What a site asks to sign in: WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, the part Kemlock reads. */
+/** What a site asks to sign in: WebAuthn's `PublicKeyCredentialRequestOptionsJSON`, the part Klavidor reads. */
 @RequiresApi(Build.VERSION_CODES.O)
 class RequestOptions(
     /** The relying party's id; a browser may leave it to the site's host. */

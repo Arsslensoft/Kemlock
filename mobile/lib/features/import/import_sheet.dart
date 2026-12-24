@@ -41,7 +41,7 @@ import 'keepass_import_sheet.dart';
 import 'password_managers.dart';
 
 /// Imports a backup file or another app's export, `ImportDialog.tsx`. With a [transfer] it opens on
-/// what another app on this phone hands over (iOS: the export that launched Kemlock) in place of a file.
+/// what another app on this phone hands over (iOS: the export that launched Klavidor) in place of a file.
 Future<void> showImportSheet(BuildContext context, {ImportTransfer? transfer}) => showAppBottomSheet<void>(
   context,
   label: context.t('import.title'),
@@ -50,7 +50,7 @@ Future<void> showImportSheet(BuildContext context, {ImportTransfer? transfer}) =
   builder: (_) => ImportSheet(transfer: transfer),
 );
 
-/// What a chosen file turned out to be: a Kemlock export when [source]
+/// What a chosen file turned out to be: a Klavidor export when [source]
 /// is null, or another app's.
 class _Detected {
   const _Detected(this.source, {required this.encrypted, this.name, this.manager});
@@ -61,7 +61,7 @@ class _Detected {
   /// The exporter a Credential Exchange file names in its header.
   final String? name;
 
-  /// The password manager or CSV file Kemlock-core reads, when it is one ([source] is null then).
+  /// The password manager or CSV file Klavidor-core reads, when it is one ([source] is null then).
   final ManagerSource? manager;
 
   bool get foreign => source != null || manager != null;
@@ -102,7 +102,7 @@ _Detected? _detect(String text) {
   } catch (_) {
     // Not one of ours; maybe another app's
   }
-  // The password managers and CSV files Kemlock-core reads, Bitwarden's JSON among them, before the authenticators' formats
+  // The password managers and CSV files Klavidor-core reads, Bitwarden's JSON among them, before the authenticators' formats
   final manager = detectManager(text);
   if (manager != null) {
     return _Detected(null, encrypted: manager.encrypted, manager: manager.source);
@@ -135,13 +135,13 @@ String _cxfError(BuildContext context, CxfException error) => switch (error.prob
 };
 
 /// The import sheet, in three steps: choose a file, open it (with its
-/// password, or a Kemlock export with its vault's Recovery Kit), then
+/// password, or a Klavidor export with its vault's Recovery Kit), then
 /// review what it holds, with the accounts the vault has already marked,
 /// and merge it in or replace the vault's accounts with it. Other people's
 /// keys it brings are listed by name and fingerprint and come in not
 /// checked, unless the person keeps the checks the file says were made.
 ///
-/// It reads Kemlock exports, encrypted or plain, and what the importers
+/// It reads Klavidor exports, encrypted or plain, and what the importers
 /// read: Aegis, 2FAS and Bitwarden backups and lists of otpauth:// links.
 class ImportSheet extends ConsumerStatefulWidget {
   const ImportSheet({super.key, this.transfer});
@@ -180,7 +180,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
   ({List<String> header, Map<String, int> suggested})? _columns;
   Map<String, int> _mapping = {};
 
-  /// The kit an encrypted Kemlock export also opens with, if it has one.
+  /// The kit an encrypted Klavidor export also opens with, if it has one.
   ({String kitId, int threshold})? _kit;
 
   /// Opening the export with its vault's Recovery Kit instead of the password.
@@ -223,7 +223,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
       return _managerNames[manager] ?? context.t('import.source.csv');
     }
     return switch (detected?.source) {
-      null => 'Kemlock',
+      null => 'Klavidor',
       ImportSource.uris => context.t('import.source.uris'),
       ImportSource.cxf => context.t('import.source.cxf'),
       final source => _appNames[source]!,
@@ -311,7 +311,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
     // FileReader.readAsText dropped a byte order mark; so does this.
     if (content.startsWith('\u{FEFF}')) content = content.substring(1);
     final detected = _detect(content);
-    // An archive holds a Kemlock export or nothing this sheet reads
+    // An archive holds a Klavidor export or nothing this sheet reads
     final found = archive != null && (detected?.foreign ?? false) ? null : detected;
     _clearFile();
     setState(() {

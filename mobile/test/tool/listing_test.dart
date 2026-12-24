@@ -36,7 +36,7 @@ void main() {
 
   test('the texts fit F-Droid: a title of 50 characters, a summary of 80 and a description of 4000', () {
     for (final locale in _locales) {
-      expect(_read(locale, 'title.txt'), 'Kemlock');
+      expect(_read(locale, 'title.txt'), 'Klavidor');
       expect(_read(locale, 'short_description.txt').length, lessThanOrEqualTo(80), reason: locale);
       expect(_read(locale, 'short_description.txt'), isNot(contains('\n')), reason: locale);
       expect(_read(locale, 'full_description.txt').length, lessThanOrEqualTo(4000), reason: locale);

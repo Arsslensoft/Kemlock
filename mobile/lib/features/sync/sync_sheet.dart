@@ -183,8 +183,8 @@ class _SyncSheetState extends ConsumerState<SyncSheet> {
     return PopScope(canPop: !_busy, child: personal != null ? _on(context, sync, personal) : _off(context));
   }
 
-  /// WebDAV folder or Kemlock Server, at the top of the off sheet. A vault whose entries were kept in a Vaultwarden
-  /// home moves them by signing in to a Kemlock Server, which the line under the choice says.
+  /// WebDAV folder or Klavidor Server, at the top of the off sheet. A vault whose entries were kept in a Vaultwarden
+  /// home moves them by signing in to a Klavidor Server, which the line under the choice says.
   Widget _whereChoice(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 12,

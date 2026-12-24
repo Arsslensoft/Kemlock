@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks that OpenSSH accepts the SSH signatures Kemlock makes (task 2.4 of
+# Checks that OpenSSH accepts the SSH signatures Klavidor makes (task 2.4 of
 # the add-ssh-signatures change). tool/keys/write_sshsigs.dart signs
 # test/fixtures/keys/openssh/sshsig/hello.txt for the namespace `file` with
 # each of the Ed25519, ECDSA P-256, ECDSA P-384 and RSA fixture keys, and

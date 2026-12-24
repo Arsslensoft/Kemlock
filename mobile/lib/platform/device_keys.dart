@@ -46,7 +46,7 @@ class DeviceKeyInfo {
   final Uint8List? point;
 }
 
-/// The phone's side of the device keys the Kemlock Server session uses: a Secure Enclave P-256 key on
+/// The phone's side of the device keys the Klavidor Server session uses: a Secure Enclave P-256 key on
 /// iOS (`ios/Runner/DeviceKeyChannel.swift`, accessible after the first unlock, this device only, with
 /// no user presence, so a sync needs no prompt) and an Android Keystore key
 /// (`android/.../devicekeys/DeviceKeyChannel.kt`, in StrongBox where the phone has one, with no user
@@ -76,7 +76,7 @@ abstract interface class DeviceKeys {
   /// Deletes the key under [tag], if there is one.
   Future<void> delete(String tag);
 
-  /// Deletes every Kemlock device key held in the phone's hardware.
+  /// Deletes every Klavidor device key held in the phone's hardware.
   Future<void> deleteAll();
 }
 
@@ -177,7 +177,7 @@ class ChannelDeviceKeys implements DeviceKeys {
   };
 }
 
-/// The phone's hardware keys for Kemlock Server; tests put a fake in its place.
+/// The phone's hardware keys for Klavidor Server; tests put a fake in its place.
 final deviceKeysProvider = Provider<DeviceKeys>((ref) => const ChannelDeviceKeys());
 
 /// A signing key in the phone's hardware, as a [DeviceKey] that signs DPoP proofs: the private half stays

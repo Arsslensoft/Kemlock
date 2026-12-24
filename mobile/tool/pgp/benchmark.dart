@@ -1,6 +1,6 @@
 // Times the PGP message code, for the figures in decision 13 of
 // openspec/changes/add-pgp-messages/design.md: encrypting and decrypting a
-// 100 MB file (SEIPD version 1, the form Kemlock writes), OCB over the
+// 100 MB file (SEIPD version 1, the form Klavidor writes), OCB over the
 // same amount in 4 MiB chunks (the form GnuPG sends to its own keys), an
 // RSA 4096 private operation, and Iterated and Salted S2K at GnuPG's
 // count octet (229) and at the top one (255). It also prints the

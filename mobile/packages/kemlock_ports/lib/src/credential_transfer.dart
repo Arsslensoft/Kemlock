@@ -9,7 +9,7 @@ import 'dart:typed_data';
 /// Why a transfer gave nothing, in the kinds the Import sheet has a message for. Closing the list
 /// is not one of them: that is a null answer.
 enum CredentialTransferProblem {
-  /// No app on the phone can export what Kemlock reads, or the one picked refused.
+  /// No app on the phone can export what Klavidor reads, or the one picked refused.
   noExportOption,
 
   /// The phone can't do it: Android before 8, or no Google Play services, or too old a version.
@@ -38,7 +38,7 @@ class CredentialTransferException implements Exception {
   String toString() => 'CredentialTransferException: ${problem.name}';
 }
 
-/// The system's list of apps that can export to Kemlock.
+/// The system's list of apps that can export to Klavidor.
 abstract interface class CredentialTransfer {
   /// Whether this build, on this phone, can start a transfer: the store build on Android 8 and
   /// later. False elsewhere, so that no row is offered for it.
@@ -53,7 +53,7 @@ abstract interface class CredentialTransfer {
 
 /// Why an export call failed. None carries anything of what was being sent.
 enum CredentialExportProblem {
-  /// The system refused to list Kemlock as an exporter, or Google Play services isn't there.
+  /// The system refused to list Klavidor as an exporter, or Google Play services isn't there.
   registerFailed,
 
   /// The request being answered is closed, replaced, or gone with the process.
@@ -79,7 +79,7 @@ class CredentialExportException implements Exception {
   String toString() => 'CredentialExportException: ${problem.name}';
 }
 
-/// A vault Kemlock offers as an export source in other apps' imports.
+/// A vault Klavidor offers as an export source in other apps' imports.
 class ExportVault {
   const ExportVault({required this.vaultId, this.name});
 
@@ -90,7 +90,7 @@ class ExportVault {
 }
 
 /// Another app's request for an export, which passed the checks that the system started it and that
-/// the person picked Kemlock, and waits for the vault to open.
+/// the person picked Klavidor, and waits for the vault to open.
 class ExportRequest {
   const ExportRequest({
     required this.id,
@@ -105,7 +105,7 @@ class ExportRequest {
   /// Made for this request; the answer carries it.
   final String id;
 
-  /// The vault the person picked Kemlock's entry for.
+  /// The vault the person picked Klavidor's entry for.
   final String vaultId;
 
   /// The importer's name as the phone shows it.
@@ -129,16 +129,16 @@ class ExportRequest {
   String toString() => 'ExportRequest($app)';
 }
 
-/// The export half of the system's transfer: Kemlock as a source other apps import from. Only the
+/// The export half of the system's transfer: Klavidor as a source other apps import from. Only the
 /// store build, on Android, has it, and only while export is switched on (plan add-credential-exchange,
 /// tasks 8.4 and 8.6); the free build has none and these do nothing there.
 abstract interface class CredentialExport {
   /// Lists each of [vaults] as an export source in other apps' imports, naming the credential [types]
-  /// Kemlock writes and nothing of what a vault holds; replaces every entry listed before, and an empty
-  /// list takes Kemlock out of the lists. Throws a [CredentialExportException].
+  /// Klavidor writes and nothing of what a vault holds; replaces every entry listed before, and an empty
+  /// list takes Klavidor out of the lists. Throws a [CredentialExportException].
   Future<void> registerExports(List<ExportVault> vaults, Set<String> types);
 
-  /// Takes Kemlock out of other apps' lists if any entry of it is registered, and does nothing if none is: what a
+  /// Takes Klavidor out of other apps' lists if any entry of it is registered, and does nothing if none is: what a
   /// build with export switched off asks once, so that a release that had export on and is switched back off is
   /// no longer offered. Throws a [CredentialExportException].
   Future<void> clearExports();

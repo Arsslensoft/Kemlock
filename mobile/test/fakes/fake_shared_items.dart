@@ -12,7 +12,7 @@ List<Override> nothingShared() => [
   shareTempRootProvider.overrideWithValue(() async => Directory('${Directory.systemTemp.path}/kemlock-nothing-shared')),
 ];
 
-/// Stands in for what other apps share to Kemlock: the item it was opened
+/// Stands in for what other apps share to Klavidor: the item it was opened
 /// with, those [send] delivers while it runs, and how often the app asked
 /// the native side to [clear] what it keeps.
 class FakeSharedItems implements SharedItems {

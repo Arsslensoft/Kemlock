@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
 /**
- * What a Kemlock suggestion opens: the biometric prompt, then the code typed in, or in its login
+ * What a Klavidor suggestion opens: the biometric prompt, then the code typed in, or in its login
  * mode the username and password (openspec: add-passwords, design decision 10), and in its card
  * and identity modes the form's fields from a card or an identity. A suggestion for
  * one account or login fills it at once, as does a site or app only one matches; otherwise the
@@ -55,7 +55,7 @@ class AutofillUnlockActivity : AppCompatActivity() {
     private var site: SiteCheck.Site? = null
     private var linked: Set<String> = emptySet()
 
-    /** The site a page names in an app Kemlock doesn't believe: shown as unchecked. */
+    /** The site a page names in an app Klavidor doesn't believe: shown as unchecked. */
     private var claimed: String? = null
 
     /** The "another" row, under suggestions by name: the person wants to choose, even with one match. */

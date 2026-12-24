@@ -494,7 +494,7 @@ void main() {
       expect(request.recipients.map(base64.encode), contains(base64.encode(keyBytes('kemlock/pgp-pq-gnupg.public.asc'))));
     });
 
-    testWidgets('a key Kemlock cannot sign with is not offered to sign as', (tester) async {
+    testWidgets('a key Klavidor cannot sign with is not offered to sign as', (tester) async {
       await open(tester, keys: ['slhdsa', 'ed']);
       // RFC 9980's A.5 key, first in the vault, goes by its user ID's name
       expect(find.text(t('pgp.encrypt.signAs', {'name': 'Fixture Ed25519'})), findsOneWidget);

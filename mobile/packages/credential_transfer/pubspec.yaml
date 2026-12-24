@@ -4,7 +4,7 @@
 # depends on it; the free build's parts_free doesn't, and so the free APK holds no
 # com.google.android.gms class.
 name: credential_transfer
-description: "Kemlock's store build's Android side of Credential Exchange: the system's list of apps that can export, over Play services."
+description: "Klavidor's store build's Android side of Credential Exchange: the system's list of apps that can export, over Play services."
 publish_to: "none"
 version: 1.0.0
 

@@ -1,7 +1,7 @@
 // What the app does with something another app shares (openspec:
 // add-share-extension, decisions 2, 7 and 9): at once in an open vault,
 // after unlock behind the lock screen, in whichever vault opens; Decrypt
-// or Verify for PGP data, "Shared to Kemlock" for anything else.
+// or Verify for PGP data, "Shared to Klavidor" for anything else.
 
 import 'dart:io';
 

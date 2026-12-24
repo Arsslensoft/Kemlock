@@ -73,7 +73,7 @@ const _muted = PdfColor.fromInt(0xFF555555);
 
 /// The printout as a PDF on paper of [format]: each piece starts a page.
 Future<Uint8List> buildKitPdf(KitPrintout printout, PdfPageFormat format, KitPdfFonts fonts, {bool compress = true}) {
-  final doc = pw.Document(title: 'Kemlock Recovery Kit', compress: compress, version: PdfVersion.pdf_1_4);
+  final doc = pw.Document(title: 'Klavidor Recovery Kit', compress: compress, version: PdfVersion.pdf_1_4);
   final theme = pw.ThemeData.withFont(base: fonts.regular, bold: fonts.bold);
   pw.TextStyle text(double size, {pw.Font? font, PdfColor color = _ink}) =>
       pw.TextStyle(font: font ?? fonts.regular, fontSize: size, color: color, lineSpacing: size * 0.35);

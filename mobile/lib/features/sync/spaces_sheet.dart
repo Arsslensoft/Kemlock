@@ -271,7 +271,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     await controller.applyChange((lists) => applyScope(lists, space.id, const Lists()));
   }
 
-  // ─── A WebDAV space that moves to Kemlock Server (docs/plans/add-server-spaces.md, design 7) ───
+  // ─── A WebDAV space that moves to Klavidor Server (docs/plans/add-server-spaces.md, design 7) ───
 
   int get _now => ref.read(clockProvider)().millisecondsSinceEpoch;
 
@@ -293,7 +293,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     );
   }
 
-  /// Moves a WebDAV space to Kemlock Server. The space is marked `moving` first, so a phone that stops midway still syncs the
+  /// Moves a WebDAV space to Klavidor Server. The space is marked `moving` first, so a phone that stops midway still syncs the
   /// file alone and the move runs again from the button; it is marked `bridged` only once the server's copy read back the same.
   Future<void> _move(Space space) async {
     final mover = ref.read(spaceMoverProvider);
@@ -569,7 +569,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
     final sync = ref.watch(syncProvider);
     final vault = ref.watch(vaultControllerProvider);
     final spaces = sync.settings?.spaces ?? const <Space>[];
-    // A vault signed in to Kemlock Server lists its server spaces apart from the WebDAV ones
+    // A vault signed in to Klavidor Server lists its server spaces apart from the WebDAV ones
     final hasServerSpaces = ref.watch(serverSpacesSourceProvider) != null;
     final canMove = ref.watch(spaceMoverProvider) != null;
     ButtonStyle tinted(Color background, Color foreground) => FilledButton.styleFrom(
@@ -598,7 +598,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
             onInvite: _busy ? null : () => _inviteTo(space),
             onLeave: _busy ? null : () => _leave(space),
             offline: _offline,
-            // Only a vault signed in to Kemlock Server can move a space; a moved one opens its server space instead
+            // Only a vault signed in to Klavidor Server can move a space; a moved one opens its server space instead
             showMove: canMove && !(space.onServer?.onServer ?? false) && space.onServer?.state != SpaceCopy.offered,
             onMove: _busy || _offline ? null : () => _move(space),
             showOpen: hasServerSpaces && (space.onServer?.onServer ?? false),
@@ -786,7 +786,7 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
 }
 
 /// One space in the list: its name, how many entries are in it and where,
-/// how its last sync went, and Invite and Leave. A WebDAV space of a vault signed in to Kemlock Server can also move; one that
+/// how its last sync went, and Invite and Leave. A WebDAV space of a vault signed in to Klavidor Server can also move; one that
 /// moved says where its copies stand, and opens its server space.
 class _SpaceCard extends StatelessWidget {
   const _SpaceCard({
@@ -893,7 +893,7 @@ class _SpaceCard extends StatelessWidget {
             Wrap(
               spacing: 8,
               children: [
-                // A space on Kemlock Server is invited to by email there: a bmc-space: invite would hand out the WebDAV file's key
+                // A space on Klavidor Server is invited to by email there: a bmc-space: invite would hand out the WebDAV file's key
                 if (note == null || note.state == SpaceCopy.moving || note.state == SpaceCopy.offered)
                   TextButton(style: smallButtonStyle, onPressed: onInvite, child: Text(context.t('spaces.invite'))),
                 if (note != null && note.state == SpaceCopy.offered)

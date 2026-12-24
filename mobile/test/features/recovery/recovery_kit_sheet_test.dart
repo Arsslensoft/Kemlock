@@ -261,7 +261,7 @@ void main() {
     await _tap(tester, _button('recovery.kit.print', {'total': 3}));
 
     final job = sheet.printer.jobs.single;
-    expect(job.name, 'Kemlock Recovery Kit');
+    expect(job.name, 'Klavidor Recovery Kit');
     expect(job.held, isTrue);
     expect(sheet.printer.holds!.isHeld, isFalse);
     final pdf = PdfText(job.pdf);
@@ -320,7 +320,7 @@ void main() {
 
     expect(sheet.printer.jobs, isEmpty);
     final shared = sheet.files.saved.single;
-    expect((shared.name, shared.mimeType, shared.shared), ('kemlock-recovery-kit.pdf', 'application/pdf', true));
+    expect((shared.name, shared.mimeType, shared.shared), ('klavidor-recovery-kit.pdf', 'application/pdf', true));
     expect(PdfText(shared.bytes).pages, hasLength(1));
   });
 

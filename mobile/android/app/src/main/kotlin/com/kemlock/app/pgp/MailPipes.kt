@@ -12,7 +12,7 @@ import java.io.IOException
  * A mail app's input and output pipes, read and written with a deadline (security audit
  * 2026-11-21). The app holds the other end of each: an input pipe it never closes, or an output
  * pipe it never reads, would hold the binder thread of its call for good, and enough of them
- * every binder thread Kemlock has. So nothing here blocks: each step waits for its pipe with
+ * every binder thread Klavidor has. So nothing here blocks: each step waits for its pipe with
  * poll(2), no longer than the deadline leaves, then moves only what the pipe has ready.
  */
 object MailPipes {

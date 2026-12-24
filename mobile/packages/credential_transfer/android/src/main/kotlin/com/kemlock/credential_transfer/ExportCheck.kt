@@ -7,7 +7,7 @@ enum class ExportRefusal {
     /** Not started by the system's selector, or started by another app: the immediate caller is wrong. */
     UNTRUSTED_CALLER,
 
-    /** The id of the entry isn't one Kemlock registered: the person didn't pick Kemlock there. */
+    /** The id of the entry isn't one Klavidor registered: the person didn't pick Klavidor there. */
     UNKNOWN_ENTRY,
 }
 
@@ -36,9 +36,9 @@ sealed class ExportVerdict {
  *    only gives it when the launcher shares its identity: otherwise the package is null and the uid is `INVALID_UID`, and the
  *    calling package of check 1 is the only word there is. It refuses only when the phone names a launcher that isn't the
  *    system's selector.
- * 3. The entry's secret id must be one Kemlock registered ([ExportNonces]). An app can't guess it.
+ * 3. The entry's secret id must be one Klavidor registered ([ExportNonces]). An app can't guess it.
  *
- * And the URI the export is written to must not be one of Kemlock's own providers ([targetAllowed]).
+ * And the URI the export is written to must not be one of Klavidor's own providers ([targetAllowed]).
  * The manifest's `requireContentUriPermissionFromCaller` makes the system check that the caller can
  * write the URI, but only from Android 15 (API 35), so this check is the only one before that.
  */
@@ -61,8 +61,8 @@ object ExportCheck {
 
     /**
      * Whether the content URI an export request gives to write to may be written: it must be a `content`
-     * URI, with an authority, that is not one of [ownAuthorities], the content providers of Kemlock itself.
-     * The importer names the URI, so a request for Kemlock's own provider would have Kemlock write the
+     * URI, with an authority, that is not one of [ownAuthorities], the content providers of Klavidor itself.
+     * The importer names the URI, so a request for Klavidor's own provider would have Klavidor write the
      * export into a file of its own. A user id before an `@` (`content://10@authority/..`) and a port are
      * left out of the comparison, and case doesn't matter, so no spelling slips past.
      */

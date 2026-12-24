@@ -74,7 +74,7 @@ void main() {
 
     expect(find.text(t('export.success')), findsOneWidget);
     expect(files.saved.single.name, exportFileName(testNow));
-    expect(files.saved.single.name, matches(RegExp(r'^kemlock-export-.*\.json$')));
+    expect(files.saved.single.name, matches(RegExp(r'^klavidor-export-.*\.json$')));
     expect(files.lastSavedText, contains('ML-KEM-1024'));
     expect(_lastBackupAt(container), testNow.millisecondsSinceEpoch);
   });

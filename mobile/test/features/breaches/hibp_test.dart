@@ -18,13 +18,13 @@ void main() {
     final container = ProviderContainer(overrides: [appVersionProvider.overrideWith((ref) async => '1.1.0')]);
     addTearDown(container.dispose);
 
-    expect(await container.read(hibpUserAgentProvider.future), 'Kemlock/1.1.0');
+    expect(await container.read(hibpUserAgentProvider.future), 'Klavidor/1.1.0');
   });
 
   test('names the app alone when the version cannot be read', () async {
     final container = ProviderContainer(overrides: [appVersionProvider.overrideWith((ref) async => throw StateError('no plugin'))]);
     addTearDown(container.dispose);
 
-    expect(await container.read(hibpUserAgentProvider.future), 'Kemlock');
+    expect(await container.read(hibpUserAgentProvider.future), 'Klavidor');
   });
 }

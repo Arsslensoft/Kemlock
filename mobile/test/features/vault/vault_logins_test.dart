@@ -329,7 +329,7 @@ void main() {
       expect(password.obscureText, isFalse);
     });
 
-    testWidgets('ticks autofill once the phone fills this vault’s logins from Kemlock', (tester) async {
+    testWidgets('ticks autofill once the phone fills this vault’s logins from Klavidor', (tester) async {
       final autofill = FakeAutofill(current: const AutofillStatus(supported: true, enabled: true, biometrics: true));
       final (app, _) = await open(tester, logins: const [], autofill: autofill);
       expect(find.text('0/3'), findsOneWidget);

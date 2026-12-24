@@ -82,7 +82,7 @@ enum LoginProvider {
   /// or no vault saves logins. [vaults] are those that save, the one used last
   /// first; [logins] and [picks] what their indexes name.
   ///
-  /// A password iOS filled from Kemlock's generator and the form not yet sent
+  /// A password iOS filled from Klavidor's generator and the form not yet sent
   /// ([generatedFilled]) is a generated record for the vault used last, kept
   /// even if no save follows. Otherwise a login of one of the vaults for the
   /// same site, or app of that name, and username, whatever its case, is

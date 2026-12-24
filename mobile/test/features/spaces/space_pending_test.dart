@@ -16,7 +16,7 @@ import '../../helpers/test_app.dart';
 import 'chain_kit.dart';
 import 'fake_space_server.dart';
 
-// Changes from outside Kemlock clients, queued by the server for an Admin's app to sign (space_pending.dart): the
+// Changes from outside Klavidor clients, queued by the server for an Admin's app to sign (space_pending.dart): the
 // record each makes, who may approve it, a client behind the fake server, and the sheet that lists them. The routes and
 // the shape of a pending change are the server's: `GET /pending`, `POST /pending/{n}` with the body of an append, and
 // `DELETE /pending/{n}`.

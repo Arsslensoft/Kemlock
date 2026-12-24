@@ -23,7 +23,7 @@ import 'package:kemlock/vault/vault_store.dart';
 
 import '../../vault/fast_kdf.dart';
 
-/// The Kemlock account the phone signs in as: its settings name it, and the scheduler hands it on to the space source.
+/// The Klavidor account the phone signs in as: its settings name it, and the scheduler hands it on to the space source.
 const rigTarget = KemlockTarget(
   accountId: '00000000-0000-4000-8000-000000000001',
   email: 'sam@example.com',

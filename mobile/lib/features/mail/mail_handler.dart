@@ -92,7 +92,7 @@ abstract final class OpenPgp {
 const maxMailInput = 50 * 1024 * 1024;
 
 /// How long a mail request's job may run. A mail app sends its request and
-/// waits, and nobody is at Kemlock's screens to cancel one: a message made
+/// waits, and nobody is at Klavidor's screens to cancel one: a message made
 /// to be slow, short of every bound, would keep a core busy for as long as
 /// it took. Two minutes is many times what the largest message takes on a
 /// slow phone.
@@ -519,7 +519,7 @@ class MailHandler {
       } else if (contact != null && contact.canEncrypt) {
         addContact(contact);
       } else {
-        // A key Kemlock never held, another vault's among them, or one that may not be encrypted to
+        // A key Klavidor never held, another vault's among them, or one that may not be encrypted to
         return _answer(own == null && contact == null ? _noKey() : _error(OpenPgp.genericError, _messages.t('pgp.error.keyUnusable')));
       }
     }
@@ -723,7 +723,7 @@ class MailHandler {
   // ─── Jobs ─────────────────────────────────────────────────────────────────
 
   /// Runs [request] in a job, holding no auto-lock: a mail request is not
-  /// the person using Kemlock (decision 7). Nobody is there to cancel it,
+  /// the person using Klavidor (decision 7). Nobody is there to cancel it,
   /// so one that runs past [mailJobTimeout] is stopped.
   Future<PgpOutcome> _run(PgpRequest request) => outcomeWithin(_ref.read(pgpJobStarterProvider)(request), mailJobTimeout);
 

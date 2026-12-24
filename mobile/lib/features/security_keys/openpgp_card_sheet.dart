@@ -408,7 +408,7 @@ class _Places extends ConsumerWidget {
                           if (algorithm != null) cardAlgorithmLabel(algorithm),
                           if (fingerprint != null) shortCardFingerprint(fingerprint),
                         ].join(' · '),
-                        // A kind Kemlock does not sign or decrypt with is named, and said so
+                        // A kind Klavidor does not sign or decrypt with is named, and said so
                         if (!usable) context.t('securityKeys.openpgp.unusable'),
                       ].join('\n'),
                 secondaryStyle: holds ? AppType.mono(fontSize: 12) : null,

@@ -849,7 +849,7 @@ void main() {
       expect(app.reminders.permissionRequests, 1);
       expect(tester.widget<Switch>(toggle).value, isFalse);
       expect(find.text(t('settings.keyReminders.denied')), findsOneWidget);
-      expect(t('settings.keyReminders.denied'), contains('turned off for Kemlock in the phone’s settings'));
+      expect(t('settings.keyReminders.denied'), contains('turned off for Klavidor in the phone’s settings'));
       expect(app.store.getItem(prefsKey) ?? '', isNot(contains('"keyReminders"')));
       expect(app.reminders.scheduled, isEmpty);
     });

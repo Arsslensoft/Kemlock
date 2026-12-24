@@ -35,7 +35,7 @@ final linkLauncherProvider = Provider<LinkLauncher>((ref) => const PlatformLinkL
 
 /// Opens a link the person tapped. While offline mode is on it asks first
 /// (openspec: add-offline-mode, decision 6): the request would be the
-/// browser's, not Kemlock's, but a tap that leaves for the browser is not
+/// browser's, not Klavidor's, but a tap that leaves for the browser is not
 /// what "no network" reads as, so the person sees the address and chooses
 /// to open it, copy it or stay.
 class LinkOpener {

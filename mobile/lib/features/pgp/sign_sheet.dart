@@ -28,7 +28,7 @@ import 'pgp_people.dart';
 import 'pgp_widgets.dart';
 
 /// Opens the Sign sheet, with [text] or [file] to sign already in place
-/// (something shared to Kemlock).
+/// (something shared to Klavidor).
 Future<void> showSignSheet(BuildContext context, {String? text, PickedPath? file}) => showAppBottomSheet<void>(
   context,
   label: context.t('pgp.sign.title'),

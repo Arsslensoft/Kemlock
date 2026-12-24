@@ -66,7 +66,7 @@ void main() {
         fixtureBreachList,
         webDavProvider.overrideWithValue(WebDav(dav.client)),
         hibpClientProvider.overrideWithValue(hibpClient),
-        hibpUserAgentProvider.overrideWith((ref) async => 'Kemlock/1.1.0'),
+        hibpUserAgentProvider.overrideWith((ref) async => 'Klavidor/1.1.0'),
         pinnedClientFactoryProvider.overrideWithValue(
           (_) => MockClient((request) async {
             servers.add(request);

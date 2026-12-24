@@ -2,11 +2,11 @@
 # Runs the keys tool/keys/write_edited_keys.dart changed through Sequoia
 # `sq` (openspec: add-pgp-key-editing, task 3.6): each changed public key
 # imported alone and inspected and linted, and each revocation certificate
-# Kemlock made imported over the key's original public key, which must
+# Klavidor made imported over the key's original public key, which must
 # then show as revoked. test/fixtures/keys/other/editing/sq-check.txt is
 # one run's output.
 #
-# No sq is at hand on the machines Kemlock is built on, so it runs in
+# No sq is at hand on the machines Klavidor is built on, so it runs in
 # Alpine Linux, which packages it. From mobile/, in Git Bash:
 #
 #   dart run tool/keys/write_edited_keys.dart <dir>/edited

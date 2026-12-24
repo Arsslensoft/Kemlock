@@ -130,7 +130,7 @@ void main() {
     expect(find.text(t('kemlock.move.progress.title')), findsOneWidget);
     expect(find.text(t('kemlock.move.step.copy')), findsOneWidget);
     expect(find.text(t('kemlock.move.step.count', {'done': 1, 'total': 3})), findsOneWidget);
-    expect(kit.settings!.kemlock, isNotNull, reason: 'confirming saved the Kemlock target, after the record');
+    expect(kit.settings!.kemlock, isNotNull, reason: 'confirming saved the Klavidor target, after the record');
     expect(kit.container.read(kemlockMoveProvider).pausesSync, isTrue);
 
     // Closing the sheet leaves the move running, still with a moving progress bar, so again no settling

@@ -40,7 +40,7 @@ final class CardPinNeeded extends CardError {
   String toString() => 'CardPinNeeded(${pin.name}, $triesLeft left)';
 }
 
-/// The card wants its PINs hashed in a way Kemlock cannot: no PIN is sent
+/// The card wants its PINs hashed in a way Klavidor cannot: no PIN is sent
 /// to it, so no try is spent.
 final class CardKdfUnreadable extends CardError {
   const CardKdfUnreadable();
@@ -239,7 +239,7 @@ class OpenPgpCardSession {
 
   /// What is sent for [value], the PIN [pin] as typed: the value itself,
   /// or its hash when the card hashes its PINs. Throws
-  /// [CardKdfUnreadable] for a KDF object Kemlock cannot follow.
+  /// [CardKdfUnreadable] for a KDF object Klavidor cannot follow.
   Uint8List prepare(CardPin pin, Uint8List value) {
     final kdf = snapshot?.kdf;
     if (kdf == null || !kdf.on) return value;
@@ -410,7 +410,7 @@ class OpenPgpCardSession {
 
   /// Erases the card's PGP keys and returns its PINs to the factory ones:
   /// both PINs are blocked with values nobody typed, then the application
-  /// is terminated and activated, and read again. The one place Kemlock
+  /// is terminated and activated, and read again. The one place Klavidor
   /// sends PINs the person did not type; the caller has the person
   /// confirm first.
   ///

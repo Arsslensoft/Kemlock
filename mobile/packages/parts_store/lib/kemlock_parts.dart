@@ -36,10 +36,10 @@ const ImageTextReader imageTextReader = DeviceImageTextReader();
 /// Finds the text in a PDF.
 const PdfTextReader pdfTextReader = PdfrxTextReader();
 
-/// The system's list of apps that can export to Kemlock, over Google Play services; Android only.
+/// The system's list of apps that can export to Klavidor, over Google Play services; Android only.
 CredentialTransfer makeCredentialTransfer() => PlayCredentialTransfer();
 
-/// Kemlock as a source other apps import from, over the same plugin (switched off until plan add-credential-exchange, task 8.6).
+/// Klavidor as a source other apps import from, over the same plugin (switched off until plan add-credential-exchange, task 8.6).
 CredentialExport makeCredentialExport() => PlayCredentialExport();
 
 /// Push through APNs on iOS and UnifiedPush on Android (plan add-unifiedpush).

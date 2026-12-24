@@ -1,4 +1,4 @@
-// The problems a Kemlock Server run shows (add-kemlock-server-sync, task 8.6):
+// The problems a Klavidor Server run shows (add-kemlock-server-sync, task 8.6):
 // problemOf reads a client error and a stopped run, and each problem has words
 // in English and French (the existing sync_messages_test words every one).
 import 'dart:convert';

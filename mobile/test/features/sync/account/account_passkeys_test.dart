@@ -303,7 +303,7 @@ void main() {
       ..on('POST /account/passkeys/options', {
         'options': {
           'challenge': 'Y2g',
-          'rp': {'name': 'Kemlock'},
+          'rp': {'name': 'Klavidor'},
           'user': {'id': 'dQ', 'name': 'me'},
         },
       })
@@ -435,7 +435,7 @@ void main() {
           ..on('POST /account/passkeys/options', {
             'options': {
               'challenge': 'Y2g',
-              'rp': {'id': rp, 'name': 'Kemlock'},
+              'rp': {'id': rp, 'name': 'Klavidor'},
               'user': {'id': 'dQ', 'name': 'me'},
             },
           })

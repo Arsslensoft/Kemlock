@@ -1,4 +1,4 @@
-/// How this phone's push token reaches Kemlock Server (add-kemlock-server-sync, design 13; plan add-unifiedpush). The token
+/// How this phone's push token reaches Klavidor Server (add-kemlock-server-sync, design 13; plan add-unifiedpush). The token
 /// is not part of the device body of a sign-in, which the server refuses with an unknown field; it goes to
 /// `POST /kem/v1/devices/push-token` once signed in, at each sync run while the push switch is on, and is taken back
 /// with `DELETE` when the person turns the switch off or the distributor ends the registration.

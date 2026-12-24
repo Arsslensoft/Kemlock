@@ -3,7 +3,7 @@ import LocalAuthentication
 import SwiftUI
 import UIKit
 
-/// Kemlock's AutoFill extension (openspec: add-passwords, the code-autofill and password-autofill specs): fills a one-time
+/// Klavidor's AutoFill extension (openspec: add-passwords, the code-autofill and password-autofill specs): fills a one-time
 /// code or a login from the copy the app wrote, after Face ID or Touch ID,
 /// without opening the app. A suggestion above the keyboard fills its account
 /// or login straight away; the key icon and the edit menu's AutoFill show the
@@ -185,9 +185,9 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     return HostMatch.suggestedOn(host: host, domains: domains)
   }
 
-  /// Kemlock picked from the key icon, or from Passwords above the keyboard: after Face ID or
+  /// Klavidor picked from the key icon, or from Passwords above the keyboard: after Face ID or
   /// Touch ID, every login, the website's first, with search. On a website no login names, the
-  /// list says Kemlock doesn't know it, and the pick can be remembered for it.
+  /// list says Klavidor doesn't know it, and the pick can be remembered for it.
   override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
     let host = HostMatch.websites(of: serviceIdentifiers).first
     let site = HostMatch.site(of: serviceIdentifiers)
@@ -285,7 +285,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     signIn(with: VaultPasskey(vault: record.vault, passkey: chosen), clientDataHash: request.clientDataHash)
   }
 
-  /// Kemlock picked in the passkey sheet: the site's passkeys, only those the request
+  /// Klavidor picked in the passkey sheet: the site's passkeys, only those the request
   /// allows when it names some, from a list when there are several.
   override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier], requestParameters: ASPasskeyCredentialRequestParameters) {
     guard keyStillOpens(.passkey) else { return }
@@ -310,7 +310,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   /// Face ID or Touch ID, then the [chosen] passkey's key from the copy or the extension's
-  /// own record, and the signature. A key that doesn't open says to open Kemlock once.
+  /// own record, and the signature. A key that doesn't open says to open Klavidor once.
   private func signIn(with chosen: VaultPasskey, clientDataHash: Data) {
     show(AnyView(WaitingView()))
     unlock(.passkey) { [weak self] context in
@@ -332,8 +332,8 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   // ─── A new passkey ─────────────────────────────────────────────────────────
 
-  /// A site or an app asks to save a passkey in Kemlock. It is refused when
-  /// the site takes no ES256 key or lists a passkey Kemlock holds for it;
+  /// A site or an app asks to save a passkey in Klavidor. It is refused when
+  /// the site takes no ES256 key or lists a passkey Klavidor holds for it;
   /// otherwise the vault is chosen when several take passkeys, Face ID or
   /// Touch ID is asked for, and the new passkey is sealed to the vault's
   /// inbox and beside the copy before the site gets it.
@@ -403,7 +403,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   /// The extension says it shows no screen to generate on (SupportsGeneratePasswordCredentialsWithUI),
-  /// so iOS shows its own; should it ask for Kemlock's anyway, the answer is the same.
+  /// so iOS shows its own; should it ask for Klavidor's anyway, the answer is the same.
   @available(iOS 26.2, *)
   override func prepareInterface(for generatePasswordsRequest: ASGeneratePasswordsRequest) {
     answer(generatePasswordsRequest)
@@ -420,7 +420,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   // ─── Saving a login, from iOS 26.2 ─────────────────────────────────────────
 
-  /// iOS asks to save the login a form sent, or a password it filled from Kemlock's generator
+  /// iOS asks to save the login a form sent, or a password it filled from Klavidor's generator
   /// before the form is sent. It is sealed to a vault's inbox, with no screen and no biometrics,
   /// when the vault is known: the one whose login it changes, the only one that saves logins,
   /// or, for a generated password, the one used last. Otherwise the person picks the vault.
@@ -487,7 +487,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   // ─── Turned on in Settings ─────────────────────────────────────────────────
 
-  /// Kemlock was just turned on in AutoFill's settings. Identities saved while it was off
+  /// Klavidor was just turned on in AutoFill's settings. Identities saved while it was off
   /// were refused, and the app saves them again only when it next writes a copy, so the
   /// suggestions above the keyboard stayed missing until then. The indexes the app wrote are
   /// still here and need no Face ID, so the identities are saved from them now.
@@ -534,7 +534,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   /// Whether the key still opens the copies. A key that biometrics changed since, or a missing
-  /// one, opens nothing: its files go, and the person is told to open Kemlock, which makes a
+  /// one, opens nothing: its files go, and the person is told to open Klavidor, which makes a
   /// new key when it writes the copy again. The passkeys waiting in the inboxes stay. Face ID or
   /// Touch ID locked after too many failed tries is no change: nothing goes, and the person is
   /// told to unlock the phone with its passcode.
@@ -569,7 +569,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         DispatchQueue.main.async {
           guard let self else { return }
           guard ok else { return self.cancel(.userCanceled) }
-          // A key never used here may be older than the biometrics: Kemlock makes a new one when it is opened
+          // A key never used here may be older than the biometrics: Klavidor makes a new one when it is opened
           guard self.store.confirmKey(context: context) else { return self.show(message: Text(purpose.stale)) }
           then(context)
         }

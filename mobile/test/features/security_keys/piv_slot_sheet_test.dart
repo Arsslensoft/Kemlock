@@ -203,7 +203,7 @@ void main() {
       expect(card.certificate(PivSlot.cardAuthentication), next);
     });
 
-    testWidgets('on a standard-only card with an empty slot, Kemlock says it could not check, and asks', (tester) async {
+    testWidgets('on a standard-only card with an empty slot, Klavidor says it could not check, and asks', (tester) async {
       final card = FakePivCard(makerCommands: false);
       final cert = await selfSignedFor(card.generate(PivSlot.keyManagement, PivAlgorithm.eccP256), notBefore: _from, notAfter: _until);
       final rig = await openPivRig(tester, card: card);

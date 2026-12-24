@@ -36,7 +36,7 @@ import javax.crypto.Cipher
  * delivering the password, breached-site and phishing warnings are shown using the same helper as
  * [AutofillUnlockActivity]. A login with a linked code copies the code as autofill does. When
  * biometrics changed since the vault was last opened, nothing opens, and the screen says to open
- * Kemlock once.
+ * Klavidor once.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PasswordGetActivity : PasskeyActivity() {
@@ -52,7 +52,7 @@ class PasswordGetActivity : PasskeyActivity() {
         val (browsers, _) = CallingApps.check(this)
         val caller = CallingApps.caller(provider.callingAppInfo, browsers)
         val target = (if (caller.packageName == packageName) null else PasswordCredentials.target(caller, browsers, KemlockAutofillService.isBrowser(this, caller.packageName)))
-            ?: return fail(NoCredentialException("Kemlock has no password for this caller"))
+            ?: return fail(NoCredentialException("Klavidor has no password for this caller"))
         val autofill = AutofillStore(this)
         if (!autofill.isValid()) return invalidated()
         val label = (target as? Target.Web)?.host ?: KemlockAutofillService.appLabel(this, target)
@@ -107,7 +107,7 @@ class PasswordGetActivity : PasskeyActivity() {
                 onFailure = { e ->
                     when (e) {
                         is KeyInvalidatedException -> invalidated()
-                        is NoSuchElementException -> fail(NoCredentialException("Kemlock no longer holds this login for this caller"))
+                        is NoSuchElementException -> fail(NoCredentialException("Klavidor no longer holds this login for this caller"))
                         else -> showMessage(getString(R.string.passwords_cm_open_failed))
                     }
                 },
@@ -127,7 +127,7 @@ class PasswordGetActivity : PasskeyActivity() {
         showMessage(getString(R.string.passwords_cm_reopen))
     }
 
-    override fun cancelled() = if (invalidated) fail(NoCredentialException("Open Kemlock once to use its passwords")) else fail(GetCredentialCancellationException("Cancelled"))
+    override fun cancelled() = if (invalidated) fail(NoCredentialException("Open Klavidor once to use its passwords")) else fail(GetCredentialCancellationException("Cancelled"))
 
     private fun fail(error: GetCredentialException) {
         val data = Intent()

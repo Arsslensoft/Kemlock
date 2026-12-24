@@ -51,7 +51,7 @@ void main() {
   });
 
   // add-kemlock-server-sync, task 3.3: the client takes the app's gated, pinned client and makes none
-  test('the Kemlock Server client makes no client, socket or browser launch of its own', () {
+  test('the Klavidor Server client makes no client, socket or browser launch of its own', () {
     final kemlock = filesWithNetworkCallers().where((file) => file.startsWith('features/sync/kemlock/')).toList();
 
     expect(kemlock, isEmpty);

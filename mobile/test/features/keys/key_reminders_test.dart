@@ -204,7 +204,7 @@ void main() {
         (9, '1 key expires tomorrow'),
         (10, '1 key expires today'),
       ]);
-      expect(fake.inOrder.every((reminder) => reminder.title == 'A key in Kemlock expires soon' && reminder.when.hour == 9), isTrue);
+      expect(fake.inOrder.every((reminder) => reminder.title == 'A key in Klavidor expires soon' && reminder.when.hour == 9), isTrue);
       expect(fake.scheduled.keys, contains(reminderId(mainVault, DateTime.utc(2095, 1, 1))));
     });
 
@@ -431,7 +431,7 @@ void main() {
 
       expect(
         texts,
-        containsAll(['A key in Kemlock expires soon', '2 keys expire in 30 days', '2 keys expire today', '2 clés expirent demain']),
+        containsAll(['A key in Klavidor expires soon', '2 keys expire in 30 days', '2 keys expire today', '2 clés expirent demain']),
       );
       const secrets = ['Zanzibar', 'Quokka', 'Xylophone', 'Fixture', 'Future', 'future@example.org', 'example.org', '@', 'vault', 'coffre'];
       for (final text in texts) {

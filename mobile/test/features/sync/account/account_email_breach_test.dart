@@ -85,7 +85,7 @@ void main() {
     expect(find.text('New leak'), findsOneWidget);
   });
 
-  testWidgets('the Security hub part is not there without a Kemlock Server sign-in', (tester) async {
+  testWidgets('the Security hub part is not there without a Klavidor Server sign-in', (tester) async {
     await openAccountWidget(tester, _routes(), () => const EmailBreachSection(), signedIn: false);
 
     expect(find.byKey(const ValueKey('email-breach')), findsNothing);

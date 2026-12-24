@@ -19,7 +19,7 @@ import 'shared_kind.dart';
 /// Takes the item waiting in [pendingShareProvider] and offers it in the
 /// vault now open, whichever it is: an encrypted message opens Decrypt and
 /// a signed one Verify, with no question asked; anything else opens
-/// "Shared to Kemlock". The sheet it goes to deletes its file when done
+/// "Shared to Klavidor". The sheet it goes to deletes its file when done
 /// with it.
 Future<void> offerSharedItem(BuildContext context, WidgetRef ref) async {
   final pending = ref.read(pendingShareProvider.notifier);

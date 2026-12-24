@@ -125,7 +125,7 @@ void main() {
   });
 
   testWidgets('an item with no item id yet offers no Link an item', (tester) async {
-    // An id that is not a UUID has no item id, and the test vault has no Kemlock Server account to make one
+    // An id that is not a UUID has no item id, and the test vault has no Klavidor Server account to make one
     await open(
       tester,
       login: const Login(id: 'legacy-login', name: 'Proton', username: 'sam', password: 'pw', addedAt: 0),

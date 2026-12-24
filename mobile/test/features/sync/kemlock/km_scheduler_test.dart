@@ -1,6 +1,6 @@
-// The scheduler running Kemlock Server sync for an open vault: it runs on open,
+// The scheduler running Klavidor Server sync for an open vault: it runs on open,
 // after a change settles, on coming to the front, every period and on "Sync
-// now"; a run that raced the user's change is redone; and WebDAV and Kemlock
+// now"; a run that raced the user's change is redone; and WebDAV and Klavidor
 // Server both holding the vault's own entries pauses both.
 import 'dart:async';
 
@@ -143,7 +143,7 @@ Future<_Setup> _setup({SyncSettings? settings, List<OtpAccount> local = const []
 }
 
 void main() {
-  test('syncs the vault with Kemlock Server when it opens, and keeps what the run returned', () async {
+  test('syncs the vault with Klavidor Server when it opens, and keeps what the run returned', () async {
     final s = await _setup(local: [_acct('a')]);
 
     expect(s.backend.calls, 1);
@@ -232,7 +232,7 @@ void main() {
     expect(s.backend.disposed, isTrue);
   });
 
-  test('WebDAV and Kemlock Server both holding the vault’s own entries pause both', () async {
+  test('WebDAV and Klavidor Server both holding the vault’s own entries pause both', () async {
     final s = await _setup(
       settings: const SyncSettings(personal: _dav, kemlock: _target),
       local: [_acct('a')],

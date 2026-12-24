@@ -1,6 +1,6 @@
 # Security policy
 
-Kemlock keeps people's one-time codes, passwords, passkeys and keys, sealed on their phone. If
+Klavidor keeps people's one-time codes, passwords, passkeys and keys, sealed on their phone. If
 you find a way to read a vault without its password, to forge or tamper with one without being
 noticed, to get codes or logins out of AutoFill or the clipboard where they shouldn't go, or to
 make a release differ from its source, please tell us privately first.
@@ -8,7 +8,7 @@ make a release differ from its source, please tell us privately first.
 ## Report a vulnerability
 
 Open a private report with **GitHub security advisories** at
-<https://github.com/Arsslensoft/Kemlock/security/advisories/new>. It isn't public until a fix is
+<https://github.com/Arsslensoft/Klavidor/security/advisories/new>. It isn't public until a fix is
 out, it keeps the report, the discussion and the fix in one private place, and it lets us ask for
 a CVE.
 
@@ -31,8 +31,8 @@ Security fixes are made for the latest release only. Older versions get none: up
 | The latest release | Yes |
 | Anything older | No |
 
-The Kemlock apps from before November 2026, which were called BackMyCodes, are the same line of
-vaults: a flaw in how they sealed one, which Kemlock still opens, is in scope.
+The app was called BackMyCodes until November 2026 and Kemlock until December 2026. Those apps are
+the same line of vaults: a flaw in how they sealed one, which Klavidor still opens, is in scope.
 
 ## What is in scope
 
@@ -40,7 +40,7 @@ vaults: a flaw in how they sealed one, which Kemlock still opens, is in scope.
   kept in memory and on disk, the clipboard, screenshots and backups, AutoFill on Android and iOS,
   passkeys, deep links and the QR codes it reads.
 - **The formats**: the vault, exports, QR transfers, sync files, invites and Recovery Kit pieces,
-  the Kemlock account protocol and the sync it speaks to a WebDAV folder or Kemlock
+  the Klavidor account protocol and the sync it speaks to a WebDAV folder or Klavidor
   Server, and Move from Vaultwarden. This includes the cryptography itself (ML-KEM-1024, AES-256-GCM, scrypt, Argon2id, OPAQUE,
   the OpenPGP and SSH code) and any way of making a file the app accepts that it should not, or of
   making it open a vault wrongly. These formats must stay byte for byte what past versions wrote,
@@ -54,14 +54,14 @@ vaults: a flaw in how they sealed one, which Kemlock still opens, is in scope.
 - A phone that is rooted, jailbroken or already controlled by the attacker, and a vault whose
   master password is weak: offline guessing against a copy of the files is limited only by the
   password, as the README says.
-- Flaws in Flutter, Android, iOS, a mail app or a password manager Kemlock talks to, with no
-  Kemlock part in them: report those to their projects.
-- Flaws in a particular Kemlock Server operator's server, or in the Vaultwarden server a move reads: report to that operator.
-  Flaws in the Kemlock Server software go to its own
-  [security policy](https://github.com/Arsslensoft/Kemlock-Server/security/policy), and the browser
-  extension's to [its repository](https://github.com/Arsslensoft/Kemlock-browser/security/policy).
+- Flaws in Flutter, Android, iOS, a mail app or a password manager Klavidor talks to, with no
+  Klavidor part in them: report those to their projects.
+- Flaws in a particular Klavidor Server operator's server, or in the Vaultwarden server a move reads: report to that operator.
+  Flaws in the Klavidor Server software go to its own
+  [security policy](https://github.com/Arsslensoft/Klavidor-Server/security/policy), and the browser
+  extension's to [its repository](https://github.com/Arsslensoft/Klavidor-browser/security/policy).
 - Reports from automated scanners with no demonstrated effect, missing hardening headers on sites
-  Kemlock doesn't run, and denial of service by a person who has the phone in hand.
+  Klavidor doesn't run, and denial of service by a person who has the phone in hand.
 
 ## What to expect
 
@@ -79,7 +79,7 @@ astray is our fault, not yours.
 ## Safe harbour
 
 We will not take legal action against, or ask anyone to take it against, research that is done in
-good faith to find and report a vulnerability in Kemlock, that is done against your own phones,
+good faith to find and report a vulnerability in Klavidor, that is done against your own phones,
 vaults and servers and never against other people's data, and that stops once you have shown the
 flaw: no copying, changing or deleting data you aren't entitled to, and no disclosure before we
 have had the time above.

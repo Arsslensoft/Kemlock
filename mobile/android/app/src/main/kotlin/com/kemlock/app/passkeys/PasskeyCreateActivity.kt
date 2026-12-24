@@ -37,22 +37,22 @@ class PasskeyCreateActivity : PasskeyActivity() {
         if (savedInstanceState != null) return finish()
         val provider = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent) ?: return finish()
         val request = provider.callingRequest as? CreatePublicKeyCredentialRequest
-            ?: return fail(CreateCredentialUnknownException("Kemlock saves passkeys only"))
+            ?: return fail(CreateCredentialUnknownException("Klavidor saves passkeys only"))
         val vault = intent.getStringExtra(EXTRA_VAULT) ?: return finish()
         val options = try {
             CreationOptions.parse(request.requestJson)
         } catch (e: BadRequestException) {
             return fail(CreatePublicKeyCredentialDomException(EncodingError(), e.message))
         }
-        if (!options.acceptsEs256) return fail(CreatePublicKeyCredentialDomException(NotSupportedError(), "Kemlock makes ES256 passkeys only"))
+        if (!options.acceptsEs256) return fail(CreatePublicKeyCredentialDomException(NotSupportedError(), "Klavidor makes ES256 passkeys only"))
         if (store.inboxKey(vault) == null || !AutofillStore(this).takesPasskeys(vault)) return showMessage(getString(R.string.passkeys_off))
 
         background({ CallingApps.verdict(this, provider.callingAppInfo, options.rpId) }) { result ->
             val (rpId, verdict) = result.getOrElse { null to Verdict.Refused(Refusal.NO_ASSET_LINKS) }
             when {
-                // Offline mode kept Kemlock from asking the site which apps are its own
+                // Offline mode kept Klavidor from asking the site which apps are its own
                 rpId != null && verdict == Verdict.Refused(Refusal.OFFLINE) -> showMessage(getString(R.string.passkeys_offline, rpId))
-                rpId == null || verdict !is Verdict.Allowed -> fail(CreatePublicKeyCredentialDomException(SecurityError(), "Kemlock doesn't answer this caller for ${rpId ?: "this site"}"))
+                rpId == null || verdict !is Verdict.Allowed -> fail(CreatePublicKeyCredentialDomException(SecurityError(), "Klavidor doesn't answer this caller for ${rpId ?: "this site"}"))
                 else -> prompt(getString(R.string.passkeys_create_title), rpId) { create(vault, options, rpId, verdict.origin) }
             }
         }
@@ -62,7 +62,7 @@ class PasskeyCreateActivity : PasskeyActivity() {
         val held = (AutofillStore(this).indexPasskeys() + store.created()).filter { it.rpId.equals(rpId, ignoreCase = true) }
             .mapNotNull { runCatching { B64.fromUrl(it.credentialId) }.getOrNull() }
         if (options.excluded.any { excluded -> held.any { it.contentEquals(excluded) } }) {
-            return fail(CreatePublicKeyCredentialDomException(InvalidStateError(), "Kemlock already holds a passkey the site excludes"))
+            return fail(CreatePublicKeyCredentialDomException(InvalidStateError(), "Klavidor already holds a passkey the site excludes"))
         }
         background({
             val created = PasskeyResponses.create(options, rpId, origin, System.currentTimeMillis())

@@ -28,7 +28,7 @@ import javax.crypto.Cipher
  * passes biometrics, the vault's copy and the provider's own records are opened with the autofill
  * key, and the passkey signs, if it is still there for this site and the request allows it. When
  * biometrics changed since the vault was last opened, nothing opens, and the screen says to open
- * Kemlock once.
+ * Klavidor once.
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PasskeyGetActivity : PasskeyActivity() {
@@ -39,7 +39,7 @@ class PasskeyGetActivity : PasskeyActivity() {
         if (reopenOnly || !AutofillStore(this).isValid()) return invalidated()
         val provider = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent) ?: return finish()
         val option = provider.credentialOptions.filterIsInstance<GetPublicKeyCredentialOption>().firstOrNull()
-            ?: return fail(GetCredentialUnknownException("Kemlock signs in with passkeys only"))
+            ?: return fail(GetCredentialUnknownException("Klavidor signs in with passkeys only"))
         val vault = intent.getStringExtra(EXTRA_VAULT) ?: return finish()
         val credentialId = intent.getStringExtra(EXTRA_CREDENTIAL) ?: return finish()
         val options = try {
@@ -50,9 +50,9 @@ class PasskeyGetActivity : PasskeyActivity() {
 
         background({ CallingApps.verdict(this, provider.callingAppInfo, options.rpId) }) { result ->
             when (val decision = PasskeyMatching.decideGet(result)) {
-                // Offline mode kept Kemlock from asking the site which apps are its own
+                // Offline mode kept Klavidor from asking the site which apps are its own
                 is PasskeyMatching.GetDecision.Offline -> showMessage(getString(R.string.passkeys_offline, decision.rpId))
-                is PasskeyMatching.GetDecision.Refuse -> fail(GetPublicKeyCredentialDomException(SecurityError(), "Kemlock doesn't answer this caller for ${decision.rpId ?: "this site"}"))
+                is PasskeyMatching.GetDecision.Refuse -> fail(GetPublicKeyCredentialDomException(SecurityError(), "Klavidor doesn't answer this caller for ${decision.rpId ?: "this site"}"))
                 is PasskeyMatching.GetDecision.Allow -> prepareAndPrompt(vault, credentialId, decision.rpId, options, decision.origin, option.clientDataHash?.takeIf { provider.callingAppInfo.isOriginPopulated() })
             }
         }
@@ -96,7 +96,7 @@ class PasskeyGetActivity : PasskeyActivity() {
                 onFailure = { e ->
                     when (e) {
                         is KeyInvalidatedException -> invalidated()
-                        is NoSuchElementException -> fail(NoCredentialException("Kemlock no longer holds this passkey"))
+                        is NoSuchElementException -> fail(NoCredentialException("Klavidor no longer holds this passkey"))
                         else -> showMessage(getString(R.string.passkeys_open_failed))
                     }
                 },
@@ -131,12 +131,12 @@ class PasskeyGetActivity : PasskeyActivity() {
 
     private var invalidated = false
 
-    /** Opened from the provider's "open Kemlock once" action rather than a passkey: closing goes back to the choice. */
+    /** Opened from the provider's "open Klavidor once" action rather than a passkey: closing goes back to the choice. */
     private var reopenOnly = false
 
     override fun cancelled() = when {
         reopenOnly -> finish()
-        invalidated -> fail(NoCredentialException("Open Kemlock once to use its passkeys"))
+        invalidated -> fail(NoCredentialException("Open Klavidor once to use its passkeys"))
         else -> fail(GetCredentialCancellationException("Cancelled"))
     }
 
@@ -153,7 +153,7 @@ class PasskeyGetActivity : PasskeyActivity() {
         fun intent(context: Context, vault: String, credentialId: String): Intent =
             Intent(context, PasskeyGetActivity::class.java).putExtra(EXTRA_VAULT, vault).putExtra(EXTRA_CREDENTIAL, credentialId)
 
-        /** The screen that says to open Kemlock once, for when biometrics changed since the copies were written. */
+        /** The screen that says to open Klavidor once, for when biometrics changed since the copies were written. */
         fun reopenIntent(context: Context): Intent = Intent(context, PasskeyGetActivity::class.java).putExtra(EXTRA_REOPEN, true)
     }
 }

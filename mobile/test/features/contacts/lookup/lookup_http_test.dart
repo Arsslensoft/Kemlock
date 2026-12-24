@@ -47,7 +47,7 @@ void main() {
       expect((response.status, response.url, response.body), (404, _url, null));
       final request = requests.single;
       expect((request.method, request.url, request.followRedirects), ('GET', _url, false));
-      expect(Map.of(request.headers), {'User-Agent': 'Kemlock', 'Accept': 'application/octet-stream'});
+      expect(Map.of(request.headers), {'User-Agent': 'Klavidor', 'Accept': 'application/octet-stream'});
       expect(request.bodyBytes, isEmpty);
     });
 

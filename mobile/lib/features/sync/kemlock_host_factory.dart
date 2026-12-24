@@ -38,7 +38,7 @@ class VaultKmValues implements KmFlushedValues {
 
   VaultSession? _kept;
 
-  /// A lock is about to wipe [session] while [renewals] may still be out. Until they end, the renewed Kemlock Server
+  /// A lock is about to wipe [session] while [renewals] may still be out. Until they end, the renewed Klavidor Server
   /// session is read and sealed with a copy of the key: the server has taken the old token by then, and one that isn't
   /// saved signs this phone out. Nothing else is read or written with the copy.
   void keepForRenewal(Future<void> renewals) {
@@ -114,7 +114,7 @@ void kmRetire(KmHost host) {
 @visibleForTesting
 List<KmHost> kmHostsOf(VaultSession session) => [...?_hosts[base64Encode(session.publicKey)]];
 
-/// Makes the Kemlock Server sync of the open vault: the host the scheduler runs and "Turn off" signs out through. A host
+/// Makes the Klavidor Server sync of the open vault: the host the scheduler runs and "Turn off" signs out through. A host
 /// that replaces another (a lock and unlock, offline mode) reads the session only once the other's renewal is saved.
 KmHost makeKmHost({
   required VaultStore vault,
@@ -178,7 +178,7 @@ class VaultKmFiles implements KmFileStore {
   Future<void> writeSealed(String id, Uint8List sealed) => store.writeSealed(vaultId, id, sealed);
 }
 
-/// The anchors of the account's server spaces in [store], as a Kemlock Server run carries them: none when the vault
+/// The anchors of the account's server spaces in [store], as a Klavidor Server run carries them: none when the vault
 /// holds none, so a run with nothing to carry writes nothing.
 KmAnchors kmAnchorsOf(SpaceAnchorStorage store, VaultSession session) => KmAnchors(
   load: () async {

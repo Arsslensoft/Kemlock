@@ -8,7 +8,7 @@
 // sealed to is the one the verified chain records: a key the server hands over, or one that differs from the chain's by a
 // byte, is refused before anything is sealed. The reset itself is the web vault's (the plan's "Out of scope").
 //
-// The box is bound to the space, the member and the chain record that set the recovery key, as Kemlock Server pins it:
+// The box is bound to the space, the member and the chain record that set the recovery key, as Klavidor Server pins it:
 // `aad = space id (16) || account id (16) || u64be(seq of that record)` ([recoveryAad]). A box moved to another space or
 // member, or kept past a replaced recovery key, doesn't open. It goes to `PUT /kem/v1/spaces/{id}/members/me/recovery` as
 // `{box, keySeq}`, which the server refuses with 409 `stale-recovery-key` when `keySeq` isn't the chain's current record.

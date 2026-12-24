@@ -1,4 +1,4 @@
-// The vault a move to Kemlock Server reads and writes: the one it started in, with what was changed meanwhile kept.
+// The vault a move to Klavidor Server reads and writes: the one it started in, with what was changed meanwhile kept.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/kemlock_move.dart';

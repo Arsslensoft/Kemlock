@@ -1,8 +1,8 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Kemlock in the share sheet (openspec: add-share-extension, decisions 1, 3 and 6). It takes one
-/// text or one file, writes it to the App Group (SharedItemFile) and says to open Kemlock, which
+/// Klavidor in the share sheet (openspec: add-share-extension, decisions 1, 3 and 6). It takes one
+/// text or one file, writes it to the App Group (SharedItemFile) and says to open Klavidor, which
 /// finds the item when it comes to the front, within ten minutes. It holds no key, asks for no
 /// password and never reads the vault: opening a vault takes more memory than iOS gives an
 /// extension, and the app does the work with the vault it has always used. A file is copied on
@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// It doesn't open the app itself. The only way it could was a custom URL scheme, `kemlock://`,
 /// and iOS lets any app register the same scheme without saying which one a link then opens:
 /// another app could take the share's place and show a lock screen of its own to collect the
-/// master password. Opening Kemlock by hand, from its icon, can't be taken over.
+/// master password. Opening Klavidor by hand, from its icon, can't be taken over.
 @objc(ShareViewController)
 final class ShareViewController: UIViewController {
   private let spinner = UIActivityIndicatorView(style: .medium)
@@ -62,7 +62,7 @@ final class ShareViewController: UIViewController {
     Task { await hand() }
   }
 
-  /// Takes the shared item, writes it for the app and says to open Kemlock. First, whatever an
+  /// Takes the shared item, writes it for the app and says to open Klavidor. First, whatever an
   /// earlier share left that the app never took is deleted once it is ten minutes old, as the app
   /// does when it is opened: an item must not wait in the clear for an app that is never opened.
   @MainActor

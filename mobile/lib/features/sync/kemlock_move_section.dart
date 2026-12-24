@@ -1,4 +1,4 @@
-/// What Settings › Sync adds for a vault that moves to Kemlock Server: a move that hasn't finished, with Try again, and
+/// What Settings › Sync adds for a vault that moves to Klavidor Server: a move that hasn't finished, with Try again, and
 /// the result of the last one.
 library;
 

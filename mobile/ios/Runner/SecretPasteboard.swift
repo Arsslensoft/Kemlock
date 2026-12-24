@@ -13,7 +13,7 @@ extension UIPasteboard: Pasteboard {}
 /// The phone's side of `com.kemlock.app/clipboard` (lib/platform/secret_clipboard.dart): codes
 /// and secrets go on the pasteboard local only, so Universal Clipboard never hands them to the
 /// person's Mac or iPad, with an expiry at the delay chosen in Settings, so iOS clears them even
-/// when Kemlock was killed first. The token of a copy is the pasteboard's `changeCount` after it,
+/// when Klavidor was killed first. The token of a copy is the pasteboard's `changeCount` after it,
 /// which reading doesn't count as a paste, so no paste prompt shows; `clearIfOurs` empties the
 /// pasteboard only while that count hasn't moved, and leaves what was copied since.
 final class SecretPasteboard {

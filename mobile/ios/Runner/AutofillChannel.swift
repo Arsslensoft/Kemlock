@@ -3,7 +3,7 @@ import Flutter
 import Foundation
 
 /// The phone's side of `lib/platform/autofill.dart`: whether iOS fills from
-/// Kemlock's AutoFill extension, turning it on, and the files the extension
+/// Klavidor's AutoFill extension, turning it on, and the files the extension
 /// reads (see AutofillStore), with the copy encrypted here to the key the
 /// Secure Enclave holds; and the passkeys and logins the extension saved,
 /// waiting in the inboxes. Filling codes and passkeys needs iOS 18; before it the app
@@ -28,7 +28,7 @@ final class AutofillChannel {
   /// Whether this build's extension says it provides passkeys.
   static var extensionProvidesPasskeys: Bool { extensionCapability("ProvidesPasskeys") }
 
-  /// Whether this phone suggests strong passwords from Kemlock and saves new
+  /// Whether this phone suggests strong passwords from Klavidor and saves new
   /// logins to it: iOS 26.2 and later, with an extension that says it saves
   /// them. Before, logins are only filled.
   static var savesPasswords: Bool {

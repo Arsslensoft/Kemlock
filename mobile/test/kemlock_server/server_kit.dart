@@ -1,4 +1,4 @@
-// A real Kemlock Server for the tests in this folder, which only run when KEMLOCK_URL is set
+// A real Klavidor Server for the tests in this folder, which only run when KEMLOCK_URL is set
 // (add-kemlock-server-sync, task 13.3), e.g.
 //
 //   KEMLOCK_URL=https://localhost:8443 KEMLOCK_PIN=AB:CD:… \
@@ -45,7 +45,7 @@ Uri? get serverUrl => switch (Platform.environment['KEMLOCK_URL']) {
 
 /// Why these tests are skipped, or null when they run.
 String? get skipServer => serverUrl == null
-    ? 'Set KEMLOCK_URL (and KEMLOCK_EMAIL and KEMLOCK_PASSWORD) to run against a real Kemlock Server'
+    ? 'Set KEMLOCK_URL (and KEMLOCK_EMAIL and KEMLOCK_PASSWORD) to run against a real Klavidor Server'
     : (email.isEmpty || password.isEmpty ? 'Set KEMLOCK_EMAIL and KEMLOCK_PASSWORD to an account of the server' : null);
 
 String? get serverPin => Platform.environment['KEMLOCK_PIN'];
@@ -132,7 +132,7 @@ Future<LivePhone> signInPhone({String? withPassword}) async {
     final signIn = KmSignIn(
       api: KmApi(client, proofs: proofs),
       server: serverUrl!,
-      device: KmDeviceInfo(name: 'Kemlock tests', kind: 'kemlock-android', id: newUuid()),
+      device: KmDeviceInfo(name: 'Klavidor tests', kind: 'kemlock-android', id: newUuid()),
       opaque: OpaqueKmOpaque(),
       deviceKey: const {'protection': 'software'},
     );
@@ -151,7 +151,7 @@ Future<LivePhone> signInPhone({String? withPassword}) async {
 /// issuer and secret for one, and keeps the newer.
 OtpAccount testAccount(String label, {int? updatedAt}) => OtpAccount(
   id: newUuid(),
-  issuer: 'Kemlock server test',
+  issuer: 'Klavidor server test',
   label: label,
   secret: _randomSecret(),
   addedAt: DateTime.now().millisecondsSinceEpoch,

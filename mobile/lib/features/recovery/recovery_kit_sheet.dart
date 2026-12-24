@@ -229,9 +229,9 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
       Future<Uint8List> layout(PdfPageFormat format) => buildKitPdf(printout, format, fonts);
       if (await printer.canPrint()) {
         // The print dialog hides the app; it mustn't lock behind it.
-        await holds.withHeld(() => printer.printPdf(name: 'Kemlock Recovery Kit', layout: layout));
+        await holds.withHeld(() => printer.printPdf(name: 'Klavidor Recovery Kit', layout: layout));
       } else {
-        await files.shareFile('kemlock-recovery-kit.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
+        await files.shareFile('klavidor-recovery-kit.pdf', await layout(PdfPageFormat.a4), mimeType: 'application/pdf');
       }
     } catch (_) {
       // The dialog failed to open; nothing was printed, and the pieces are still on screen to print again.

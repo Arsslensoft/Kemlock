@@ -2,7 +2,7 @@ import 'package:credential_transfer/credential_transfer.dart';
 import 'package:flutter/services.dart';
 import 'package:kemlock_ports/kemlock_ports.dart';
 
-/// The store build's export to another app: Kemlock listed in Android's selector, and the requests
+/// The store build's export to another app: Klavidor listed in Android's selector, and the requests
 /// the exported activity passes on, through the `credential_transfer` plugin (openspec: plan
 /// add-credential-exchange, task 8.4). The plugin's errors are codes only; this turns them into the
 /// port's problems, and nothing here keeps or shows what is being sent.

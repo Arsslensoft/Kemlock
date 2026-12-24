@@ -17,7 +17,7 @@ import '../settings/prefs.dart';
 /// phone's settings.
 final autofillStatusProvider = FutureProvider.autoDispose<AutofillStatus>((ref) => ref.watch(autofillPlatformProvider).status());
 
-/// Whether the phone fills this vault's logins: Kemlock is on in its AutoFill, passwords are among what the vault fills, and the
+/// Whether the phone fills this vault's logins: Klavidor is on in its AutoFill, passwords are among what the vault fills, and the
 /// vault isn't hidden. What says a login is filled, or the step to it done, asks this.
 final fillsLoginsProvider = Provider.autoDispose<bool>((ref) {
   if (ref.watch(vaultControllerProvider.select((state) => state.vault.hidden))) return false;
@@ -25,7 +25,7 @@ final fillsLoginsProvider = Provider.autoDispose<bool>((ref) {
   return ref.watch(autofillStatusProvider).value?.enabled ?? false;
 });
 
-/// Whether the phone takes passkeys from Kemlock, asked again as [autofillStatusProvider] is.
+/// Whether the phone takes passkeys from Klavidor, asked again as [autofillStatusProvider] is.
 final passkeyStatusProvider = FutureProvider.autoDispose<PasskeyStatus>((ref) => ref.watch(autofillPlatformProvider).passkeyStatus());
 
 bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
@@ -33,7 +33,7 @@ bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
 /// Filling the open vault's codes into other apps and websites
 /// (openspec: add-passwords, the code-autofill spec): whether this vault's codes are filled,
 /// whether suggestions name the service, and whether the phone fills
-/// from Kemlock at all, with the way to turn that on, and on Android
+/// from Klavidor at all, with the way to turn that on, and on Android
 /// Chrome's own setting. A hidden vault can't use it, and a phone too
 /// old for it says so.
 Future<void> showAutofillSheet(BuildContext context) =>
@@ -67,7 +67,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
     super.dispose();
   }
 
-  /// Asks the phone to fill from Kemlock, holding auto-lock while its prompt or settings are up.
+  /// Asks the phone to fill from Klavidor, holding auto-lock while its prompt or settings are up.
   Future<void> _turnOn() async {
     final platform = ref.read(autofillPlatformProvider);
     await ref.read(autoLockHoldsProvider).withHeld(platform.turnOn);
@@ -81,7 +81,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
 
   /// Turns filling this vault's logins on or off. On, with saving on, makes
   /// the vault's inbox key first, which new logins wait sealed to, then asks
-  /// the phone to fill from Kemlock.
+  /// the phone to fill from Klavidor.
   Future<void> _setPasswords(bool on, AutofillStatus status) async {
     final prefs = ref.read(prefsProvider);
     if (on && prefs.passwordSaving && await ref.read(vaultControllerProvider.notifier).passkeyInbox(create: true) == null) return;
@@ -96,7 +96,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
   }
 
   /// Turns filling this vault's cards (or identities) on or off. On, with saving on, makes
-  /// the vault's inbox key first, which saved ones wait sealed to, then asks the phone to fill from Kemlock.
+  /// the vault's inbox key first, which saved ones wait sealed to, then asks the phone to fill from Klavidor.
   Future<void> _setForm({required bool on, required AutofillStatus status, required bool cards}) async {
     final prefs = ref.read(prefsProvider);
     if (on && prefs.formSaving && await ref.read(vaultControllerProvider.notifier).passkeyInbox(create: true) == null) return;
@@ -228,7 +228,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
   }
 
   /// Turns passkeys on or off for the open vault. On makes the vault's
-  /// inbox key first, then asks the phone to take passkeys from Kemlock.
+  /// inbox key first, then asks the phone to take passkeys from Klavidor.
   Future<void> _setPasskeys(bool on, PasskeyStatus status) async {
     if (on && await ref.read(vaultControllerProvider.notifier).passkeyInbox(create: true) == null) return;
     ref.read(prefsProvider.notifier).update((prefs) => prefs.copyWith(passkeys: on));
@@ -305,7 +305,7 @@ class _AutofillSheetState extends ConsumerState<_AutofillSheet> {
     } else if (hidden) {
       body = [AppAlert(severity: AlertSeverity.info, child: Text(context.t('autofill.hidden')))];
     } else {
-      // Filling codes, passwords, cards or identities all need Kemlock on in the phone's AutoFill
+      // Filling codes, passwords, cards or identities all need Klavidor on in the phone's AutoFill
       final fills = prefs.autofill || prefs.passwords || prefs.autofillCards || prefs.autofillIdentities;
       body = [
         if (fills && !status.biometrics)

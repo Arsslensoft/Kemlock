@@ -21,7 +21,7 @@ object SaveDecision {
 
     /**
      * The login to save from the [roots] of the form as it was sent, or null when no password was
-     * typed. [appLabel] names a login saved in an app; [generated] says a password was one Kemlock
+     * typed. [appLabel] names a login saved in an app; [generated] says a password was one Klavidor
      * suggested; [newId] gives a new login its id. [linked] are the sites whose asset links name
      * the app, whose logins it filled and so updates.
      */

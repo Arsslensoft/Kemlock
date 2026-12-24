@@ -60,13 +60,13 @@ class PlainExportRow extends StatelessWidget {
   }
 }
 
-/// `kemlock-logins-2026-12-07T09-00-00.csv`: the time the export was made, in UTC.
+/// `klavidor-logins-2026-12-07T09-00-00.csv`: the time the export was made, in UTC.
 String plainExportFileName(DateTime now, PlainExportFormat format) {
   final stamp = isoString(now).replaceAll(RegExp('[:.]'), '-').substring(0, 19);
   return switch (format) {
-    PlainExportFormat.csv => 'kemlock-logins-$stamp.csv',
-    PlainExportFormat.links => 'kemlock-codes-$stamp.txt',
-    PlainExportFormat.bitwarden => 'kemlock-bitwarden-$stamp.json',
+    PlainExportFormat.csv => 'klavidor-logins-$stamp.csv',
+    PlainExportFormat.links => 'klavidor-codes-$stamp.txt',
+    PlainExportFormat.bitwarden => 'klavidor-bitwarden-$stamp.json',
   };
 }
 

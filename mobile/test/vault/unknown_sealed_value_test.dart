@@ -20,7 +20,7 @@ import 'fast_kdf.dart';
 /// as a newer version might add one.
 const _future = 'backmycodes_future_thing';
 
-/// What a Kemlock Server sign-in seals, as `km_session.dart` names it, the progress of a move off the old sync,
+/// What a Klavidor Server sign-in seals, as `km_session.dart` names it, the progress of a move off the old sync,
 /// and the anchors of the spaces' chains: the device's own and the value the vault's sync carries between the
 /// account's devices (`space_head_store.dart`).
 const _kemlockKeys = [keyKemlockSession, keyKemlockAccount, keyKemlockCache, keyKemlockMove, keySpaceHeads, keySpaceAnchorsSynced];
@@ -87,7 +87,7 @@ void main() {
     await vault.saveEncryptedValue('backmycodes_sync', {'enabled': true}, session);
     await vault.saveEncryptedValue('backmycodes_sync_state', {'personal': {}}, session);
     await vault.saveEncryptedValue(keyVaultwardenSession, {'server': 'https://vw.example'}, session);
-    // Kemlock Server's session, account and cache
+    // Klavidor Server's session, account and cache
     for (final key in _kemlockKeys) {
       await vault.saveEncryptedValue(key, {'from': 'kemlock'}, session);
     }

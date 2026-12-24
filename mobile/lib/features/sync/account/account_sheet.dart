@@ -1,4 +1,4 @@
-/// The Kemlock Server account area, opened from the sync sheet: who the account is, and the places its own settings are:
+/// The Klavidor Server account area, opened from the sync sheet: who the account is, and the places its own settings are:
 /// the master password and the sign-in address, two-step login, passkeys, the Secret Key and Emergency Sheet, emergency
 /// access, breach monitoring of the account's email, and erasing the account (which Google Play asks to reach from the
 /// app). Each opens its own sheet; this one reads the profile and lists them.
@@ -23,7 +23,7 @@ import 'account_secret_key.dart';
 import 'account_support.dart';
 import 'account_two_step.dart';
 
-/// Shows the account area of the vault's Kemlock Server sign-in.
+/// Shows the account area of the vault's Klavidor Server sign-in.
 Future<void> showKemlockAccount(BuildContext context) =>
     showAppBottomSheet<void>(context, label: context.t('kemlock.acct.title'), builder: (context) => const KemlockAccountSheet());
 

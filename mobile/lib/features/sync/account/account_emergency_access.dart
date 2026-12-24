@@ -1,4 +1,4 @@
-/// Emergency access of a Kemlock Server account (`km_emergency_access.dart`): the people the account trusts, and the accounts
+/// Emergency access of a Klavidor Server account (`km_emergency_access.dart`): the people the account trusts, and the accounts
 /// that trust this one.
 ///
 /// As the grantor the person invites a contact (to view, after a wait of 1 to 90 days), compares the contact's fingerprint

@@ -12,7 +12,7 @@ import 'link_view.dart';
 
 /// The entries of [lists] that [entry] can be linked to, [query] being words that each must be in the entry's name or one of the
 /// lines its kind is found by, ignoring case. Sorted by name, then kind. [canEdit] says whether the person may change an entry:
-/// the picker offers none they may not. [account] is the vault's Kemlock Server account owner, for the item ids of the entries.
+/// the picker offers none they may not. [account] is the vault's Klavidor Server account owner, for the item ids of the entries.
 List<VaultEntry<Object?>> linkCandidates(
   Lists lists,
   VaultEntry<Object?> entry, {
@@ -20,7 +20,7 @@ List<VaultEntry<Object?>> linkCandidates(
   bool Function(VaultEntry<Object?> candidate)? canEdit,
   Owner? account,
 }) {
-  // A link names the item id of both ends: an entry that has none yet (its id is not a UUID, and no Kemlock Server account can make
+  // A link names the item id of both ends: an entry that has none yet (its id is not a UUID, and no Klavidor Server account can make
   // one) is linked to nothing, and nothing is linked to it
   bool hasItemId(VaultEntry<Object?> candidate) => isLinkId(linkIdOf(candidate, account: account));
   if (!hasItemId(entry)) {

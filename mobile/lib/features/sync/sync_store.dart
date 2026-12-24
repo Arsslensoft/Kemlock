@@ -193,12 +193,12 @@ final pinnedClientFactoryProvider = Provider<http.Client Function(String? pin)>(
 /// the version are `VwClientInfo`'s own.
 final vwClientInfoProvider = Provider<VwClientInfo>((ref) => VwClientInfo(deviceType: Platform.isIOS ? 1 : 0));
 
-/// Makes the client Kemlock Server sync talks through: the gated, certificate-pinning factory, so nothing is sent
+/// Makes the client Klavidor Server sync talks through: the gated, certificate-pinning factory, so nothing is sent
 /// while offline mode is on and a server whose certificate the system doesn't trust is trusted only for the one the
 /// person compared. `KmApi` makes no client of its own.
 final kemlockClientFactoryProvider = Provider<http.Client Function(String? pin)>((ref) => ref.watch(pinnedClientFactoryProvider));
 
-/// Signs this phone out of Kemlock Server when sync is turned off: opens the session and asks the server to
+/// Signs this phone out of Klavidor Server when sync is turned off: opens the session and asks the server to
 /// end this device's session. A server that can't be reached throws, and "Turn off" then only forgets the session
 /// here. Tests override it.
 final kemlockSignOutProvider = Provider<Future<void> Function(KemlockTarget target)>(
@@ -653,7 +653,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   final _moving = <String>{};
 
-  /// Whether a move of the WebDAV space [space] to Kemlock Server runs on this phone now. The scheduler leaves such a space alone:
+  /// Whether a move of the WebDAV space [space] to Klavidor Server runs on this phone now. The scheduler leaves such a space alone:
   /// the move is copying its entries, and a run that merged the file meanwhile would change them, or write its own note over the
   /// move's. Kept in memory only: a phone that stopped midway syncs the file again, and the move runs again from the button.
   bool isMoving(String space) => _moving.contains(space);
@@ -682,7 +682,7 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 }
 
 /// Where the phone is while the vault's home server is away, or null while it is on the home: the replica in
-/// use and since when. Kemlock Server sync reports it after each run, and the sync sheet shows it. It starts
+/// use and since when. Klavidor Server sync reports it after each run, and the sync sheet shows it. It starts
 /// again from null whenever the vault locks or opens.
 final kemlockAwayProvider = NotifierProvider<KemlockAway, KmAway?>(KemlockAway.new);
 
@@ -698,7 +698,7 @@ class KemlockAway extends Notifier<KmAway?> {
   }
 }
 
-/// The open vault's Kemlock Server host, the one the scheduler runs, so approvals and the devices list use the
+/// The open vault's Klavidor Server host, the one the scheduler runs, so approvals and the devices list use the
 /// server (and replica) a sync is using. Null while the vault is locked or offline mode has stopped sync.
 final kemlockHostProvider = NotifierProvider<KemlockHostHolder, KmHost?>(KemlockHostHolder.new);
 

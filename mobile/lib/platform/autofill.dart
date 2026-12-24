@@ -15,7 +15,7 @@ class AutofillStatus {
   /// and passwords on Android 11 and up.
   final bool supported;
 
-  /// The phone fills from Kemlock: its AutoFill extension is on (iOS), or
+  /// The phone fills from Klavidor: its AutoFill extension is on (iOS), or
   /// it is the autofill service (Android).
   final bool enabled;
 
@@ -23,10 +23,10 @@ class AutofillStatus {
   final bool biometrics;
 
   /// Android: Chrome is installed and fills with its own passwords rather
-  /// than another autofill service, so it won't ask Kemlock for codes.
+  /// than another autofill service, so it won't ask Klavidor for codes.
   final bool chromeNeedsSetting;
 
-  /// The phone can suggest strong passwords from Kemlock and save new ones
+  /// The phone can suggest strong passwords from Klavidor and save new ones
   /// to it: Android 8 and up, iOS 26.2 and up. Below, logins are only filled.
   final bool savesPasswords;
 
@@ -67,7 +67,7 @@ class PasskeyStatus {
   /// with the native side built in.
   final bool supported;
 
-  /// Kemlock is on as a place the phone saves passkeys to and signs in from.
+  /// Klavidor is on as a place the phone saves passkeys to and signs in from.
   final bool enabled;
 
   static const unsupported = PasskeyStatus(supported: false, enabled: false);
@@ -147,7 +147,7 @@ class VaultTakes {
 abstract interface class AutofillPlatform {
   Future<AutofillStatus> status();
 
-  /// Asks the phone to fill from Kemlock: iOS's prompt, or Android's
+  /// Asks the phone to fill from Klavidor: iOS's prompt, or Android's
   /// autofill service screen. True when it is on afterwards, or, on Android,
   /// when the screen opened.
   Future<bool> turnOn();
@@ -164,7 +164,7 @@ abstract interface class AutofillPlatform {
   /// [takes] says what else the phone may do with the vault.
   Future<void> writeVault(String vaultId, String copy, String? index, {String? inboxKey, VaultTakes takes = const VaultTakes()});
 
-  /// Whether the phone can take passkeys from Kemlock, and does.
+  /// Whether the phone can take passkeys from Klavidor, and does.
   Future<PasskeyStatus> passkeyStatus();
 
   /// Opens the phone's settings for where passkeys are saved: iOS's

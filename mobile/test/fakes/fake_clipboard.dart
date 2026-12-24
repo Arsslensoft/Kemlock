@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/platform/secret_clipboard.dart';
 
 /// Answers the sensitive copy's channel, `com.kemlock.app/clipboard`, as a
-/// phone with Kemlock's native side does, until the test ends: each copy
+/// phone with Klavidor's native side does, until the test ends: each copy
 /// goes to [write], and a clear of the last copy writes an empty string.
 /// Tests that watch Flutter's own clipboard channel call it too, so the
 /// codes the app copies reach what they watch.

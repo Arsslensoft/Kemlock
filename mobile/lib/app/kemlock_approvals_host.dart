@@ -43,7 +43,7 @@ class _KemlockPushBridge {
   late final StreamSubscription<void> _tokenChanges;
   late final StreamSubscription<void> _taps;
 
-  /// Kemlock coming back to the front with the vault open shows the request, so the notice goes.
+  /// Klavidor coming back to the front with the vault open shows the request, so the notice goes.
   late final AppLifecycleListener _front;
   var _disposed = false;
 
@@ -81,10 +81,10 @@ class _KemlockPushBridge {
   }
 
   /// What another device's nudge asks for, which carries only its type. Nothing is fetched while the vault is
-  /// locked or Kemlock Server sync is off, or the person turned the push switch off: the nudge is dropped, and
+  /// locked or Klavidor Server sync is off, or the person turned the push switch off: the nudge is dropped, and
   /// the next open syncs anyway. A locked vault's `approval` nudge raises the fixed-text notification, which names
   /// no one: tapping it opens the unlock, and the request shows once the vault is open. So does one that finds the vault
-  /// open with Kemlock behind another app or the phone's lock screen, where nobody sees the request it reads.
+  /// open with Klavidor behind another app or the phone's lock screen, where nobody sees the request it reads.
   void _nudged(PushMessage message) {
     if (_disposed) {
       return;
@@ -115,7 +115,7 @@ class _KemlockPushBridge {
   /// The phone's push token changed (a new UnifiedPush endpoint) or went (the distributor ended the registration, or was
   /// uninstalled). A new one is sent to the server at once, by a sync run, which registers a token it doesn't hold; a lost one is
   /// taken back from the server, which would otherwise keep pushing to an address that no longer reaches this phone. Nothing
-  /// is done while the vault is locked, Kemlock Server sync is off or the person turned the push switch off: the next open
+  /// is done while the vault is locked, Klavidor Server sync is off or the person turned the push switch off: the next open
   /// syncs anyway, and registers the token it finds.
   Future<void> _tokenChanged() async {
     if (_disposed || _ref.read(vaultControllerProvider).session == null) {
@@ -158,7 +158,7 @@ final kemlockPushBridgeProvider = Provider<void>((ref) {
 });
 
 /// Reads the sign-in requests other devices of the account have made, while the vault is open: when the
-/// Kemlock Server host starts and after each sync (which a nudge also runs), and shows each new one in the
+/// Klavidor Server host starts and after each sync (which a nudge also runs), and shows each new one in the
 /// approval sheet over the current screen (add-kemlock-server-sync, design 11). A request is shown once; one
 /// the person dismissed is not shown again, but stays listed for the next read.
 class KemlockApprovalsHost extends ConsumerStatefulWidget {

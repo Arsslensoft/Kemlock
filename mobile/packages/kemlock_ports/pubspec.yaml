@@ -1,5 +1,5 @@
 name: kemlock_ports
-description: "The interfaces Kemlock reads its closed or replaceable parts through: the QR scanner, the code readers and the credential transfer."
+description: "The interfaces Klavidor reads its closed or replaceable parts through: the QR scanner, the code readers and the credential transfer."
 publish_to: "none"
 version: 1.0.0
 

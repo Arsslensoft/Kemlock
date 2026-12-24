@@ -125,7 +125,7 @@ void main() {
       expect(data.historical!.lifeCycleManagement, isTrue);
     });
 
-    test('marks what Kemlock can use', () {
+    test('marks what Klavidor can use', () {
       expect(data.attributes.values.map((a) => a.usable), everyElement(isTrue));
       expect(CardAlgorithm.parse(unhex('13 2b2403030208010107')).name, 'brainpoolP256r1');
       expect(CardAlgorithm.parse(unhex('13 2b2403030208010107')).usable, isFalse);

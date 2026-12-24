@@ -1,4 +1,4 @@
-// What a person sees while Kemlock talks to a key's code application
+// What a person sees while Klavidor talks to a key's code application
 // (openspec: add-security-key-codes).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

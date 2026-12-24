@@ -227,7 +227,7 @@ internal class UsbLinks(
 
     /**
      * Answers with the links of the device named [deviceId], after the system's question when
-     * Kemlock may not use the device yet.
+     * Klavidor may not use the device yet.
      */
     fun requestPermission(deviceId: String, result: MethodChannel.Result) {
         val manager = manager ?: return result.fail(SecurityKeyError.Unavailable())

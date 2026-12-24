@@ -104,7 +104,7 @@ class PivOtherKey implements Exception {
   const PivOtherKey();
 }
 
-/// The management key Kemlock can use on the key [state] describes
+/// The management key Klavidor can use on the key [state] describes
 /// without asking: the factory one if the key still has it, else the one
 /// in a note of [notes] for it. Null when it has to be typed.
 PivKeySource? pivKnownKey(PivState state, List<SecureNote> notes, {bool skipFactory = false, bool skipNote = false}) {

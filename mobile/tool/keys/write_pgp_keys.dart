@@ -1,4 +1,4 @@
-// Generates a PGP key of each type with Kemlock's code and writes, for
+// Generates a PGP key of each type with Klavidor's code and writes, for
 // each, the public key, the secret key exported with a passphrase and the
 // unprotected secret key as the vault keeps it, all armored, into a new
 // directory. tool/keys/gnupg_check.sh and tool/keys/sequoia_check.sh run

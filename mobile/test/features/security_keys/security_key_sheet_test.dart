@@ -65,7 +65,7 @@ void main() {
       expect(find.text(t('securityKeys.wait.iphone.read')), findsNothing);
     });
 
-    testWidgets('Kemlock was not allowed to use the USB key, with "Ask again"', (tester) async {
+    testWidgets('Klavidor was not allowed to use the USB key, with "Ask again"', (tester) async {
       final rig = await openKeySheet(tester);
       rig.phone.refusePermission = true;
       await rig.present(_yubi(), usb);

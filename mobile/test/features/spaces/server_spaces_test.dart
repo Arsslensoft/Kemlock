@@ -51,7 +51,7 @@ class _FakeManifestCrypto implements SpaceManifestCrypto {
   }
 }
 
-// The sync of a space on Kemlock Server against a fake server, between phones of different members: the chain,
+// The sync of a space on Klavidor Server against a fake server, between phones of different members: the chain,
 // the sealed keys, the items under their collections, the manifest. The chain and the manifest of a space are
 // behind "server: to confirm", so they come from the fake.
 void main() {

@@ -76,7 +76,7 @@ Future<SyncSheetKit> _signInAgain(
       if (clientFor != null) kemlockCertificateProbeProvider.overrideWithValue((server) async => 'AB12'),
       deviceKeysProvider.overrideWithValue(FakeDeviceKeys()),
       kemlockSetupPartsProvider.overrideWithValue(
-        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+        KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
       ),
     ],
   );

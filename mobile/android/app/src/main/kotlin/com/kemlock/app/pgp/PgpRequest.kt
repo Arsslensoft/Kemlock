@@ -20,7 +20,7 @@ object PgpRequest {
     enum class ExtraType { INT, BOOLEAN, LONG, TEXT, TEXTS, LONGS, BYTES }
 
     /**
-     * The extras Kemlock reads (lib/platform/mail_requests.dart's `mailExtras`), each with the
+     * The extras Klavidor reads (lib/platform/mail_requests.dart's `mailExtras`), each with the
      * type it is read as; never the passphrase. Nothing else of a request's Intent is read:
      * [PgpIntents.read] asks for these by name and type, and leaves whatever else an app put
      * there as it came.
@@ -45,7 +45,7 @@ object PgpRequest {
     const val EXTRA_REQUEST = "com.kemlock.app.mail.REQUEST"
 
     /**
-     * [extras], what a request's Intent held, reduced to the extras Kemlock reads, in the types the
+     * [extras], what a request's Intent held, reduced to the extras Klavidor reads, in the types the
      * channel carries: arrays become lists, except the key IDs (a long array) and bytes.
      */
     fun extras(extras: Map<String, Any?>): Map<String, Any?> = buildMap {
@@ -175,7 +175,7 @@ object PgpRequest {
      * ([hasInput]) is asked first `dry`, without it: only when Dart answers [SEND_INPUT], which
      * takes an open vault and an approved app with nothing left to ask the person, is the input
      * read, and the request asked again with it. So an app the person never approved can't make
-     * Kemlock read a byte of its pipe. Null when Dart gave no answer or the input could not be read.
+     * Klavidor read a byte of its pipe. Null when Dart gave no answer or the input could not be read.
      */
     fun exchange(request: Map<String, Any?>, hasInput: Boolean, ask: (Map<String, Any?>) -> Map<*, *>?, read: () -> Input?): Map<*, *>? {
         if (!hasInput) return ask(request)
@@ -190,7 +190,7 @@ object PgpRequest {
  * The requests that wait for the person, by request id, in memory: the caller and the original
  * request, so the request screen trusts nothing an intent could forge (decision 3). An id is
  * forgotten once used, and after [lifetimeMillis]; and each calling uid has [perCaller] at most,
- * its oldest forgotten for a new one, so that no app fills Kemlock's memory with requests.
+ * its oldest forgotten for a new one, so that no app fills Klavidor's memory with requests.
  */
 class PendingRequests<T>(
     private val now: () -> Long = System::currentTimeMillis,
@@ -283,7 +283,7 @@ class InputBudget(val maxBytes: Long) {
  * The write ends of the output pipes apps made, until the `execute` they are for takes them: by
  * the caller's pid and the pipe id it chose, for its uid. Each uid has [perCaller] at most, its
  * oldest closed to make room, and one not taken within [lifetimeMillis] is closed, so that no app
- * leaves Kemlock holding file descriptors it never uses.
+ * leaves Klavidor holding file descriptors it never uses.
  */
 class OutputPipes<T>(
     private val close: (T) -> Unit,
@@ -327,7 +327,7 @@ class OutputPipes<T>(
 /** The Android side of [PgpRequest]: Bundles and Intents, with the API's parcelables. */
 object PgpIntents {
     /**
-     * The extras of [bundle] that Kemlock reads ([PgpRequest.EXTRA_TYPES]) and the request id a
+     * The extras of [bundle] that Klavidor reads ([PgpRequest.EXTRA_TYPES]) and the request id a
      * request screen added, each asked for by its name and type. Nothing else is taken out: an
      * app that was never approved writes this Bundle, and reading every value of it would make
      * an object of any class the app names. From Android 13 a Bundle makes such an object only

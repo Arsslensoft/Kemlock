@@ -1,5 +1,5 @@
 // Changes the PGP keys of test/fixtures/keys/gnupg/editing and
-// other/editing with Kemlock's code, each kind of change on its own, and
+// other/editing with Klavidor's code, each kind of change on its own, and
 // writes the results armored into a new directory, for GnuPG and Sequoia
 // to import (openspec: add-pgp-key-editing, task 3.6). tool/keys/gnupg_check.sh
 // runs it. Run it from mobile/:

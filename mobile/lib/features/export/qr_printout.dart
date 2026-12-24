@@ -52,7 +52,7 @@ class QrPdfFonts {
 String _plural(int count, String one) => '$count $one${count != 1 ? 's' : ''}';
 
 /// The heading: which kind of export this is.
-String qrPrintTitle(QrPrintout printout) => 'Kemlock — ${printout.encrypted ? 'Encrypted' : 'Plaintext'} Vault QR Export';
+String qrPrintTitle(QrPrintout printout) => 'Klavidor — ${printout.encrypted ? 'Encrypted' : 'Plaintext'} Vault QR Export';
 
 /// When it was made and what it holds. A plain export doesn't claim to be encrypted, as the print area did.
 String qrPrintMeta(QrPrintout printout) {
@@ -68,7 +68,7 @@ String qrPrintMeta(QrPrintout printout) {
 String qrPrintHowTo(QrPrintout printout) {
   final total = printout.chunks.length;
   final password = printout.encrypted ? ' You will need your export password to decrypt.' : '';
-  return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Kemlock app (Import → Scan QR Vault).$password';
+  return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Klavidor app (Import → Scan QR Vault).$password';
 }
 
 const _muted = PdfColor.fromInt(0xFF555555);

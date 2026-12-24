@@ -20,7 +20,7 @@ import '../spaces/hidden_passwords.dart';
 import 'websites_editor.dart';
 
 /// The websites AutoFill suggests an account's code on (openspec:
-/// account-websites): those Kemlock's 2FA directory gives the account, which
+/// account-websites): those Klavidor's 2FA directory gives the account, which
 /// stay first and can't be changed or removed, then those the person added, each
 /// with its rule and where it fills, a button for its rule, and Remove, and
 /// "Add a website". Changes go out through [onUpdate], as the sheet's edits do.
@@ -75,7 +75,7 @@ class AccountWebsites extends ConsumerWidget {
     }
     final own = account.rules;
     final readOnly = refusesWriteOf(ref, account);
-    // What Kemlock found by itself, as people read hosts: without the mark for exact hosts, and without `www.`, as a rule's
+    // What Klavidor found by itself, as people read hosts: without the mark for exact hosts, and without `www.`, as a rule's
     // host is compared
     final found = {
       for (final domain in autofillDomains(account.issuer, directory: directory, suffixes: suffixes))

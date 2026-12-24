@@ -6,7 +6,7 @@ import android.view.MotionEvent
 import android.view.Window
 
 /**
- * Keeps another app's window from taking the person's taps on Kemlock's screens (security audit
+ * Keeps another app's window from taking the person's taps on Klavidor's screens (security audit
  * 2026-11-21, L9): an app allowed to draw over others could lay a screen of its own over the
  * vault, a mail app's approval, a fill or a passkey, and have the person tap through it. From
  * Android 12 the other apps' overlays are hidden while such a screen shows; on Android 10–11

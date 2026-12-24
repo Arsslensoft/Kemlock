@@ -1,4 +1,4 @@
-/// What Kemlock does to a card's PIV application, each as the commands it
+/// What Klavidor does to a card's PIV application, each as the commands it
 /// takes, inside a [PivSession] that is already open: signing with a
 /// slot's key, giving a generated key its certificate or request, storing
 /// and removing certificates with the card's identifier objects, making a
@@ -60,7 +60,7 @@ X509Certificate? pivSlotCertificate(PivSlotState slot) {
   }
 }
 
-/// The public key of the key in [slot], as far as Kemlock can know it:
+/// The public key of the key in [slot], as far as Klavidor can know it:
 /// from the certificate there, or from what the card reports of the slot.
 /// Null when it can know neither.
 PublicHalf? pivSlotPublicKey(PivSlotState slot) => pivSlotCertificate(slot)?.publicKey ?? slot.publicKey;

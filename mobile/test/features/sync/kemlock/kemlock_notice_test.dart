@@ -137,7 +137,7 @@ void main() {
     expect(opened.requests, isEmpty);
   });
 
-  testWidgets('an approval nudge with the vault open behind another app raises the notification, until Kemlock is back', (tester) async {
+  testWidgets('an approval nudge with the vault open behind another app raises the notification, until Klavidor is back', (tester) async {
     var shown = false;
     final reads = <int>[];
     final opened = await _open(

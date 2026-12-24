@@ -1,4 +1,4 @@
-// Offline mode covers Kemlock Server beyond its requests (add-kemlock-server-sync, task 12.1): the browser sheet of
+// Offline mode covers Klavidor Server beyond its requests (add-kemlock-server-sync, task 12.1): the browser sheet of
 // SSO opens nothing, and the live socket makes no connection. The requests, the setup sheet and the on sheet are
 // checked in km_gate_test.dart, kemlock_setup_test.dart and kemlock_sheet_test.dart, the socket's closing in
 // kemlock_live_test.dart.

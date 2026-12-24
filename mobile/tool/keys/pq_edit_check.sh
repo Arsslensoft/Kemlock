@@ -1,5 +1,5 @@
 #!/bin/sh
-# Checks the post-quantum keys Kemlock changed (tasks 9.1 and 9.2 of
+# Checks the post-quantum keys Klavidor changed (tasks 9.1 and 9.2 of
 # add-post-quantum-pgp), as tool/keys/write_pq_edited_keys.dart writes
 # them. Run from mobile/:
 #

@@ -1,5 +1,5 @@
 // The live socket in the app (add-kemlock-server-sync, task 11.3): it is open only while the app is in front, the
-// vault is unlocked and Kemlock Server sync is on; a `sync` frame runs the scheduler; hiding the app, locking the
+// vault is unlocked and Klavidor Server sync is on; a `sync` frame runs the scheduler; hiding the app, locking the
 // vault and turning offline mode on close it, and showing the app opens it again.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,7 +82,7 @@ void main() {
     expect(socket.headers['Authorization'], startsWith('DPoP token-'));
   });
 
-  testWidgets('is not opened when Kemlock Server sync is off', (tester) async {
+  testWidgets('is not opened when Klavidor Server sync is off', (tester) async {
     final opened = await _open(tester);
 
     expect(opened.kit.live.attempts, isEmpty);

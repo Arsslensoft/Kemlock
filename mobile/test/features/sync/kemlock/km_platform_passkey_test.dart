@@ -218,7 +218,7 @@ void main() {
         clientFor: (pin) => server.client,
         deviceKeys: FakeDeviceKeys(hasHardware: false),
         trust: KmTrust(wrapper: DeviceKeysWrapper(FakeDeviceKeys(), protection: 'keystore')),
-        parts: KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Kemlock on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
+        parts: KmSetupParts(opaque: FakeKmOpaque(), deviceName: 'Klavidor on Pixel 9', deviceKind: 'kemlock-android', argon2: cheapArgon2),
         browser: _NoBrowser(),
       );
       final methods = await flow.connect('https://kem.example.com', 'me@example.com');

@@ -5,10 +5,10 @@
          strong biometrics alone (AutofillKey). Android 8 to 10 opened it with the phone's PIN too, and
          with a fingerprint added after it was made. -->
     <bool name="autofill_supported">false</bool>
-    <string name="autofill_app_name" translatable="false">Kemlock</string>
+    <string name="autofill_app_name" translatable="false">Klavidor</string>
     <string name="autofill_fill_code">Fill a code</string>
-    <string name="autofill_suggestion_description">%1$s, from Kemlock</string>
-    <string name="autofill_prompt_title">Fill a code with Kemlock</string>
+    <string name="autofill_suggestion_description">%1$s, from Klavidor</string>
+    <string name="autofill_prompt_title">Fill a code with Klavidor</string>
     <string name="autofill_prompt_for">For %1$s</string>
     <string name="autofill_this_app">this app</string>
     <!-- An app the fill screen names: its name, then its package, as "Bank (com.bank.app)". -->
@@ -20,23 +20,23 @@
     <string name="autofill_choose_any">Choose an account.</string>
     <string name="autofill_unknown">No account is known for %1$s. Check the address or the app before you fill a code.</string>
     <string name="autofill_remember">Suggest this account here next time</string>
-    <string name="autofill_reopen">Biometrics changed on this phone, so filling codes is off for now. Open Kemlock and unlock your vault to turn it back on.</string>
-    <string name="autofill_no_codes">No codes to fill yet. Turn AutoFill on for a vault in Kemlock’s settings.</string>
-    <string name="autofill_failed">Kemlock couldn’t open its codes. Try again.</string>
+    <string name="autofill_reopen">Biometrics changed on this phone, so filling codes is off for now. Open Klavidor and unlock your vault to turn it back on.</string>
+    <string name="autofill_no_codes">No codes to fill yet. Turn AutoFill on for a vault in Klavidor’s settings.</string>
+    <string name="autofill_failed">Klavidor couldn’t open its codes. Try again.</string>
     <string name="autofill_another_login">Another login</string>
-    <string name="autofill_prompt_login_title">Fill a password with Kemlock</string>
+    <string name="autofill_prompt_login_title">Fill a password with Klavidor</string>
     <string name="autofill_search_logins">Search logins</string>
     <string name="autofill_choose_login">Choose the login for %1$s.</string>
     <string name="autofill_choose_any_login">Choose a login.</string>
     <string name="autofill_unknown_login">No login is known for %1$s. Check the address or the app before you fill a password.</string>
     <string name="autofill_unverified_label">%1$s (not verified)</string>
-    <string name="autofill_unverified_page">This app says the page is %1$s. Kemlock can’t check that. Choose a login only if you trust this app.</string>
+    <string name="autofill_unverified_page">This app says the page is %1$s. Klavidor can’t check that. Choose a login only if you trust this app.</string>
     <string name="autofill_remember_login">Suggest this login here next time</string>
-    <string name="autofill_reopen_logins">Biometrics changed on this phone, so filling passwords is off for now. Open Kemlock and unlock your vault to turn it back on.</string>
-    <string name="autofill_no_logins">No passwords to fill yet. Turn passwords on for a vault in Kemlock’s AutoFill settings.</string>
-    <string name="autofill_failed_logins">Kemlock couldn’t open its logins. Try again.</string>
+    <string name="autofill_reopen_logins">Biometrics changed on this phone, so filling passwords is off for now. Open Klavidor and unlock your vault to turn it back on.</string>
+    <string name="autofill_no_logins">No passwords to fill yet. Turn passwords on for a vault in Klavidor’s AutoFill settings.</string>
+    <string name="autofill_failed_logins">Klavidor couldn’t open its logins. Try again.</string>
 
-    <!-- The fill screen, a dialog over the app being filled, in Kemlock's Azure. -->
+    <!-- The fill screen, a dialog over the app being filled, in Klavidor's Azure. -->
     <style name="AutofillTheme" parent="Theme.AppCompat.DayNight.Dialog">
         <item name="colorAccent">@color/autofill_accent</item>
         <item name="colorPrimary">@color/autofill_accent</item>

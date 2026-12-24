@@ -3,6 +3,6 @@
     <!-- The notice of a sign-in request raised without Flutter (ApprovalRequestNotice.kt): the words of
          kemlock.approval.notice.* in the app's assets/i18n. -->
     <string name="kemlock_approval_channel">Sign-in requests</string>
-    <string name="kemlock_approval_title" translatable="false">Kemlock</string>
-    <string name="kemlock_approval_body">Another device is asking to sign in. Open Kemlock to review it.</string>
+    <string name="kemlock_approval_title" translatable="false">Klavidor</string>
+    <string name="kemlock_approval_body">Another device is asking to sign in. Open Klavidor to review it.</string>
 </resources>

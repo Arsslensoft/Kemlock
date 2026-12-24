@@ -6,7 +6,7 @@ import 'dart:convert';
 import '../core/storage/key_value_store.dart';
 import 'vault_registry.dart';
 
-/// Names the vault being deleted: its id, the Kemlock Server account it synced with (empty when none) and the public key
+/// Names the vault being deleted: its id, the Klavidor Server account it synced with (empty when none) and the public key
 /// its config held, `|` between them. The id alone would not do: the first vault made after it has the same one. The
 /// `::` keeps the mark out of the first vault's own keys, which have no suffix, so deleting that vault doesn't delete the
 /// mark with them.
@@ -52,7 +52,7 @@ void endVaultDeletion(KeyValueStore store, String id) {
 }
 
 /// A vault an erase or a deletion removed, whose things beside the storage (autofill copy, attached files, hardware keys,
-/// reminders) may still be on the phone: its id, the public key its config held and the Kemlock Server account it synced
+/// reminders) may still be on the phone: its id, the public key its config held and the Klavidor Server account it synced
 /// with, when known.
 typedef LeftVault = ({String id, String publicKey, String? account});
 

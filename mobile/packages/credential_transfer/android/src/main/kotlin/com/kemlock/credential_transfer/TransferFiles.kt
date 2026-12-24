@@ -22,9 +22,9 @@ object TransferFiles {
     /**
      * What an export leaves, deleted once the answer is written or the request ends (plan
      * add-credential-exchange, task 8.5). The file an export moves its data through is the
-     * importer's own, on its cache, which Kemlock can't and needn't delete; this clears Kemlock's folder
+     * importer's own, on its cache, which Klavidor can't and needn't delete; this clears Klavidor's folder
      * of whatever the library put there on its side, as insurance, and never under an import of
-     * Kemlock's own that runs at the same time. True when nothing is left.
+     * Klavidor's own that runs at the same time. True when nothing is left.
      */
     fun deleteAfterExport(cache: File?): Boolean = if (importing) true else delete(cache)
 

@@ -1,6 +1,6 @@
-// The server spaces on the Spaces sheet (docs/plans/add-server-spaces.md, task 5.1): a vault signed in to Kemlock Server
+// The server spaces on the Spaces sheet (docs/plans/add-server-spaces.md, task 5.1): a vault signed in to Klavidor Server
 // lists its spaces beside its WebDAV ones, each with its chain read and checked and the account's role in it; a vault
-// without Kemlock Server shows none. The server is the fake one of the Kemlock Server sync tests, with the routes of a
+// without Klavidor Server shows none. The server is the fake one of the Klavidor Server sync tests, with the routes of a
 // space's list and chain, and the chain's signatures are the tests' cheap ones.
 import 'dart:convert';
 
@@ -99,7 +99,7 @@ Space _webDavSpace() => Space(
   joinedAt: 1,
 );
 
-/// Opens the Spaces sheet of a vault with a WebDAV space, signed in to Kemlock Server when [signedIn], whose phone compared
+/// Opens the Spaces sheet of a vault with a WebDAV space, signed in to Klavidor Server when [signedIn], whose phone compared
 /// the server space's fingerprint when [compared] (its anchor is then kept with the record of the comparison).
 Future<ProviderContainer> _open(WidgetTester tester, {required bool signedIn, bool compared = true}) async {
   final chain = ChainBuilder(_space)..create(Person(1), collection: _everyone);
@@ -136,7 +136,7 @@ void main() {
     _test = await KmTestAccount.create(_account);
   });
 
-  testWidgets('a vault signed in to Kemlock Server lists its server spaces beside its WebDAV ones', (tester) async {
+  testWidgets('a vault signed in to Klavidor Server lists its server spaces beside its WebDAV ones', (tester) async {
     await _open(tester, signedIn: true);
 
     expect(find.text(t('spaces.webdav.title')), findsOneWidget);
@@ -227,7 +227,7 @@ void main() {
     expect(find.text(t('accept.titleRestored')), findsOneWidget);
   });
 
-  testWidgets('a vault without Kemlock Server shows no server spaces', (tester) async {
+  testWidgets('a vault without Klavidor Server shows no server spaces', (tester) async {
     await _open(tester, signedIn: false);
 
     expect(find.text('Family'), findsOneWidget);

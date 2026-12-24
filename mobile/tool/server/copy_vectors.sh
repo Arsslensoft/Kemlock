@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Copies the Kemlock server's published test vectors, as they are, into
+# Copies the Klavidor server's published test vectors, as they are, into
 # test/fixtures/server/ (docs/plans/add-account-crypto.md, design 9).
 #
-#   tool/server/copy_vectors.sh <path to the kemlock-server repo>
+#   tool/server/copy_vectors.sh <path to the Klavidor-Server repo>
 #
 # The server's test-vectors/ folder (CC0-1.0) holds one JSON file per format
 # and a SHA256SUMS file. This script copies the JSON files and SHA256SUMS
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
-  echo "usage: $0 <path to the kemlock-server repo>" >&2
+  echo "usage: $0 <path to the Klavidor-Server repo>" >&2
   exit 2
 fi
 
@@ -49,7 +49,7 @@ commit="$(git -C "$repo" rev-parse HEAD)"
 committed="$(git -C "$repo" show -s --format=%cI HEAD)"
 cat > "$dest/SOURCE.json" <<JSON
 {
-  "repo": "kemlock-server",
+  "repo": "Klavidor-Server",
   "commit": "$commit",
   "date": "$committed"
 }

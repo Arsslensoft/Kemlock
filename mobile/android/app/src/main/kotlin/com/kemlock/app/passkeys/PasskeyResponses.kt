@@ -77,7 +77,7 @@ object PasskeyResponses {
      * A sign-in with [passkey], which has its key, for [challenge] from [origin]: the authenticator
      * data, signed with the client data's hash, or with [clientDataHash] when the browser gave one.
      * An app's hash is never signed: any app can put one in its request, and a signature over it
-     * would vouch for client data Kemlock never saw, with whatever origin the app wrote there.
+     * would vouch for client data Klavidor never saw, with whatever origin the app wrote there.
      */
     fun assertion(passkey: PasskeyEntry, challenge: ByteArray, origin: String, clientDataHash: ByteArray?): String {
         val key = P256.privateKey(B64.decode(passkey.privateKey ?: throw IllegalArgumentException("No key")))

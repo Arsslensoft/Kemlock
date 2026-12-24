@@ -13,7 +13,7 @@ class SecretClipTest {
         assertEquals("android.content.extra.IS_SENSITIVE", SecretClip.sensitiveExtra(33))
         assertEquals("android.content.extra.IS_SENSITIVE", SecretClip.sensitiveExtra(36))
         for (sdk in 24..32) assertEquals("$sdk", SecretClip.OLD_SENSITIVE_EXTRA, SecretClip.sensitiveExtra(sdk))
-        assertEquals("Kemlock", SecretClip.LABEL)
+        assertEquals("Klavidor", SecretClip.LABEL)
     }
 
     @Test

@@ -19,7 +19,7 @@ void main() {
     expect(store.snapshot.running, isFalse);
   });
 
-  test('so do the Kemlock Server holders the scheduler clears', () {
+  test('so do the Klavidor Server holders the scheduler clears', () {
     final container = ProviderContainer(overrides: testOverrides());
     final away = container.read(kemlockAwayProvider.notifier);
     final host = container.read(kemlockHostProvider.notifier);

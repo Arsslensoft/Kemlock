@@ -629,7 +629,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a key Kemlock generated offers the four changes', (tester) async {
+    testWidgets('a key Klavidor generated offers the four changes', (tester) async {
       final keys = KeysApp(tester);
       await keys.openPgpKey('kemlock/pgp-ed25519.unprotected.asc');
 
@@ -684,7 +684,7 @@ void main() {
       });
     }
 
-    testWidgets('an algorithm Kemlock cannot sign with is named', (tester) async {
+    testWidgets('an algorithm Klavidor cannot sign with is named', (tester) async {
       final keys = KeysApp(tester);
       await keys.openPgpKey('../pgp/gnupg/nistp256.secret.asc');
 
@@ -708,7 +708,7 @@ void main() {
       return keys.tester.widget<PublicKeyQr>(find.byType(PublicKeyQr));
     }
 
-    testWidgets('of an Ed25519 PGP key holds its armored key, which another Kemlock reads', (tester) async {
+    testWidgets('of an Ed25519 PGP key holds its armored key, which another Klavidor reads', (tester) async {
       final keys = await openKey(tester, path: 'gnupg/ed25519.secret.asc', name: 'mine');
 
       final qr = await showQr(keys);
@@ -783,7 +783,7 @@ void main() {
       expect(t('keys.pgp.readers.gnupg'), contains('signatures stay Ed25519'));
     });
 
-    testWidgets("RFC 9980's A.4 key is usable and post-quantum; A.5 (SLH-DSA) says Kemlock cannot sign with it", (tester) async {
+    testWidgets("RFC 9980's A.4 key is usable and post-quantum; A.5 (SLH-DSA) says Klavidor cannot sign with it", (tester) async {
       await openKey(tester, path: 'rfc9980/a4-secret.asc', name: 'A.4');
       expect(find.textContaining('ML-DSA-87 + Ed448'), findsWidgets);
       expect(find.textContaining('ML-KEM-1024 + X448'), findsWidgets);
@@ -792,7 +792,7 @@ void main() {
       expect(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum')), findsNothing);
     });
 
-    testWidgets("RFC 9980's A.5 SLH-DSA key says Kemlock cannot sign with it", (tester) async {
+    testWidgets("RFC 9980's A.5 SLH-DSA key says Klavidor cannot sign with it", (tester) async {
       await openKey(tester, path: 'rfc9980/a5-secret.asc', name: 'A.5');
       expect(find.text(t('keys.pgp.cannotSign', {'algorithm': 'SLH-DSA-SHAKE-128s'})), findsOneWidget);
     });

@@ -185,7 +185,7 @@ void main() {
     store.setItem('backmycodes_locale', 'fr');
     store.setItem('backmycodes_theme', 'dark');
     store.setItem('backmycodes_offline', '{"on":true}');
-    // What Premium kept there before Kemlock was free is old data now, and goes with the vaults
+    // What Premium kept there before Klavidor was free is old data now, and goes with the vaults
     store.setItem('backmycodes_premium', '{"active":true,"at":1}');
     store.setItem('backmycodes_unlock_erase', '{"after":10}');
 

@@ -21,7 +21,7 @@ import 'shown_filter.dart';
 import 'vault_items.dart';
 
 /// The "Add" sheet, which the + button opens on every tab: one row per thing
-/// Kemlock can take, the vault's kinds and the two kinds of code. [lead], the
+/// Klavidor can take, the vault's kinds and the two kinds of code. [lead], the
 /// Vault filter on show, puts that kind's row first; [codesFirst], on the
 /// Codes tab, puts the codes first instead.
 Future<void> showAddToVaultSheet(BuildContext context, {VaultFilter lead = VaultFilter.logins, bool codesFirst = false}) =>
@@ -243,7 +243,7 @@ class _AddList extends StatelessWidget {
 }
 
 /// How passkeys get into the vault: a site or an app makes one, which the
-/// phone saves to Kemlock once passkeys are on, or a Bitwarden export
+/// phone saves to Klavidor once passkeys are on, or a Bitwarden export
 /// brings them. Nothing here makes one.
 Future<void> showPasskeyHelpSheet(BuildContext context) => showAppBottomSheet<void>(
   context,

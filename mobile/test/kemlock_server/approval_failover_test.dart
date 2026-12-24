@@ -1,4 +1,4 @@
-// Approving another device, and failing over, against a real Kemlock Server (see server_kit.dart). Skipped unless
+// Approving another device, and failing over, against a real Klavidor Server (see server_kit.dart). Skipped unless
 // KEMLOCK_URL is set.
 import 'dart:io';
 
@@ -31,7 +31,7 @@ void main() {
     final signIn = KmSignIn(
       api: KmApi(client, proofs: KmDpop(key)),
       server: serverUrl!,
-      device: KmDeviceInfo(name: 'Kemlock tests (new phone)', kind: 'kemlock-android', id: newUuid()),
+      device: KmDeviceInfo(name: 'Klavidor tests (new phone)', kind: 'kemlock-android', id: newUuid()),
       opaque: OpaqueKmOpaque(),
       deviceKey: const {'protection': 'software'},
     );
@@ -69,7 +69,7 @@ void main() {
     final signIn = KmSignIn(
       api: KmApi(client, proofs: KmDpop(key)),
       server: serverUrl!,
-      device: KmDeviceInfo(name: 'Kemlock tests (denied)', kind: 'kemlock-android', id: newUuid()),
+      device: KmDeviceInfo(name: 'Klavidor tests (denied)', kind: 'kemlock-android', id: newUuid()),
       opaque: OpaqueKmOpaque(),
       deviceKey: const {'protection': 'software'},
     );

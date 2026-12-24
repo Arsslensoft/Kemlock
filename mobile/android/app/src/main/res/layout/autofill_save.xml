@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What Android's save prompt shows for Kemlock: save or update, the site or app, the username typed, and the vault. -->
+<!-- What Android's save prompt shows for Klavidor: save or update, the site or app, the username typed, and the vault. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

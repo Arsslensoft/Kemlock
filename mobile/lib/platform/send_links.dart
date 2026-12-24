@@ -21,7 +21,7 @@ class PendingSendLink extends Notifier<String?> {
   bool offer(String text) {
     final link = SendLink.parse(text);
     if (link == null) return false;
-    // A parsed Kemlock link holds its own copy of the key, which isn't needed here
+    // A parsed Klavidor link holds its own copy of the key, which isn't needed here
     link.wipeKey();
     state = text;
     return true;

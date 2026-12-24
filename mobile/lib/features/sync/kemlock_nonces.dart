@@ -1,4 +1,4 @@
-/// Kemlock Server's DPoP nonces (RFC 9449, section 9), for the requests core's `KmApi` doesn't make: the live socket's
+/// Klavidor Server's DPoP nonces (RFC 9449, section 9), for the requests core's `KmApi` doesn't make: the live socket's
 /// upgrade. Core makes a new [KmDpop] for each connection, which knows no nonce, so what a server last said is kept
 /// here, and a socket refused for want of one is opened once more with a proof that carries it.
 library;

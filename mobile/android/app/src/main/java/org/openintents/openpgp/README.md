@@ -1,6 +1,6 @@
 # The OpenPGP API's interface files
 
-These files let Kemlock answer mail apps (Thunderbird for Android, K-9
+These files let Klavidor answer mail apps (Thunderbird for Android, K-9
 Mail, FairEmail) as an OpenPGP app, over the interface OpenKeychain
 defined (openspec: add-pgp-mail-provider, decision 12). A parcelable is
 written with its class name and read field by field, so the classes must

@@ -1,4 +1,4 @@
-// Sends against a real Kemlock Server (see server_kit.dart), as the phone makes and opens them (add-sends, task 11.1):
+// Sends against a real Klavidor Server (see server_kit.dart), as the phone makes and opens them (add-sends, task 11.1):
 // a text Send with a password and an open limit of 1, opened from a second client with no session, and closed after;
 // and a 3 MB file Send, opened and downloaded with its bytes checked. Skipped unless KEMLOCK_URL is set.
 //
@@ -21,7 +21,7 @@ SendsRecipient _recipient() => SendsRecipient(clientFor: (_) => kit.clientFor(ki
 
 SendLink _linkOf(MadeSend made) {
   final link = SendLink.parse(made.link);
-  if (link is! SendLink) throw StateError('the link made is not a Kemlock Send link');
+  if (link is! SendLink) throw StateError('the link made is not a Klavidor Send link');
   return link;
 }
 
@@ -34,7 +34,7 @@ void main() {
       final phone = await kit.signInPhone();
       final service = SendsService(host: phone.host(), target: phone.target);
       final made = await service.make(
-        NewSend.text(name: 'Kemlock server test', text: 'a text for one reader', password: 'a send password', maxAccess: 1),
+        NewSend.text(name: 'Klavidor server test', text: 'a text for one reader', password: 'a send password', maxAccess: 1),
       );
       try {
         final recipient = _recipient();
@@ -47,7 +47,7 @@ void main() {
         // The right one opens it, and that is the one open
         final opened = await recipient.open(link, password: 'a send password');
         expect(opened.payload.text, 'a text for one reader');
-        expect(opened.payload.name, 'Kemlock server test');
+        expect(opened.payload.name, 'Klavidor server test');
         opened.dispose();
 
         // Closed after: the server says nothing but "not found"
@@ -56,7 +56,7 @@ void main() {
         // The owner still lists it, as used up
         final owned = (await service.list()).firstWhere((send) => send.send.id == made.send.id);
         expect(owned.status, SendStatus.usedUp);
-        expect(owned.meta?.name, 'Kemlock server test');
+        expect(owned.meta?.name, 'Klavidor server test');
       } finally {
         await service.deleteById(made.send.id);
       }

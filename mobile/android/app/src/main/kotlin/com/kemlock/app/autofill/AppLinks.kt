@@ -226,7 +226,7 @@ class AppLinks(
          * The hosts among the [domains] of the vault's logins to ask about for the app [packageName]:
          * those with a name part (`netflix` of `netflix.com`) that is, or holds, a word of the
          * package (`com.netflix.mediaclient`), at most [MAX_CANDIDATES], best first. A site the
-         * app has nothing to do with is never asked: Kemlock doesn't go through every site of a
+         * app has nothing to do with is never asked: Klavidor doesn't go through every site of a
          * vault for each app.
          */
         fun candidates(packageName: String, domains: Collection<String>): List<String> {

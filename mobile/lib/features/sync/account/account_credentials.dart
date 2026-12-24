@@ -1,4 +1,4 @@
-/// Changing the master password and the sign-in address of the Kemlock Server account (`km_account_changes.dart`). Both
+/// Changing the master password and the sign-in address of the Klavidor Server account (`km_account_changes.dart`). Both
 /// ask the current password again (the server checks it with a fresh OPAQUE login, so a stolen session changes nothing),
 /// and a fresh code of the second step when the account has one on. The root key stays: it is wrapped again under the new
 /// password, so no item is touched. An address change takes effect only when the link mailed to the new address is opened.

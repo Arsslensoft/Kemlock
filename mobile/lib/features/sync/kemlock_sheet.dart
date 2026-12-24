@@ -42,11 +42,11 @@ import 'sync_sheet_frame.dart';
 import 'sync_stopped.dart';
 import 'sync_store.dart';
 
-/// The sheet of a vault that syncs its own entries with Kemlock Server:
+/// The sheet of a vault that syncs its own entries with Klavidor Server:
 /// the account and the server in use, how the last sync went, "Sync now",
 /// what a run that would remove many entries asks, the push switch and
 /// "Turn off". Settings › Sync shows it in place of the setup once the
-/// settings hold a Kemlock Server target.
+/// settings hold a Klavidor Server target.
 ///
 /// "Turn off" signs this phone out on the server, deletes the session, the
 /// account's keys and the cache, and removes the target; the vault's

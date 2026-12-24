@@ -1,4 +1,4 @@
-/// What the Kemlock Server setup sheet drives: one sign-in attempt, from the
+/// What the Klavidor Server setup sheet drives: one sign-in attempt, from the
 /// typed address to a sealed session and the target the settings keep
 /// (add-kemlock-server-sync, task 5.2). It makes the device key and the
 /// proofs it signs, [KmSignIn] over them, and keeps the finished sign-in
@@ -48,7 +48,7 @@ class KmSetupParts {
   /// The post-quantum exchange of an account with `authProtocolVersion` 2.
   final KmOpaque2 opaque2;
 
-  /// "Kemlock on Android": the phone's model isn't read, as no plugin gives it.
+  /// "Klavidor on Android": the phone's model isn't read, as no plugin gives it.
   final String deviceName;
 
   /// `kemlock-ios` or `kemlock-android`.
@@ -60,7 +60,7 @@ class KmSetupParts {
 final kemlockSetupPartsProvider = Provider<KmSetupParts>(
   (ref) => KmSetupParts(
     opaque: OpaqueKmOpaque(),
-    deviceName: Platform.isIOS ? 'Kemlock on iPhone' : 'Kemlock on Android',
+    deviceName: Platform.isIOS ? 'Klavidor on iPhone' : 'Klavidor on Android',
     deviceKind: Platform.isIOS ? 'kemlock-ios' : 'kemlock-android',
   ),
 );
@@ -129,7 +129,7 @@ class KmSetupFlow {
   bool get softwareKey => _choice?.software ?? false;
 
   /// Reads the server's config and the ways [email] has in. Throws an `insecure` [KmError] for a plain http
-  /// address and an `address` one for a server that isn't a Kemlock Server, before anything else is sent.
+  /// address and an `address` one for a server that isn't a Klavidor Server, before anything else is sent.
   /// [pin] is the certificate the person compared and trusted, when the system doesn't.
   Future<KmMethods> connect(String address, String email, {String? pin}) async {
     close();

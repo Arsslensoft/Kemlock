@@ -25,7 +25,7 @@ import 'pgp_people.dart';
 import 'pgp_widgets.dart';
 
 /// Opens the Verify sheet, with [text], a signed [file] or a detached
-/// [signature] already in place (something shared to Kemlock). With a
+/// [signature] already in place (something shared to Klavidor). With a
 /// signature alone, the file it signs is still to choose.
 Future<void> showVerifySheet(BuildContext context, {String? text, PickedPath? file, PickedPath? signature}) => showAppBottomSheet<void>(
   context,

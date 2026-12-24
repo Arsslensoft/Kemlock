@@ -452,7 +452,7 @@ void main() {
       final hash = FakePwnedPasswords.hashOf(_strong);
       expect(request.url.toString(), 'https://api.pwnedpasswords.com/range/${hash.substring(0, 5)}');
       expect(request.headers['Add-Padding'], 'true');
-      expect(request.headers['User-Agent'], startsWith('Kemlock'));
+      expect(request.headers['User-Agent'], startsWith('Klavidor'));
       final sent = '${request.url.path} ${request.headers} ${request.body}';
       expect(sent, isNot(contains(_strong)));
       expect(sent.toUpperCase(), isNot(contains(hash.substring(5))));

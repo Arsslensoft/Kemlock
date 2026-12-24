@@ -1,4 +1,4 @@
-/// Making a Kemlock Server account on the phone (`km_register.dart`), reached from the sync sheet's first step with the
+/// Making a Klavidor Server account on the phone (`km_register.dart`), reached from the sync sheet's first step with the
 /// server's address the person typed. The crypto is the web vault's and the browser extension's: the master key from the
 /// password, OPAQUE's registration, a new root key wrapped under the password, the account's key pairs. The password goes
 /// nowhere but into the key derivation.

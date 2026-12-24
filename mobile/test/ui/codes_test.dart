@@ -297,14 +297,14 @@ void main() {
 
   group('BrandWordmark', () {
     testWidgets('is steel on the dark theme and says its label to screen readers', (tester) async {
-      await pumpOnPage(tester, const BrandWordmark(label: 'Kemlock'));
+      await pumpOnPage(tester, const BrandWordmark(label: 'Klavidor'));
       final svg = find.byType(SvgPicture);
       expect(((tester.widget<SvgPicture>(svg)).bytesLoader as SvgAssetLoader).assetName, BrandWordmark.darkAsset);
-      expect(tester.widget<SvgPicture>(svg).semanticsLabel, 'Kemlock');
+      expect(tester.widget<SvgPicture>(svg).semanticsLabel, 'Klavidor');
     });
 
     testWidgets('is gunmetal on the light theme', (tester) async {
-      await pumpOnPage(tester, const BrandWordmark(label: 'Kemlock'), brightness: Brightness.light);
+      await pumpOnPage(tester, const BrandWordmark(label: 'Klavidor'), brightness: Brightness.light);
       expect(((tester.widget<SvgPicture>(find.byType(SvgPicture))).bytesLoader as SvgAssetLoader).assetName, BrandWordmark.lightAsset);
     });
   });

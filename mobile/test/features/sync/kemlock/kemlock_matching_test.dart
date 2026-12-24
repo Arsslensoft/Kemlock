@@ -1,4 +1,4 @@
-// The server matching switches of the Kemlock Server sheet (add-duplicate-cleaner, task 7.2), over the fake server
+// The server matching switches of the Klavidor Server sheet (add-duplicate-cleaner, task 7.2), over the fake server
 // with the duplicate cleaner's routes: the vault's switch and its explainer, turning it off, a space's switch for an
 // admin and a member, and the notice a member sees once.
 import 'dart:async';
@@ -38,7 +38,7 @@ late KmTestAccount _test;
 
 typedef _Opened = ({SyncSheetKit kit, FakeDedupServer server});
 
-/// The Kemlock Server sheet of a vault, signed in to a fake server, with the given spaces the account is in.
+/// The Klavidor Server sheet of a vault, signed in to a fake server, with the given spaces the account is in.
 Future<_Opened> _open(
   WidgetTester tester, {
   bool matching = false,

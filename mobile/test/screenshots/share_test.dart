@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/share/share_kit.dart';
 import '../helpers/screenshots.dart';
 
-/// "Shared to Kemlock" for a text and for a file, in dark and light. No
+/// "Shared to Klavidor" for a text and for a file, in dark and light. No
 /// mockup draws it; it is held against decision 10 of add-share-extension:
 ///
 ///     flutter test --dart-define=SCREENSHOTS=true --update-goldens test/screenshots/share_test.dart

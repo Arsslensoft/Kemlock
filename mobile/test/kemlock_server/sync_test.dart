@@ -1,4 +1,4 @@
-// What the phone relies on from Kemlock Server, checked against a real one (see server_kit.dart): signing in with the
+// What the phone relies on from Klavidor Server, checked against a real one (see server_kit.dart): signing in with the
 // master password, two simulated phones syncing one account's entries both ways, deletions arriving as tombstones,
 // and the sync of a phone whose session the server ended. Skipped unless KEMLOCK_URL is set.
 import 'package:flutter_test/flutter_test.dart';

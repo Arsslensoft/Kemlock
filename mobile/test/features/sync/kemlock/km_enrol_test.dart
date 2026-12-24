@@ -22,7 +22,7 @@ import 'fake_kemlock_accounts.dart';
 import 'fake_kemlock_server.dart';
 
 const _userId = '00000000-0000-4000-8000-000000000001';
-const _device = KmDeviceInfo(name: 'Kemlock on Pixel 9', kind: 'kemlock-android');
+const _device = KmDeviceInfo(name: 'Klavidor on Pixel 9', kind: 'kemlock-android');
 const _tag = 'trust.main.$_userId';
 
 /// An answer the server never gives: key version 0 with no keys in it (an account with none yet is a 404).

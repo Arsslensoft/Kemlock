@@ -41,7 +41,7 @@ import java.util.concurrent.Executors
 import kotlin.random.Random
 
 /**
- * Kemlock as a passkey and password provider (design decision 6), from Android 14. It never opens the vault
+ * Klavidor as a passkey and password provider (design decision 6), from Android 14. It never opens the vault
  * and nothing here needs biometrics: a request to save a passkey gets one entry per vault whose
  * passkeys are on, the vault used last first, and a sign-in request an entry per passkey of the
  * indexes and the provider's own records whose relying party is exactly the request's. Listing
@@ -94,7 +94,7 @@ class KemlockCredentialService : CredentialProviderService() {
         }
     }
 
-    // Kemlock keeps no sign-in state of its own to clear
+    // Klavidor keeps no sign-in state of its own to clear
     override fun onClearCredentialStateRequest(
         request: ProviderClearCredentialStateRequest,
         cancellationSignal: CancellationSignal,
@@ -186,7 +186,7 @@ class KemlockCredentialService : CredentialProviderService() {
         return false
     }
 
-    /** One create entry per vault that saves logins, for a request to save a password from a site or app Kemlock can name. */
+    /** One create entry per vault that saves logins, for a request to save a password from a site or app Klavidor can name. */
     private fun beginCreatePassword(request: BeginCreatePasswordCredentialRequest): BeginCreateCredentialResponse {
         val none = BeginCreateCredentialResponse()
         val info = request.callingAppInfo ?: return none
@@ -253,7 +253,7 @@ class KemlockCredentialService : CredentialProviderService() {
 
     private fun icon(): Icon = Icon.createWithResource(this, R.mipmap.ic_launcher)
 
-    // Mutable, so the system can add the request the screen reads; explicit, so only Kemlock's screen opens
+    // Mutable, so the system can add the request the screen reads; explicit, so only Klavidor's screen opens
     private fun pendingIntent(intent: Intent): PendingIntent =
         PendingIntent.getActivity(this, nextRequestCode(), intent, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 

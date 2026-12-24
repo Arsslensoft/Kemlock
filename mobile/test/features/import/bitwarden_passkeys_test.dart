@@ -12,7 +12,7 @@ import '../export/transfer_harness.dart';
 
 /// An unencrypted Bitwarden JSON export, in the shape Bitwarden's apps
 /// write: two logins holding three passkeys (a 16-byte credential id as a
-/// GUID, a longer one as `b64.`, and an Ed25519 one Kemlock can't use), with
+/// GUID, a longer one as `b64.`, and an Ed25519 one Klavidor can't use), with
 /// P-256 keys made by OpenSSL 3.6 as Bitwarden keeps them, PKCS#8 in
 /// base64url.
 final _export = File('test/fixtures/import/bitwarden-passkeys.json').readAsStringSync();
@@ -29,7 +29,7 @@ final _withoutNote = jsonEncode({
 
 void main() {
   group('reading Bitwarden passkeys', () {
-    test('takes the ES256 passkeys of each login, with their ids and keys as Kemlock keeps them', () async {
+    test('takes the ES256 passkeys of each login, with their ids and keys as Klavidor keeps them', () async {
       final result = await parseForeignExport(_export);
 
       expect(result.source, ImportSource.bitwarden);
@@ -52,7 +52,7 @@ void main() {
       );
       expect(bank.credentialId, 'AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA');
       expect((bank.rpId, bank.rpName, bank.userName), ('bank.example', null, 'ada'));
-      // The Ed25519 passkey is one Kemlock can't use
+      // The Ed25519 passkey is one Klavidor can't use
       expect(result.skipped, 1);
     });
 

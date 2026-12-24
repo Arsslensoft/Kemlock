@@ -23,7 +23,7 @@ object ExportFailure {
     const val BAD_REQUEST = "badRequest"
 }
 
-/** Kemlock's launcher icon at the 32 by 32 pixels the selector shows an entry's icon at. */
+/** Klavidor's launcher icon at the 32 by 32 pixels the selector shows an entry's icon at. */
 object ExportIcon {
     private const val SIZE = 32
 

@@ -1,4 +1,4 @@
-Kemlock keeps your one-time codes, recovery codes, keys, notes and passkeys in a vault on your phone, encrypted with your master password and post-quantum cryptography (ML-KEM-1024 and AES-256-GCM). There is no Kemlock cloud, and you need no account: one exists only on a Kemlock Server that you or someone you chose runs.
+Klavidor keeps your one-time codes, recovery codes, keys, notes and passkeys in a vault on your phone, encrypted with your master password and post-quantum cryptography (ML-KEM-1024 and AES-256-GCM). There is no Klavidor cloud, and you need no account: one exists only on a Klavidor Server that you or someone you chose runs.
 
 <b>What it does</b>
 <ul>
@@ -6,13 +6,13 @@ Kemlock keeps your one-time codes, recovery codes, keys, notes and passkeys in a
 <li>Recovery codes for each service, crossed off as you use them</li>
 <li>SSH and OpenPGP keys, secure notes with attached files, and passkeys</li>
 <li>Encrypted exports, a QR transfer to another phone, and a Recovery Kit you can split between trusted people</li>
-<li>Sync through your own WebDAV folder or Kemlock Server, and shared spaces for family or a team</li>
+<li>Sync through your own WebDAV folder or Klavidor Server, and shared spaces for family or a team</li>
 <li>Several vaults, biometric unlock, a security key to unlock, autofill and a passkey provider</li>
 <li>Offline mode, which stops every network request</li>
 </ul>
 
 <b>Free and open source</b>
-Kemlock is free software under the AGPLv3, and every feature is free for everyone: no subscription, no in-app purchases, no ads. This build is made only of free software, and F-Droid builds it from source. It differs from the App Store and Google Play build in three ways:
+Klavidor is free software under the AGPLv3, and every feature is free for everyone: no subscription, no in-app purchases, no ads. This build is made only of free software, and F-Droid builds it from source. It differs from the App Store and Google Play build in three ways:
 <ul>
 <li>QR codes are scanned with Flutter's camera plugin and ZXing, not Google ML Kit.</li>
 <li>Recovery codes are read from text files, pasted or typed. Reading them from pictures and PDFs needs libraries that are not free software, so this build leaves it out.</li>
@@ -23,14 +23,14 @@ Each release can be rebuilt from its tag to the same file; the repo's docs/repro
 <b>What goes over the network, and to whom</b>
 Only what the features you use need:
 <ul>
-<li>Sync, sharing and Sends talk only to the WebDAV folder or Kemlock Server you name (and the copies of that server it lists), and send your vault encrypted. A Kemlock Server account holds your email address and your devices' names.</li>
-<li>Push notifications from a Kemlock Server come through the UnifiedPush app you install. They are on until you turn them off.</li>
+<li>Sync, sharing and Sends talk only to the WebDAV folder or Klavidor Server you name (and the copies of that server it lists), and send your vault encrypted. A Klavidor Server account holds your email address and your devices' names.</li>
+<li>Push notifications from a Klavidor Server come through the UnifiedPush app you install. They are on until you turn them off.</li>
 <li>The exposed password check, off until you turn it on, asks Have I Been Pwned, a service whose software is not free, about your logins' passwords and new master passwords: five characters of a hash of each, never a password.</li>
 <li>Updates of the security report's lists, off until you turn them on, come from Have I Been Pwned and 2fa.directory.</li>
-<li>Checking your account's email for breaches sends the address to your Kemlock Server, which asks Have I Been Pwned.</li>
+<li>Checking your account's email for breaches sends the address to your Klavidor Server, which asks Have I Been Pwned.</li>
 <li>An email alias service you connect gets your API key and, except DuckDuckGo, the website's domain.</li>
 <li>Finding someone's OpenPGP key by email asks their domain, then keys.openpgp.org after you agree.</li>
-<li>When an app asks to fill a login or use a passkey, Kemlock may download the website's list of its apps.</li>
+<li>When an app asks to fill a login or use a passkey, Klavidor may download the website's list of its apps.</li>
 <li>Opening a Send link asks the server in it. Links you open go to your browser.</li>
 </ul>
 There are no ads, no analytics and no crash reports.

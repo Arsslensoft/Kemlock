@@ -1,4 +1,4 @@
-/// What a person sees while Kemlock talks to a key's code application:
+/// What a person sees while Klavidor talks to a key's code application:
 /// the prompt to present or touch the key, the password dialog, and what
 /// went wrong, said plainly (openspec: add-security-key-codes).
 library;

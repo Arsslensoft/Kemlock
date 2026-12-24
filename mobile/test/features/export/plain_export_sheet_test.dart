@@ -48,7 +48,7 @@ void main() {
     await tapOn(tester, find.text(t('export.plaintext.button')));
 
     final file = files.saved.single;
-    expect(file.name, startsWith('kemlock-logins-'));
+    expect(file.name, startsWith('klavidor-logins-'));
     expect(file.name, endsWith('.csv'));
     final text = utf8.decode(file.bytes);
     expect(text, startsWith('folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp'));
@@ -117,7 +117,7 @@ void main() {
     await tapOn(tester, find.text(t('export.plaintext.button')));
 
     final file = files.saved.single;
-    expect(file.name, startsWith('kemlock-codes-'));
+    expect(file.name, startsWith('klavidor-codes-'));
     expect(file.name, endsWith('.txt'));
     final text = utf8.decode(file.bytes);
     expect(text, startsWith('otpauth://totp/'));
@@ -132,7 +132,7 @@ void main() {
     await tapOn(tester, find.text(t('export.plaintext.button')));
 
     final file = files.saved.single;
-    expect(file.name, startsWith('kemlock-bitwarden-'));
+    expect(file.name, startsWith('klavidor-bitwarden-'));
     expect(file.name, endsWith('.json'));
     final json = jsonDecode(utf8.decode(file.bytes)) as Map<String, Object?>;
     expect(json['encrypted'], false);

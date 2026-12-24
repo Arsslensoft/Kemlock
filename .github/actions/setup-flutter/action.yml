@@ -1,6 +1,6 @@
 name: Set up Flutter
 description: >
-  Installs the Flutter SDK Kemlock is built with, caches it and the pub cache (unless
+  Installs the Flutter SDK Klavidor is built with, caches it and the pub cache (unless
   cache is false), and
   resolves mobile/'s packages against a committed lockfile (--enforce-lockfile), for the
   store build (pubspec.lock) or the free build (pubspec.free.lock, swapped in by

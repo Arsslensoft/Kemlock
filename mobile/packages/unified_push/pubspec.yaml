@@ -4,7 +4,7 @@
 # a separate library this package never adds. Both builds depend on it, through packages/parts_store
 # and packages/parts_free, so the free build has push on Android too.
 name: unified_push
-description: "Kemlock's Android side of UnifiedPush: the connector library's registration and messages, over one method channel."
+description: "Klavidor's Android side of UnifiedPush: the connector library's registration and messages, over one method channel."
 publish_to: "none"
 version: 1.0.0
 

@@ -1,4 +1,4 @@
-// The live socket of Kemlock Server opens while the app is in front, also when the host was built under a system prompt.
+// The live socket of Klavidor Server opens while the app is in front, also when the host was built under a system prompt.
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';

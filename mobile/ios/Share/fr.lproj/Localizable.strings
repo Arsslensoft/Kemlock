@@ -1,6 +1,6 @@
-/* L’extension de partage de Kemlock, en français. */
-"saving" = "Enregistrement pour Kemlock…";
-"openApp" = "Ouvrez Kemlock pour continuer";
+/* L’extension de partage de Klavidor, en français. */
+"saving" = "Enregistrement pour Klavidor…";
+"openApp" = "Ouvrez Klavidor pour continuer";
 "done" = "OK";
-"oneItem" = "Kemlock prend un élément à la fois";
-"unreadable" = "Kemlock n’a pas pu lire ce fichier";
+"oneItem" = "Klavidor prend un élément à la fois";
+"unreadable" = "Klavidor n’a pas pu lire ce fichier";

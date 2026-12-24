@@ -215,7 +215,7 @@ void main() {
         ],
       );
       for (final reminder in fake.inOrder) {
-        expect(reminder.title, 'Something in Kemlock expires soon');
+        expect(reminder.title, 'Something in Klavidor expires soon');
         expect(reminder.when.hour, 9);
         final said = '${reminder.title} ${reminder.body}'.toLowerCase();
         for (final secret in ['secret', 'platinum', 'visa', 'ada', 'lovelace', 'card']) {

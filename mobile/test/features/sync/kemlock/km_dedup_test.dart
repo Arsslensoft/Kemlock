@@ -1,4 +1,4 @@
-// Server matching in a Kemlock Server run (add-duplicate-cleaner, tasks 7.1, 7.3 and 7.4), against the fake server
+// Server matching in a Klavidor Server run (add-duplicate-cleaner, tasks 7.1, 7.3 and 7.4), against the fake server
 // with the duplicate cleaner's routes: which tags ride with a write, that nothing but a login's `cred` tags is ever
 // sent, the backfill of the items the server holds none for, the hints a run reads, and the tags made again under a
 // key version a replacement moved.

@@ -1,4 +1,4 @@
-/// The push switch of the Kemlock Server sheet (add-kemlock-server-sync, design 13; plan add-unifiedpush).
+/// The push switch of the Klavidor Server sheet (add-kemlock-server-sync, design 13; plan add-unifiedpush).
 ///
 /// Where the phone's push is APNs it is a plain switch. On Android the push is UnifiedPush, which needs an app that
 /// delivers it (a distributor: ntfy, NextPush, ...), so the switch is also where the person gets one:

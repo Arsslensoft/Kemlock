@@ -16,7 +16,7 @@ import android.os.SystemClock
  * lives) and an alarm that [ClipClearReceiver] answers (when it was killed): inexact, which needs no
  * permission, and allowed while the device dozes, which may still make it minutes late. Android sets
  * no expiry on a clip, and from Android 10 a background app can't read the clipboard, so a copy the
- * person replaced after Kemlock left the screen can't be told from its own and is cleared blind; one
+ * person replaced after Klavidor left the screen can't be told from its own and is cleared blind; one
  * they replaced while it could see is left alone ([SecretClipboard]). The same best effort as the app's timer.
  */
 object ClipClear {

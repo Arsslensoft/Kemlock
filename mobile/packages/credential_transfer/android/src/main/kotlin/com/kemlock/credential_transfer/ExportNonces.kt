@@ -11,7 +11,7 @@ interface NonceStore {
 }
 
 /**
- * The secret ids of the export entries Kemlock has registered with the system (openspec: plan
+ * The secret ids of the export entries Klavidor has registered with the system (openspec: plan
  * add-credential-exchange, design decision 11). Android launches the exported activity with the
  * id of the entry the person picked, and the activity must know it before any Dart runs: the app
  * may not be running at all. So the ids are made here, given to the system, and kept only as

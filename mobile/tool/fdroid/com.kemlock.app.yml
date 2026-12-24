@@ -1,4 +1,4 @@
-# Kemlock's recipe for F-Droid, kept here for reference (openspec:
+# Klavidor's recipe for F-Droid, kept here for reference (openspec:
 # add-fdroid-release, design decision 11). The one F-Droid builds from lives
 # in fdroiddata as metadata/com.kemlock.app.yml; the merge request that adds
 # it is the owner's step, once the repo is public.
@@ -13,15 +13,15 @@
 Categories:
   - Security
 License: AGPL-3.0-only
-WebSite: https://github.com/Arsslensoft/Kemlock
-SourceCode: https://github.com/Arsslensoft/Kemlock
-IssueTracker: https://github.com/Arsslensoft/Kemlock/issues
-Changelog: https://github.com/Arsslensoft/Kemlock/releases
+WebSite: https://github.com/Arsslensoft/Klavidor
+SourceCode: https://github.com/Arsslensoft/Klavidor
+IssueTracker: https://github.com/Arsslensoft/Klavidor/issues
+Changelog: https://github.com/Arsslensoft/Klavidor/releases
 
-AutoName: Kemlock
+AutoName: Klavidor
 
 RepoType: git
-Repo: https://github.com/Arsslensoft/Kemlock.git
+Repo: https://github.com/Arsslensoft/Klavidor.git
 
 Builds:
   - versionName: 0.1.0
@@ -33,7 +33,7 @@ Builds:
       - apt-get install -y openjdk-17-jdk-headless
       - update-alternatives --auto java
     output: build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
-    binary: https://github.com/Arsslensoft/Kemlock/releases/download/v%v/kemlock-%v-armeabi-v7a.apk
+    binary: https://github.com/Arsslensoft/Klavidor/releases/download/v%v/kemlock-%v-armeabi-v7a.apk
     srclibs:
       - flutter@3.50.3
     prebuild:
@@ -52,7 +52,7 @@ Builds:
       - apt-get install -y openjdk-17-jdk-headless
       - update-alternatives --auto java
     output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-    binary: https://github.com/Arsslensoft/Kemlock/releases/download/v%v/kemlock-%v-arm64-v8a.apk
+    binary: https://github.com/Arsslensoft/Klavidor/releases/download/v%v/kemlock-%v-arm64-v8a.apk
     srclibs:
       - flutter@3.50.3
     prebuild:
@@ -71,7 +71,7 @@ Builds:
       - apt-get install -y openjdk-17-jdk-headless
       - update-alternatives --auto java
     output: build/app/outputs/flutter-apk/app-x86_64-release.apk
-    binary: https://github.com/Arsslensoft/Kemlock/releases/download/v%v/kemlock-%v-x86_64.apk
+    binary: https://github.com/Arsslensoft/Klavidor/releases/download/v%v/kemlock-%v-x86_64.apk
     srclibs:
       - flutter@3.50.3
     prebuild:

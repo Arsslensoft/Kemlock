@@ -1,4 +1,4 @@
-// The home server away, on the Kemlock Server sheet (add-kemlock-server-sync,
+// The home server away, on the Klavidor Server sheet (add-kemlock-server-sync,
 // task 10.3): since when it is offline and which server is in use, and nothing
 // of the kind while the phone is on the home.
 import 'package:flutter_test/flutter_test.dart';

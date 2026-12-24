@@ -162,7 +162,7 @@ class CertificatePins {
 
 /// Sends each request with the certificate trusted for its own server: the one in [pins], else [fallback], the one a
 /// saved target carries, for the server this client is made for alone: the first it is used with. Without either, only
-/// what the system trusts is accepted. No redirect is followed by what sends through it (WebDAV, the Kemlock API).
+/// what the system trusts is accepted. No redirect is followed by what sends through it (WebDAV, the Klavidor API).
 class OriginPinnedClient extends http.BaseClient {
   OriginPinnedClient(this.pins, this.make, {this.fallback});
 

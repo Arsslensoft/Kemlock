@@ -12,7 +12,7 @@ import 'package:pdf/pdf.dart';
 /// final printer = FakePrinter();
 /// await pumpScreen(tester, screen, overrides: [printer.asOverride]);
 /// // … tap Print …
-/// expect(printer.jobs.single.name, 'Kemlock Recovery Kit');
+/// expect(printer.jobs.single.name, 'Klavidor Recovery Kit');
 /// ```
 class FakePrinter implements Printer {
   FakePrinter({this.printing = true, this.printed = true, this.holds});

@@ -1,5 +1,5 @@
 // Signatures over data: GnuPG's detached and inline signatures checked,
-// and Kemlock's own made and checked.
+// and Klavidor's own made and checked.
 
 import 'dart:convert';
 import 'dart:io';
@@ -239,9 +239,9 @@ void main() {
     });
   });
 
-  group('signatures Kemlock makes', () {
+  group('signatures Klavidor makes', () {
     final time = DateTime.utc(2026, 11, 20, 9, 30);
-    final data = Uint8List.fromList(utf8.encode('signed by Kemlock\nsecond line\n'));
+    final data = Uint8List.fromList(utf8.encode('signed by Klavidor\nsecond line\n'));
 
     Future<SignatureResult> made(PgpSecretKey signer, Uint8List public, {PgpSignatureForm form = PgpSignatureForm.detached}) async {
       final signature = await sign(data: PgpData.bytes(data), signer: signer, form: form, now: time);
@@ -320,7 +320,7 @@ void main() {
         throwsA(isA<PgpException>().having((e) => e.reason, 'reason', PgpKeyTrouble.revoked)),
       );
       await expectLater(run(Keys.rsa1024), throwsA(isA<PgpException>().having((e) => e.reason, 'reason', PgpKeyTrouble.weak)));
-      // A version 6 key signs since add-post-quantum-pgp; one Kemlock cannot sign with is named
+      // A version 6 key signs since add-post-quantum-pgp; one Klavidor cannot sign with is named
       await expectLater(run(binaryKey('keys/rfc9980/a5-secret.asc')), throwsProblem(PgpProblem.unsupported, detail: 'SLH-DSA-SHAKE-128s'));
       await expectLater(run(Keys.nistp256), throwsProblem(PgpProblem.unsupported, detail: 'nistp256'));
       await expectLater(run(Keys.edPublic), throwsProblem(PgpProblem.noSecretHere));
@@ -476,7 +476,7 @@ void main() {
       }
     });
 
-    test('Kemlock signs with a standard key: detached, inline and in the clear, version 6 and good', () async {
+    test('Klavidor signs with a standard key: detached, inline and in the clear, version 6 and good', () async {
       final secret = key('kemlock/pgp-pq-standard.unprotected.asc');
       final public = key('kemlock/pgp-pq-standard.public.asc');
       final data = Uint8List.fromList(utf8.encode('Signed post-quantum.\n'));

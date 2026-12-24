@@ -103,7 +103,7 @@ class WebsitesEditor extends ConsumerWidget {
 }
 
 /// The websites of the first item that [entry] is linked to and that has some, which the code shows as its own and doesn't write:
-/// empty when it is linked to none or to items with no websites. A link we can't resolve has none. [account] is the vault's Kemlock
+/// empty when it is linked to none or to items with no websites. A link we can't resolve has none. [account] is the vault's Klavidor
 /// Server account owner, which an entry whose id is not a UUID needs to be named by a link.
 List<WebsiteRule> inheritedWebsites(Lists lists, VaultEntry<Object?> entry, {Owner? account}) {
   for (final linked in linkedItemsOf(lists, entry, account: account)) {

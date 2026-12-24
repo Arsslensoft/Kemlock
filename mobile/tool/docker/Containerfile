@@ -2,7 +2,7 @@
 # Formatting, analysis and the tests need nothing else (no Android SDK or
 # Xcode) but clang, with which pdfrx's PDFium (pdfium_dart's build hook)
 # builds its native part for the tests. Built and run by tool/docker/flutter.sh. The browser extension's
-# Node image moved with it to the Kemlock-browser repository.
+# Node image moved with it to the Klavidor-browser repository.
 FROM debian:bookworm-slim AS flutter
 
 RUN apt-get update \

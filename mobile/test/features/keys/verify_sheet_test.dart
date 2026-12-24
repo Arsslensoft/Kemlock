@@ -209,7 +209,7 @@ void main() {
       expectResult(tester, AlertSeverity.warning, 'keys.verify.good.unknown');
     });
 
-    testWidgets('a key type Kemlock does not check, named', (tester) async {
+    testWidgets('a key type Klavidor does not check, named', (tester) async {
       final ssh = await open(tester);
 
       await check(ssh, _fixture('ecdsa521-file-hello.txt.sig'), _picked('hello.txt'));

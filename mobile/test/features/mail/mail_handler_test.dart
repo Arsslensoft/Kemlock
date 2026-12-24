@@ -340,7 +340,7 @@ void main() {
       expect(stepOf(call), isA<AddKeyStep>().having((s) => s.vaultKeyId, 'vaultKeyId', 'pgp-rsa-protected'));
     });
 
-    test('GET_KEY for a key Kemlock never held is an error', () async {
+    test('GET_KEY for a key Klavidor never held is an error', () async {
       final answer = await send(_call(OpenPgp.getKey, extras: {'key_id': 42}));
       expect(answer.resultCode, 0);
     });
@@ -551,7 +551,7 @@ void main() {
       expect(again.resultCode, 1);
     });
 
-    test('a key ID Kemlock never held is an error, as any unknown key', () async {
+    test('a key ID Klavidor never held is an error, as any unknown key', () async {
       final answer = await send(
         _call(
           OpenPgp.encrypt,

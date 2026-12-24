@@ -1,4 +1,4 @@
-// A fake Kemlock Server for one space and its members, behind a MockClient, for the tests of the space sync
+// A fake Klavidor Server for one space and its members, behind a MockClient, for the tests of the space sync
 // (docs/plans/add-server-spaces.md, tasks 3a and 4). It knows what the server's code knows
 // (crates/kemlock-api-kem routes/spaces.rs, items.rs and kemlock-domain spaces.rs), and the chain routes the server has
 // pinned (the space chain section of docs/crypto.md): `GET .../chain` with `?from=`, `GET .../chain/{seq}/seals`, the
@@ -93,7 +93,7 @@ class FakeSpaceServer {
   /// The latest manifest, as the server stores it.
   ({Uint8List manifest, Uint8List signature, String signer, int counter})? manifest;
 
-  /// Changes queued from outside Kemlock clients (the group sync), as the server's pending
+  /// Changes queued from outside Klavidor clients (the group sync), as the server's pending
   /// changes: `{id, source, queuedAt, requestedBy, change}`.
   final pending = <Map<String, Object?>>[];
 

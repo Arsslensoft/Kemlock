@@ -28,7 +28,7 @@ class _Service {
     return http.Response(lines.join('\r\n'), status);
   });
 
-  PwnedPasswords get check => PwnedPasswords(client, userAgent: () async => 'Kemlock/1.1.0');
+  PwnedPasswords get check => PwnedPasswords(client, userAgent: () async => 'Klavidor/1.1.0');
 }
 
 Matcher get _cannotTell => throwsA(isA<LeakCheckError>());
@@ -56,7 +56,7 @@ void main() {
     await service.check.timesLeaked('password');
 
     expect(service.requests.single.headers['Add-Padding'], 'true');
-    expect(service.requests.single.headers['User-Agent'], 'Kemlock/1.1.0');
+    expect(service.requests.single.headers['User-Agent'], 'Klavidor/1.1.0');
   });
 
   test('hashes the password as typed, in UTF-8', () async {
@@ -96,7 +96,7 @@ void main() {
   });
 
   test('cannot tell when there is no connection', () async {
-    final check = PwnedPasswords(MockClient((_) async => throw http.ClientException('offline')), userAgent: () async => 'Kemlock');
+    final check = PwnedPasswords(MockClient((_) async => throw http.ClientException('offline')), userAgent: () async => 'Klavidor');
 
     await expectLater(check.timesLeaked('password'), _cannotTell);
   });
@@ -105,7 +105,7 @@ void main() {
     final never = Completer<http.Response>();
     final check = PwnedPasswords(
       MockClient((_) => never.future),
-      userAgent: () async => 'Kemlock',
+      userAgent: () async => 'Klavidor',
       timeout: const Duration(milliseconds: 20),
     );
 
@@ -114,7 +114,7 @@ void main() {
 
   test('waits ten seconds for the answer unless told otherwise', () {
     expect(
-      PwnedPasswords(MockClient((_) async => http.Response('', 200)), userAgent: () async => 'Kemlock').timeout,
+      PwnedPasswords(MockClient((_) async => http.Response('', 200)), userAgent: () async => 'Klavidor').timeout,
       const Duration(seconds: 10),
     );
   });
@@ -137,7 +137,7 @@ void main() {
 
     final check = PwnedPasswords(
       MockClient.streaming((request, _) async => http.StreamedResponse(endless(), 200)),
-      userAgent: () async => 'Kemlock/1.1.0',
+      userAgent: () async => 'Klavidor/1.1.0',
     );
 
     await expectLater(check.timesLeaked('password'), throwsA(isA<LeakCheckError>().having((e) => e.reason, 'reason', 'answer too large')));
@@ -165,7 +165,7 @@ void main() {
   test('cannot tell, and asks nothing, through a gated client while offline mode is on', () async {
     final service = _Service(['$_suffix:3']);
     var offline = true;
-    final check = PwnedPasswords(GatedClient(() => service.client, NetworkGate(() => offline)), userAgent: () async => 'Kemlock/1.1.0');
+    final check = PwnedPasswords(GatedClient(() => service.client, NetworkGate(() => offline)), userAgent: () async => 'Klavidor/1.1.0');
 
     await expectLater(check.timesLeaked('password'), _cannotTell);
     expect(service.requests, isEmpty);
@@ -177,7 +177,7 @@ void main() {
   group('the counts of many passwords', () {
     const passwords = ['password', 'letmein', 'qwerty123', 'dragon2019', 'hunter2'];
 
-    PwnedPasswords checkOf(FakePwnedPasswords service) => PwnedPasswords(service.client, userAgent: () async => 'Kemlock/1.1.0');
+    PwnedPasswords checkOf(FakePwnedPasswords service) => PwnedPasswords(service.client, userAgent: () async => 'Klavidor/1.1.0');
 
     test('asks once for each distinct five-character prefix, never for a password twice, and always with padding', () async {
       final service = FakePwnedPasswords(leaked: {'password': 9, 'letmein': 4});
@@ -229,7 +229,7 @@ void main() {
         return http.Response('${FakePwnedPasswords.hashOf('password').substring(5)}:9', 200);
       });
 
-      final answer = await PwnedPasswords(client, userAgent: () async => 'Kemlock/1.1.0').countsOf(passwords, allowed: () => allowed);
+      final answer = await PwnedPasswords(client, userAgent: () async => 'Klavidor/1.1.0').countsOf(passwords, allowed: () => allowed);
 
       expect(answered, hasLength(1));
       expect(answer.counts, isEmpty);
@@ -256,7 +256,7 @@ void main() {
         if (down) return http.Response('no', 503);
         return http.Response('${FakePwnedPasswords.hashOf('password').substring(5)}:9', 200);
       });
-      final check = PwnedPasswords(client, userAgent: () async => 'Kemlock/1.1.0');
+      final check = PwnedPasswords(client, userAgent: () async => 'Klavidor/1.1.0');
       final inFlight = <String, Future<Map<String, int>>>{};
 
       final first = check.countsOf(['password'], inFlight: inFlight);
@@ -290,7 +290,7 @@ void main() {
           if (prefix == FakePwnedPasswords.prefixOf('letmein')) return http.Response('no', 503);
           return http.Response('${FakePwnedPasswords.hashOf('password').substring(5)}:9', 200);
         }),
-        userAgent: () async => 'Kemlock/1.1.0',
+        userAgent: () async => 'Klavidor/1.1.0',
       );
 
       final answer = await flaky.countsOf(['password', 'letmein']);

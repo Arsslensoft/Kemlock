@@ -140,7 +140,7 @@ struct InboxApp: Equatable {
 /// kept even if no save follows. `at` is epoch milliseconds.
 enum LoginRecord: Equatable {
   /// A login, with the id it takes in the vault so a pick remembered for it finds it;
-  /// [generated] says its password was one Kemlock made.
+  /// [generated] says its password was one Klavidor made.
   case login(id: String, name: String, username: String?, password: String, site: String?, app: InboxApp?, generated: Bool, at: Int64)
   /// A password generated and filled for [site], which no save may follow.
   case generated(password: String, site: String?, at: Int64)

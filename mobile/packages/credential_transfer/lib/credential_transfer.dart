@@ -40,7 +40,7 @@ abstract final class TransferErrorCodes {
   /// The request asked for nothing.
   static const badRequest = 'badRequest';
 
-  /// Export: the system refused to list Kemlock as an exporter, or Play services isn't there.
+  /// Export: the system refused to list Klavidor as an exporter, or Play services isn't there.
   static const registerFailed = 'registerFailed';
 
   /// Export: the request being answered is closed, replaced, or gone with the process.
@@ -128,8 +128,8 @@ class CredentialTransferPlugin {
   /// one of [TransferErrorCodes].
   Future<String?> importCredentials(Set<String> types) => channel.invokeMethod<String>('importCredentials', {'types': types.toList()});
 
-  /// Lists Kemlock as an exporter in other apps' imports: one entry for each of [vaults], a vault id
-  /// with the name to show it by (null for none), each naming the credential [types] Kemlock writes
+  /// Lists Klavidor as an exporter in other apps' imports: one entry for each of [vaults], a vault id
+  /// with the name to show it by (null for none), each naming the credential [types] Klavidor writes
   /// and nothing of what the vault holds. It replaces every entry registered before; an empty list
   /// clears them. The entries' secret ids are made and kept on the Kotlin side, never here. Throws a
   /// [PlatformException] whose code is one of [TransferErrorCodes].
@@ -141,10 +141,10 @@ class CredentialTransferPlugin {
         'types': types.toList(),
       });
 
-  /// Takes Kemlock out of other apps' lists.
+  /// Takes Klavidor out of other apps' lists.
   Future<void> clearExports() => channel.invokeMethod<void>('clearExports');
 
-  /// Takes Kemlock out of other apps' lists only when an entry is registered, which is what a build with export
+  /// Takes Klavidor out of other apps' lists only when an entry is registered, which is what a build with export
   /// switched off asks once at start: a release that had it on and is switched back off stops being offered, and
   /// a build that never had it on touches nothing. Throws a [PlatformException] whose code is one of [TransferErrorCodes].
   Future<void> clearRegisteredExports() => channel.invokeMethod<void>('clearRegisteredExports');

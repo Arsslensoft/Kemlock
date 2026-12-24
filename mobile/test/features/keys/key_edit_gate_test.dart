@@ -73,7 +73,7 @@ void main() {
     expect((keys.changes.single.request as crypto.PgpChangeRequest).passphrase, 'fixture passphrase');
   });
 
-  testWidgets('a protection Kemlock does not open is named, and nothing is made', (tester) async {
+  testWidgets('a protection Klavidor does not open is named, and nothing is made', (tester) async {
     final keys = KeysApp(tester)..openerThrows = const PgpException(PgpProblem.unsupported, detail: 'CAST5');
     await keys.openPgpKey(_protected);
 
