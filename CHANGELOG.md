@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0](https://github.com/Arsslensoft/Klavidor/compare/v0.1.0...v0.2.0) (2026-12-24)
+
+
+### Features
+
+* **mobile:** drop the glossy metal look from the icon ([#77](https://github.com/Arsslensoft/Klavidor/issues/77)) ([83bf3ab](https://github.com/Arsslensoft/Klavidor/commit/83bf3abd86f767756d1e2705e9fe69d3e8ffde45))
+* **mobile:** put passwords first and close the release audit's findings ([#75](https://github.com/Arsslensoft/Klavidor/issues/75)) ([1f75094](https://github.com/Arsslensoft/Klavidor/commit/1f7509474f2659aa7be5d20582e251b50fccbaea))
+* **mobile:** rename the app to Klavidor ([#86](https://github.com/Arsslensoft/Klavidor/issues/86)) ([8e3f538](https://github.com/Arsslensoft/Klavidor/commit/8e3f5385f4efdcd31be7cb0d01d7bdf80ec1ba8a))
+* **vault:** say who an invitation to a space is from ([#84](https://github.com/Arsslensoft/Klavidor/issues/84)) ([2e7803d](https://github.com/Arsslensoft/Klavidor/commit/2e7803dc3b809ab18bdc8bf09d4ff7bc3e09cf06))
+
+
+### Bug Fixes
+
+* **android:** let r8 shrink the store build without ml kit's other scripts ([#74](https://github.com/Arsslensoft/Klavidor/issues/74)) ([621e1af](https://github.com/Arsslensoft/Klavidor/commit/621e1af31a052278a94afc714f43c6dde1ea3377))
+* **ci:** accept the agpl text in the licence check ([#69](https://github.com/Arsslensoft/Klavidor/issues/69)) ([18db668](https://github.com/Arsslensoft/Klavidor/commit/18db668cdcffab23a04faac3a0fd1432a99d96a3))
+* **ci:** let dependabot and renovate pull requests merge by themselves ([#76](https://github.com/Arsslensoft/Klavidor/issues/76)) ([df339c0](https://github.com/Arsslensoft/Klavidor/commit/df339c0c478b30ad432583e71f4a36d593cfa841))
+* **ci:** let the Swift scan run its build script ([#83](https://github.com/Arsslensoft/Klavidor/issues/83)) ([2f5550e](https://github.com/Arsslensoft/Klavidor/commit/2f5550e382d5b98e424e0badf4280f414b1826e8))
+* **mobile:** faults found in a phone test of the newest app ([#82](https://github.com/Arsslensoft/Klavidor/issues/82)) ([ff4a6dd](https://github.com/Arsslensoft/Klavidor/commit/ff4a6ddf50451ba0892f165505c45d11d3470cbb))
+* **sync:** fix the ship audit's findings in the app ([#78](https://github.com/Arsslensoft/Klavidor/issues/78)) ([bef9cea](https://github.com/Arsslensoft/Klavidor/commit/bef9cea230312a95217ec350b893782749acaec7))
+
+
+### Documentation
+
+* **repo:** add a privacy policy for the store listings ([#71](https://github.com/Arsslensoft/Klavidor/issues/71)) ([71009fa](https://github.com/Arsslensoft/Klavidor/commit/71009fab5a0ed5203bf2f76c93844f33e49ccaca))
+
 ## 0.1.0 (2026-12-21)
 
 

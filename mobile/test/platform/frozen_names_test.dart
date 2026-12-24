@@ -36,6 +36,8 @@ void main() {
     expect(keyKemlockSecretKeys, 'backmycodes_${lower}_secret_keys');
     holds('lib/core/storage/preferences_backend.dart', ["_group = 'CapacitorStorage';"]);
     holds('lib/platform/pinned_http.dart', ["_key = 'backmycodes_cert_pins::phone';"]);
+    holds('lib/features/spaces/km_server_spaces.dart', ["'backmycodes_${lower}_space_\$space'"]);
+    holds('lib/features/sync/account/${lower}_secret_keys.dart', ["'backmycodes_${lower}_pins'"]);
   });
 
   test('the encryption labels', () {
@@ -44,11 +46,18 @@ void main() {
     expect(loginInboxInfo, '$lower-login-inbox-v1');
     expect(cardInboxInfo, '$lower-card-inbox-v1');
     expect(identityInboxInfo, '$lower-identity-inbox-v1');
+    // The native side seals what the app opens, each with a label of its own
+    final kotlin = 'android/app/src/main/kotlin/com/$lower/app';
+    holds('$kotlin/passkeys/Inbox.kt', ['INFO = "$lower-passkey-inbox-v1"']);
+    holds('$kotlin/passwords/LoginInbox.kt', ['INFO = "$lower-login-inbox-v1"']);
+    holds('$kotlin/autofill/FormSave.kt', ['CARD_INFO = "$lower-card-inbox-v1"', 'IDENTITY_INFO = "$lower-identity-inbox-v1"']);
+    holds('ios/Shared/PasskeyInbox.swift', ['Data("$lower-passkey-inbox-v1".utf8)', 'Data("$lower-login-inbox-v1".utf8)']);
   });
 
   test('the sign-in callback, the device types and the notification channels', () {
     expect(kmConnectorCallback, '$lower://sso');
     holds('android/app/src/main/AndroidManifest.xml', ['android:scheme="$lower" android:host="sso"']);
+    holds('android/app/src/main/kotlin/com/$lower/app/browserauth/BrowserAuthChannel.kt', ['SCHEME = "$lower"']);
     holds('ios/Runner/BrowserAuthChannel.swift', ['static let scheme = "$lower"']);
     holds('ios/Shared/SharedItemFile.swift', ['static let scheme = "$lower"']);
     holds('lib/features/sync/kemlock_flow.dart', ["'$lower-ios' : '$lower-android'"]);
@@ -102,6 +111,7 @@ void main() {
     holds('ios/Shared/SharedItemFile.swift', ['appGroup = "group.$id"']);
     for (final target in ['Runner', 'AutoFill']) {
       holds('ios/$target/Info.plist', ['<key>${upper}KeychainGroup</key>', '$id.shared</string>']);
+      holds('ios/$target/$target.entitlements', ['<string>\$(AppIdentifierPrefix)$id.shared</string>']);
     }
     holds('ios/Shared/AutofillKey.swift', ['Data("com.$lower.app.autofill.key".utf8)']);
     holds('ios/Runner/UnlockKeyChannel.swift', ['service = "com.$lower.app.unlock"']);
