@@ -1,6 +1,0 @@
-Kemlock is now called Klavidor. It is the same app: your vault, codes and passwords stay as they are, and it updates in place.
-
-• Passwords come first, with codes, the generator and settings one tap away
-• An invitation to a shared space says who sent it
-• A new flat icon
-• Many fixes found in a full audit and a phone test

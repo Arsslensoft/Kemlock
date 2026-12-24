@@ -1,0 +1,8 @@
+Première version de Klavidor pour Android.
+
+• Mots de passe, codes 2FA, codes de récupération, clés d’accès, clés SSH et OpenPGP et notes dans un coffre chiffré sur votre téléphone
+• Remplissage automatique dans les applications et les sites
+• Synchronisation par votre dossier WebDAV ou votre Klavidor Server
+• Exports chiffrés, transfert par QR et kit de récupération
+• Mode hors ligne, qui arrête toute requête réseau
+• Uniquement des logiciels libres
