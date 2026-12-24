@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final service = File('android/app/src/main/kotlin/com/kemlock/app/autofill/KemlockAutofillService.kt').readAsStringSync();
+  final service = File('android/app/src/main/kotlin/com/arsslensoft/klavidor/autofill/KemlockAutofillService.kt').readAsStringSync();
 
   test('the save prompt of a login takes the custom description or the plain one, never both', () {
     final start = service.indexOf('private fun saveInfo(');

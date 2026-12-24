@@ -249,7 +249,7 @@ class FakePlatformPasskeys implements KmPlatformPasskeys {
   };
 
   @override
-  Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.kemlock.app');
+  Future<KmPlatformPasskeyInfo> info() async => KmPlatformPasskeyInfo(supported: supported, package: 'com.arsslensoft.klavidor');
 
   @override
   Future<String> get(String requestJson) async {
@@ -273,7 +273,7 @@ void answerPasskeyProofOptions(AccountRoutes routes) {
   routes.on('GET /.well-known/assetlinks.json', [
     {
       'relation': ['delegate_permission/common.get_login_creds'],
-      'target': {'namespace': 'android_app', 'package_name': 'com.kemlock.app'},
+      'target': {'namespace': 'android_app', 'package_name': 'com.arsslensoft.klavidor'},
     },
   ]);
   routes.on('POST /account/two-factor/proof/webauthn/options', {

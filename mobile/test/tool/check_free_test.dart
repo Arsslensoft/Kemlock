@@ -49,7 +49,10 @@ Uint8List apkOf({List<String> classes = const [], List<String> libraries = const
   final archive = Archive()
     ..addFile(ArchiveFile.bytes('AndroidManifest.xml', Uint8List(8)))
     ..addFile(
-      ArchiveFile.bytes('classes.dex', dexOf(['Lcom/kemlock/app/MainActivity;', 'Landroidx/core/app/ActivityCompat;', ...classes])),
+      ArchiveFile.bytes(
+        'classes.dex',
+        dexOf(['Lcom/arsslensoft/klavidor/MainActivity;', 'Landroidx/core/app/ActivityCompat;', ...classes]),
+      ),
     );
   for (final library in libraries) {
     archive.addFile(ArchiveFile.bytes('lib/arm64-v8a/$library', Uint8List(16)));

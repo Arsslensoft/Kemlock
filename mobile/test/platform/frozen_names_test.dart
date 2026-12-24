@@ -22,6 +22,7 @@ void main() {
   final lower = ['kem', 'lock'].join();
   final upper = ['Kem', 'lock'].join();
   const androidId = 'com.arsslensoft.klavidor';
+  const kotlin = 'android/app/src/main/kotlin/com/arsslensoft/klavidor';
 
   /// That each of [expected] still stands in the file at [path], from `mobile/`.
   void holds(String path, List<String> expected) {
@@ -48,7 +49,6 @@ void main() {
     expect(cardInboxInfo, '$lower-card-inbox-v1');
     expect(identityInboxInfo, '$lower-identity-inbox-v1');
     // The native side seals what the app opens, each with a label of its own
-    final kotlin = 'android/app/src/main/kotlin/com/$lower/app';
     holds('$kotlin/passkeys/Inbox.kt', ['INFO = "$lower-passkey-inbox-v1"']);
     holds('$kotlin/passwords/LoginInbox.kt', ['INFO = "$lower-login-inbox-v1"']);
     holds('$kotlin/autofill/FormSave.kt', ['CARD_INFO = "$lower-card-inbox-v1"', 'IDENTITY_INFO = "$lower-identity-inbox-v1"']);
@@ -58,14 +58,14 @@ void main() {
   test('the sign-in callback, the device types and the notification channels', () {
     expect(kmConnectorCallback, '$lower://sso');
     holds('android/app/src/main/AndroidManifest.xml', ['android:scheme="$lower" android:host="sso"']);
-    holds('android/app/src/main/kotlin/com/$lower/app/browserauth/BrowserAuthChannel.kt', ['SCHEME = "$lower"']);
+    holds('$kotlin/browserauth/BrowserAuthChannel.kt', ['SCHEME = "$lower"']);
     holds('ios/Runner/BrowserAuthChannel.swift', ['static let scheme = "$lower"']);
     holds('ios/Shared/SharedItemFile.swift', ['static let scheme = "$lower"']);
     holds('lib/features/sync/kemlock_flow.dart', ["'$lower-ios' : '$lower-android'"]);
     expect(PluginReminders.channelId, 'key_reminders');
     expect(PluginReminders.alertChannelId, 'security_alerts');
     expect(PluginApprovalNotice.channelId, 'approval_requests');
-    holds('packages/unified_push/android/src/main/kotlin/com/$lower/unified_push/ApprovalRequestNotice.kt', [
+    holds('packages/unified_push/android/src/main/kotlin/com/arsslensoft/klavidor/unified_push/ApprovalRequestNotice.kt', [
       'CHANNEL = "approval_requests"',
     ]);
   });
@@ -77,12 +77,11 @@ void main() {
 
   test('Android’s app id, services, keys and preference files', () {
     const manifest = 'android/app/src/main/AndroidManifest.xml';
-    final kotlin = 'android/app/src/main/kotlin/com/$lower/app';
-    // The id is the new name's since 0.2.1, before the app was public. The Kotlin package kept the old one, and the
-    // class names the system stores begin with it.
-    holds('android/app/build.gradle.kts', ['applicationId = "$androidId"', 'namespace = "com.$lower.app"']);
+    // The id and the Kotlin package are the new name's since 0.2.1, before the app was public. The class names the
+    // system stores begin with the package.
+    holds('android/app/build.gradle.kts', ['applicationId = "$androidId"', 'namespace = "$androidId"']);
     for (final settings in ['autofill_service', 'credential_provider']) {
-      holds('android/app/src/main/res/xml/$settings.xml', ['android:settingsActivity="com.$lower.app.MainActivity"']);
+      holds('android/app/src/main/res/xml/$settings.xml', ['android:settingsActivity="$androidId.MainActivity"']);
     }
     // The system keeps the person's choice of autofill, passkey, mail and push service by these class names
     holds(manifest, [
@@ -90,7 +89,7 @@ void main() {
       'android:name=".passkeys.${upper}CredentialService"',
       'android:name=".pgp.${upper}PgpService"',
     ]);
-    holds('packages/unified_push/android/src/main/AndroidManifest.xml', ['android:name="com.$lower.unified_push.${upper}PushService"']);
+    holds('packages/unified_push/android/src/main/AndroidManifest.xml', ['android:name="$androidId.unified_push.${upper}PushService"']);
     holds('$kotlin/autofill/AutofillKey.kt', [
       'ALIAS = "${lower}_autofill_v2"',
       'LEGACY_ALIAS = "${lower}_autofill"',
@@ -102,8 +101,10 @@ void main() {
       'PREFERENCES = "${lower}_generated_passwords"',
       'GENERATOR_PREFERENCES = "${lower}_password_generator"',
     ]);
-    holds('packages/unified_push/android/src/main/kotlin/com/$lower/unified_push/EndpointStore.kt', ['FILE = "${lower}_unified_push"']);
-    holds('packages/credential_transfer/android/src/main/kotlin/com/$lower/credential_transfer/PreferencesNonceStore.kt', [
+    holds('packages/unified_push/android/src/main/kotlin/com/arsslensoft/klavidor/unified_push/EndpointStore.kt', [
+      'FILE = "${lower}_unified_push"',
+    ]);
+    holds('packages/credential_transfer/android/src/main/kotlin/com/arsslensoft/klavidor/credential_transfer/PreferencesNonceStore.kt', [
       'FILE = "${lower}_credential_export"',
     ]);
   });

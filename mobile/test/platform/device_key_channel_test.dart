@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const _app = 'android/app/src/main/kotlin/com/kemlock/app';
+const _app = 'android/app/src/main/kotlin/com/arsslensoft/klavidor';
 const _name = 'com.kemlock.app/device_keys';
 
 void main() {
