@@ -5,10 +5,10 @@ import XCTest
 @testable import Runner
 
 /// What Apple's Credential Exchange types become in CXF JSON (openspec: plan
-/// add-credential-exchange, task 4.2): the example of the specification, decoded into
+/// add-credential-exchange, task 4.2): the sample payload beside the Dart tests, decoded into
 /// ASExportedCredentialData and encoded again, must still hold the credentials of each item that
 /// mobile/test/fixtures/import/cxf/ios-roundtrip.json lists, which the Dart reader is held to as
-/// well. That file is written by hand from the example; task 4.3 checks a real hand-off on a phone.
+/// well. That file is written by hand from the sample; task 4.3 checks a real hand-off on a phone.
 @available(iOS 26.0, *)
 final class CredentialExchangeTests: XCTestCase {
   private static let folder = URL(fileURLWithPath: #filePath)
@@ -16,10 +16,10 @@ final class CredentialExchangeTests: XCTestCase {
     .appendingPathComponent("../../test/fixtures/import/cxf")
     .standardizedFileURL
 
-  /// The example with its file credential taken out, which Apple's enum has no case for.
-  private func example() throws -> Data {
+  /// The sample with its file credential taken out, which Apple's enum has no case for.
+  private func sample() throws -> Data {
     var root = try XCTUnwrap(
-      JSONSerialization.jsonObject(with: Data(contentsOf: Self.folder.appendingPathComponent("fido-example.json")))
+      JSONSerialization.jsonObject(with: Data(contentsOf: Self.folder.appendingPathComponent("sample.json")))
         as? [String: Any])
     var accounts = try XCTUnwrap(root["accounts"] as? [[String: Any]])
     for a in accounts.indices {
@@ -46,8 +46,8 @@ final class CredentialExchangeTests: XCTestCase {
     }
   }
 
-  func testTheExampleKeepsTheCredentialsOfEachItemThroughAppleTypes() throws {
-    let decoded = try CredentialExchangeJSON.decode(try example())
+  func testTheSampleKeepsTheCredentialsOfEachItemThroughAppleTypes() throws {
+    let decoded = try CredentialExchangeJSON.decode(try sample())
     let encoded = try CredentialExchangeJSON.encode(decoded)
     let expected = try XCTUnwrap(
       JSONSerialization.jsonObject(with: Data(contentsOf: Self.folder.appendingPathComponent("ios-roundtrip.json")))
@@ -68,15 +68,15 @@ final class CredentialExchangeTests: XCTestCase {
   }
 
   func testTheHeaderIsWrittenWithTheSpecificationsNames() throws {
-    let encoded = try CredentialExchangeJSON.encode(try CredentialExchangeJSON.decode(try example()))
+    let encoded = try CredentialExchangeJSON.encode(try CredentialExchangeJSON.decode(try sample()))
     let root = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
 
     let version = try XCTUnwrap(root["version"] as? [String: Any])
     XCTAssertEqual(version["major"] as? Int, 1)
     XCTAssertEqual(version["minor"] as? Int, 0)
-    XCTAssertEqual(root["exporterRpId"] as? String, "exporter.example.com")
-    XCTAssertEqual(root["exporterDisplayName"] as? String, "Exporter app")
-    XCTAssertEqual((root["timestamp"] as? NSNumber)?.intValue, 1_705_228_800)
+    XCTAssertEqual(root["exporterRpId"] as? String, "vault.larkspur.example")
+    XCTAssertEqual(root["exporterDisplayName"] as? String, "Larkspur Vault")
+    XCTAssertEqual((root["timestamp"] as? NSNumber)?.intValue, 1_772_625_600)
   }
 
   func testBase64urlWritesNoPaddingAndReadsWithOrWithout() {
