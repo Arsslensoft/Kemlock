@@ -4008,6 +4008,7 @@
   "accounts.websites.add": "Ajouter un site web",
   "accounts.websites.addMore": "Ajouter un autre site web",
   "accounts.websites.hint": "Où ce code MFA est utilisé. Facultatif.",
+  "accounts.websites.hint.recovery": "Où ces codes de récupération sont utilisés. Facultatif.",
   "accounts.websites.error": "Un des sites web n’est pas une adresse ou un motif que Kemlock sait lire.",
   "accounts.websites.fromLink": "Ils viennent de l’élément auquel ce code MFA est lié. Déliez les deux pour donner au code ses propres sites web.",
   "accounts.backup.details": "Nom et sites web",

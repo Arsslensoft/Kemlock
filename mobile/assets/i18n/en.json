@@ -4008,6 +4008,7 @@
   "accounts.websites.add": "Add a website",
   "accounts.websites.addMore": "Add another website",
   "accounts.websites.hint": "Where this MFA code is used. Optional.",
+  "accounts.websites.hint.recovery": "Where these recovery codes are used. Optional.",
   "accounts.websites.error": "One of the websites isn’t an address or a pattern Kemlock can read.",
   "accounts.websites.fromLink": "These come from the item this MFA code is linked to. Unlink the two to give the code websites of its own.",
   "accounts.backup.details": "Name and websites",
