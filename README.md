@@ -97,7 +97,7 @@ An account on Klavidor Server has its own key hierarchy, which never touches the
 
 ### Where the vault is stored
 
-The vault lives in native key-value storage (`UserDefaults` on iOS, `SharedPreferences` on Android), under the same `CapacitorStorage` keys the earlier Capacitor build used. Klavidor's app id (`com.kemlock.app` on Android, `com.arsslensoft.kemlock` on iOS) isn't the BackMyCodes app's `com.backmycodes.app`, so it installs beside that app rather than over it, and a vault moves across through an encrypted export. The app loads it into memory before the first frame; writes go to memory at once and to storage in order.
+The vault lives in native key-value storage (`UserDefaults` on iOS, `SharedPreferences` on Android), under the same `CapacitorStorage` keys the earlier Capacitor build used. Klavidor's app id (`com.arsslensoft.klavidor` on Android, `com.arsslensoft.kemlock` on iOS) isn't the BackMyCodes app's `com.backmycodes.app`, so it installs beside that app rather than over it, and a vault moves across through an encrypted export. The app loads it into memory before the first frame; writes go to memory at once and to storage in order.
 
 ### Files attached to notes
 

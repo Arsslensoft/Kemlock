@@ -1,15 +1,18 @@
 # Klavidor's recipe for F-Droid, kept here for reference (openspec:
 # add-fdroid-release, design decision 11). The one F-Droid builds from lives
-# in fdroiddata as metadata/com.kemlock.app.yml; the merge request that adds
+# in fdroiddata as metadata/com.arsslensoft.klavidor.yml; the merge request that adds
 # it is the owner's step, once the repo is public.
 #
 # It builds what mobile/tool/release/build.sh builds, in the same paths: the
-# app at /home/vagrant/build/com.kemlock.app, Flutter at
+# app at /home/vagrant/build/com.arsslensoft.klavidor, Flutter at
 # /home/vagrant/build/srclib/flutter, OpenJDK 17 and NDK r28c. F-Droid then
 # copies the signature of the APK on the releases page onto its own build and
 # publishes that APK only if they match (binary, AllowedAPKSigningKeys).
 # The key's fingerprint is the owner's to fill in
 # (mobile/tool/release/release-key.sha256).
+#
+# 0.2.1 is the first version with this app id. 0.1.0 and 0.2.0 were com.kemlock.app and were never
+# published.
 Categories:
   - Security
 License: AGPL-3.0-only
@@ -24,9 +27,9 @@ RepoType: git
 Repo: https://github.com/Arsslensoft/Klavidor.git
 
 Builds:
-  - versionName: 0.1.0
-    versionCode: 1002
-    commit: v0.1.0
+  - versionName: 0.2.1
+    versionCode: 1004
+    commit: v0.2.1
     subdir: mobile
     sudo:
       - apt-get update
@@ -43,9 +46,9 @@ Builds:
     build: $$flutter$$/bin/flutter build apk --release --split-per-abi
     ndk: r28c
 
-  - versionName: 0.1.0
-    versionCode: 2002
-    commit: v0.1.0
+  - versionName: 0.2.1
+    versionCode: 2004
+    commit: v0.2.1
     subdir: mobile
     sudo:
       - apt-get update
@@ -62,9 +65,9 @@ Builds:
     build: $$flutter$$/bin/flutter build apk --release --split-per-abi
     ndk: r28c
 
-  - versionName: 0.1.0
-    versionCode: 4002
-    commit: v0.1.0
+  - versionName: 0.2.1
+    versionCode: 4004
+    commit: v0.2.1
     subdir: mobile
     sudo:
       - apt-get update
@@ -90,5 +93,5 @@ VercodeOperation:
   - 2000 + %c
   - 4000 + %c
 UpdateCheckData: mobile/pubspec.yaml|version:\s.+\+(\d+)|.|version:\s(.+)\+
-CurrentVersion: 0.1.0
-CurrentVersionCode: 4002
+CurrentVersion: 0.2.1
+CurrentVersionCode: 4004

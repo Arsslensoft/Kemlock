@@ -4,7 +4,8 @@ The Flutter app. It replaced the React and Capacitor app that was at the root
 of this repository (last built at abcb758, in the history archived when the repository restarted
 on 2026-11-23), as
 `../docs/plans/flutter-rewrite.md` describes, and keeps the vault in the same
-native storage keys. Its app id is `com.kemlock.app`, not the Capacitor app's
+native storage keys. Its app id is `com.arsslensoft.klavidor` on Android (test builds
+up to 0.2.0 were `com.kemlock.app`), not the Capacitor app's
 `com.backmycodes.app`, so the stores treat it as a new app: a vault moves over
 through an encrypted export.
 

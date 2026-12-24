@@ -14,7 +14,7 @@ set -euo pipefail
 
 tag="${1:?usage: build.sh <tag> [<repo>]}"
 repo="${2:-/repo}"
-src=/home/vagrant/build/com.kemlock.app
+src=/home/vagrant/build/com.arsslensoft.klavidor
 out=/out
 
 rm -rf "$src"

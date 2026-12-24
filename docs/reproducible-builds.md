@@ -65,7 +65,7 @@ A release is built in one container, described completely in
 A tool or dependency that no longer matches its recorded checksum stops the build with an
 error naming it. The build reads nothing of the moment or the machine, and no secret,
 account or key: [`build.sh`](../mobile/tool/release/build.sh) clones the tag to
-`/home/vagrant/build/com.kemlock.app`, the path F-Droid's build server uses, and builds it
+`/home/vagrant/build/com.arsslensoft.klavidor`, the path F-Droid's build server uses, and builds it
 with nothing but the public repo.
 
 ## Checking a release
