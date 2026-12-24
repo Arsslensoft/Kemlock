@@ -383,9 +383,10 @@ The tasks assume the recommended option of each.
       Google's documentation. Bitwarden's open-source code may be read for
       facts, such as field names and what an exporter really sends, as the
       server design does, and each parser task names its sources.
-    - CXF fixtures come from the specification's own example, which the
-      FIDO Alliance publishes for implementers, and from exports made with
-      test accounts on test devices.
+    - CXF fixtures are Klavidor's own, written from the specification, and
+      exports made with test accounts on test devices. The specification's
+      example was used until 24 December 2026; it is published with all
+      rights reserved, so it can't be in a free software repository.
 11. **Export: one writer, the same mapping in reverse, behind an owner
     check.**
     - `formats/cxf_writer.dart`, pure Dart, writes the vault's items as a
@@ -708,7 +709,7 @@ the owner.
   skipped credentials becoming `skippedEntries` with their reasons.
   Sources: the same, plus `docs/plans/add-cards-identities-and-websites.md`
   for the card and identity fields. Verify with a mapping test per
-  credential type over `fido-example.json`, which checks each mapped field.
+  credential type over `sample.json`, which checks each mapped field.
 - [x] 1.3 Read a passkey's PKCS#8 `AlgorithmIdentifier`: keep P-256, skip
   every other algorithm, and drop the FIDO2 extensions with a note. Verify
   that an imported P-256 fixture key signs a challenge that verifies under
@@ -719,16 +720,16 @@ the owner.
   Verify that each case's public key equals the one `ssh-keygen -y` printed
   for the same key, recorded in the case.
 - [x] 1.5 Recognise CXF in `detectFile`, before Bitwarden JSON, and add
-  `ImportSource.cxf`. Verify that `fido-example.json` is recognised as CXF,
+  `ImportSource.cxf`. Verify that `sample.json` is recognised as CXF,
   and that `importers_cases_test.dart` and the Bitwarden fixtures still
   pass unchanged.
 
 ### 2. Fixtures
 
-- [x] 2.1 Add `mobile/test/fixtures/import/cxf/fido-example.json`, Appendix
-  A of the 9 March 2026 errata byte for byte, with a `README.md` naming its
-  source, its date and what it holds: one credential of each of 15 types,
-  one nested collection. Verify that the test reads it and finds 15
+- [x] 2.1 Add `mobile/test/fixtures/import/cxf/sample.json`, a payload of
+  Klavidor's own (at first Appendix A of the 9 March 2026 errata, replaced on
+  24 December 2026), with a `README.md` naming its source, its date and what
+  it holds: one credential of each of 15 types, one collection. Verify that the test reads it and finds 15
   credential types.
 - [x] 2.2 Add `cases.json`, cases written from the example, each with its
   expected result. They cover version 1.3 and 2.0, a missing version,
@@ -776,7 +777,7 @@ the owner.
 - [x] 4.2 Take the activity in `SceneDelegate` (cold and warm starts), and
   add `CredentialExchangeChannel.swift`: the token goes to Dart, and the
   import runs on Dart's call, behind `#available(iOS 26, *)`, encoding the
-  result as CXF JSON. Verify with an XCTest that decodes `fido-example.json`
+  result as CXF JSON. Verify with an XCTest that decodes `sample.json`
   into `ASExportedCredentialData`, encodes it back, and gives JSON that the
   Dart reader reads to the same entries (compared through a recorded
   expectation file).

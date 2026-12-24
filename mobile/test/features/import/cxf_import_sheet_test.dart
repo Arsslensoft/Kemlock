@@ -8,8 +8,8 @@ import '../../fakes/fake_files.dart';
 import '../../helpers/test_app.dart';
 import '../export/transfer_harness.dart';
 
-// Appendix A of the CXF 1.0 errata, as the fixtures folder's README says.
-final _example = File('test/fixtures/import/cxf/fido-example.json').readAsStringSync();
+// Klavidor's own sample of a CXF 1.0 payload; see the fixtures folder's README.
+final _sample = File('test/fixtures/import/cxf/sample.json').readAsStringSync();
 
 Future<void> _read(WidgetTester tester, FakeFiles files, String content) async {
   files.nextPick = FakeFiles.text('export.json', content);
@@ -21,8 +21,8 @@ void main() {
     final files = FakeFiles();
     await openSheet(tester, showImportSheet, vault: RecordingVault(), files: files);
 
-    await _read(tester, files, _example);
-    expect(find.text(t('import.detected.cxf', {'app': 'Exporter app'})), findsOneWidget);
+    await _read(tester, files, _sample);
+    expect(find.text(t('import.detected.cxf', {'app': 'Larkspur Vault'})), findsOneWidget);
     await tapOn(tester, find.text(t('import.read')));
 
     expect(find.text(t('export.chip.logins', {'count': 1})), findsOneWidget);
@@ -31,7 +31,7 @@ void main() {
     expect(find.text(t('import.cxf.skipped', {'count': 4})), findsOneWidget);
     expect(find.textContaining(t('import.cxf.skip.wifi')), findsOneWidget);
     expect(find.textContaining(t('import.cxf.skip.file')), findsOneWidget);
-    expect(find.text(t('import.cxf.notice.passkeyExtras', {'title': 'WebAuthn.io'})), findsOneWidget);
+    expect(find.text(t('import.cxf.notice.passkeyExtras', {'title': 'Tidewater Forum'})), findsOneWidget);
     // Another app's entries are only ever added
     expect(find.text(t('import.mode.replace')), findsNothing);
   });
@@ -40,7 +40,7 @@ void main() {
     final files = FakeFiles();
     await openSheet(tester, showImportSheet, vault: RecordingVault(), files: files);
     final v2 = jsonEncode({
-      ...(jsonDecode(_example) as Map<String, Object?>),
+      ...(jsonDecode(_sample) as Map<String, Object?>),
       'version': {'major': 2, 'minor': 0},
     });
 

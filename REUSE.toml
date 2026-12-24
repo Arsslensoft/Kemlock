@@ -74,13 +74,6 @@ precedence = "override"
 SPDX-FileCopyrightText = "Klavidor contributors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
-# The example payload of the FIDO Alliance's Credential Exchange Format 1.0 (errata of 9 March 2026).
-[[annotations]]
-path = "mobile/test/fixtures/import/cxf/fido-example.json"
-precedence = "override"
-SPDX-FileCopyrightText = "FIDO Alliance (https://fidoalliance.org)"
-SPDX-License-Identifier = "LicenseRef-FIDO-Alliance-CXF"
-
 # The OpenPGP API's interface files, copied from open-keychain/openpgp-api (their README says what).
 [[annotations]]
 path = [
