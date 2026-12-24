@@ -325,7 +325,7 @@ class _KemlockSignUpState extends ConsumerState<KemlockSignUp> {
           accountField(
             context,
             controller: _again,
-            label: context.t('kemlock.acct.password.again'),
+            label: context.t('setup.field.confirm'),
             enabled: !_busy,
             obscure: true,
             fieldKey: const ValueKey('signup-again'),

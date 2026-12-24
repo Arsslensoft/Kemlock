@@ -61,9 +61,12 @@ class WebsitesDraft extends ChangeNotifier {
 
 /// The websites a code is used on, to type in a form: a row for each, Add a website, and nothing else.
 class WebsitesEditor extends ConsumerWidget {
-  const WebsitesEditor({super.key, required this.draft});
+  const WebsitesEditor({super.key, required this.draft, this.hintId = 'accounts.websites.hint'});
 
   final WebsitesDraft draft;
+
+  /// The line under the rows, which says what is used on them: an MFA code, or the recovery codes.
+  final String hintId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,7 +95,7 @@ class WebsitesEditor extends ConsumerWidget {
               child: Text(context.t(draft.rows.isEmpty ? 'accounts.websites.add' : 'accounts.websites.addMore')),
             ),
           ),
-          Text(context.t('accounts.websites.hint'), style: AppType.caption.copyWith(color: b.faint)),
+          Text(context.t(hintId), style: AppType.caption.copyWith(color: b.faint)),
         ],
       ),
     );

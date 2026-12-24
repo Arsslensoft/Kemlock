@@ -396,7 +396,7 @@ class _ChangeView extends StatelessWidget {
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    RevealPasswordButton(shown: shown, onPressed: onToggle),
+                    RevealPasswordButton(name: label, shown: shown, onPressed: onToggle),
                     IconButton(tooltip: context.t('history.copy'), icon: const Icon(Icons.copy_rounded, size: 20), onPressed: onCopy),
                   ],
                 )

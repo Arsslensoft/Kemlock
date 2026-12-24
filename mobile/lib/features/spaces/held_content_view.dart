@@ -103,7 +103,11 @@ class _HeldContentViewState extends State<HeldContentView> {
                   ),
                 ),
                 if (line.key case final key? when line.secret && !widget.hidden && widget.mayReveal != null)
-                  RevealPasswordButton(shown: _shown.contains(key), onPressed: () => unawaited(_toggle(key))),
+                  RevealPasswordButton(
+                    name: fieldLabel(context, key),
+                    shown: _shown.contains(key),
+                    onPressed: () => unawaited(_toggle(key)),
+                  ),
               ],
             ),
           ),

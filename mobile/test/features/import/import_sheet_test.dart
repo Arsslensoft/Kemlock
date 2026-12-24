@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/features/import/import_sheet.dart';
 import 'package:kemlock/features/recovery/recovery_shares.dart';
@@ -189,7 +190,8 @@ void main() {
       await sheet.choose(exportVaultPlaintext([imported], [newService]));
       expect(find.text(t('import.plaintext.detected')), findsOneWidget);
       await tapOn(tester, find.text(t('import.read')));
-      expect(find.text('Also importing 1 backup service.'), findsOneWidget);
+      expect(find.text(t('import.info.services', {'count': 1})), findsOneWidget);
+      expect(find.byKey(const ValueKey('import-others')), findsNothing);
       await tapOn(tester, find.text(t('import.button.merge', {'count': 1})));
 
       expect(sheet.lastImport.accounts, [existing, imported]);
@@ -204,12 +206,25 @@ void main() {
 
       await sheet.choose(exportVaultPlaintext([duplicate], [], logins: const [login]));
       await tapOn(tester, find.text(t('import.read')));
+      expect(find.text(t('export.chip.logins', {'count': 1})), findsOneWidget);
+      expect(find.text(t('import.info.others', {'newCount': 1, 'dupCount': 0})), findsOneWidget);
       // The account is a duplicate, but the login alone is reason enough to import
       await tapOn(tester, find.text(t('import.button.items')));
 
       final added = sheet.vault.loginImports.single.single;
       expect((added.id, added.password, added.accountId), ('l1', 'hunter2', existing.id));
       expect(sheet.lastImport.accounts, [existing]);
+    });
+
+    testWidgets('says which items are of a shared space the vault isn’t in, and that they won’t sync', (tester) async {
+      final sheet = await _open(tester);
+      const own = Login(id: 'l1', name: 'GitHub', username: 'octocat', password: 'hunter2', addedAt: 0);
+      const shared = Login(id: 'l2', name: 'Wi-Fi', username: 'home', password: 'hunter3', spaceId: 'space-1', addedAt: 0);
+
+      await sheet.choose(exportVaultPlaintext([], [], logins: const [own, shared]));
+      await tapOn(tester, find.text(t('import.read')));
+
+      expect(find.text(t('import.info.awaySpace', {'count': 1})), findsOneWidget);
     });
 
     testWidgets('opens an encrypted export', (tester) async {

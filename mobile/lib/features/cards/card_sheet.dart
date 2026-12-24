@@ -138,7 +138,7 @@ class _CardSheetState extends ConsumerState<CardSheet> {
       control: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          RevealPasswordButton(shown: _shown.contains(secret), onPressed: () => unawaited(_toggle(secret))),
+          RevealPasswordButton(name: title, shown: _shown.contains(secret), onPressed: () => unawaited(_toggle(secret))),
           copyButton(copyText ?? text, copiedId, copyLabel),
         ],
       ),

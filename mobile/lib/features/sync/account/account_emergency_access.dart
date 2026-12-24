@@ -415,7 +415,8 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
     final opened = _opened[grant.id];
     final actions = <Widget>[
       if (mine) ...[
-        if (grant.state == 'accepted')
+        // Not while its check is open: that has the button that confirms
+        if (grant.state == 'accepted' && _checking != grant.id)
           FilledButton(
             key: ValueKey('emergency-review-${grant.id}'),
             onPressed: busy ? null : () => _beginCheck(grant),

@@ -99,7 +99,7 @@ class _BackupDetailsSheetState extends ConsumerState<BackupDetailsSheet> {
                   InheritedWebsites(rules: inherited)
                 else ...[
                   SectionLabel(context.t('accounts.websites.title'), padding: const EdgeInsets.fromLTRB(4, 0, 4, 8)),
-                  WebsitesEditor(draft: _websites),
+                  WebsitesEditor(draft: _websites, hintId: 'accounts.websites.hint.recovery'),
                 ],
               ],
             ),

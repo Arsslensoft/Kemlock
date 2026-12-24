@@ -134,7 +134,7 @@ class _AddBackupServiceSheetState extends ConsumerState<AddBackupServiceSheet> {
                 ),
                 const SizedBox(height: 16),
                 SectionLabel(context.t('accounts.websites.title'), padding: const EdgeInsets.fromLTRB(4, 0, 4, 8)),
-                WebsitesEditor(draft: _websites),
+                WebsitesEditor(draft: _websites, hintId: 'accounts.websites.hint.recovery'),
                 const SizedBox(height: 16),
                 TextField(
                   enableIMEPersonalizedLearning: false,

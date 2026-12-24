@@ -24,6 +24,7 @@ import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/settings/settings_page.dart';
 import 'package:kemlock/features/settings/terms_page.dart';
 import 'package:kemlock/features/settings/vaults_sheet.dart';
+import 'package:kemlock/features/sync/sync.dart' show SyncProblem, kemlockScope, kemlockSpacesScope;
 import 'package:kemlock/features/sync/sync_sheet.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/i18n/messages.dart';
@@ -691,6 +692,26 @@ void main() {
 
     expect(find.descendant(of: _row(t('sync.title')), matching: find.text(t('settings.value.off'))), findsOneWidget);
     expect(find.descendant(of: _row(t('spaces.title')), matching: find.text('0')), findsOneWidget);
+  });
+
+  testWidgets('says that the server can’t be reached and when it last was, not only that sync is on', (tester) async {
+    final app = await _openSettings(tester);
+    final sync = app.container.read(syncProvider.notifier);
+    final row = _row(t('sync.title'));
+    Finder saying(String text) => find.descendant(of: row, matching: find.textContaining(text));
+
+    sync.setScopeStatus(kemlockSpacesScope, const ScopeStatus(problem: SyncProblem.network));
+    await tester.pumpAndSettle();
+    expect(saying(t('settings.sync.unreachedNever')), findsOneWidget);
+
+    sync.setScopeStatus(kemlockScope, ScopeStatus(problem: SyncProblem.network, lastSyncAt: DateTime(2026, 5, 4).millisecondsSinceEpoch));
+    await tester.pumpAndSettle();
+    expect(saying('May 4, 2026'), findsOneWidget);
+
+    sync.setScopeStatus(kemlockScope, ScopeStatus(lastSyncAt: DateTime(2026, 5, 4).millisecondsSinceEpoch));
+    sync.setScopeStatus(kemlockSpacesScope, const ScopeStatus(lastSyncAt: 1));
+    await tester.pumpAndSettle();
+    expect(saying(t('settings.sync.hint')), findsOneWidget);
   });
 
   testWidgets('counts the spaces the server lists', (tester) async {

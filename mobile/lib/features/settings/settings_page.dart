@@ -45,6 +45,7 @@ import '../spaces/account_security_sheet.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../sync/spaces_sheet.dart';
 import '../sync/sync.dart' show Space;
+import '../sync/sync_messages.dart' show syncTime;
 import '../sync/sync_sheet.dart';
 import '../sync/sync_stopped.dart';
 import '../sync/sync_store.dart';
@@ -98,6 +99,7 @@ class SettingsPage extends ConsumerWidget {
     final vaultLabel = state.vault.name ?? context.t('vaults.defaultName');
     final syncOn = sync?.syncsOwnEntries ?? false;
     final stopped = !offline && ref.watch(syncProvider.select(syncStopped));
+    final unreached = offline || stopped ? null : ref.watch(syncProvider.select(syncUnreached));
     // The WebDAV spaces and the server's, one that moved counted once
     final listed = ref.watch(syncProvider.select((s) => s.listedSpaces));
     final spaceCount = {
@@ -362,7 +364,12 @@ class SettingsPage extends ConsumerWidget {
             GroupRow(
               icon: const Icon(Icons.cloud_sync_outlined),
               primary: context.t('sync.title'),
-              secondary: context.t(stopped ? 'sync.stopped' : 'settings.sync.hint'),
+              secondary: switch (unreached) {
+                _ when stopped => context.t('sync.stopped'),
+                null => context.t('settings.sync.hint'),
+                (lastSyncAt: null) => context.t('settings.sync.unreachedNever'),
+                (:final lastSyncAt?) => context.t('settings.sync.unreached', {'when': syncTime(context, lastSyncAt)}),
+              },
               value: offline || stopped ? null : onOff(syncOn),
               tag: offline
                   ? const _PausedTag()

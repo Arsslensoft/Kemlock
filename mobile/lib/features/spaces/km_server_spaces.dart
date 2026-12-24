@@ -56,6 +56,7 @@ import '../sync/sync_store.dart' show syncProvider;
 import '../vault/owner_check.dart' show ownerCheckProvider;
 import 'accept_space_sheet.dart';
 import 'fingerprint_scan.dart';
+import 'kept_space_names.dart';
 import 'restored_space_view.dart';
 import 'server_space_sheet.dart';
 import 'server_spaces.dart';
@@ -662,7 +663,27 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   }
 
   /// An invitation the person hasn't answered: the row's status says so (`serverSpaceStatus`).
-  bool get _unanswered => widget.entry.status == 'invited';
+  bool get _unanswered => widget.entry.status == 'invited' && !_confirmed;
+
+  /// Whether an admin confirmed the account since the sheet opened: what the list said of the space is old then.
+  var _confirmed = false;
+
+  /// The account was confirmed while the sheet was open: its items come with a sync, and the sheet and the space's name are read
+  /// again, now that the account holds the space's key.
+  Future<void> _onConfirmed() async {
+    _confirmed = true;
+    final source = widget.source;
+    final sync = ref.read(syncProvider.notifier)..requestSync();
+    final session = ref.read(vaultControllerProvider).session;
+    final account = sync.snapshot.settings?.kemlock?.accountId;
+    await _read();
+    try {
+      final entries = await source.load();
+      if (session != null) await sync.keepSpaceNames(session, account: account, spaces: openedNames(entries));
+    } catch (_) {
+      // The list reads the names again when the sheet closes
+    }
+  }
 
   Future<void> _read() async {
     // Closed during a wait of the caller: nothing is left to show
@@ -938,6 +959,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
         }),
       ),
     );
+    final names = ref.watch(syncProvider.select((sync) => sync.spaceNames));
     return ServerSpaceSheet(
       state: state,
       account: source.accountId,
@@ -973,8 +995,9 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       lookupAccount: (email) => source.run((connection, account) => source._invites(space, connection).lookup(email)),
       resendInvite: (member) => source.run((connection, account) => source._invites(space, connection).resend(member)),
       scan: () => scanFingerprint(context),
+      onConfirmed: () => unawaited(_onConfirmed()),
       data: SpaceSheetData(
-        spaceName: widget.entry.name,
+        spaceName: withKeptNames([widget.entry], names).single.name,
         collectionNames: _collectionNames,
         memberNames: _members.names,
         offers: _members.offers,
