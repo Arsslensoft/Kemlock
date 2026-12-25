@@ -1396,6 +1396,7 @@
   "mail.approve.hidden": "{app} retiendra la clé qu’elle utilise et gardera les messages signés avec elle. Toute personne qui ouvre {app} peut apprendre que cette clé existe.",
   "mail.pick.title": "Avec quelle clé {app} doit-elle signer ?",
   "mail.pick.none": "Aucune clé de ce coffre ne peut signer.",
+  "mail.pick.postQuantum": "GnuPG ne peut pas ouvrir un message signé avec une clé post-quantique ({keys}). Si vos correspondants l’utilisent, choisissez une autre clé.",
   "mail.addKey.title": "Autoriser {app} à utiliser {key} ?",
   "mail.addKey.body": "{app} demande une clé qu’elle n’a pas encore le droit d’utiliser. Une fois autorisée, elle pourra signer et déchiffrer avec elle chaque fois que le coffre est ouvert.",
   "mail.passphrase.body": "{app} a besoin de cette clé. Klavidor la garde ouverte jusqu’au verrouillage du coffre et ne conserve jamais la phrase secrète.",

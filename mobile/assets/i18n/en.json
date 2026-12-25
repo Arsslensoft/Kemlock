@@ -1396,6 +1396,7 @@
   "mail.approve.hidden": "{app} will remember which key it uses and keep mail signed with it. Anyone who opens {app} can learn that this key exists.",
   "mail.pick.title": "Which key should {app} sign with?",
   "mail.pick.none": "No key in this vault can sign.",
+  "mail.pick.postQuantum": "GnuPG can’t open mail signed with a post-quantum key ({keys}). If people you write to use it, choose another key.",
   "mail.addKey.title": "Let {app} use {key}?",
   "mail.addKey.body": "{app} asks for a key it isn’t allowed to use yet. Once allowed, it can sign and decrypt with it whenever the vault is open.",
   "mail.passphrase.body": "{app} needs this key. Klavidor keeps it open until the vault locks, and never stores the passphrase.",
