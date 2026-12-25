@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -166,4 +167,23 @@ void main() {
     expect(decorator.isFocused, isTrue);
     expect(Theme.of(tester.element(find.byType(TextField))).inputDecorationTheme.focusedBorder, isA<HaloInputBorder>());
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('a row\'s description is lighter than its title, in the ${brightness.name} theme', (tester) async {
+      final theme = buildAppTheme(brightness);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: theme,
+          home: Material(
+            child: SwitchListTile(value: true, onChanged: (_) {}, title: const Text('Title'), subtitle: const Text('Description')),
+          ),
+        ),
+      );
+      Color? colorOf(String text) => tester.renderObject<RenderParagraph>(find.text(text)).text.style?.color;
+
+      expect(colorOf('Title'), theme.listTileTheme.titleTextStyle!.color);
+      expect(colorOf('Description'), theme.listTileTheme.subtitleTextStyle!.color);
+      expect(colorOf('Description'), isNot(colorOf('Title')));
+    });
+  }
 }

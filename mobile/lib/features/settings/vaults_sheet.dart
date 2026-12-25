@@ -300,11 +300,7 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
               helperText: ' ',
             ),
           ),
-          _LabelledControl(
-            label: context.t('vaults.new.hide'),
-            onTap: _busy ? null : () => setState(() => _hidden = !_hidden),
-            control: Checkbox(value: _hidden, onChanged: _busy ? null : (value) => setState(() => _hidden = value ?? false)),
-          ),
+          CheckRow(value: _hidden, onChanged: _busy ? null : (on) => setState(() => _hidden = on), title: context.t('vaults.new.hide')),
           if (_hidden) AppAlert(severity: AlertSeverity.info, child: Text(context.t('vaults.new.hideHint'))),
           if (_busy) const LinearProgressIndicator(),
         ],

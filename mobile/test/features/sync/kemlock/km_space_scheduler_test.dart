@@ -14,6 +14,7 @@ import 'package:kemlock/core/storage/key_value_store.dart';
 import 'package:kemlock/features/spaces/server_spaces.dart' show SpaceSyncError, SpaceSyncIssue;
 import 'package:kemlock/features/spaces/space_bridge.dart' show JoinOffer;
 import 'package:kemlock/features/spaces/space_manifest.dart' show SpaceManifestProblem;
+import 'package:kemlock/features/spaces/space_runs.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
@@ -71,6 +72,10 @@ class _Spaces implements KemlockSpacesBackend {
   /// The spaces the server lists as confirmed.
   List<String> confirmed = const [];
 
+  /// Whether the server names the last record of each space's chain, and what it names when that isn't the first.
+  var heads = true;
+  final records = <String, String>{};
+
   /// Thrown by the list.
   Object? listFailure;
 
@@ -93,13 +98,16 @@ class _Spaces implements KemlockSpacesBackend {
   final states = <String, ScopeState>{};
   final choices = <RemovalChoice?>[];
 
+  /// What a space's run left alone: items it can't read, or that no signed list names.
+  var skipped = 1;
+
   @override
-  Future<List<String>> confirmedSpaces(KemlockTarget target) async {
+  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) async {
     lists++;
     if (listFailure case final failure?) {
       throw failure;
     }
-    return confirmed;
+    return {for (final space in confirmed) space: heads ? records[space] ?? '0 first' : null};
   }
 
   @override
@@ -125,7 +133,7 @@ class _Spaces implements KemlockSpacesBackend {
       throw failure;
     }
     final doc = SyncDoc(accounts: [...local.accounts, ...?added[space]]);
-    return (doc: doc, known: doc.ids.toList(), state: {'cursor': '$space#${runs.length}'}, skipped: 1, takenIds: const <String>[]);
+    return (doc: doc, known: doc.ids.toList(), state: {'cursor': '$space#${runs.length}'}, skipped: skipped, takenIds: const <String>[]);
   }
 }
 
@@ -157,6 +165,11 @@ class _Setup {
   Lists lists = const Lists();
   var moving = false;
   final settleTimers = <_Timer>[];
+  final delays = <Duration>[];
+  var now = DateTime.utc(2026, 12, 25);
+
+  /// What the vault's own run saw of the spaces' items.
+  var seen = const SpaceItemsSeen(cursor: '1');
   void Function(Timer)? period;
 
   SyncNotifier get store => container.read(syncProvider.notifier);
@@ -168,6 +181,7 @@ Future<_Setup> _setup({
   List<OtpAccount> local = const [],
   List<String> confirmed = const [_spaceA],
   bool start = true,
+  bool sees = false,
 }) async {
   final kv = KeyValueStore.memory();
   final container = ProviderContainer(
@@ -196,10 +210,13 @@ Future<_Setup> _setup({
       },
       kemlock: backend,
       serverSpaces: spaces,
+      itemsSeen: sees ? () async => s.seen : null,
+      clock: () => s.now,
       ownEntriesPaused: () => s.moving,
       startTimer: (delay, callback) {
         final timer = _Timer(callback);
         s.settleTimers.add(timer);
+        s.delays.add(delay);
         return timer;
       },
       startPeriodicTimer: (period, callback) {
@@ -277,6 +294,138 @@ void main() {
     s.settleTimers.last.callback();
     await s.scheduler.idle;
     expect(s.spaces.runs, hasLength(5), reason: 'settled');
+  });
+
+  group('after a change', () {
+    Future<_Setup> opened({bool heads = true}) async {
+      final s = await _setup(
+        sees: true,
+        start: false,
+        confirmed: const [_spaceA, _spaceB],
+        local: [
+          _acct('mine'),
+          _acct('a1', spaceId: _spaceA),
+        ],
+      );
+      s.spaces
+        ..skipped = 0
+        ..heads = heads;
+      await s.scheduler.start();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, [_spaceA, _spaceB], reason: 'every space on open');
+      s.spaces.runs.clear();
+      return s;
+    }
+
+    Future<void> told(_Setup s) async {
+      s.store.requestSync(changed: true);
+      await s.scheduler.idle;
+    }
+
+    test('reads the server spaces it touched and leaves the others', () async {
+      final s = await opened();
+      s.seen = const SpaceItemsSeen(cursor: '2');
+      await told(s);
+      expect(s.spaces.runs, isEmpty, reason: 'an item of the vault itself');
+      expect(s.status[_spaceB]?.lastSyncAt, s.now.millisecondsSinceEpoch, reason: 'a space left out is up to date');
+
+      s.seen = const SpaceItemsSeen(cursor: '3', bySpace: {_spaceB: 'x'});
+      await told(s);
+      expect(s.spaces.runs, [_spaceB]);
+
+      s.lists = Lists(
+        accounts: [
+          _acct('mine'),
+          _acct('a1', spaceId: _spaceA),
+          _acct('a2', spaceId: _spaceA),
+        ],
+      );
+      s.scheduler.userChanged();
+      s.settleTimers.last.callback();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, [_spaceB, _spaceA], reason: 'an item added here');
+
+      s.store.requestSync();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, hasLength(4), reason: 'Sync now reads them all');
+    });
+
+    test('reads a space whose run failed at the next change, and shows its problem until then', () async {
+      final s = await opened();
+      s.spaces.failures[_spaceA] = const KmError(KmProblem.network);
+      s.seen = const SpaceItemsSeen(cursor: '2', bySpace: {_spaceA: 'x'});
+      await told(s);
+      expect(s.status[_spaceA]?.problem, SyncProblem.network);
+      s.spaces.failures.clear();
+      s.seen = const SpaceItemsSeen(cursor: '3', bySpace: {_spaceA: 'x'});
+      await told(s);
+      expect(s.spaces.runs, [_spaceA, _spaceA]);
+      expect(s.status[_spaceA]?.problem, isNull);
+    });
+
+    test('leaves a space that waits for new keys alone for a while, and goes on saying so', () async {
+      final s = await opened();
+      s.spaces.failures[_spaceA] = const SpaceSyncError(SpaceSyncIssue.keysPending);
+      s.seen = const SpaceItemsSeen(cursor: '2', bySpace: {_spaceA: 'x'});
+      await told(s);
+      final last = s.status[_spaceA];
+      expect(last?.problem, SyncProblem.spaceKeysPending);
+      s.seen = const SpaceItemsSeen(cursor: '3', bySpace: {_spaceA: 'x'});
+      await told(s);
+      expect(s.spaces.runs, [_spaceA]);
+      expect(s.status[_spaceA], last);
+      s.now = s.now.add(SpaceRuns.apart);
+      s.seen = const SpaceItemsSeen(cursor: '4', bySpace: {_spaceA: 'x'});
+      await told(s);
+      expect(s.spaces.runs, [_spaceA, _spaceA]);
+    });
+
+    test('reads a space whose chain has another last record, though an item changed elsewhere too', () async {
+      final s = await opened();
+      s.spaces.records[_spaceB] = '7 other';
+      s.seen = const SpaceItemsSeen(cursor: '2');
+      await told(s);
+      expect(s.spaces.runs, [_spaceB]);
+    });
+
+    test('with a server that names no records, a change is followed by a run over every space', () async {
+      final s = await opened(heads: false);
+      s.now = s.now.add(const Duration(seconds: 10));
+      s.seen = const SpaceItemsSeen(cursor: '2');
+      await told(s);
+      expect(s.spaces.runs, isEmpty);
+      expect(s.delays.last, const Duration(seconds: 50));
+      s.scheduler.setVisible(false);
+      s.now = s.now.add(const Duration(seconds: 50));
+      s.settleTimers.last.callback();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, [_spaceA, _spaceB], reason: 'also while the app is behind');
+    });
+
+    test('reads every space when nothing explains it, at most twice a minute', () async {
+      final s = await opened();
+      s.now = s.now.add(const Duration(seconds: 10));
+      await told(s);
+      expect(s.spaces.runs, isEmpty);
+      expect(s.delays.last, const Duration(seconds: 20));
+
+      s.now = s.now.add(const Duration(seconds: 20));
+      s.settleTimers.last.callback();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, [_spaceA, _spaceB]);
+    });
+
+    test('Sync now during such a run is not taken for a change', () async {
+      final s = await opened();
+      s.seen = const SpaceItemsSeen(cursor: '2', bySpace: {_spaceA: 'x'});
+      final gate = s.spaces.gate = Completer<void>();
+      s.store.requestSync(changed: true);
+      await pumpEventQueue();
+      s.store.requestSync();
+      gate.complete();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, [_spaceA, _spaceA, _spaceB]);
+    });
   });
 
   test('does not run a space on the period while the app is behind', () async {

@@ -110,39 +110,7 @@ class LeakCheckOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    final b = context.bmc;
-    return MergeSemantics(
-      child: InkWell(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Checkbox(
-                value: value,
-                onChanged: onChanged == null ? null : (on) => onChanged!(on ?? false),
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.t('leakCheck.option'), style: AppType.body2.copyWith(color: p.text)),
-                    const SizedBox(height: 2),
-                    Text(context.t('leakCheck.option.hint'), style: AppType.caption.copyWith(color: b.faint)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return CheckRow(value: value, onChanged: onChanged, title: context.t('leakCheck.option'), hint: context.t('leakCheck.option.hint'));
   }
 }
 

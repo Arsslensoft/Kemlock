@@ -34,6 +34,7 @@ import '../spaces/server_spaces.dart' show SpaceSyncError;
 import '../spaces/space_bridge.dart';
 import '../spaces/space_head_store.dart';
 import '../spaces/space_manifest.dart' show SpaceManifestProblem;
+import '../spaces/space_runs.dart';
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
 import 'kemlock/km_api.dart' show KmError, KmProblem;
@@ -68,6 +69,7 @@ class SyncScheduler {
     required this.applySynced,
     this.kemlock,
     this.serverSpaces,
+    this.itemsSeen,
     this.files,
     this.fetchFiles,
     this.ownEntriesPaused,
@@ -100,6 +102,10 @@ class SyncScheduler {
   /// settings sign this vault in to Klavidor Server. They run beside the vault's own scopes, and a space that stops
   /// with a problem (its chain doesn't verify, its keys are being replaced) stops alone.
   final KemlockSpacesBackend? serverSpaces;
+
+  /// What the vault's own run on Klavidor Server saw of its spaces' items ([KmHost.spaceItemsSeen]). With it a run that
+  /// follows a change reads the server spaces the change touched; without it, every one.
+  final Future<SpaceItemsSeen> Function()? itemsSeen;
 
   /// Syncs the files attached to notes beside each WebDAV scope's document.
   final AttachmentSync? files;
@@ -144,6 +150,15 @@ class SyncScheduler {
 
   bool _running = false;
   bool _again = false;
+
+  /// Whether the run that follows the one under way reads every server space.
+  bool _againAll = false;
+
+  /// Says which server spaces a run reads.
+  late final _spaceRuns = SpaceRuns(clock: _clock);
+
+  /// How long until a run that reads every server space, when a change came that no space explained.
+  Duration? _owed;
 
   /// Whether ids were already given anew for what the server refused, with no run since that it took whole.
   var _renewed = false;
@@ -196,7 +211,7 @@ class SyncScheduler {
     if (_disposed) return;
     _revision++;
     _settle?.cancel();
-    _settle = _startTimer(const Duration(milliseconds: settleMs), _trigger);
+    _settle = _startTimer(const Duration(milliseconds: settleMs), () => _trigger(changed: true));
   }
 
   /// The app came to the front ([visible]) or went to the back. Coming to
@@ -235,12 +250,13 @@ class SyncScheduler {
     return waiter.future;
   }
 
-  void _trigger() {
-    if (!_disposed) unawaited(run());
+  void _trigger({bool changed = false}) {
+    if (!_disposed) unawaited(run(changed: changed));
   }
 
-  /// Syncs every scope now, or queues one more run if one is going.
-  Future<void> run() async {
+  /// Syncs every scope now, or queues one more run if one is going. A run that only follows a change ([changed]), here or
+  /// told by the server, leaves out the server spaces it didn't touch ([SpaceRuns]).
+  Future<void> run({bool changed = false}) async {
     final settings = store.snapshot.settings;
     if (_disposed || settings == null) return;
     final kemlock = this.kemlock;
@@ -272,12 +288,14 @@ class SyncScheduler {
     }
     if (_running) {
       _again = true;
+      if (!changed) _againAll = true;
       return;
     }
     _running = true;
     _busy++;
     _later?.cancel();
     _wait = null;
+    _owed = null;
     _missed = false;
     store.setRunning(true);
     try {
@@ -370,14 +388,15 @@ class SyncScheduler {
         }
       }
 
+      SpaceItemsSeen? seen;
       for (final (:key, :scope, :sync) in ownScopes) {
-        await runScope(key, scope, sync);
+        if (await runScope(key, scope, sync) && key == kemlockScope) seen = await itemsSeen?.call();
       }
 
       // The account's confirmed server spaces, listed once for the run: a WebDAV space that moved, or that a server space
       // was found for, is told from it. A list that can't be read leaves every space as it was: the problem shows under the
       // list's own scope, and a moved space whose server can't be reached carries on through its file if it bridges
-      List<String>? confirmed;
+      Map<String, String?>? confirmed;
       if (spaces != null && spacesTarget != null) {
         try {
           confirmed = await spaces.confirmedSpaces(spacesTarget);
@@ -391,7 +410,7 @@ class SyncScheduler {
       // then be taken home or deleted here, none of which may reach the other members if it is listed again
       if (confirmed != null && !_disposed) {
         final listed = {
-          ...confirmed,
+          ...confirmed.keys,
           for (final space in davSpaces) ...[space.id, ?serverSpaceUuidOrNull(space.id)],
         };
         for (final key in [...states.keys]) {
@@ -400,7 +419,7 @@ class SyncScheduler {
         }
       }
       // What later tells a space that is gone from one not heard of yet
-      if (confirmed != null && !_disposed) await store.keepListedSpaces(confirmed, session);
+      if (confirmed != null && !_disposed) await store.keepListedSpaces([...confirmed.keys], session);
 
       // A WebDAV space under the same id keeps its own scope, and so does the server space it moved to, which the phone
       // knows by the space's WebDAV id and the server by its legacy-id UUID; an id that isn't a space's UUID is never one
@@ -420,7 +439,7 @@ class SyncScheduler {
         }
         final note = space.onServer;
         final serverUp = spaces != null && spacesTarget != null && confirmed != null && uuid != null;
-        final listed = confirmed != null && uuid != null && confirmed.contains(uuid);
+        final listed = confirmed != null && uuid != null && confirmed.containsKey(uuid);
         final at = _clock().millisecondsSinceEpoch;
         // What each way of syncing the space says of its WebDAV copy, to keep in its note
         BridgeSignal? signal;
@@ -489,22 +508,51 @@ class SyncScheduler {
             await runScope(space.id, space.id, _webDavScope(space.id, space.target, readOnly: stillBridging));
         }
       }
+      // What to note of the server spaces this run read, once what it found is kept
+      final spacesRan = <void Function()>[];
+      final unchanged = <String>{};
       if (spaces != null && spacesTarget != null && confirmed != null) {
-        for (final space in confirmed) {
-          if (isServerSpaceId(space) && taken.add(space)) {
-            await runScope(space, space, _serverSpaceScope(spaces, spacesTarget, space));
+        final standings = {for (final MapEntry(:key, value: head) in confirmed.entries) key: head ?? ''};
+        _owed = _spaceRuns.begin(seen: seen, listed: standings, headed: confirmed.values.every((head) => head != null), changed: changed);
+        for (final MapEntry(key: space, value: standing) in standings.entries) {
+          if (!isServerSpaceId(space) || !taken.add(space)) continue;
+          final held = states[space];
+          if (held != null && !_spaceRuns.reads(space, seen: seen, standing: standing, local: scopeLists(lists, space))) {
+            // What held it back at its last run still does, and what was deleted of it since its last run is still to be sent
+            untouched.addAll(held.known);
+            unchanged.add(space);
+            final last = store.snapshot.status[space];
+            statuses.add((space, last?.problem == null ? (last ?? const ScopeStatus()).at(_clock().millisecondsSinceEpoch) : last!));
+            continue;
           }
+          final went = await runScope(space, space, _serverSpaceScope(spaces, spacesTarget, space));
+          final status = statuses.last.$2;
+          final whole =
+              ran.containsKey(space) &&
+              status.count == 0 &&
+              status.unsent == 0 &&
+              !refused.containsKey(Owner.space(serverSpaceUuidOrNull(space)!));
+          final end = switch (status.problem) {
+            null => went && whole ? SpaceRunEnd.done : SpaceRunEnd.waits,
+            SyncProblem.spaceKeysPending => SpaceRunEnd.waits,
+            _ => SpaceRunEnd.failed,
+          };
+          final left = scopeLists(lists, space);
+          spacesRan.add(() => _spaceRuns.ran(space, end: end, seen: seen, standing: standing, local: left));
         }
+        spacesRan.add(_spaceRuns.ended);
       }
       if (_disposed) return;
       if (_revision != revision) {
         // The user changed something meanwhile; merge that in with a fresh run
         _again = true;
+        if (!changed) _againAll = true;
         return;
       }
       if (!sameLists(lists, getLists()) && !await applySynced(lists, base)) {
         // The ids this run would hold must not be kept: entries it brought, missing here, would read as deleted
         _again = true;
+        if (!changed) _againAll = true;
         return;
       }
       // Disposed while the lists were written, as when the key pair is replaced
@@ -512,6 +560,9 @@ class SyncScheduler {
       // A scope started over while this run went (an item taken home) stays so, not as the run read it before, and items put
       // in a space or given new ids meanwhile keep their collections
       final stored = await store.saveRunStates(ran, session);
+      for (final note in spacesRan) {
+        note();
+      }
       if (choiceUsed) store.clearRemovalChoice();
       // Only a scope whose file was synced is in the set (one that threw is not), so only a run that went through ends the decision
       _restarted.forEach(store.clearMissingFileChoice);
@@ -533,6 +584,7 @@ class SyncScheduler {
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
       }
+      store.setUnchangedSpaces(unchanged);
       if (confirmed != null) {
         // A server space synced before and no longer listed: the account was removed from it, or it was deleted. The
         // server's word alone takes nothing off the phone, so the person is asked
@@ -579,14 +631,18 @@ class SyncScheduler {
       // Once disposed, the store was unloaded and may belong to the next session's scheduler
       if (!_disposed) store.setRunning(false);
       if (_again && !_disposed) {
-        _again = false;
+        final all = _againAll;
+        _again = _againAll = false;
         _busy++;
-        unawaited(Future(run).whenComplete(_leave));
+        unawaited(Future(() => run(changed: !all)).whenComplete(_leave));
       } else if (_wait case final wait? when !_disposed) {
         // Not left to the five-minute sync: what another device just changed would show that much later
         _later = _startTimer(Duration(seconds: wait + 1), () {
           if (_visible) _trigger();
         });
+      } else if (_owed case final owed? when !_disposed) {
+        // Once, whether the app is seen or not: the live connection that told of the change is open either way
+        _later = _startTimer(owed, () => _trigger(changed: true));
       }
       _leave();
     }

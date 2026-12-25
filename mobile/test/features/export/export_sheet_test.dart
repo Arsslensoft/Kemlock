@@ -102,7 +102,7 @@ void main() {
     expect(find.text(t('export.verify.wrongPassword')), findsOneWidget);
 
     await _verify(tester, 'long enough password');
-    expect(find.text(t('export.verify.ok', {'accounts': 1, 'services': 0})), findsOneWidget);
+    expect(find.text(t('export.verify.ok', {'list': '1 account'})), findsOneWidget);
     expect(fieldLabelled('export.verify.field'), findsNothing);
   });
 
@@ -254,7 +254,7 @@ void main() {
     await tapOn(tester, find.text(t('export.button')));
     await _verify(tester, 'long enough password');
 
-    expect(find.text(t('export.verify.ok', {'accounts': 1, 'services': 0})), findsOneWidget);
+    expect(find.text(t('export.verify.ok', {'list': '1 account'})), findsOneWidget);
     final payload = (await tester.runAsync(() => importVault(files.lastSavedText, 'long enough password', deriveKey: fastKdf)))!;
     expect(payload.keyAccounts, _onKey);
   });

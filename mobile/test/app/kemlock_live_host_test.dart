@@ -92,7 +92,7 @@ void main() {
     );
     await kit.save(const SyncSettings(kemlock: _target));
     var asked = 0;
-    kit.container.read(syncProvider.notifier).onSyncRequest(() => asked++);
+    kit.container.read(syncProvider.notifier).onSyncRequest(({changed = false}) => asked++);
     kit.container.read(kemlockHostProvider.notifier).set(_ReadyHost());
     await kit.open(tester);
     expect(asked, 0, reason: 'one failure may be nothing');
@@ -124,7 +124,7 @@ void main() {
     await kit.save(const SyncSettings(kemlock: _target));
     final sync = kit.container.read(syncProvider.notifier);
     var asked = 0;
-    sync.onSyncRequest(() => asked++);
+    sync.onSyncRequest(({changed = false}) => asked++);
     kit.container.read(kemlockHostProvider.notifier).set(_ReadyHost());
     await kit.open(tester);
     for (var i = 0; i < 5; i++) {

@@ -110,7 +110,7 @@ void main() {
       );
       final kit = await _open(tester, push, target: _target.copyWith(push: false));
       var requests = 0;
-      final stop = kit.sync.onSyncRequest(() => requests++);
+      final stop = kit.sync.onSyncRequest(({changed = false}) => requests++);
       addTearDown(stop);
 
       await tester.ensureVisible(find.text(t('kemlock.push.changes')));

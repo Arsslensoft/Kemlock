@@ -341,6 +341,7 @@ class SettingsPage extends ConsumerWidget {
             if (!hidden) _KeyRemindersRow(on: prefs.keyReminders),
             GroupRow(
               first: hidden,
+              icon: const Icon(Icons.usb_rounded),
               primary: context.t('securityKeys.settings.row'),
               secondary: context.t('securityKeys.settings.detail'),
               onTap: () => unawaited(showSecurityKeySheet(context)),
@@ -521,6 +522,7 @@ class _KeyRemindersRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => GroupRow(
     first: true,
+    icon: const Icon(Icons.notifications_none_rounded),
     primary: context.t('settings.keyReminders'),
     secondary: context.t('settings.keyReminders.detail'),
     control: _LabelledSwitch(

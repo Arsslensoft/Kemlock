@@ -159,7 +159,7 @@ class KmSpacesBackend implements KemlockSpacesBackend {
       kmServerSpacesOf(host, target, chainCrypto: chainCrypto, onChain: onChain, onComparedChain: onComparedChain);
 
   @override
-  Future<List<String>> confirmedSpaces(KemlockTarget target) => _of(target).confirmedSpaces();
+  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) => _of(target).confirmedSpaces();
 
   @override
   Future<KmSyncResult> syncSpace(

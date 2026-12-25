@@ -57,12 +57,13 @@ class RigSpaces implements KemlockSpacesBackend {
   var lists = 0;
 
   @override
-  Future<List<String>> confirmedSpaces(KemlockTarget target) async {
+  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) async {
     lists++;
     if (listFailure case final failure?) {
       throw failure;
     }
-    return confirmedOverride ?? await source.confirmedSpaces();
+    if (confirmedOverride case final only?) return {for (final space in only) space: null};
+    return source.confirmedSpaces();
   }
 
   @override

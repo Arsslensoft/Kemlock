@@ -83,6 +83,42 @@ void main() {
       expect(_read(app).requests.requestedIds(app.state.logins), {'l1'}, reason: 'what was read before stays');
     });
 
+    testWidgets('doesn’t read them again for a space nothing changed in, unless the last read failed', (tester) async {
+      final reports = FakeSpaceReports(requests: [_request('l1')]);
+      final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');
+      final requests = app.container.read(changePasswordRequestsProvider.notifier);
+      Future<List<String>> after(Set<String> unchanged) async {
+        reports.calls.clear();
+        unawaited(requests.refreshAll(unchanged: unchanged));
+        await tester.pumpAndSettle();
+        return [...reports.calls];
+      }
+
+      reports.listError = const KmError(KmProblem.rateLimited);
+      expect(await after({space}), ['list'], reason: 'never read');
+      expect(await after({space}), ['list'], reason: 'the last read failed');
+      reports.listError = null;
+      expect(await after({space}), ['list']);
+      expect(await after({space}), isEmpty);
+      expect(_read(app).requests.requestedIds(app.state.logins), {'l1'}, reason: 'what was read before stays');
+      expect(await after({}), ['list'], reason: 'the space changed');
+
+      // Two syncs end while it reads: the second had no reason to read the space, the first did
+      reports.calls.clear();
+      reports.holdList = Completer<void>();
+      for (final unchanged in [
+        <String>{},
+        <String>{},
+        {space},
+      ]) {
+        unawaited(requests.refreshAll(unchanged: unchanged));
+        await tester.pump();
+      }
+      reports.holdList!.complete();
+      await tester.pumpAndSettle();
+      expect(reports.calls, ['list', 'list']);
+    });
+
     testWidgets('reads the requests after a sync, sees a banner on the login they stand on, and the Vault tab tags it', (tester) async {
       final reports = FakeSpaceReports(requests: [_request('l1')]);
       final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');

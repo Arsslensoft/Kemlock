@@ -184,13 +184,11 @@ class _KemlockDeleteSheetState extends ConsumerState<KemlockDeleteSheet> with Ac
           if (!_profile.hasPassword) SheetText(context.t('kemlock.acct.delete.noPassword')),
           if (_signInFirst) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.acct.delete.signInFirst'))),
           ...[
-            CheckboxListTile(
+            CheckRow(
               key: const ValueKey('account-delete-understood'),
               value: _understood,
-              onChanged: busy ? null : (value) => setState(() => _understood = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.t('kemlock.acct.delete.understood')),
+              onChanged: busy ? null : (on) => setState(() => _understood = on),
+              title: context.t('kemlock.acct.delete.understood'),
             ),
             accountField(
               context,
