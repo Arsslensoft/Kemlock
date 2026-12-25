@@ -883,7 +883,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     if (anchor != null) {
       // After a restore the comparison has stored it already; without one, core refuses this
       await widget.source.rememberAnchor(widget.entry.id, anchor);
-      if (_restored && mounted) {
+      // The space's items wait for this: they come now, not with the next sync
+      if (mounted) {
         ref.read(syncProvider.notifier).requestSync();
       }
     }
