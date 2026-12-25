@@ -62,15 +62,19 @@ typedef ExportedCounts = ({
   int logins,
   int cards,
   int identities,
+
+  /// Codes kept on a security key, of which the export holds only that they are there.
+  int onKey,
 });
 
-/// "4 accounts", "26 logins": what an export holds, kind by kind. The accounts are named even when there are none.
-List<String> _countLabels(BuildContext context, ExportedCounts counts) => [
+/// "4 accounts", "26 logins": what an export holds, kind by kind, with its attached files when it carries them ([files]). The
+/// accounts are named even when there are none.
+List<String> _countLabels(BuildContext context, ExportedCounts counts, {bool files = true}) => [
   context.t('export.chip.accounts', {'count': counts.accounts}),
   if (counts.services > 0) context.t('export.chip.backupServices', {'count': counts.services}),
   if (counts.keys > 0) context.t('export.chip.keys', {'count': counts.keys}),
   if (counts.notes > 0) context.t('export.chip.notes', {'count': counts.notes}),
-  if (counts.files > 0) context.t('export.chip.files', {'count': counts.files}),
+  if (files && counts.files > 0) context.t('export.chip.files', {'count': counts.files}),
   if (counts.passkeys > 0) context.t('export.chip.passkeys', {'count': counts.passkeys}),
   if (counts.contacts > 0) context.t('export.chip.contacts', {'count': counts.contacts}),
   if (counts.logins > 0) context.t('export.chip.logins', {'count': counts.logins}),
@@ -300,6 +304,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               logins: logins.length,
               cards: exportable.cards.length,
               identities: exportable.identities.length,
+              onKey: vault.keyAccounts.length,
             ),
           );
         }
@@ -344,6 +349,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
       logins: ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length,
       cards: exportable.cards.length,
       identities: exportable.identities.length,
+      onKey: vault.keyAccounts.length,
     );
     final carriesFiles = attached > 0 && exportCarriesFiles(encrypted: _encrypted, includeFiles: _wantsFiles(attached > 0));
     // The archive would be over what a reader takes (the JSON itself is small beside it)
@@ -504,7 +510,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
   }
 }
 
-/// Whether the password typed again opened the backup with everything in it.
+/// Whether the password typed again opened the backup, with everything in it that it was made to hold.
 enum _Verdict { ok, wrongPassword, mismatch, missingFile }
 
 /// Decrypts the file just saved with a password the person types from
@@ -554,6 +560,7 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
           restored.logins.length == counts.logins &&
           restored.cards.length == counts.cards &&
           restored.identities.length == counts.identities &&
+          restored.keyAccounts.length == counts.onKey &&
           restored.fileCount == counts.files;
       verdict = matches ? _Verdict.ok : _Verdict.mismatch;
       if (matches && widget.archive != null) {
@@ -628,7 +635,7 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
               severity: verdict == _Verdict.ok ? AlertSeverity.success : AlertSeverity.error,
               child: Text(
                 context.t('export.verify.${verdict.name}', {
-                  'list': _countLabels(context, counts).join(', '),
+                  'list': _countLabels(context, counts, files: widget.archive != null).join(', '),
                   'note': _missing?.note ?? '',
                   'file': _missing?.file ?? '',
                 }),
