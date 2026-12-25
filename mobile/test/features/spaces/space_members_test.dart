@@ -126,6 +126,23 @@ void main() {
     });
   });
 
+  test('an invited account that declined is told apart from one that has not answered', () async {
+    final chain = invited();
+    final server = FakeSpaceServer(space, chain)
+      ..declined.add(bob.id)
+      ..memberFacts[bob.id] = facts(bob);
+
+    final members = await clientFor(server).read(chain.state);
+
+    expect(members.declined, {bob.id});
+    expect(members.offers, isEmpty);
+    expect(memberStatus(chain.state.member(bob.id)!, accepted: false, declined: true), 'declined');
+
+    // What the server says of a member the chain confirmed is no answer to an invitation
+    chain.confirm(alice, bob);
+    expect((await clientFor(server).read(chain.state)).declined, isEmpty);
+  });
+
   group('a confirmed member whose key version changed', () {
     test('needs a fresh comparison, of the new bundle when the chain does not hold it yet', () async {
       final chain = invited()..confirm(alice, bob);
