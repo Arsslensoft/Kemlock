@@ -108,12 +108,17 @@ class KeyHealthSheet extends ConsumerWidget {
     final b = context.bmc;
     final health = ref.watch(keyHealthProvider);
 
-    Widget section(String labelId, String tag, List<FlaggedKeyEntry> entries) {
+    Widget section(String labelId, String tag, List<FlaggedKeyEntry> entries, {String? noteId}) {
       if (entries.isEmpty) return const SizedBox.shrink();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionLabel(context.t(labelId)),
+          if (noteId != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(context.t(noteId), style: AppType.caption.copyWith(color: context.palette.textSecondary)),
+            ),
           Group(
             children: [
               for (final (i, entry) in entries.indexed)
@@ -147,7 +152,12 @@ class KeyHealthSheet extends ConsumerWidget {
                 if (health.isEmpty)
                   Text(context.t('keys.health.none'), style: AppType.body1.copyWith(color: context.palette.textSecondary)),
                 section('keys.health.section.weak', 'weak', health.weak),
-                section('keys.health.section.notPostQuantum', 'not-pq', health.notPostQuantum),
+                section(
+                  'keys.health.section.notPostQuantum',
+                  'not-pq',
+                  health.notPostQuantum,
+                  noteId: 'keys.health.section.notPostQuantum.note',
+                ),
                 Text(context.t('keys.health.note'), style: AppType.caption.copyWith(color: b.faint)),
               ],
             ),
