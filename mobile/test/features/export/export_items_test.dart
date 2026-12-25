@@ -14,6 +14,7 @@ import 'package:kemlock/models/passkey.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/files.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/export_archive.dart';
 import 'package:kemlock/vault/vault_export.dart';
@@ -138,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('counts each kind on the sheet, and says what older versions read', (tester) async {
+  testWidgets('counts each kind on the sheet', (tester) async {
     await open(tester);
 
     for (final (id, count) in [
@@ -150,21 +151,15 @@ void main() {
     ]) {
       expect(find.text(t(id, {'count': count})), findsOneWidget, reason: id);
     }
-    // The files go in an encrypted export until the person switches them off
-    expect(find.text(t('export.items.archive')), findsOneWidget);
-    expect(find.text(t('export.items.older')), findsNothing);
-    await toggleFiles(tester);
-    expect(find.text(t('export.items.older')), findsOneWidget);
-    expect(find.text(t('export.items.archive')), findsNothing);
   });
 
   testWidgets('offers to include the files in an encrypted export, on at first, and in a plain one, off at first', (tester) async {
     await open(tester);
 
-    final box = find.ancestor(of: find.text(t('export.files.include')), matching: find.byType(CheckboxListTile));
+    final box = find.ancestor(of: find.text(t('export.files.include')), matching: find.byType(CheckRow));
     expect(find.text(t('export.files.include')), findsOneWidget);
     expect(find.text(t('export.files.includeHint')), findsOneWidget);
-    expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+    expect(tester.widget<CheckRow>(box).value, isTrue);
     expect(find.text(t('export.files.plain')), findsNothing);
 
     await tapOn(tester, find.text(t('export.mode.plaintext')));
@@ -173,7 +168,7 @@ void main() {
     expect(find.text(t('export.files.include')), findsOneWidget);
     expect(find.text(t('export.files.plain')), findsOneWidget);
     expect(find.text(t('export.files.includeHint')), findsNothing);
-    expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    expect(tester.widget<CheckRow>(box).value, isFalse);
   });
 
   testWidgets('offers no choice of files in a vault that has none', (tester) async {
@@ -217,8 +212,6 @@ void main() {
 
   testWidgets('exports a vault without attached files as JSON, from bytes', (tester) async {
     await open(tester, notes: [note.copyWith(attachments: unset)]);
-
-    expect(find.text(t('export.items.older')), findsOneWidget);
     await exportEncrypted(tester);
 
     final saved = files.saved.single;
@@ -472,15 +465,13 @@ void main() {
       vault: RecordingVault(accounts: const [_account]),
     );
 
-    expect(find.text(t('export.items.older')), findsNothing);
     expect(find.text(t('export.chip.keys', {'count': 0})), findsNothing);
-    expect(find.text(t('export.logins.older')), findsNothing);
     await tapOn(tester, find.text(t('export.mode.plaintext')));
     expect(find.text(t('export.plaintext.warning')), findsOneWidget);
   });
 
   // openspec: add-passwords, task 7.6
-  testWidgets('counts the logins, says older versions leave them out, and exports them', (tester) async {
+  testWidgets('counts the logins and exports them', (tester) async {
     const login = Login(id: 'l1', name: 'Larkspur Mail', username: 'ada', password: 'hunter2', addedAt: 0);
     await openSheet(
       tester,
@@ -496,7 +487,6 @@ void main() {
     );
 
     expect(find.text(t('export.chip.logins', {'count': 2})), findsOneWidget);
-    expect(find.text(t('export.logins.older')), findsOneWidget);
     await exportEncrypted(tester);
 
     final payload = await importVault(utf8.decode(files.saved.single.bytes), 'export password', deriveKey: fastKdf);

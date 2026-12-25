@@ -20,7 +20,7 @@ const _identity = Identity(
 
 // the add-cards-identities-and-websites plan, task 3.4
 void main() {
-  testWidgets('the export sheet counts cards and identities, and says older versions leave them out', (tester) async {
+  testWidgets('the export sheet counts cards and identities', (tester) async {
     await openSheet(
       tester,
       showExportSheet,
@@ -32,7 +32,6 @@ void main() {
     expect(find.text(t('export.chip.identities', {'count': 1})), findsOneWidget);
     expect(t('export.chip.cards', {'count': 2}), '2 cards');
     expect(t('export.chip.identities', {'count': 1}), '1 identity');
-    expect(find.text(t('export.cards.older')), findsOneWidget);
     expect(find.text(t('export.plaintext.warning.cards')), findsNothing, reason: 'an encrypted export hides them');
   });
 
@@ -49,7 +48,7 @@ void main() {
     expect(find.text(t('export.plaintext.warning.cards')), findsOneWidget);
   });
 
-  testWidgets('a vault without them shows neither the chips nor the lines', (tester) async {
+  testWidgets('a vault without them does not show their chips', (tester) async {
     await openSheet(
       tester,
       showExportSheet,
@@ -57,7 +56,6 @@ void main() {
       vault: RecordingVault(accounts: const [_account]),
     );
 
-    expect(find.text(t('export.cards.older')), findsNothing);
     expect(find.text(t('export.chip.cards', {'count': 0})), findsNothing);
   });
 

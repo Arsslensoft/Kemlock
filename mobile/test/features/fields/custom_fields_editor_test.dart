@@ -7,6 +7,7 @@ import 'package:kemlock/features/settings/prefs.dart';
 import 'package:kemlock/features/sync/kemlock/km_custom_fields.dart';
 import 'package:kemlock/features/sync/kemlock/km_kinds.dart';
 import 'package:kemlock/models/custom_field.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_owner_check.dart';
@@ -296,7 +297,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('fields-offer-d2')));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('field-tick-1'))).focusNode!.hasFocus, isTrue);
+      expect(tester.widget<CheckRow>(find.byKey(const ValueKey('field-tick-1'))).focusNode!.hasFocus, isTrue);
     });
 
     testWidgets('loses the admin\'s id when the person renames it', (tester) async {
@@ -470,7 +471,7 @@ void main() {
         initial: const [CustomField(name: 'Reviewed', value: 'false', kind: CustomFieldKind.boolean)],
       );
 
-      expect(tester.widget<CheckboxListTile>(find.byKey(const ValueKey('field-tick-0'))).value, isFalse);
+      expect(tester.widget<CheckRow>(find.byKey(const ValueKey('field-tick-0'))).value, isFalse);
 
       await tester.tap(find.byKey(const ValueKey('field-tick-0')));
       await tester.pump();
