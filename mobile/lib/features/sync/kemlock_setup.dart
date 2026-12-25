@@ -496,6 +496,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         if (await _refuseAnother(signed.session, signed.account)) return;
         if (!mounted) return;
         _signedIn = signed.session.userId;
+        await _flow!.settleEmail(signed.session);
         // An account with no keys yet (SSO made it) is enrolled by this phone, which holds its copy of the root key
         // from then on; any other account opens with the phone's copy, or is left for an approval or the password
         final enrolled = signed.account == null ? await _flow!.enrolKeys(signed) : null;
