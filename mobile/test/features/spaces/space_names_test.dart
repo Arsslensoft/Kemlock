@@ -23,6 +23,7 @@ import 'package:kemlock/vault/vault_controller.dart';
 import 'package:kemlock/vault/vault_providers.dart';
 import 'package:kemlock/vault/vault_registry.dart';
 import 'package:kemlock/vault/vault_store.dart';
+import 'package:kemlock_core/features/spaces/space_names.dart' show SpaceNames;
 import 'package:material_ui/material_ui.dart';
 
 import '../../fakes/fake_unlock_keys.dart';
@@ -59,9 +60,9 @@ class _Server extends KmServerSpaces {
   }
 
   @override
-  Future<Map<String, String>> collectionNames(String space, SpaceState chain) async {
+  Future<SpaceNames> openNames(String space, SpaceState chain) async {
     if (collectionFailure case final failure?) throw failure;
-    return {uuid(0xe1): 'Finance'};
+    return (space: spaceName, collections: {uuid(0xe1): 'Finance'}, groups: const <String, String>{});
   }
 }
 

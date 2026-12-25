@@ -376,8 +376,11 @@ class _LoginSheetState extends ConsumerState<LoginSheet> {
                       child: Text(context.t('health.login.weak', {'strength': context.t(strengthIds[strengthLevel(password)])})),
                     ),
                   ),
-                const SizedBox(height: 8),
-                SectionLabel(context.t('logins.twoStep')),
+                // One that can only be viewed and has no code has nothing to say here
+                if (account != null || !readOnly || warnings.contains(LoginWarning.noCode)) ...[
+                  const SizedBox(height: 8),
+                  SectionLabel(context.t('logins.twoStep')),
+                ],
                 if (account == null && warnings.contains(LoginWarning.noCode))
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),

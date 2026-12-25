@@ -116,6 +116,17 @@ void main() {
     await expectGated(tester, app, (context) => showLoginSheet(context, app.state.logins.single), ['health.login.addCode']);
   });
 
+  testWidgets('a login with nothing to say of a second step has no heading for it', (tester) async {
+    final app = await open(tester);
+    unawaited(showLoginSheet(tester.element(find.byType(Scaffold).first), app.state.logins.single));
+    await tester.pumpAndSettle();
+    final heading = find.text(t('logins.twoStep').toUpperCase());
+    expect(heading, findsNothing, reason: 'the space says nothing yet, so it can only be viewed');
+    report(app, CollectionPermission.edit);
+    await tester.pumpAndSettle();
+    expect(heading, findsOneWidget);
+  });
+
   testWidgets('a code', (tester) async {
     final app = await open(tester);
     final account = app.state.accounts.single;
