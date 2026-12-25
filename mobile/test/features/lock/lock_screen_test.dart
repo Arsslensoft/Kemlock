@@ -83,6 +83,23 @@ void main() {
       expect(phone.biometrics.prompts, isEmpty);
     });
 
+    testWidgets('the name folds away under the keyboard instead of being cut in half', (tester) async {
+      final phone = LockPhone();
+      await phone.createVault(tester, 'secret');
+      await open(tester, phone);
+      final name = find.byType(BrandWordmark);
+      final dial = find.byType(VaultDial);
+      expect(tester.getTopLeft(dial).dy, greaterThan(tester.getBottomLeft(name).dy));
+      final gap = tester.getTopLeft(dial).dy - tester.getTopLeft(name).dy;
+
+      tester.view.viewInsets = FakeViewPadding(bottom: tester.view.physicalSize.height * 0.4);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Opacity>(find.ancestor(of: name, matching: find.byType(Opacity)).first).opacity, 0);
+      expect(tester.getTopLeft(dial).dy - tester.getTopLeft(name).dy, lessThan(gap));
+    });
+
     testWidgets('unlocks with the master password', (tester) async {
       final phone = LockPhone();
       await phone.createVault(tester, 'secret');

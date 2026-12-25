@@ -537,8 +537,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
           maxWidth: 440,
           child: Column(
             children: [
-              BrandWordmark(height: 26, label: context.t('app.title')),
-              const SizedBox(height: 32),
+              _FoldingWordmark(shown: 1 - (MediaQuery.viewInsetsOf(context).bottom / 200).clamp(0, 1)),
               VaultDial(
                 state: switch (_phase) {
                   _Phase.open => VaultDialState.open,
@@ -1083,4 +1082,32 @@ class _QuickUnlock extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The name over the dial. It folds away as the keyboard comes up: the screen scrolls to keep the password field in
+/// view then, which would cut the name in half under the status bar.
+class _FoldingWordmark extends StatelessWidget {
+  const _FoldingWordmark({required this.shown});
+
+  /// 1 with no keyboard, 0 with the keyboard up.
+  final double shown;
+
+  static const _height = 26.0;
+  static const _gap = 32.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: (_height + _gap) * shown,
+    child: ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: 0,
+        maxHeight: _height + _gap,
+        child: Opacity(
+          opacity: shown,
+          child: BrandWordmark(height: _height, label: context.t('app.title')),
+        ),
+      ),
+    ),
+  );
 }

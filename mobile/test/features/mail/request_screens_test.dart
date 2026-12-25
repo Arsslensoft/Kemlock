@@ -3,6 +3,7 @@ import 'package:kemlock/features/mail/mail_caller.dart';
 import 'package:kemlock/features/mail/mail_grants.dart';
 import 'package:kemlock/features/mail/mail_handler.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
+import 'package:kemlock/ui/widgets/grouped.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
@@ -60,6 +61,9 @@ void main() {
       await mail.addKey('pq-standard');
       await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
       expect(find.text(t('mail.pick.postQuantum', {'keys': 'Ada, post-quantum'})), findsOneWidget);
+      // Clear of the list above it
+      final list = tester.getRect(find.byType(GroupCard)), note = tester.getRect(find.byKey(const ValueKey('pick-post-quantum')));
+      expect(note.top - list.bottom, greaterThanOrEqualTo(8));
     });
 
     testWidgets('picking allows the key for the app and hands back its id', (tester) async {

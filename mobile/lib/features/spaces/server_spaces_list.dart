@@ -91,6 +91,25 @@ final spaceMoverProvider = Provider<SpaceMover?>((ref) {
   return source is SpaceMover ? source as SpaceMover : null;
 });
 
+/// The spaces, or one of them, couldn't be read: says so, and reads again when asked to.
+class ServerSpacesFailed extends StatelessWidget {
+  const ServerSpacesFailed({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => AppAlert(
+    severity: AlertSeverity.error,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.t('spaces.server.failed')),
+        TextButton(onPressed: onRetry, child: Text(context.t('spaces.server.retry'))),
+      ],
+    ),
+  );
+}
+
 /// The server spaces on the Spaces sheet.
 class ServerSpacesList extends ConsumerStatefulWidget {
   const ServerSpacesList({super.key, this.canMake = true});
@@ -203,8 +222,10 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     final entries = _entries == null
         ? null
         : [
-            for (final entry in _entries!)
-              if (!represented.contains(entry.id)) entry,
+            // The invitations first: they wait for the person, and a member of many spaces wouldn't see them below the others
+            for (final invited in const [true, false])
+              for (final entry in _entries!)
+                if ((entry.status == 'invited') == invited && !represented.contains(entry.id)) entry,
           ];
     final policies = ref.watch(spacePoliciesProvider);
     final leaveOne = policies.leaveOne;
@@ -217,7 +238,13 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
           context.t('spaces.server.title'),
           style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w700),
         ),
-        if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.server.failed'))),
+        if (_failed)
+          ServerSpacesFailed(
+            onRetry: () {
+              setState(() => _failed = false);
+              _load();
+            },
+          ),
         // A member of two spaces, one of which allows one space per member, has to leave one of them
         if (leaveOne != null)
           AppAlert(

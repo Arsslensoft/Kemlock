@@ -68,7 +68,7 @@ String qrPrintMeta(QrPrintout printout) {
 String qrPrintHowTo(QrPrintout printout) {
   final total = printout.chunks.length;
   final password = printout.encrypted ? ' You will need your export password to decrypt.' : '';
-  return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Klavidor app (Import → Scan QR Vault).$password';
+  return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Klavidor app (Settings → Scan transfer QR codes).$password';
 }
 
 const _muted = PdfColor.fromInt(0xFF555555);

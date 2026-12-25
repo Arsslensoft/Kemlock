@@ -706,8 +706,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (error == null) return null;
     // At the second step a 401 is about the code or the key, not the email and password, which were taken
     final refused = _step == _Step.secondStep && error is KmError && error.problem == KmProblem.auth;
+    // The person's own Cancel is no fault: it is said, and nothing more
+    final cancelled = error is KmSignInError && error.issue == KmSignInIssue.cancelled;
     return AppAlert(
-      severity: AlertSeverity.error,
+      severity: cancelled ? AlertSeverity.info : AlertSeverity.error,
       child: Text(refused ? context.t('kemlock.step.notAccepted') : kemlockProblemText(context, error, host: kmHost(_server.text))),
     );
   }
@@ -859,11 +861,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
                   : context.t('kemlock.ways.sso', {'provider': methods.ssoProvider!}),
             ),
           ),
-          if (_inBrowser)
+          // A browser that was closed doesn't always say so
+          if (_inBrowser) ...[
+            SheetText(context.t('kemlock.ways.ssoWaiting')),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(onPressed: _cancelSso, child: Text(context.t('changePw.cancel'))),
             ),
+          ],
         ],
         if (only) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.ways.ssoRequired'))),
         if (platform)

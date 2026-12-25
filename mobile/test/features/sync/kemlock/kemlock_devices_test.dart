@@ -15,6 +15,7 @@ import 'package:kemlock/features/sync/sync.dart';
 import 'package:kemlock/features/sync/sync_messages.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/device_keys.dart';
+import 'package:material_ui/material_ui.dart' show TextButton;
 
 import '../../../fakes/fake_device_keys.dart';
 import '../../../helpers/test_app.dart';
@@ -140,6 +141,21 @@ void main() {
 
     expect(find.text('Klavidor extension'), findsOneWidget);
     expect(find.text(t('kemlock.devices.lastSeen', {'when': t('kemlock.devices.never')})), findsOneWidget);
+  });
+
+  testWidgets('"Sign out" stands at the end of its device\'s own row', (tester) async {
+    await _open(tester, [_phone, _extension]);
+
+    final name = tester.getRect(find.text('Klavidor extension'));
+    final button = tester.getRect(find.widgetWithText(TextButton, t('kemlock.devices.signOut')));
+    final seen = tester.getRect(find.text(t('kemlock.devices.lastSeen', {'when': _when(tester, _extension['lastSeenAt']! as String)})));
+    expect(button.left, greaterThan(name.left));
+    expect(button.center.dy, inInclusiveRange(name.top, seen.bottom));
+    // Its words end where "This phone" does
+    expect(
+      tester.getRect(find.text(t('kemlock.devices.signOut'))).right,
+      moreOrLessEquals(tester.getRect(find.text(t('kemlock.devices.thisPhone'))).right, epsilon: 1),
+    );
   });
 
   testWidgets('nothing is signed out until the person confirms', (tester) async {

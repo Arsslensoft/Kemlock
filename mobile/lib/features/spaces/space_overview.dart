@@ -402,6 +402,12 @@ class PoliciesSection extends StatelessWidget {
       spacing: 6,
       children: [
         _title(context, 'space.policies.title'),
+        // Members can use the space's passkeys unless an Owner or Admin closed them; read-only here, as every policy is (the web vault
+        // edits them)
+        Text(
+          '${context.t('space.policy.passkeyUse')} · ${context.t('space.policy.state', {'on': policies[noPasskeyUsePolicy] == true ? 'no' : 'yes'})}',
+          key: actionKey('policy', 'passkeyUse'),
+        ),
         if (on.isEmpty && minLength == 0) SheetText(context.t('space.policy.none')),
         for (final flag in on)
           Text(
@@ -409,12 +415,6 @@ class PoliciesSection extends StatelessWidget {
             key: actionKey('policy', flag),
           ),
         if (minLength > 0) Text(context.t('space.policy.minLength', {'length': minLength})),
-        // Members can use the space's passkeys unless an Owner or Admin closed them; read-only here, as every policy is (the web vault
-        // edits them)
-        Text(
-          '${context.t('space.policy.passkeyUse')} · ${context.t('space.policy.state', {'on': policies[noPasskeyUsePolicy] == true ? 'no' : 'yes'})}',
-          key: actionKey('policy', 'passkeyUse'),
-        ),
       ],
     );
   }

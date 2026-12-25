@@ -30,7 +30,7 @@ import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:kemlock/ui/ui.dart' show AlertSeverity, AppAlert;
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart' show ChoiceChip, Navigator, Text, ValueKey;
 
@@ -591,6 +591,10 @@ void main() {
 
     expect(held, isTrue);
     expect(holds.isHeld, isFalse);
+    // Closing the browser is the person's own choice, not a fault
+    final said = tester.widget<AppAlert>(find.widgetWithText(AppAlert, t('kemlock.signin.cancelled')));
+    expect(said.severity, AlertSeverity.info);
+    expect(find.text(t('kemlock.ways.ssoWaiting')), findsNothing);
   });
 
   /// What the phone holds of one verified space where Sam is Owner, Ana an Admin and Theo a Member, with Require SSO on:

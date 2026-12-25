@@ -143,10 +143,13 @@ class MailKeyPicker extends ConsumerWidget {
           ),
         // Someone with an older program can't open a mail signed with one, and only finds out from the other side
         if (newerOnly.isNotEmpty)
-          AppAlert(
-            key: const ValueKey('pick-post-quantum'),
-            severity: AlertSeverity.info,
-            child: Text(context.t('mail.pick.postQuantum', {'keys': newerOnly.map((k) => k.title).join(', ')})),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: AppAlert(
+              key: const ValueKey('pick-post-quantum'),
+              severity: AlertSeverity.info,
+              child: Text(context.t('mail.pick.postQuantum', {'keys': newerOnly.map((k) => k.title).join(', ')})),
+            ),
           ),
       ],
     );

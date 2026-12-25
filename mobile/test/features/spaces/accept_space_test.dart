@@ -7,6 +7,7 @@ import 'package:kemlock/features/spaces/fingerprint_view.dart';
 import 'package:kemlock/features/spaces/space_contact.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,6 +53,7 @@ void main() {
         FirstContact Function(String)? pick,
         SpaceState? state,
         String? spaceName,
+        Future<void> Function()? onAccept,
         FutureOr<void> Function()? onReject,
         LeaveFirst? leaveFirst,
         Map<String, String> names = const {},
@@ -61,7 +63,7 @@ void main() {
           invited: invitedHere,
           accountRecovery: recovery,
           onCompared: () async => compared++,
-          onAccept: () async => accepted++,
+          onAccept: onAccept ?? () async => accepted++,
           onDecline: () => declined++,
           scan: scan,
           pick: pick,
@@ -304,6 +306,24 @@ void main() {
         expect(find.text(messages.t('space.error', {'problem': 'other'})), findsOneWidget);
         expect(declined, 0);
       });
+
+      for (final (slug, words) in const [
+        ('policy-two-step-required', 'accept.refused.twoStep'),
+        ('policy-single-space', 'accept.refused.singleSpace'),
+        ('policy-other-space-single', 'accept.refused.otherSpaceSingle'),
+      ]) {
+        testWidgets('a rule that keeps the person out is named: $slug', (tester) async {
+          await show(
+            tester,
+            sheet(contactOf(invited(), theo), onAccept: () async => throw KmError(KmProblem.auth, status: 403, slug: slug)),
+          );
+          await _tapOn(tester, find.byKey(acceptMatchesKey));
+
+          await _tapOn(tester, find.byKey(acceptKey));
+
+          expect(find.text(messages.t(words)), findsOneWidget);
+        });
+      }
 
       testWidgets('a new device of a confirmed member compares the confirmer, in the confirmer’s words', (tester) async {
         final chain = invited()..confirm(alice, theo);
