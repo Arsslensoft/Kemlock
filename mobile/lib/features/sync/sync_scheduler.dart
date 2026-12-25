@@ -510,6 +510,7 @@ class SyncScheduler {
       }
       // What to note of the server spaces this run read, once what it found is kept
       final spacesRan = <void Function()>[];
+      final unchanged = <String>{};
       if (spaces != null && spacesTarget != null && confirmed != null) {
         final standings = {for (final MapEntry(:key, value: head) in confirmed.entries) key: head ?? ''};
         _owed = _spaceRuns.begin(seen: seen, listed: standings, headed: confirmed.values.every((head) => head != null), changed: changed);
@@ -519,6 +520,7 @@ class SyncScheduler {
           if (held != null && !_spaceRuns.reads(space, seen: seen, standing: standing, local: scopeLists(lists, space))) {
             // What held it back at its last run still does, and what was deleted of it since its last run is still to be sent
             untouched.addAll(held.known);
+            unchanged.add(space);
             final last = store.snapshot.status[space];
             statuses.add((space, last?.problem == null ? (last ?? const ScopeStatus()).at(_clock().millisecondsSinceEpoch) : last!));
             continue;
@@ -582,6 +584,7 @@ class SyncScheduler {
       for (final (key, status) in statuses) {
         store.setScopeStatus(key, status);
       }
+      store.setUnchangedSpaces(unchanged);
       if (confirmed != null) {
         // A server space synced before and no longer listed: the account was removed from it, or it was deleted. The
         // server's word alone takes nothing off the phone, so the person is asked

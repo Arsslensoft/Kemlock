@@ -106,6 +106,7 @@ class SyncSnapshot {
     this.status = const {},
     this.running = false,
     this.leftSpaces = const {},
+    this.unchangedSpaces = const {},
     this.listedSpaces,
     this.spaceNames = const KeptSpaceNames(),
   });
@@ -122,6 +123,9 @@ class SyncSnapshot {
   /// The server spaces this phone still holds items of though the server no longer lists the account in them.
   final Set<String> leftSpaces;
 
+  /// The server spaces the last run didn't read, because nothing in them had changed.
+  final Set<String> unchangedSpaces;
+
   /// The server spaces the account was in when the server last listed them, kept with the settings; null until it has once.
   final Set<String>? listedSpaces;
 
@@ -134,6 +138,7 @@ class SyncSnapshot {
     Map<String, ScopeStatus>? status,
     bool? running,
     Set<String>? leftSpaces,
+    Set<String>? unchangedSpaces,
     Set<String>? listedSpaces,
     KeptSpaceNames? spaceNames,
   }) => SyncSnapshot(
@@ -141,6 +146,7 @@ class SyncSnapshot {
     status: status ?? this.status,
     running: running ?? this.running,
     leftSpaces: leftSpaces ?? this.leftSpaces,
+    unchangedSpaces: unchangedSpaces ?? this.unchangedSpaces,
     listedSpaces: listedSpaces ?? this.listedSpaces,
     spaceNames: spaceNames ?? this.spaceNames,
   );
@@ -635,6 +641,10 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
 
   void setLeftSpaces(Set<String> spaces) {
     if (ref.mounted) _update(state._with(leftSpaces: spaces));
+  }
+
+  void setUnchangedSpaces(Set<String> spaces) {
+    if (ref.mounted) _update(state._with(unchangedSpaces: spaces));
   }
 
   void setRunning(bool running) {

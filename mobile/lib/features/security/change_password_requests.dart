@@ -127,6 +127,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
     // Another vault, or the same one opened again, starts with none. A password change or a key replacement installs a new session of
     // the open vault, and keeps what was read: a response that was on its way meanwhile is dropped (`_current`)
     ref.watch(vaultControllerProvider.select((state) => (open: state.isUnlocked, vault: state.vault.id)));
+    _read.clear();
     ref.listen(vaultControllerProvider.select((state) => state.logins), (previous, next) {
       if (previous != null) unawaited(_clearedByEdit(previous, next));
     });
@@ -140,16 +141,20 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
   /// The server, unless offline mode is on or the vault has no Klavidor Server.
   SpaceReportsSource? get _source => ref.read(offlineProvider) ? null : ref.read(spaceReportsSourceProvider);
 
-  /// Reads the requests of every space the account may hold some in: after each sync.
-  Future<void> refreshAll() async {
+  /// Reads the requests of every space the account may hold some in: after each sync. A new request is a change to its space, so
+  /// the [unchanged] ones, which the sync had no reason to read, are left out once this phone has read their requests.
+  Future<void> refreshAll({Set<String> unchanged = const {}}) async {
     if (_refreshing) {
+      _unchanged = _again ? _unchanged.intersection(unchanged) : unchanged;
       _again = true;
       return;
     }
     _refreshing = true;
+    _unchanged = unchanged;
     try {
       do {
         _again = false;
+        _read.removeWhere((space) => !_unchanged.contains(space));
         await _refreshAll();
       } while (_again);
     } finally {
@@ -160,10 +165,16 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
   var _refreshing = false;
   var _again = false;
 
+  /// What [refreshAll] was told, for all its calls since the read under way began.
+  var _unchanged = const <String>{};
+
+  /// The spaces whose requests were read, with no change to the space since.
+  final _read = <String>{};
+
   Future<void> _refreshAll() async {
     final spaces = [
       for (final MapEntry(:key, :value) in ref.read(spacePoliciesProvider).spaces.entries)
-        if (value.applies && mayHoldRequests(value.chain, value.account)) key,
+        if (!_read.contains(key) && value.applies && mayHoldRequests(value.chain, value.account)) key,
     ];
     for (final space in spaces) {
       // The rest would be refused as well, and count against what the server lets this phone ask in a minute
@@ -186,6 +197,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
       return true;
     }
     if (!_current(session)) return true;
+    _read.add(space);
     state = state.withSpace(space, requests);
     final policies = ref.read(spacePoliciesProvider);
     final hidden = ref.read(hiddenPasswordsProvider);
