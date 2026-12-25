@@ -926,7 +926,12 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     if (_failed) {
       return Padding(
         padding: const EdgeInsets.all(16),
-        child: AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.server.failed'))),
+        child: ServerSpacesFailed(
+          onRetry: () {
+            setState(() => _failed = false);
+            unawaited(_read());
+          },
+        ),
       );
     }
     final restore = _restore;
