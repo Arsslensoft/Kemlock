@@ -181,7 +181,7 @@
   "export.plaintext.warning.items": "Les exports en clair ne sont pas chiffrés. Quiconque obtient ce fichier peut lire vos secrets OTP et vos notes{keys, plural, =0 {} one {, # clé privée} other {, # clés privées}}{passkeys, plural, =0 {} one {, # clé d’accès} other {, # clés d’accès}}{files, plural, =0 {} one {, # fichier joint} other {, # fichiers joints}}, et s’en servir. Utilisez l’export chiffré pour des sauvegardes sûres.",
   "export.verify.missingFile": "La sauvegarde s’ouvre, mais le fichier «\u00a0{file}\u00a0» de la note «\u00a0{note}\u00a0» n’y est pas ou ne s’ouvre pas. Exportez-la à nouveau quand tous les fichiers du coffre seront sur ce téléphone.",
 
-  "qrExport.title": "Exporter en QR Vault",
+  "qrExport.title": "QR de transfert",
   "qrExport.body": "Chiffrez vos {accountCount, plural, one {# compte OTP} other {# comptes OTP}} et {serviceCount, plural, one {# service de secours} other {# services de secours}} en QR codes imprimables pour restaurer votre coffre sur n\u2019importe quel appareil.",
   "qrExport.generating": "Compression et chiffrement avec AES-256-GCM\u2026",
   "qrExport.ready": "{total, plural, one {# QR code g\u00e9n\u00e9r\u00e9} other {# QR codes g\u00e9n\u00e9r\u00e9s}}. Imprimez-les tous \u2014 chaque code est n\u00e9cessaire pour la restauration.",
@@ -202,7 +202,7 @@
   "qrImport.preview.keys": "Ce transfert contient des clés privées ou des clés d’accès.",
   "qrExport.leftOut": "Les fichiers joints et les comptes gardés sur une clé de sécurité ne voyagent jamais dans des codes QR. Utilisez Exporter le coffre pour les sauvegarder aussi.",
 
-  "qrImport.title": "Importer via QR Vault",
+  "qrImport.title": "Scanner les QR de transfert",
   "qrImport.body": "Pointez l\u2019appareil photo sur chaque QR code de votre export imprim\u00e9. L\u2019application collecte tous les codes automatiquement.",
   "qrImport.startCamera": "D\u00e9marrer la cam\u00e9ra",
   "qrImport.progress": "Scann\u00e9 {scanned} sur {total} QR codes",

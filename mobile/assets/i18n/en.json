@@ -181,7 +181,7 @@
   "export.plaintext.warning.items": "Plaintext exports are not encrypted. Anyone who obtains this file can read your OTP secrets and notes{keys, plural, =0 {} one {, # private key} other {, # private keys}}{passkeys, plural, =0 {} one {, # passkey} other {, # passkeys}}{files, plural, =0 {} one {, # attached file} other {, # attached files}}, and use them. Use encrypted export for secure backups.",
   "export.verify.missingFile": "The backup opens, but the file “{file}” of the note “{note}” isn’t in it or doesn’t open. Export it again once the vault’s files are all on this phone.",
 
-  "qrExport.title": "Export as QR Vault",
+  "qrExport.title": "Transfer QR codes",
   "qrExport.body": "Encrypt your {accountCount, plural, one {# OTP account} other {# OTP accounts}} and {serviceCount, plural, one {# backup service} other {# backup services}} into printable QR codes you can scan to restore onto any device.",
   "qrExport.generating": "Compressing and encrypting with AES-256-GCM\u2026",
   "qrExport.ready": "{total, plural, one {# QR code generated} other {# QR codes generated}}. Print or save all \u2014 every code is needed for restore.",
@@ -202,7 +202,7 @@
   "qrImport.preview.keys": "This transfer carries private keys or passkeys.",
   "qrExport.leftOut": "Attached files and the accounts kept on a security key never travel in QR codes. Use Export vault to back them up too.",
 
-  "qrImport.title": "Import via QR Vault",
+  "qrImport.title": "Scan transfer QR codes",
   "qrImport.body": "Point your camera at each QR code from your printed vault export. The app collects all codes automatically.",
   "qrImport.startCamera": "Start Camera",
   "qrImport.progress": "Scanned {scanned} of {total} QR codes",

@@ -192,7 +192,7 @@ void main() {
     expect(qrPrintMeta(printout), endsWith('· 1 account + 2 backup services · 1 QR code · Encrypted with AES-256-GCM + PBKDF2'));
     expect(
       qrPrintHowTo(printout),
-      'Scan all 1 QR code in the Klavidor app (Import → Scan QR Vault). You will need your export password to decrypt.',
+      'Scan all 1 QR code in the Klavidor app (Settings → Scan transfer QR codes). You will need your export password to decrypt.',
     );
   });
 
