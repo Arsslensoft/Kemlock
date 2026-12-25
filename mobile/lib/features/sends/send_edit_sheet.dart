@@ -309,6 +309,7 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
           ]),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.opens.limit'),
             secondary: context.t('sends.edit.opens.min', {'count': send.accessCount}),
             control: AppSwitch(value: _limitOpens, onChanged: editing ? (on) => setState(() => _limitOpens = on) : null),
@@ -358,12 +359,14 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
             ),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.hideEmail'),
             secondary: context.t('sends.hideEmail.hint'),
             control: AppSwitch(value: _hideEmail, onChanged: editing ? (on) => setState(() => _hideEmail = on) : null),
           ),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.edit.on'),
             secondary: context.t('sends.edit.on.hint'),
             control: AppSwitch(value: _on, onChanged: editing ? (on) => setState(() => _on = on) : null),
