@@ -3020,7 +3020,7 @@
   "spaces.picker.mine": "Just me (not shared)",
   "spaces.picker.left": "A space you left",
   "sync.problem.kemlockAddress": "No Klavidor Server answers at that address. Check it, then try again.",
-  "sync.problem.sessionEnded": "Klavidor Server ended this device’s session, as it does when you sign out from another device or delete the account. Sign in again; your entries are kept.",
+  "sync.problem.sessionEnded": "Klavidor Server ended this device’s session, as it does when you sign out from another device, change the master password or delete the account. Sign in again; your entries are kept.",
   "sync.problem.sessionReused": "Klavidor Server ended this session for safety: a sign-in token was used twice, which can mean it was copied. Sign in again; your entries are kept.",
   "sync.problem.kemlockOlder": "The server handed back an older copy of your vault than this device already saw, or one that doesn’t match its signed list, so nothing was synced and nothing changed. Klavidor will try again. If this keeps happening, don’t trust that server until you know why.",
   "sync.problem.spaceCantBeChecked": "A shared space on Klavidor Server can’t be checked: its chain of changes goes back, forks or isn’t signed by who it should be. Nothing of it was synced, and the rest of your vault was. Klavidor will try again. If this stays, the space’s owner has to make the space again.",

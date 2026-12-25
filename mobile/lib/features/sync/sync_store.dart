@@ -40,6 +40,7 @@ import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
+import 'kemlock_resume.dart' show needsSignIn;
 import 'removal_guard.dart';
 import 'sync.dart';
 import 'vaultwarden/vw_api.dart' show VwClientInfo;
@@ -614,6 +615,19 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
   /// notifier that was disposed.
   void setScopeStatus(String scope, ScopeStatus status) {
     if (ref.mounted) _update(state._with(status: {...state.status, scope: status}));
+  }
+
+  /// The person signed in again: that the session is over is not said any more, while the sync that follows runs.
+  void signedInAgain() {
+    if (!ref.mounted) return;
+    _update(
+      state._with(
+        status: {
+          for (final MapEntry(:key, :value) in state.status.entries)
+            key: needsSignIn(value.problem) ? ScopeStatus(lastSyncAt: value.lastSyncAt, unsent: value.unsent) : value,
+        },
+      ),
+    );
   }
 
   void setLeftSpaces(Set<String> spaces) {
