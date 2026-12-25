@@ -137,6 +137,7 @@ class _KemlockPushSwitchState extends ConsumerState<KemlockPushSwitch> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
+              style: textAlignedButton,
               onPressed: () => unawaited(ref.read(linkOpenerProvider).open(context, unifiedPushDistributorsPage)),
               icon: const Icon(Icons.open_in_new_rounded, size: 20),
               label: Text(context.t('kemlock.push.unifiedpush.get')),
