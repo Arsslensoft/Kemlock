@@ -19,6 +19,7 @@ import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
@@ -661,6 +662,30 @@ void main() {
     expect(find.text(t('kemlock.ways.ssoRequired')), findsNothing);
     expect(field(t('kemlock.field.password')), findsOneWidget);
     expect(find.text(t('kemlock.ways.key')), findsOneWidget);
+  });
+
+  testWidgets('a disabled account is not told its password is wrong', (tester) async {
+    final server = await _opaqueServer()
+      ..refusal = 'account-disabled';
+    final kit = await _open(tester, server);
+
+    await _connect(tester);
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+
+    expect(find.text(t('kemlock.signin.accountDisabled')), findsOneWidget);
+    expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
+    expect(kit.settings?.kemlock, isNull);
+  });
+
+  test('both languages have words for whatever stops a sign-in', () {
+    for (final language in ['en', 'fr']) {
+      final words = jsonDecode(File('assets/i18n/$language.json').readAsStringSync()) as Map<String, Object?>;
+      for (final issue in KmSignInIssue.values) {
+        expect(words, contains('kemlock.signin.${issue.name}'), reason: language);
+      }
+    }
   });
 
   testWidgets("a password the server accepts but a space's Require SSO refuses says so, and offers SSO only", (tester) async {
