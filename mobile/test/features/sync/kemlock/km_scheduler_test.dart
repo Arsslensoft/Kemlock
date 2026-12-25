@@ -223,13 +223,8 @@ void main() {
     expect(s.settleTimers, hasLength(1), reason: 'nothing is left to wait for');
   });
 
-  test('waits a minute at most, not at all for another failure, and not while the app is behind', () async {
+  test('waits a minute at most, and not while the app is behind', () async {
     final s = await _setup(local: [_acct('a')]);
-    s.backend.failure = const KmError(KmProblem.network);
-    s.store.requestSync();
-    await s.scheduler.idle;
-    expect(s.settleTimers, isEmpty);
-
     s.backend.failure = const KmError(KmProblem.rateLimited, status: 429, retryAfter: 90000);
     s.store.requestSync();
     await s.scheduler.idle;
@@ -237,7 +232,28 @@ void main() {
     s.scheduler.setVisible(false);
     s.settleTimers.single.callback();
     await s.scheduler.idle;
-    expect(s.backend.calls, 3);
+    expect(s.backend.calls, 2);
+  });
+
+  test('without a network tries again soon, then each minute, until it is back', () async {
+    final s = await _setup(local: [_acct('a')]);
+    s.backend.failure = const KmError(KmProblem.network);
+    s.store.requestSync();
+    await s.scheduler.idle;
+    for (var i = 0; i < 3; i++) {
+      s.settleTimers.last.callback();
+      await s.scheduler.idle;
+    }
+    expect([for (final timer in s.settleTimers) timer.delay.inSeconds], [16, 31, 61, 61]);
+
+    s.backend.failure = null;
+    s.settleTimers.last.callback();
+    await s.scheduler.idle;
+    expect(s.settleTimers, hasLength(4), reason: 'it went through');
+    s.backend.failure = const KmError(KmProblem.auth);
+    s.store.requestSync();
+    await s.scheduler.idle;
+    expect(s.settleTimers, hasLength(4), reason: 'a failure only the person can end is not tried again');
   });
 
   test('a run that raced a change the user made is thrown away and redone', () async {
