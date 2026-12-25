@@ -3646,7 +3646,7 @@
   "sends.copied": "Lien copié. Il s’efface tout seul du presse-papiers après un moment.",
   "sends.copyFailed": "Impossible de copier le lien.",
   "sends.delete.title": "Supprimer cet envoi ?",
-  "sends.delete.body": "{name} et son fichier ne s’ouvriront plus jamais. Toute personne qui a son lien perd l’accès.",
+  "sends.delete.body": "{name} ne s’ouvrira plus jamais. Toute personne qui a son lien perd l’accès.",
   "sends.delete.confirm": "Supprimer",
   "sends.deleted": "Envoi supprimé",
   "sends.new.title": "Nouvel envoi",

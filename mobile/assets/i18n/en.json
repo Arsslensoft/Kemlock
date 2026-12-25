@@ -3646,7 +3646,7 @@
   "sends.copied": "Link copied. It clears itself from the clipboard after a while.",
   "sends.copyFailed": "Couldn’t copy the link.",
   "sends.delete.title": "Delete this Send?",
-  "sends.delete.body": "{name} and its file stop opening for good. Anyone who has its link loses access.",
+  "sends.delete.body": "{name} stops opening for good. Anyone who has its link loses access.",
   "sends.delete.confirm": "Delete",
   "sends.deleted": "Send deleted",
   "sends.new.title": "New Send",
