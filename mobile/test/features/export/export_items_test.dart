@@ -232,6 +232,15 @@ void main() {
     expect(find.text(t('export.verify.ok', {'list': '1 account, 1 key, 1 note, 2 attached files, 1 passkey'})), findsOneWidget);
   });
 
+  testWidgets('the check names no files when they were left out', (tester) async {
+    await open(tester);
+    await exportEncrypted(tester, withFiles: false);
+
+    await verify(tester);
+
+    expect(find.text(t('export.verify.ok', {'list': '1 account, 1 key, 1 note, 1 passkey'})), findsOneWidget);
+  });
+
   testWidgets('the check fails, by name, for a file missing from the archive', (tester) async {
     await attachments.delete('test', 'f2');
     await open(tester);
@@ -493,7 +502,19 @@ void main() {
   });
 
   group('the check compares what was easy to miss', () {
-    const all = (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 1);
+    const all = (
+      accounts: 1,
+      services: 0,
+      keys: 0,
+      notes: 0,
+      files: 0,
+      passkeys: 0,
+      contacts: 0,
+      logins: 1,
+      cards: 1,
+      identities: 1,
+      onKey: 0,
+    );
     late String exported;
 
     setUp(() async {
@@ -525,13 +546,26 @@ void main() {
     });
 
     for (final (kind, counts) in [
-      ('login', (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 2, cards: 1, identities: 1)),
-      ('card', (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 2, identities: 1)),
-      ('identity', (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 2)),
+      (
+        'login',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 2, cards: 1, identities: 1, onKey: 0),
+      ),
+      (
+        'card',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 2, identities: 1, onKey: 0),
+      ),
+      (
+        'identity',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 2, onKey: 0),
+      ),
+      (
+        'code on a security key',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 1, onKey: 1),
+      ),
     ]) {
       testWidgets('a backup that lacks one $kind is not', (tester) async {
         await check(tester, counts);
-        expect(find.textContaining('not everything in your vault is in it'), findsOneWidget);
+        expect(find.textContaining('something is missing from it'), findsOneWidget);
         expect(find.textContaining('Verified'), findsNothing);
       });
     }
