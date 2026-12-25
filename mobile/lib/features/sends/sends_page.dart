@@ -205,6 +205,16 @@ String _statusOf(SendStatus status) => switch (status) {
   SendStatus.waitingForFile => 'sends.status.waiting',
 };
 
+/// The tag that says how [owned] stands, the same in the list and on its sheet.
+Widget _statusTag(BuildContext context, OwnedSend owned) => StatusTag(
+  label: context.t(_statusId(owned)),
+  tone: !owned.readable
+      ? StatusTone.danger
+      : owned.status == SendStatus.active
+      ? StatusTone.accent
+      : StatusTone.warning,
+);
+
 class _SendRow extends StatelessWidget {
   const _SendRow({super.key, required this.owned, required this.first, required this.onTap});
 
@@ -216,9 +226,6 @@ class _SendRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final send = owned.send;
     final limit = send.maxAccess;
-    final problem = !owned.readable;
-    final status = problem ? null : owned.status;
-    final tone = status == null || status == SendStatus.active ? null : StatusTone.warning;
     return GroupRow(
       first: first,
       icon: Icon(owned.isFile ? Icons.attach_file_rounded : Icons.notes_rounded),
@@ -228,9 +235,7 @@ class _SendRow extends StatelessWidget {
         context.t('sends.row.opens', {'count': send.accessCount, 'limit': limit ?? 'none'}),
         context.t('sends.row.deletes', {'date': sendsDate(context, send.deletionAt)}),
       ].join(' · '),
-      tag: problem
-          ? StatusTag(label: context.t(_statusId(owned)), tone: StatusTone.danger)
-          : StatusTag(label: context.t(_statusId(owned)), tone: tone ?? StatusTone.accent),
+      tag: _statusTag(context, owned),
       onTap: onTap,
     );
   }
@@ -354,7 +359,7 @@ class _SendDetailSheetState extends ConsumerState<SendDetailSheet> {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              StatusTag(label: context.t(_statusId(owned)), tone: !owned.readable ? StatusTone.danger : StatusTone.accent),
+              _statusTag(context, owned),
               Text(
                 '${context.t(owned.isFile ? 'sends.kind.file' : 'sends.kind.text')} · ${context.t('sends.row.opens', {'count': send.accessCount, 'limit': send.maxAccess ?? 'none'})}',
                 style: AppType.caption.copyWith(color: p.textSecondary),
@@ -383,35 +388,39 @@ class _SendDetailSheetState extends ConsumerState<SendDetailSheet> {
           if (_error case final error?) AppAlert(severity: AlertSeverity.error, child: Text(error)),
           if (_busy) const LinearProgressIndicator(),
           Wrap(
-            spacing: 8,
+            spacing: 24,
             runSpacing: 4,
             children: [
               if (usable)
                 TextButton.icon(
+                  style: textAlignedButton,
                   onPressed: () => unawaited(_copy()),
                   icon: const Icon(Icons.copy_rounded, size: 20),
                   label: Text(context.t('sends.detail.copy')),
                 ),
               if (usable)
                 TextButton.icon(
+                  style: textAlignedButton,
                   onPressed: () => unawaited(_share()),
                   icon: const Icon(Icons.ios_share_rounded, size: 20),
                   label: Text(context.t('sends.detail.share')),
                 ),
               if (usable && !owned.isFile)
                 TextButton.icon(
+                  style: textAlignedButton,
                   onPressed: () => unawaited(_toggleText()),
                   icon: Icon(text == null ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20),
                   label: Text(context.t('sends.detail.view')),
                 ),
               if (usable)
                 TextButton.icon(
+                  style: textAlignedButton,
                   onPressed: () => unawaited(_edit()),
                   icon: const Icon(Icons.edit_rounded, size: 20),
                   label: Text(context.t('sends.detail.edit')),
                 ),
               TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: p.error),
+                style: textAlignedButton.copyWith(foregroundColor: WidgetStatePropertyAll(p.error)),
                 onPressed: _busy ? null : () => unawaited(_delete()),
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
                 label: Text(context.t('sends.detail.delete')),

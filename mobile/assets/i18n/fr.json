@@ -3700,7 +3700,7 @@
   "sends.edit.loading": "Ouverture de votre envoi…",
   "sends.edit.fileNote": "Le fichier et le nom d’un envoi de fichier ne peuvent pas changer. Créez un nouvel envoi pour les changer.",
   "sends.edit.keepDate": "Conserver ({date})",
-  "sends.edit.password.keep": "Conserver le mot de passe",
+  "sends.edit.password.keep": "Conserver",
   "sends.edit.password.change": "Changer",
   "sends.edit.password.remove": "Retirer",
   "sends.edit.password.new": "Nouveau mot de passe",

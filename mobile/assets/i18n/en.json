@@ -3700,7 +3700,7 @@
   "sends.edit.loading": "Opening your Send…",
   "sends.edit.fileNote": "A file Send’s file and name can’t change. Make a new Send to change them.",
   "sends.edit.keepDate": "Keep ({date})",
-  "sends.edit.password.keep": "Keep the password",
+  "sends.edit.password.keep": "Keep",
   "sends.edit.password.change": "Change",
   "sends.edit.password.remove": "Remove",
   "sends.edit.password.new": "New password",
