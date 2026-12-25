@@ -579,15 +579,18 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
       disabledForegroundColor: p.disabled,
     );
     return [
-      SheetText(context.t('spaces.body')),
+      SheetText(context.t(hasServerSpaces ? 'spaces.body.server' : 'spaces.body')),
       if (_offline) OfflineAlert(context.t('sync.offline')),
       ?_errorAlert(),
-      if (hasServerSpaces)
+      if (hasServerSpaces) ...[
+        ServerSpacesList(canMake: !_offline),
         Text(
           context.t('spaces.webdav.title'),
           style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w700),
         ),
-      if (spaces.isEmpty)
+        Text(context.t('spaces.webdav.body'), style: AppType.body2.copyWith(color: p.textSecondary)),
+      ],
+      if (spaces.isEmpty && !hasServerSpaces)
         Text(context.t('spaces.empty'), style: AppType.body2.copyWith(color: b.faint))
       else
         for (final space in spaces)
@@ -611,7 +614,6 @@ class _SpacesSheetState extends ConsumerState<SpacesSheet> {
             onTrusted: _store.requestSync,
           ),
       if (_busy) const LinearProgressIndicator(),
-      if (hasServerSpaces) ServerSpacesList(canMake: !_offline),
       Row(
         spacing: 8,
         children: [

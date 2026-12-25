@@ -2953,6 +2953,7 @@
 
   "spaces.title": "Espaces partagés",
   "spaces.body": "Partagez des comptes, des codes de récupération, des clés, des notes et des clés d’accès avec votre famille ou une équipe ; les fichiers d’une note la suivent. Une clé d’accès partagée permet à tous ceux qui la voient de se connecter à votre place. Chaque membre d’un espace doit avoir accès au même dossier WebDAV, comme un dossier Nextcloud partagé. Ce que vous placez dans un espace se synchronise chez tous ses membres.",
+  "spaces.body.server": "Partagez des comptes, des codes de récupération, des clés, des notes et des clés d’accès avec votre famille ou une équipe ; les fichiers d’une note la suivent. Une clé d’accès partagée permet à tous ceux qui la voient de se connecter à votre place. Ce que vous placez dans un espace se synchronise chez tous ses membres.",
   "spaces.empty": "Vous ne faites encore partie d’aucun espace.",
   "spaces.row": "{count, plural, one {# élément} other {# éléments}} · {host}",
   "spaces.invite": "Inviter",
@@ -3878,6 +3879,7 @@
   "spaces.make.failed": "L’espace n’a pas pu être créé.",
   "spaces.make.singleSpace": "« {space} » n’autorise qu’un espace par membre : vous ne pouvez pas en créer un autre tant que vous en faites partie. Quittez-le d’abord.",
   "spaces.webdav.title": "Par WebDAV",
+  "spaces.webdav.body": "Chaque membre de l’espace doit avoir accès au même dossier WebDAV, comme un dossier Nextcloud partagé.",
   "kemlock.matching.title": "Recherche de doublons",
   "kemlock.matching.switch": "Laisser Klavidor Server regrouper les identifiants identiques",
   "kemlock.matching.hint": "Désactivé par défaut. Ce téléphone trouve les doublons sans cela. Le serveur ne fait que suggérer des groupes d’identifiants, et ce téléphone vérifie chacun avant de l’afficher.",
