@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../theme/effects.dart';
 
+/// The style of a text button that stands under a paragraph: its label starts where the text above it does, not at the button's
+/// own padding.
+final ButtonStyle textAlignedButton = TextButton.styleFrom(padding: EdgeInsets.zero, alignment: AlignmentDirectional.centerStart);
+
 /// How serious an [AppAlert] is.
 enum AlertSeverity { error, warning, info, success }
 
