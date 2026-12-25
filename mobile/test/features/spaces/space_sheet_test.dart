@@ -718,8 +718,11 @@ class _Source implements ServerSpacesSource {
   final List<ServerSpaceEntry> entries;
   final made = <String>[];
 
+  /// How many reads still fail.
+  var failing = 0;
+
   @override
-  Future<List<ServerSpaceEntry>> load() async => entries;
+  Future<List<ServerSpaceEntry>> load() async => failing-- > 0 ? throw StateError('not read') : entries;
 
   @override
   Widget sheetFor(ServerSpaceEntry entry) => Text('sheet of ${entry.name}');
@@ -769,6 +772,26 @@ void _listTests() {
       }
       expect(find.text(messages.t('spaces.server.invitationFrom', {'person': 'sam@example.com'})), findsOneWidget);
       expect(find.text(uuid(0x5a).substring(0, 8)), findsNothing);
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      expect(top('Family'), lessThan(top('Example Co')), reason: 'an invitation waits for the person');
+    });
+
+    testWidgets('reads the spaces again when asked to, after a read that failed, in ${locale.name}', (tester) async {
+      final source = _Source([(id: 'a', name: 'Example Co', status: 'owner', inviter: null)])..failing = 1;
+      await pumpScreen(
+        tester,
+        const Scaffold(body: SingleChildScrollView(child: ServerSpacesList())),
+        locale: locale,
+        overrides: [serverSpacesSourceProvider.overrideWithValue(source)],
+      );
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(messages.t('spaces.server.failed')), findsOneWidget);
+      expect(find.text('Example Co'), findsNothing);
+
+      await tester.tap(find.text(messages.t('spaces.server.retry')));
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(messages.t('spaces.server.failed')), findsNothing);
+      expect(find.text('Example Co'), findsOneWidget);
     });
 
     testWidgets('holds back making a space while the account is in one that allows one per member, in ${locale.name}', (tester) async {
