@@ -194,6 +194,8 @@ void main() {
     final hosted = await _Hosted.text(tester);
     final app = await opened(tester, hosted);
     await _until(tester, find.text('on the fridge'));
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.widgetWithText(TextButton, t('sends.received.close')), findsOneWidget);
 
     await tapOn(tester, find.text(t('sends.received.copy')));
     expect(app.copies, ['on the fridge']);
@@ -210,6 +212,9 @@ void main() {
     await opened(tester, hosted);
     await _until(tester, find.text(t('sends.received.password.title')));
     expect(find.text('on the fridge'), findsNothing);
+    // One button stands out, and it is the one that opens the Send
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, t('sends.received.password.open')), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'nope');
     await tester.pump();
