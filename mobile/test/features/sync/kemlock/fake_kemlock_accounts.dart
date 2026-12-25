@@ -136,9 +136,13 @@ class FakeApproval {
     required this.deviceName,
     required this.createdAt,
     required this.phrase,
+    this.email,
   });
 
   final String id;
+
+  /// The address whose devices are asked.
+  final String? email;
   final Uint8List publicKey;
   final String jkt;
   final String deviceName;
@@ -375,6 +379,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
           deviceName: (body['device']! as Map<String, Object?>)['name']! as String,
           createdAt: created,
           phrase: phraseOverride ?? approvalPhrase(publicKey, approvalWords),
+          email: body['email'] as String?,
         );
         approvals[id] = request;
         return answer({'requestId': id, 'phrase': request.phrase, 'expiresAt': request.expiresAt.toIso8601String()}, status: 201);

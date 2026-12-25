@@ -2719,6 +2719,22 @@
       [{"covered":1234567,"total":1234567},"Recovery codes saved for 1234567 of 1,234,567 accounts"],
       [{"covered":1.5,"total":1.5},"Recovery codes saved for 1.5 of 1.5 accounts"],
       [{"covered":-1,"total":-1},"Recovery codes saved for -1 of -1 account"]
+    ],
+    "kemlock.approval.age": [
+      [{"minutes":0},"Asked just now"],
+      [{"minutes":1},"Asked 1 min ago"],
+      [{"minutes":2},"Asked 2 min ago"],
+      [{"minutes":3},"Asked 3 min ago"],
+      [{"minutes":5},"Asked 5 min ago"],
+      [{"minutes":21},"Asked 21 min ago"],
+      [{"minutes":100},"Asked 100 min ago"],
+      [{"minutes":1000},"Asked 1,000 min ago"],
+      [{"minutes":1001},"Asked 1,001 min ago"],
+      [{"minutes":12345},"Asked 12,345 min ago"],
+      [{"minutes":1000000},"Asked 1,000,000 min ago"],
+      [{"minutes":1234567},"Asked 1,234,567 min ago"],
+      [{"minutes":1.5},"Asked 1.5 min ago"],
+      [{"minutes":-1},"Asked -1 min ago"]
     ]
   },
   "fr": {
@@ -5474,6 +5490,22 @@
       [{"covered":1234567,"total":1234567},"Codes de récupération enregistrés pour 1 234 567 comptes sur 1234567"],
       [{"covered":1.5,"total":1.5},"Codes de récupération enregistrés pour 1,5 compte sur 1.5"],
       [{"covered":-1,"total":-1},"Codes de récupération enregistrés pour -1 compte sur -1"]
+    ],
+    "kemlock.approval.age": [
+      [{"minutes":0},"Demandée à l’instant"],
+      [{"minutes":1},"Demandée il y a 1 min"],
+      [{"minutes":2},"Demandée il y a 2 min"],
+      [{"minutes":3},"Demandée il y a 3 min"],
+      [{"minutes":5},"Demandée il y a 5 min"],
+      [{"minutes":21},"Demandée il y a 21 min"],
+      [{"minutes":100},"Demandée il y a 100 min"],
+      [{"minutes":1000},"Demandée il y a 1 000 min"],
+      [{"minutes":1001},"Demandée il y a 1 001 min"],
+      [{"minutes":12345},"Demandée il y a 12 345 min"],
+      [{"minutes":1000000},"Demandée il y a 1 000 000 min"],
+      [{"minutes":1234567},"Demandée il y a 1 234 567 min"],
+      [{"minutes":1.5},"Demandée il y a 1,5 min"],
+      [{"minutes":-1},"Demandée il y a -1 min"]
     ]
   }
 }

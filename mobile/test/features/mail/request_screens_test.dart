@@ -37,6 +37,15 @@ void main() {
       expect(find.byKey(const ValueKey('pick-pgp-revoked')), findsNothing);
     });
 
+    testWidgets('a key called what its user ID says shows its ID beneath, not the same words again', (tester) async {
+      final mail = await upTo(tester);
+      await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
+      final row = find.byKey(const ValueKey('pick-pgp-rsa'));
+      final said = [for (final text in tester.widgetList<Text>(find.descendant(of: row, matching: find.byType(Text)))) text.data].nonNulls
+          .toList();
+      expect(said.toSet(), hasLength(said.length));
+    });
+
     testWidgets('picking allows the key for the app and hands back its id', (tester) async {
       final mail = await upTo(tester);
       final call = mail.call(OpenPgp.getSignKeyId);

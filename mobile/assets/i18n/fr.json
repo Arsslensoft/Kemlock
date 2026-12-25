@@ -3135,7 +3135,7 @@
   "kemlock.problem.rateLimited": "Trop d’essais. Patientez un instant, puis réessayez.",
   "kemlock.approval.sheet": "Demande de connexion",
   "kemlock.approval.address": "Depuis l’adresse {ip}",
-  "kemlock.approval.age": "Demandée il y a {minutes} min",
+  "kemlock.approval.age": "{minutes, plural, =0 {Demandée à l’instant} other {Demandée il y a # min}}",
   "kemlock.approval.differ": "Si les mots ne sont pas les mêmes sur les deux appareils, refusez la demande.",
   "kemlock.devices.title": "Appareils",
   "kemlock.acct.open": "Compte et sécurité",

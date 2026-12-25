@@ -3135,7 +3135,7 @@
   "kemlock.problem.rateLimited": "Too many tries. Wait a moment, then try again.",
   "kemlock.approval.sheet": "Sign-in request",
   "kemlock.approval.address": "From address {ip}",
-  "kemlock.approval.age": "Asked {minutes} min ago",
+  "kemlock.approval.age": "{minutes, plural, =0 {Asked just now} other {Asked # min ago}}",
   "kemlock.approval.differ": "If the words aren’t the same on both devices, deny the request.",
   "kemlock.devices.title": "Devices",
   "kemlock.acct.open": "Account and security",

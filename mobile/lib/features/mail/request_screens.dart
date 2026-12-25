@@ -13,7 +13,7 @@ import '../../i18n/messages.dart';
 import '../../models/contact.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
-import '../pgp/pgp_people.dart' show groupedFingerprint, shortKeyId;
+import '../pgp/pgp_people.dart' show groupedFingerprint;
 import 'mail_caller.dart';
 import 'mail_keys.dart';
 
@@ -132,7 +132,7 @@ class MailKeyPicker extends ConsumerWidget {
                     first: index == 0,
                     icon: const Text('PGP'),
                     primary: key.title,
-                    secondary: key.userId ?? groupedFingerprint(shortKeyId(key.fingerprint)),
+                    secondary: key.detail,
                     value: key.keyId == preselect ? const Icon(Icons.check_rounded) : null,
                     onTap: () => onPick(key),
                   ),

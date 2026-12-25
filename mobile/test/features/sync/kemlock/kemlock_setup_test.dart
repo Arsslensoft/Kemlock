@@ -61,8 +61,9 @@ class _Browser implements KmBrowserAuth {
 }
 
 /// Signs in with SSO on a phone with no trusted copy and asks the other devices. The sheet is left waiting.
-Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTester tester) async {
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTester tester, {String? signedInAs}) async {
   final server = await _opaqueServer();
+  if (signedInAs != null) server.profileEmail = signedInAs;
   server
     ..approvalWords = _words
     ..methods = {
@@ -82,8 +83,8 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTest
 }
 
 /// [_asking], and another device approves. The sheet is left on whatever follows the answer.
-Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester) async {
-  final (:kit, :server) = await _asking(tester);
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester, {String? signedInAs}) async {
+  final (:kit, :server) = await _asking(tester, signedInAs: signedInAs);
   final request = server.approvals.values.single;
   final sealed = await tester.runAsync(
     () => sealBox(request.publicKey, _account.root, context: SealContext.deviceApproval, aad: approvalAad(_account.userId, request.id)),
@@ -220,6 +221,15 @@ void main() {
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(keys.calls.where((call) => call.startsWith('create')), isEmpty);
+  });
+
+  testWidgets('the account the browser signed in is asked and kept, not the address that was typed', (tester) async {
+    final (:kit, :server) = await _approved(tester, signedInAs: 'ada@example.com');
+    expect(server.approvals.values.single.email, 'ada@example.com');
+
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    await _typeGroups(tester, [for (final number in _asked(tester)) own[number - 1]]);
+    expect(kit.settings?.kemlock?.email, 'ada@example.com');
   });
 
   testWidgets('one wrong group ends the sign-in and saves nothing', (tester) async {

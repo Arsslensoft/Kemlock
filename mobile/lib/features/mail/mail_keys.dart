@@ -17,7 +17,7 @@ import '../contacts/contact_keys.dart' show keyAddresses;
 import '../contacts/contact_standing.dart';
 import '../keys/key_bridge.dart' show userIdAddress;
 import '../keys/key_standing.dart';
-import '../pgp/pgp_people.dart' show shortKeyId, userIdName;
+import '../pgp/pgp_people.dart' show groupedFingerprint, shortKeyId, userIdName;
 
 /// The key ID of [key] as the OpenPGP API passes it: the low 64 bits of a
 /// version 4 fingerprint, the high 64 bits of a version 6 one (RFC 9580),
@@ -65,6 +65,10 @@ class MailOwnKey {
   /// What the vault calls it, or its first user ID's name.
   String get title => key.name.trim().isNotEmpty ? key.name : userIdName(userId ?? '') ?? shortKeyId(fingerprint);
 
+  /// The line under [title]: its user ID, or, where the title says that already, the ID that tells it from another key with
+  /// the same name.
+  String get detail => pgpKeyDetail(title, info);
+
   /// The IDs of the primary key and every subkey, in upper-case hexadecimal,
   /// as an encrypted message names them.
   Set<String> get allKeyIdsHex => {
@@ -85,6 +89,13 @@ class MailOwnKey {
   bool canEncryptAt(DateTime now) =>
       !standing.standing.isOver &&
       (_usable(info.primary, now, (k) => k.canEncrypt) || info.subkeys.any((k) => _usable(k, now, (k) => k.canEncrypt)));
+}
+
+/// What to say of a key under its [title]: see [MailOwnKey.detail].
+String pgpKeyDetail(String title, crypto.PgpKeyInfo info) {
+  final id = groupedFingerprint(shortKeyId(info.primary.fingerprintHex));
+  final user = info.userIds.firstOrNull;
+  return user == null || user == title ? id : user;
 }
 
 /// One of the open vault's contacts whose key reads.
