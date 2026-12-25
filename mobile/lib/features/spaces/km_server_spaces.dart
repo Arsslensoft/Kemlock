@@ -1006,6 +1006,7 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
         memberNames: {..._inviterName, ..._members.names},
         offers: _members.offers,
         reconfirm: _members.reconfirm,
+        declined: _members.declined,
       ),
       confirmMember: (member, offer) => source.confirmMember(space, member, offer),
       // A lock would cut the run short halfway, so the app stays unlocked while it goes
