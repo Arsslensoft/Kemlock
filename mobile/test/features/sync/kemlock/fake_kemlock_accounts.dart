@@ -198,6 +198,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   /// once the caller's proof is right (the server's order). Null for an account no space binds.
   String? ssoRequiredSpace;
 
+  /// The reason a password sign-in with the right password is refused for (403), or null.
+  String? refusal;
+
   /// The second-step methods owed after the first step, or null for none.
   List<String>? secondStep;
   var totpCode = '123456';
@@ -333,6 +336,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
         }
         final space = ssoRequiredSpace;
         if (space != null) return problem(403, 'sso-required', extra: {'spaceId': space});
+        if (refusal case final slug?) return problem(403, slug);
         devicesSeen.add(body['device']! as Map<String, Object?>);
         return _signedIn(jkt);
       case '/auth/sso/start':
