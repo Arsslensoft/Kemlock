@@ -600,4 +600,25 @@ void main() {
     );
     expect(tester.getSize(find.text('Password')).height, lessThan(44));
   });
+
+  testWidgets('the search field lets the keyboard go when something else is touched', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await pumpOnPage(
+      tester,
+      Column(
+        children: [
+          SearchField(controller: controller, label: 'Search', hint: 'Search 12 items', clearLabel: 'Clear'),
+          const Padding(padding: EdgeInsets.all(40), child: Text('Add')),
+        ],
+      ),
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.tap(find.text('Add'), warnIfMissed: false);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
 }
