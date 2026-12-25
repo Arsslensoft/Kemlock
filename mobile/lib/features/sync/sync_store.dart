@@ -79,6 +79,9 @@ class ScopeStatus {
   /// and only a member who can, syncing a change, gets it going again. Taking the server's copy wouldn't.
   final bool formerSigner;
 
+  /// The same, of a scope found to need no sync at [time].
+  ScopeStatus at(int time) => ScopeStatus(lastSyncAt: time, problem: problem, count: count, unsent: unsent, formerSigner: formerSigner);
+
   @override
   bool operator ==(Object other) =>
       other is ScopeStatus &&

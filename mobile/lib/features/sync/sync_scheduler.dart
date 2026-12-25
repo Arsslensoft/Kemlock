@@ -396,7 +396,7 @@ class SyncScheduler {
       // The account's confirmed server spaces, listed once for the run: a WebDAV space that moved, or that a server space
       // was found for, is told from it. A list that can't be read leaves every space as it was: the problem shows under the
       // list's own scope, and a moved space whose server can't be reached carries on through its file if it bridges
-      List<String>? confirmed;
+      Map<String, String?>? confirmed;
       if (spaces != null && spacesTarget != null) {
         try {
           confirmed = await spaces.confirmedSpaces(spacesTarget);
@@ -410,7 +410,7 @@ class SyncScheduler {
       // then be taken home or deleted here, none of which may reach the other members if it is listed again
       if (confirmed != null && !_disposed) {
         final listed = {
-          ...confirmed,
+          ...confirmed.keys,
           for (final space in davSpaces) ...[space.id, ?serverSpaceUuidOrNull(space.id)],
         };
         for (final key in [...states.keys]) {
@@ -419,7 +419,7 @@ class SyncScheduler {
         }
       }
       // What later tells a space that is gone from one not heard of yet
-      if (confirmed != null && !_disposed) await store.keepListedSpaces(confirmed, session);
+      if (confirmed != null && !_disposed) await store.keepListedSpaces([...confirmed.keys], session);
 
       // A WebDAV space under the same id keeps its own scope, and so does the server space it moved to, which the phone
       // knows by the space's WebDAV id and the server by its legacy-id UUID; an id that isn't a space's UUID is never one
@@ -439,7 +439,7 @@ class SyncScheduler {
         }
         final note = space.onServer;
         final serverUp = spaces != null && spacesTarget != null && confirmed != null && uuid != null;
-        final listed = confirmed != null && uuid != null && confirmed.contains(uuid);
+        final listed = confirmed != null && uuid != null && confirmed.containsKey(uuid);
         final at = _clock().millisecondsSinceEpoch;
         // What each way of syncing the space says of its WebDAV copy, to keep in its note
         BridgeSignal? signal;
@@ -511,24 +511,34 @@ class SyncScheduler {
       // What to note of the server spaces this run read, once what it found is kept
       final spacesRan = <void Function()>[];
       if (spaces != null && spacesTarget != null && confirmed != null) {
-        _owed = _spaceRuns.begin(seen: seen, listed: {for (final space in confirmed) space: _confirmed}, changed: changed);
-        for (final space in confirmed) {
+        final standings = {for (final MapEntry(:key, value: head) in confirmed.entries) key: head ?? ''};
+        _owed = _spaceRuns.begin(seen: seen, listed: standings, headed: confirmed.values.every((head) => head != null), changed: changed);
+        for (final MapEntry(key: space, value: standing) in standings.entries) {
           if (!isServerSpaceId(space) || !taken.add(space)) continue;
-          if (states.containsKey(space) && !_spaceRuns.reads(space, seen: seen, standing: _confirmed, local: scopeLists(lists, space))) {
-            statuses.add((space, ScopeStatus(lastSyncAt: _clock().millisecondsSinceEpoch)));
+          final held = states[space];
+          if (held != null && !_spaceRuns.reads(space, seen: seen, standing: standing, local: scopeLists(lists, space))) {
+            // What held it back at its last run still does, and what was deleted of it since its last run is still to be sent
+            untouched.addAll(held.known);
+            final last = store.snapshot.status[space];
+            statuses.add((space, last?.problem == null ? (last ?? const ScopeStatus()).at(_clock().millisecondsSinceEpoch) : last!));
             continue;
           }
           final went = await runScope(space, space, _serverSpaceScope(spaces, spacesTarget, space));
           final status = statuses.last.$2;
-          final clean =
-              went &&
+          final whole =
               ran.containsKey(space) &&
               status.count == 0 &&
               status.unsent == 0 &&
               !refused.containsKey(Owner.space(serverSpaceUuidOrNull(space)!));
+          final end = switch (status.problem) {
+            null => went && whole ? SpaceRunEnd.done : SpaceRunEnd.waits,
+            SyncProblem.spaceKeysPending => SpaceRunEnd.waits,
+            _ => SpaceRunEnd.failed,
+          };
           final left = scopeLists(lists, space);
-          spacesRan.add(() => _spaceRuns.ran(space, clean: clean, seen: seen, standing: _confirmed, local: left));
+          spacesRan.add(() => _spaceRuns.ran(space, end: end, seen: seen, standing: standing, local: left));
         }
+        spacesRan.add(_spaceRuns.ended);
       }
       if (_disposed) return;
       if (_revision != revision) {
@@ -628,9 +638,8 @@ class SyncScheduler {
           if (_visible) _trigger();
         });
       } else if (_owed case final owed? when !_disposed) {
-        _later = _startTimer(owed, () {
-          if (_visible) _trigger(changed: true);
-        });
+        // Once, whether the app is seen or not: the live connection that told of the change is open either way
+        _later = _startTimer(owed, () => _trigger(changed: true));
       }
       _leave();
     }
@@ -806,9 +815,6 @@ class SyncScheduler {
     _idleWaiters.clear();
   }
 }
-
-/// The one standing a space has in the list a run reads: only those the account is confirmed in are in it.
-const _confirmed = 'confirmed';
 
 /// One scope's sync: this device's entries in it and what it held after the
 /// last sync, to the merged document, the ids it holds, the state to keep

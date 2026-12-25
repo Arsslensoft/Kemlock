@@ -4,13 +4,14 @@
 //     {"space": {"id", "name", "keyVersion", "keysPendingSince"?, "createdAt"},
 //      "member": {"user", "role", "custom": [], "state", "invitedBy", "invitedAt", "acceptedAt"?, "sealedSpaceKey"?,
 //                 "keyVersion"?, "confirmation"?, "revokedAt"?},
-//      "inviterEmail"?}
+//      "inviterEmail"?, "chainHead"?: {"seq", "link"}}
 //
 // where `name` is base64url of the space's name as a `kem1` envelope of kind `"space-name"`. Nothing here is trusted: the
 // name opens only through the chain's commitment (`openCommittedName`), the state beside it only says whether an
 // invitation was accepted (the chain doesn't record that), and every fact about people and keys is the chain's.
 // `inviterEmail` is the email of `invitedBy`, given until the account is confirmed (an older server gives none).
-// It only labels that account, where the chain names the same one.
+// It only labels that account, where the chain names the same one. `chainHead` is the last record of the space's chain
+// (servers from 0.5.1 on): it only says that something of the space changed since it was last read.
 //
 // Pure Dart, no Flutter.
 
@@ -27,7 +28,15 @@ typedef SpaceInviter = ({String account, String email});
 
 /// One space the account is a member of, as the list gives it.
 class ListedSpace {
-  const ListedSpace({required this.id, this.sealedName, this.keyVersion = 0, this.state = '', this.hasAcceptedAt = false, this.inviter});
+  const ListedSpace({
+    required this.id,
+    this.sealedName,
+    this.keyVersion = 0,
+    this.state = '',
+    this.hasAcceptedAt = false,
+    this.inviter,
+    this.head,
+  });
 
   final String id;
 
@@ -45,6 +54,9 @@ class ListedSpace {
 
   /// Who the server says invited the account, or null when it doesn't say.
   final SpaceInviter? inviter;
+
+  /// The last record of the space's chain as the server names it, or null when it names none. Only compared with an earlier one.
+  final String? head;
 
   /// Whether the account accepted its invitation and waits to be confirmed.
   bool get accepted => state == 'accepted' || (state == 'invited' && hasAcceptedAt);
@@ -85,6 +97,7 @@ List<ListedSpace> parseSpaceList(Object? raw) {
     final state = member['state'];
     final invitedBy = member['invitedBy'];
     final email = item['inviterEmail'];
+    final head = item['chainHead'];
     spaces.add(
       ListedSpace(
         id: id,
@@ -95,6 +108,7 @@ List<ListedSpace> parseSpaceList(Object? raw) {
         inviter: invitedBy is String && email is String && email.isNotEmpty && email.length <= _emailLimit
             ? (account: invitedBy, email: email)
             : null,
+        head: head is Map<String, Object?> ? '${head['seq']} ${head['link']}' : null,
       ),
     );
   }

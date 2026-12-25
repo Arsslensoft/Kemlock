@@ -260,14 +260,14 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     ];
   }
 
-  /// The ids of the spaces the server lists with this account a confirmed member (`member.state`), which the scheduler
-  /// runs as scopes. The chain, not this list, decides what a run does: a space whose chain doesn’t confirm the account
+  /// The spaces the server lists with this account a confirmed member (`member.state`), by id with the last record of their
+  /// chain, which the scheduler runs as scopes. The chain, not this list, decides what a run does: a space whose chain doesn’t confirm the account
   /// gives an empty document, as it does for a member who left.
-  Future<List<String>> confirmedSpaces() => run(
-    (connection, account) async => [
+  Future<Map<String, String?>> confirmedSpaces() => run(
+    (connection, account) async => {
       for (final listed in await _listed(connection))
-        if (listed.state == 'confirmed') listed.id,
-    ],
+        if (listed.state == 'confirmed') listed.id: listed.head,
+    },
   );
 
   /// Syncs [space] once, as the scheduler's scope: the run of `KmSpaceSync.sync`, reporting each chain it verified to
