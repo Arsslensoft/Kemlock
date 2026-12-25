@@ -406,7 +406,7 @@ ThemeData buildAppTheme(Brightness brightness) {
     listTileTheme: ListTileThemeData(
       shape: rounded(appRadius),
       iconColor: p.textSecondary,
-      textColor: p.text,
+      // No textColor: it would colour the subtitle as the title
       titleTextStyle: AppType.body1.copyWith(color: p.text),
       subtitleTextStyle: AppType.body2.copyWith(color: p.textSecondary),
     ),
