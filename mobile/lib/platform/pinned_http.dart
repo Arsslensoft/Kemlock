@@ -29,7 +29,26 @@ http.Client pinnedHttpClient({String? pin}) {
     final wanted = normalizeFingerprint(pin);
     io.badCertificateCallback = (certificate, host, port) => normalizeFingerprint(certificateFingerprint(certificate.der)) == wanted;
   }
-  return IOClient(io);
+  return _FreshConnections(IOClient(io));
+}
+
+/// Lets the app notice a connection the far end closed before it picks one for the next request. While the phone is busy, as
+/// when it checks the signatures of many spaces, it hears nothing, and a proxy that keeps an idle connection for 5 seconds
+/// (Apache's default) has closed the one the last request used. The next one would be sent over it and fail.
+class _FreshConnections extends http.BaseClient {
+  _FreshConnections(this._inner);
+
+  final http.Client _inner;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    // One turn of the event loop: what came in meanwhile is dealt with first
+    await Future<void>.delayed(Duration.zero);
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
 }
 
 /// The fingerprint of the certificate [server] shows, when the system
