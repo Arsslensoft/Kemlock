@@ -4,14 +4,15 @@
 //     {"space": {"id", "name", "keyVersion", "keysPendingSince"?, "createdAt"},
 //      "member": {"user", "role", "custom": [], "state", "invitedBy", "invitedAt", "acceptedAt"?, "sealedSpaceKey"?,
 //                 "keyVersion"?, "confirmation"?, "revokedAt"?},
-//      "inviterEmail"?, "chainHead"?: {"seq", "link"}}
+//      "inviterEmail"?, "chainHead"?: {"seq", "link"}, "manifestCounter"?}
 //
 // where `name` is base64url of the space's name as a `kem1` envelope of kind `"space-name"`. Nothing here is trusted: the
 // name opens only through the chain's commitment (`openCommittedName`), the state beside it only says whether an
 // invitation was accepted (the chain doesn't record that), and every fact about people and keys is the chain's.
 // `inviterEmail` is the email of `invitedBy`, given until the account is confirmed (an older server gives none).
-// It only labels that account, where the chain names the same one. `chainHead` is the last record of the space's chain
-// (servers from 0.5.1 on): it only says that something of the space changed since it was last read.
+// It only labels that account, where the chain names the same one. `chainHead` is the last record of the space's chain and
+// `manifestCounter` the number of its signed list of items (servers from 0.5.1 on): they only say that something of the
+// space changed since it was last read.
 //
 // Pure Dart, no Flutter.
 
@@ -108,7 +109,7 @@ List<ListedSpace> parseSpaceList(Object? raw) {
         inviter: invitedBy is String && email is String && email.isNotEmpty && email.length <= _emailLimit
             ? (account: invitedBy, email: email)
             : null,
-        head: head is Map<String, Object?> ? '${head['seq']} ${head['link']}' : null,
+        head: head is Map<String, Object?> ? '${head['seq']} ${head['link']} ${item['manifestCounter']}' : null,
       ),
     );
   }
