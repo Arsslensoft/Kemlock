@@ -21,6 +21,7 @@ import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/files.dart';
 import 'package:kemlock/platform/network.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
@@ -319,6 +320,21 @@ void main() {
         expect(find.text(t(status).toUpperCase()), findsAtLeastNWidgets(1), reason: status);
       }
       expect(find.text(t('sends.status.unreadable')), findsOneWidget);
+    });
+
+    testWidgets("a Send's sheet shows the status as the list does, its buttons in line with its text", (tester) async {
+      final service = _FakeService()..listed = [_owned(_send(4, maxAccess: 1, accessCount: 1), 'Used one')];
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+      final inList = tester.widget<StatusTag>(find.byType(StatusTag)).tone;
+      expect(inList, StatusTone.warning);
+
+      await tapOn(tester, find.text('Used one'));
+      final sheet = find.byType(SendDetailSheet);
+      expect(tester.widget<StatusTag>(find.descendant(of: sheet, matching: find.byType(StatusTag))).tone, inList);
+      final title = tester.getTopLeft(find.descendant(of: sheet, matching: find.text('Used one'))).dx;
+      expect(tester.getTopLeft(find.descendant(of: sheet, matching: find.byIcon(Icons.copy_rounded))).dx, title);
     });
 
     testWidgets('shows the empty state when nothing is listed', (tester) async {

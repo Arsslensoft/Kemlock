@@ -1,6 +1,7 @@
 // A Send link another app shares: it opens at once, asks for a password only when the server says so, shows a
 // text where Copy goes through the secret clipboard, saves it as a note, and fetches a file once however often it is
 // saved. The server is a MockClient that answers as Klavidor Server's public routes do.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,6 +13,7 @@ import 'package:http/testing.dart';
 import 'package:kemlock/crypto/account/argon2id.dart';
 import 'package:kemlock/crypto/account/encoding.dart';
 import 'package:kemlock/crypto/account/send.dart';
+import 'package:kemlock/features/sends/open_send_sheet.dart';
 import 'package:kemlock/features/sends/received_send_sheet.dart';
 import 'package:kemlock/features/sends/send_link.dart';
 import 'package:kemlock/features/sends/sends_providers.dart';
@@ -171,6 +173,22 @@ void main() {
     app.shared.send(const SharedText('Meet me at nine.'));
     await pumpUntil(tester, find.byType(ShareSheet));
     expect(find.byType(ReceivedSendSheet), findsNothing);
+  });
+
+  testWidgets('a link that was pasted opens the Send, and closing it leaves no empty field behind', (tester) async {
+    final hosted = await _Hosted.text(tester);
+    final app = _SendsApp(tester, hosted);
+    await app.start();
+    unawaited(showOpenSendSheet(app.shell));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), hosted.link);
+    await tester.pump();
+    await tester.tap(find.text(t('sends.openSheet.open')));
+    await _until(tester, find.text('on the fridge'));
+
+    await tapOn(tester, find.text(t('sends.received.close')));
+    expect(find.byType(ReceivedSendSheet), findsNothing);
+    expect(find.byType(OpenSendSheet), findsNothing);
   });
 
   testWidgets('a server with a certificate the phone doesn’t trust is asked about, for that Send alone', (tester) async {
