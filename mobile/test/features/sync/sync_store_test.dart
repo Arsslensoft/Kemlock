@@ -119,7 +119,7 @@ void main() {
   test('asks for a sync once new settings are saved', () async {
     await store().load(session);
     var requests = 0;
-    final stop = store().onSyncRequest(() => requests++);
+    final stop = store().onSyncRequest(({changed = false}) => requests++);
 
     await store().saveSettings(settings, session);
     expect(requests, 1);

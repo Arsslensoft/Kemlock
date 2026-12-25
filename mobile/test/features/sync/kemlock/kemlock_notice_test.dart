@@ -42,7 +42,7 @@ Future<({SyncSheetKit kit, FakePushTokens push, List<int> requests})> _open(
   );
   await kit.save(const SyncSettings(kemlock: _target));
   final requests = <int>[];
-  final stop = kit.sync.onSyncRequest(() => requests.add(1));
+  final stop = kit.sync.onSyncRequest(({changed = false}) => requests.add(1));
   addTearDown(stop);
   await tester.pumpAndSettle();
   requests.clear();
