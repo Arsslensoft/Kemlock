@@ -23,6 +23,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/secure_note.dart';
@@ -159,9 +160,14 @@ class SyncScheduler {
   Timer? _settle;
   Timer? _period;
 
-  /// The next try after a run the server refused part of for asking too often, and how many seconds that server wants.
+  /// The next try after a run that didn't reach a server, or that a server refused part of for asking too often, and in how
+  /// many seconds.
   Timer? _later;
   int? _wait;
+
+  /// Whether the run under way didn't reach a server, and how many in a row before it didn't.
+  var _missed = false;
+  var _unreached = 0;
   void Function()? _stopRequests;
 
   /// Loads the vault's sync settings and syncs with them. If they can't be
@@ -272,6 +278,7 @@ class SyncScheduler {
     _busy++;
     _later?.cancel();
     _wait = null;
+    _missed = false;
     store.setRunning(true);
     try {
       final revision = _revision;
@@ -567,6 +574,8 @@ class SyncScheduler {
       // The vault locked while the result was written: the next unlock syncs again
     } finally {
       _running = false;
+      _unreached = _missed ? _unreached + 1 : 0;
+      if (_missed) _wait ??= min(15 << min(_unreached - 1, 2), 60);
       // Once disposed, the store was unloaded and may belong to the next session's scheduler
       if (!_disposed) store.setRunning(false);
       if (_again && !_disposed) {
@@ -583,11 +592,14 @@ class SyncScheduler {
     }
   }
 
-  /// Keeps how long the server wants this device to wait, when [error] is its refusal of one request too many.
+  /// Keeps how long the server wants this device to wait, when [error] is its refusal of one request too many, or that no
+  /// server was reached.
   void _noteWait(Object? error) {
     if (error case KmError(problem: KmProblem.rateLimited, :final retryAfter)) {
       final wait = (retryAfter ?? 60).clamp(5, 60);
       if (wait > (_wait ?? 0)) _wait = wait;
+    } else if (error != null && problemOf(error) == SyncProblem.network) {
+      _missed = true;
     }
   }
 

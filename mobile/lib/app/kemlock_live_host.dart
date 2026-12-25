@@ -10,6 +10,7 @@ import '../features/sync/kemlock/km_live.dart';
 import '../features/sync/kemlock/km_models.dart';
 import '../features/sync/kemlock_approval.dart';
 import '../features/sync/kemlock_nonces.dart';
+import '../features/sync/sync.dart' show SyncProblem, kemlockScope;
 import '../features/sync/sync_store.dart';
 import '../platform/network.dart';
 import '../platform/pinned_http.dart' show CertificatePins;
@@ -71,6 +72,10 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       (_, _) => _update(),
     );
     ref.listenManual(offlineProvider, (_, _) => _update());
+    // A sync reached the server again: the socket doesn't wait out what it backed off by while there was no network
+    ref.listenManual(syncProvider.select((sync) => sync.status[kemlockScope]?.problem), (before, now) {
+      if (before == SyncProblem.network && now == null && _lost > 0) _restart();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _update());
   }
 
@@ -129,7 +134,9 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
   }
 
   /// A certificate was taken back: the socket may rest on it, so it is closed and opened anew.
-  void _takenBack(String _) {
+  void _takenBack(String _) => _restart();
+
+  void _restart() {
     final live = _live;
     if (live == null) return;
     _live = null;
