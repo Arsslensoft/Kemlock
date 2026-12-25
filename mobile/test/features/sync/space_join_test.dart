@@ -4,7 +4,6 @@
 // alone: the account must already have compared a fingerprint for the space (an anchor is stored with the record of that
 // comparison, and none is made here), and the person is asked first, naming the Owner. Once they agree, the phone merges its copy
 // of the file into the space once and writes the file no more. The phone that moved the space goes on bridging it.
-import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -13,7 +12,6 @@ import 'package:kemlock/features/spaces/space_bridge.dart';
 import 'package:kemlock/features/spaces/space_head_store.dart' show SpaceAnchors;
 import 'package:kemlock/features/spaces/space_scope.dart' show serverItemUuid;
 import 'package:kemlock/features/spaces/space_types.dart' show SpaceRole;
-import 'package:kemlock/features/spaces/space_verify.dart' show ChainAnchor;
 import 'package:kemlock/features/sync/kemlock/km_account.dart';
 import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/sync.dart';
@@ -57,11 +55,8 @@ void main() {
       family.dav.respond = (request) async => http.Response('', 500);
     }
     final store = <String, Object?>{};
-    // An anchor without the record of a comparison is what a chain read once leaves: the phone never compared anyone's digits
-    if (anchored && !compared) {
-      final seen = ChainAnchor.of(family.server.state, family.server.chain.entries)!;
-      store['anchors'] = jsonDecode(jsonEncode(SpaceAnchors({familyUuid: seen}).toJson()));
-    }
+    // The phone has yet to compare the fingerprint: its owner made the space, so only a restored server asks it to
+    if (anchored && !compared) store.addAll(restoredStore(family.server));
     final source = anchored && compared ? await anchoredSourceOn(family.server, account, store) : sourceOn(family.server, account, store);
     final plain = familySpace(family.target.key);
     final phone = await openRig(
@@ -306,8 +301,8 @@ void main() {
         final made = await MovedFamily.make(sam);
         final revisions = {for (final item in made.server.items.values) item.id: item.revision};
 
-        // The server lists the account confirmed in the space, but this phone never compared its fingerprint: the anchor it holds
-        // is a chain seen once
+        // The server lists the account confirmed in the space, but this phone hasn't compared its fingerprint since the server was
+        // restored
         final (:family, :phone, :writesBefore, :store) = await joiningPhone(sam, compared: false, state: state, family: made);
 
         final note = phone.space(familyId).onServer!;

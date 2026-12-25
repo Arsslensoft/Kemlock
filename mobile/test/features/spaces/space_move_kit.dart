@@ -11,6 +11,7 @@ import 'package:kemlock/crypto/account/sig1.dart';
 import 'package:kemlock/features/spaces/km_server_spaces.dart';
 import 'package:kemlock/features/spaces/server_spaces.dart';
 import 'package:kemlock/features/spaces/space_head_store.dart' show SpaceAnchors;
+import 'package:kemlock/features/spaces/space_restore.dart' show ChainRestore;
 import 'package:kemlock/features/spaces/space_scope.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/spaces/space_verify.dart' show ChainAnchor;
@@ -108,6 +109,22 @@ Map<String, Object?> comparedStore(FakeSpaceServer server) => {
   ),
 };
 
+/// A restore of [server]'s records that was accepted, after which the fingerprint has to be compared again.
+ChainRestore acceptedRestore(FakeSpaceServer server) => ChainRestore(seq: server.chain.entries.length, link: Uint8List(32), at: 1);
+
+/// The store of a phone that accepted a restored server and hasn't compared the fingerprint since. Nothing vouches for the chain
+/// then, not even the key of the person who made the space.
+Map<String, Object?> restoredStore(FakeSpaceServer server) => {
+  'anchors': jsonDecode(
+    jsonEncode(
+      SpaceAnchors(const {})
+          .restoring(familyUuid, acceptedRestore(server))
+          .remembering(familyUuid, ChainAnchor.of(server.state, server.chain.entries)!)
+          .toJson(),
+    ),
+  ),
+};
+
 /// The entries of the family: [accounts] with 0.1.0's ids (`acc-1`, never a UUID) and as many logins, the first half with
 /// UUID ids and the rest with 16-hex ids, every one with the space [familyId] as its `spaceId`.
 ({List<OtpAccount> accounts, List<Login> logins}) familyEntries({int accounts = 20, int logins = 20, int at = 100}) => (
@@ -144,6 +161,7 @@ KmSpaceSync syncFor(
   String? Function()? homeDown,
   Uri Function()? homeUrl,
   bool compared = false,
+  bool restored = false,
 }) {
   final connection = KmConnection(
     api: KmApi(server.client),
@@ -165,7 +183,7 @@ KmSpaceSync syncFor(
     loadAnchor: (space) async => compared ? ChainAnchor.of(server.state, server.chain.entries) : null,
     loadCompared: (space) async => compared,
     saveAnchor: (space, anchor, {afterFence = false, compared = false}) async {},
-    loadRestores: (space) async => const [],
+    loadRestores: (space) async => [if (restored) acceptedRestore(server)],
     saveRestore: (space, restore) async {},
     homeDown: homeDown,
     homeUrl: homeUrl,
