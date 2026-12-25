@@ -26,4 +26,9 @@ void main() {
     ).allMatches(_repo('README.md')).map((match) => match[1]!.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 -]'), '').replaceAll(' ', '-'));
     expect(headings, contains(supportPage.fragment));
   });
+
+  test('the donation page is the account of the Sponsor button', () {
+    final account = RegExp(r'^github: (\S+)$', multiLine: true).firstMatch(_repo('.github/FUNDING.yml'))?[1];
+    expect(donationPage, Uri.parse('https://github.com/sponsors/$account'));
+  });
 }
