@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/export/export_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/json.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
+import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/files.dart';
@@ -227,9 +229,7 @@ void main() {
 
     await verify(tester);
 
-    final ok = t('export.verify.ok', {'accounts': 1, 'services': 0});
-    final items = t('export.verify.items', {'keys': 1, 'notes': 1, 'files': 2, 'passkeys': 1});
-    expect(find.text('$ok $items'), findsOneWidget);
+    expect(find.text(t('export.verify.ok', {'list': '1 account, 1 key, 1 note, 2 attached files, 1 passkey'})), findsOneWidget);
   });
 
   testWidgets('the check fails, by name, for a file missing from the archive', (tester) async {
@@ -425,8 +425,7 @@ void main() {
       expect(payload!.contacts, contacts);
       await verify(tester);
 
-      final ok = t('export.verify.ok', {'accounts': 1, 'services': 0});
-      expect(find.text('$ok ${t('export.verify.contacts', {'count': 2})}'), findsOneWidget);
+      expect(find.text(t('export.verify.ok', {'list': '1 account, 2 keys of other people'})), findsOneWidget);
     });
 
     testWidgets('are in the plain file', (tester) async {
@@ -491,5 +490,50 @@ void main() {
 
     final payload = await importVault(utf8.decode(files.saved.single.bytes), 'export password', deriveKey: fastKdf);
     expect(payload.logins.map((login) => login.id), ['l1', 'l2']);
+  });
+
+  group('the check compares what was easy to miss', () {
+    const all = (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 1);
+    late String exported;
+
+    setUp(() async {
+      exported = await exportVault(
+        const [_account],
+        const [],
+        'export password',
+        logins: const [Login(id: 'l1', name: 'Larkspur Mail', password: 'hunter2', addedAt: 0)],
+        cards: const [PaymentCard(id: 'c1', name: 'Everyday Visa', number: '4111111111111111', addedAt: 0)],
+        identities: const [Identity(id: 'i1', name: 'Me', addedAt: 0)],
+        deriveKey: fastKdf,
+      );
+    });
+
+    Future<void> check(WidgetTester tester, ExportedCounts counts) async {
+      await pumpOnPage(
+        tester,
+        SingleChildScrollView(
+          child: VerifyBackup(exported: exported, counts: counts),
+        ),
+        overrides: [fastExportKey],
+      );
+      await verify(tester);
+    }
+
+    testWidgets('a backup with every login, card and identity is verified, and they are named', (tester) async {
+      await check(tester, all);
+      expect(find.text(t('export.verify.ok', {'list': '1 account, 1 login, 1 card, 1 identity'})), findsOneWidget);
+    });
+
+    for (final (kind, counts) in [
+      ('login', (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 2, cards: 1, identities: 1)),
+      ('card', (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 2, identities: 1)),
+      ('identity', (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 2)),
+    ]) {
+      testWidgets('a backup that lacks one $kind is not', (tester) async {
+        await check(tester, counts);
+        expect(find.textContaining('not everything in your vault is in it'), findsOneWidget);
+        expect(find.textContaining('Verified'), findsNothing);
+      });
+    }
   });
 }
