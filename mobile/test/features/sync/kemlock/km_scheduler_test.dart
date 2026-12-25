@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:kemlock/core/providers.dart';
 import 'package:kemlock/core/storage/key_value_store.dart';
+import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/features/sync/kemlock/km_backend.dart';
 import 'package:kemlock/features/sync/kemlock/km_models.dart';
 import 'package:kemlock/features/sync/removal_guard.dart' show RemovalChoice;
@@ -49,6 +50,9 @@ class _Backend implements KemlockBackend {
   /// Held while set, so a test can act while a run is going.
   Completer<void>? gate;
 
+  /// Thrown by the run while set, as a server that refuses it.
+  Object? failure;
+
   /// What the run adds to the vault's accounts.
   List<OtpAccount> add = const [];
 
@@ -58,6 +62,7 @@ class _Backend implements KemlockBackend {
     choices.add(choice);
     states.add(state);
     await gate?.future;
+    if (failure case final failure?) throw failure;
     final doc = SyncDoc(accounts: [...local.accounts, ...add]);
     return (doc: doc, known: doc.ids.toList(), state: {'cursor': 'c$calls'}, skipped: 2, takenIds: const <String>[]);
   }
@@ -67,8 +72,9 @@ class _Backend implements KemlockBackend {
 }
 
 class _Timer implements Timer {
-  _Timer(this.callback);
+  _Timer(this.callback, [this.delay = Duration.zero]);
 
+  final Duration delay;
   final void Function() callback;
   var cancelled = false;
 
@@ -125,7 +131,7 @@ Future<_Setup> _setup({SyncSettings? settings, List<OtpAccount> local = const []
       },
       kemlock: backend,
       startTimer: (delay, callback) {
-        final timer = _Timer(callback);
+        final timer = _Timer(callback, delay);
         s.settleTimers.add(timer);
         return timer;
       },
@@ -196,6 +202,42 @@ void main() {
     await s.scheduler.idle;
 
     expect(s.backend.calls, 1);
+  });
+
+  test('runs again once the wait is over when the server refused one request too many', () async {
+    final s = await _setup(local: [_acct('a')]);
+    s.backend.failure = const KmError(KmProblem.rateLimited, status: 429, retryAfter: 20);
+    s.store.requestSync();
+    await s.scheduler.idle;
+    expect(s.status?.problem, SyncProblem.server);
+    expect(s.settleTimers.single.delay, const Duration(seconds: 21));
+
+    s.backend
+      ..failure = null
+      ..add = [_acct('remote')];
+    s.settleTimers.single.callback();
+    await s.scheduler.idle;
+    expect(s.backend.calls, 3);
+    expect(s.status?.problem, isNull);
+    expect(s.lists.accounts.map((a) => a.id), contains('remote'));
+    expect(s.settleTimers, hasLength(1), reason: 'nothing is left to wait for');
+  });
+
+  test('waits a minute at most, not at all for another failure, and not while the app is behind', () async {
+    final s = await _setup(local: [_acct('a')]);
+    s.backend.failure = const KmError(KmProblem.network);
+    s.store.requestSync();
+    await s.scheduler.idle;
+    expect(s.settleTimers, isEmpty);
+
+    s.backend.failure = const KmError(KmProblem.rateLimited, status: 429, retryAfter: 90000);
+    s.store.requestSync();
+    await s.scheduler.idle;
+    expect(s.settleTimers.single.delay, const Duration(seconds: 61));
+    s.scheduler.setVisible(false);
+    s.settleTimers.single.callback();
+    await s.scheduler.idle;
+    expect(s.backend.calls, 3);
   });
 
   test('a run that raced a change the user made is thrown away and redone', () async {
