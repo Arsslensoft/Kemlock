@@ -32,13 +32,16 @@ typedef BundleOffer = ({KeyBundle bundle, Uint8List bundleSignature});
 
 /// What the server told of a space's members, checked against the chain.
 class SpaceMembers {
-  const SpaceMembers({this.offers = const {}, this.reconfirm = const {}, this.names = const {}});
+  const SpaceMembers({this.offers = const {}, this.reconfirm = const {}, this.declined = const {}, this.names = const {}});
 
   /// By account id, the bundles to compare and confirm.
   final Map<String, BundleOffer> offers;
 
   /// The confirmed members the server says need a fresh comparison.
   final Set<String> reconfirm;
+
+  /// The invited accounts that declined. The chain still has them as invited: they have no key in it to sign with.
+  final Set<String> declined;
 
   /// By account id, what the server calls the member.
   final Map<String, String> names;
@@ -76,6 +79,7 @@ class SpaceMembersClient {
     }
     final offers = <String, BundleOffer>{};
     final reconfirm = <String>{};
+    final declined = <String>{};
     final names = <String, String>{};
     for (final item in list) {
       if (item is! Map<String, Object?>) {
@@ -94,6 +98,10 @@ class SpaceMembersClient {
       final name = _text(item['name']) ?? _text(item['email']);
       if (name != null) {
         names[id] = name;
+      }
+      if (member.status == MemberStatus.invited && item['state'] == 'revoked') {
+        declined.add(id);
+        continue;
       }
       final needs = item['needsReconfirmation'] == true;
       final offer = await _offer(item, id);
@@ -114,7 +122,7 @@ class SpaceMembersClient {
         }
       }
     }
-    return SpaceMembers(offers: offers, reconfirm: reconfirm, names: names);
+    return SpaceMembers(offers: offers, reconfirm: reconfirm, declined: declined, names: names);
   }
 
   /// The member's bundle and its signature when they are the account's own: of [id], at the key version the server says,

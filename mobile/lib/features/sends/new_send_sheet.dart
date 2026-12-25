@@ -200,7 +200,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
   @override
   Widget build(BuildContext context) {
     final made = _made;
-    if (made != null) return SendLinkSheet(link: made.link);
+    if (made != null) return SendLinkSheet(link: made.link, hasPassword: made.send.hasPassword);
     final p = context.palette;
     final offline = ref.watch(offlineProvider);
     final away = ref.watch(kemlockAwayProvider);
@@ -314,6 +314,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
           ]),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.opens.limit'),
             control: AppSwitch(value: _limitOpens, onChanged: _busy ? null : (on) => setState(() => _limitOpens = on)),
           ),
@@ -349,6 +350,7 @@ class _NewSendSheetState extends ConsumerState<NewSendSheet> {
           ),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.hideEmail'),
             secondary: context.t('sends.hideEmail.hint'),
             control: AppSwitch(value: _hideEmail, onChanged: _busy ? null : (on) => setState(() => _hideEmail = on)),

@@ -13,6 +13,7 @@ import '../../i18n/messages.dart';
 import '../../models/contact.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../keys/key_bridge.dart' show pgpReadersMessageId;
 import '../pgp/pgp_people.dart' show groupedFingerprint;
 import 'mail_caller.dart';
 import 'mail_keys.dart';
@@ -115,6 +116,7 @@ class MailKeyPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(vaultControllerProvider.select((state) => state.keys));
     final keys = offered(readMailKeys(ref.read), address);
+    final newerOnly = keys.where((k) => pgpReadersMessageId(k.info) == 'keys.pgp.readers.standard');
     return MailRequestPage(
       title: context.t('mail.pick.title', {'app': caller.name}),
       actions: [TextButton(onPressed: onCancel, child: Text(context.t('mail.lock.cancel')))],
@@ -138,6 +140,13 @@ class MailKeyPicker extends ConsumerWidget {
                   ),
               ],
             ),
+          ),
+        // Someone with an older program can't open a mail signed with one, and only finds out from the other side
+        if (newerOnly.isNotEmpty)
+          AppAlert(
+            key: const ValueKey('pick-post-quantum'),
+            severity: AlertSeverity.info,
+            child: Text(context.t('mail.pick.postQuantum', {'keys': newerOnly.map((k) => k.title).join(', ')})),
           ),
       ],
     );

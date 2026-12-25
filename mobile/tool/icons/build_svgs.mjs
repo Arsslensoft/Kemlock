@@ -6,7 +6,7 @@
 // it a white K, translated 2 left, with a keyhole cut in its stem. It is the
 // same as the unlocked icon in the browser's toolbar (tool/icons/unlocked.svg
 // in Klavidor-browser). The icon has no gradient, sheen or shadow; only the
-// wordmark's letters are metal.
+// light wordmark's letters are metal.
 //
 // The wordmark's "lavidor" is set in Geist SemiBold and turned into outlines
 // here (no <text>), so it draws the same everywhere without the font.
@@ -32,17 +32,8 @@ const gradient = (id, y1, y2, stops) =>
   stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('') +
   `</linearGradient>`;
 
-// The wordmark's letters: steel on dark, gunmetal on light.
-const steel = gradient('steel', 18, 82, [
-  [0, '#FAFBFD'],
-  [0.28, '#DCE1E8'],
-  [0.48, '#A4ACB8'],
-  [0.52, '#5D6673'],
-  [0.58, '#8F98A4'],
-  [0.78, '#D3D8DF'],
-  [0.92, '#EEF1F4'],
-  [1, '#A9B0BA'],
-]);
+// The wordmark's letters: plain and light on dark, gunmetal on light.
+const LETTERS = '#F3F4F6';
 const gun = gradient('gun', 18, 82, [
   [0, '#5A606A'],
   [0.45, '#3A3F47'],
@@ -322,7 +313,7 @@ const wordmark = (accent, textFill, defs) =>
     defs,
     'Klavidor',
   );
-files['klavidor-wordmark-dark.svg'] = wordmark(ACCENT, 'url(#steel)', steel);
+files['klavidor-wordmark-dark.svg'] = wordmark(ACCENT, LETTERS, '');
 files['klavidor-wordmark-light.svg'] = wordmark(ACCENT_INK, 'url(#gun)', gun);
 
 for (const [name, body] of Object.entries(files)) writeFileSync(join(out, name), body);

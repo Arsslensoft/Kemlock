@@ -532,6 +532,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       // Signed in again to the same account, which was checked above: its settings and what sync knows of its items stay
       final resumed = resumedTarget(before, done.target) ?? done.target;
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: resumed), vaultSession);
+      store.signedInAgain();
       if (mounted) _passwordText.clear();
       widget.onResumed?.call();
       return;

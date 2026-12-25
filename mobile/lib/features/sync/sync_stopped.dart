@@ -109,7 +109,11 @@ class LeftSpacesNotice extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(context.t('sync.leftSpace')),
-            TextButton(onPressed: () => unawaited(_remove(context, ref)), child: Text(context.t('sync.leftSpace.remove'))),
+            TextButton(
+              style: textAlignedButton,
+              onPressed: () => unawaited(_remove(context, ref)),
+              child: Text(context.t('sync.leftSpace.remove')),
+            ),
           ],
         ),
       ),
@@ -136,7 +140,11 @@ class SyncStoppedNotice extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(context.t('sync.stopped')),
-            TextButton(onPressed: () => unawaited(showSyncSheet(context)), child: Text(context.t('sync.stopped.open'))),
+            TextButton(
+              style: textAlignedButton,
+              onPressed: () => unawaited(showSyncSheet(context)),
+              child: Text(context.t('sync.stopped.open')),
+            ),
           ],
         ),
       ),

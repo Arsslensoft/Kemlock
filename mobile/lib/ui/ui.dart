@@ -26,6 +26,7 @@ export 'widgets/rolling_text.dart';
 export 'widgets/scrim.dart';
 export 'widgets/search_field.dart';
 export 'widgets/segmented_control.dart';
+export 'widgets/spaced_column.dart';
 export 'widgets/spinner.dart';
 export 'widgets/status_bar_scrim.dart';
 export 'widgets/status_tag.dart';

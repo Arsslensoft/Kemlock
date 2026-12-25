@@ -22,8 +22,8 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-/// The Klavidor wordmark: the keyhole K, then "lavidor" in steel on the dark
-/// theme and gunmetal on the light one. [label] is what screen readers say.
+/// The Klavidor wordmark: the keyhole K, then "lavidor" in plain light letters
+/// on the dark theme and gunmetal on the light one. [label] is what screen readers say.
 class BrandWordmark extends StatelessWidget {
   const BrandWordmark({super.key, this.height = 24, required this.label});
 

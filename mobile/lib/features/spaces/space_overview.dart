@@ -33,6 +33,7 @@ class SpaceSheetData {
     this.memberNames = const {},
     this.offers = const {},
     this.reconfirm = const {},
+    this.declined = const {},
     this.recordTimes = const {},
   });
 
@@ -52,6 +53,9 @@ class SpaceSheetData {
   /// whose new bundle the chain doesn't record yet also has an offer.
   final Set<String> reconfirm;
 
+  /// The invited accounts that declined, until they are taken out or invited again.
+  final Set<String> declined;
+
   /// By `seq`, the time the record was made, to date a key.
   final Map<int, int> recordTimes;
 
@@ -64,6 +68,7 @@ class SpaceSheetData {
           memberNames: {...names, ...memberNames},
           offers: offers,
           reconfirm: reconfirm,
+          declined: declined,
           recordTimes: recordTimes,
         );
 
@@ -87,14 +92,18 @@ bool allows(SpaceState state, ChainAction Function() make) {
   }
 }
 
-/// The state a member row shows: the chain's status, with what the server adds for an invitation that was accepted, and
+/// The state a member row shows: the chain's status, with what the server adds for an invitation that was answered, and
 /// the replacement of a key pair that nobody compared, and a confirmed member the server says needs a fresh comparison.
-String memberStatus(SpaceMember member, {required bool accepted, bool reconfirm = false}) {
+String memberStatus(SpaceMember member, {required bool accepted, bool declined = false, bool reconfirm = false}) {
   if (member.status == MemberStatus.removed) {
     return 'removed';
   }
   if (member.status == MemberStatus.invited) {
-    return accepted ? 'accepted' : 'invited';
+    return declined
+        ? 'declined'
+        : accepted
+        ? 'accepted'
+        : 'invited';
   }
   if (reconfirm) {
     return 'reconfirm';
@@ -179,7 +188,13 @@ class MembersSection extends StatelessWidget {
   Widget _row(BuildContext context, SpaceMember member) {
     final p = context.palette;
     final you = member.id == account;
-    final status = memberStatus(member, accepted: data.offers.containsKey(member.id), reconfirm: data.reconfirm.contains(member.id));
+    final declined = data.declined.contains(member.id);
+    final status = memberStatus(
+      member,
+      accepted: data.offers.containsKey(member.id),
+      declined: declined,
+      reconfirm: data.reconfirm.contains(member.id),
+    );
     final manageable = !you && allows(state, () => buildRemoveAction(state: state, by: account, member: member.id, at: 0));
     final resend = onResend;
     final roles = [
@@ -211,7 +226,7 @@ class MembersSection extends StatelessWidget {
             spacing: 8,
             overflowSpacing: 8,
             children: [
-              if (resend != null && manageable && member.status == MemberStatus.invited && !data.offers.containsKey(member.id))
+              if (resend != null && manageable && status == 'invited')
                 TextButton(
                   key: actionKey('member-resend', member.id),
                   onPressed: enabled ? () => resend(member.id) : null,
@@ -221,7 +236,7 @@ class MembersSection extends StatelessWidget {
                 TextButton(
                   key: actionKey('member-remove', member.id),
                   onPressed: enabled ? () => onRemove(member.id) : null,
-                  child: Text(context.t(member.isConfirmed ? 'space.member.remove' : 'space.member.revoke')),
+                  child: Text(context.t(member.isConfirmed || declined ? 'space.member.remove' : 'space.member.revoke')),
                 ),
               if (roles.isNotEmpty && member.isConfirmed)
                 PopupMenuButton<SpaceRole>(

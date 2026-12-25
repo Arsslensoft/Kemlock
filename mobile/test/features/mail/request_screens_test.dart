@@ -46,6 +46,22 @@ void main() {
       expect(said.toSet(), hasLength(said.length));
     });
 
+    testWidgets('a note names the keys GnuPG cannot open mail of, and is not there without one', (tester) async {
+      final mail = await upTo(tester);
+      await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
+      expect(find.text(t('mail.pick.title', {'app': 'Thunderbird'})), findsOneWidget);
+      expect(find.byKey(const ValueKey('pick-post-quantum')), findsNothing);
+    });
+
+    testWidgets('a post-quantum key brings the note', (tester) async {
+      final mail = await upTo(tester);
+      // The one in GnuPG's own format signs with Ed25519, which GnuPG opens
+      await mail.addKey('pq-gnupg');
+      await mail.addKey('pq-standard');
+      await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
+      expect(find.text(t('mail.pick.postQuantum', {'keys': 'Ada, post-quantum'})), findsOneWidget);
+    });
+
     testWidgets('picking allows the key for the app and hands back its id', (tester) async {
       final mail = await upTo(tester);
       final call = mail.call(OpenPgp.getSignKeyId);

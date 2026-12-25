@@ -192,7 +192,9 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
     }
   }
 
-  Widget _chips(String label, List<Widget> chips) => Column(
+  Widget _chips(String label, List<Widget> chips) => _labelled(label, Wrap(spacing: 8, runSpacing: 4, children: chips));
+
+  Widget _labelled(String label, Widget child) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: 6,
     children: [
@@ -200,7 +202,7 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
         label,
         style: AppType.body2.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w600),
       ),
-      Wrap(spacing: 8, runSpacing: 4, children: chips),
+      child,
     ],
   );
 
@@ -309,6 +311,7 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
           ]),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.opens.limit'),
             secondary: context.t('sends.edit.opens.min', {'count': send.accessCount}),
             control: AppSwitch(value: _limitOpens, onChanged: editing ? (on) => setState(() => _limitOpens = on) : null),
@@ -326,16 +329,19 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
               ),
             ),
           if (send.hasPassword)
-            SegmentedControl<_Password>(
-              options: [
-                SegmentOption(value: _Password.keep, label: context.t('sends.edit.password.keep')),
-                SegmentOption(value: _Password.change, label: context.t('sends.edit.password.change')),
-                SegmentOption(value: _Password.remove, label: context.t('sends.edit.password.remove')),
-              ],
-              value: _passwordMode,
-              onChanged: editing ? (mode) => setState(() => _passwordMode = mode) : (_) {},
-              semanticLabel: context.t('sends.password'),
-              size: SegmentSize.small,
+            _labelled(
+              context.t('sends.password'),
+              SegmentedControl<_Password>(
+                options: [
+                  SegmentOption(value: _Password.keep, label: context.t('sends.edit.password.keep')),
+                  SegmentOption(value: _Password.change, label: context.t('sends.edit.password.change')),
+                  SegmentOption(value: _Password.remove, label: context.t('sends.edit.password.remove')),
+                ],
+                value: _passwordMode,
+                onChanged: editing ? (mode) => setState(() => _passwordMode = mode) : (_) {},
+                semanticLabel: context.t('sends.password'),
+                size: SegmentSize.small,
+              ),
             ),
           if (!send.hasPassword || _passwordMode == _Password.change)
             SecretSelection(
@@ -358,12 +364,14 @@ class _SendEditSheetState extends ConsumerState<SendEditSheet> {
             ),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.hideEmail'),
             secondary: context.t('sends.hideEmail.hint'),
             control: AppSwitch(value: _hideEmail, onChanged: editing ? (on) => setState(() => _hideEmail = on) : null),
           ),
           GroupRow(
             first: true,
+            inset: 0,
             primary: context.t('sends.edit.on'),
             secondary: context.t('sends.edit.on.hint'),
             control: AppSwitch(value: _on, onChanged: editing ? (on) => setState(() => _on = on) : null),

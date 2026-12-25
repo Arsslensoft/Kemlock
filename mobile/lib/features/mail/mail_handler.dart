@@ -375,14 +375,20 @@ class MailHandler {
   /// The key IDs for the addresses of `user_ids`. The mail app encrypts to
   /// them by ID next, with no address left to tell what a check covers, so
   /// a checked contact found for an address its check does not cover is
-  /// asked about here, as encrypting asks about an unchecked one.
+  /// asked about here, as encrypting asks about an unchecked one. An address
+  /// with no key stops it for the same reason: FairEmail asks for the sender
+  /// and the recipients at once, and would encrypt to the sender alone.
   _Outcome _keyIds(MailCall call, MailApp app, MailKeys keys) {
     final ids = <int>{};
     final unchecked = <String>[];
+    final missing = <String>[];
     for (final userId in _strings(call.extras['user_ids'])) {
-      final address = mailAddress(userId);
-      if (address == null) continue;
+      final address = mailAddress(userId) ?? userId.trim().toLowerCase();
       final found = keys.recipientsFor(address);
+      if (found.own.isEmpty && found.contacts.isEmpty) {
+        missing.add(address);
+        continue;
+      }
       ids
         ..addAll(found.own.map((k) => k.keyId))
         ..addAll(found.contacts.map((k) => k.keyId));
@@ -392,9 +398,15 @@ class MailHandler {
         }
       }
     }
+    if (missing.isNotEmpty) return _missingKeys(call, missing);
     if (unchecked.isNotEmpty) return _ask(UncheckedStep(unchecked));
     return _answer(_success({'key_ids': ids.toList()}));
   }
+
+  /// [addresses] have no key: the person is told, or the mail app alone when it only tries.
+  _Outcome _missingKeys(MailCall call, List<String> addresses) => call.extras['opportunistic'] == true
+      ? _answer(_error(OpenPgp.opportunisticMissingKeys, _messages.t('mail.error.missingKeys', {'addresses': addresses.join(', ')})))
+      : _ask(MissingKeysStep(addresses));
 
   Map<String, Object?> _autocryptStatus(MailCall call, MailKeys keys) {
     final userIds = _strings(call.extras['user_ids']);
@@ -536,12 +548,7 @@ class MailHandler {
         addContact(k, address: address.toLowerCase());
       }
     }
-    if (missing.isNotEmpty) {
-      if (call.extras['opportunistic'] == true) {
-        return _answer(_error(OpenPgp.opportunisticMissingKeys, _messages.t('mail.error.missingKeys', {'addresses': missing.join(', ')})));
-      }
-      return _ask(MissingKeysStep(missing));
-    }
+    if (missing.isNotEmpty) return _missingKeys(call, missing);
     if (recipients.isEmpty) return _answer(_error(OpenPgp.noUserIds, _messages.t('mail.error.noRecipient')));
     if (unchecked.isNotEmpty) return _ask(UncheckedStep([for (final k in unchecked) k.contact.id]));
     MailOwnKey? signer;

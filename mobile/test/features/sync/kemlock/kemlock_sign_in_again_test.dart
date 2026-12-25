@@ -141,6 +141,9 @@ void main() {
     // The sync sheet again, not the sign-in's last step
     expect(find.text(t('sync.now')), findsOneWidget);
     expect(find.text(t('kemlock.signIn')), findsNothing);
+    // And it doesn't ask for the sign-in that was just made, while the sync that follows runs
+    expect(find.byKey(const ValueKey('kemlock-sign-in-again')), findsNothing);
+    expect(find.text(t('sync.problem.sessionEnded')), findsNothing);
   });
 
   testWidgets('a certificate trusted while signing in again is still trusted at the next start, the sign-in left there', (tester) async {

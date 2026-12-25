@@ -14,6 +14,7 @@ import '../features/sync/account/account_emergency_access.dart' show emergencyRe
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
 import '../features/sync/kemlock/km_host.dart' show KmHost;
+import '../features/sync/kemlock/km_reads.dart';
 import '../features/sync/kemlock_host_factory.dart';
 import '../features/sync/kemlock_matching.dart';
 import '../features/sync/kemlock_move.dart';
@@ -153,6 +154,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
       anchors: kmAnchorsOf(anchors, session),
       clock: ref.read(clockProvider),
+      reads: KmReads(clock: ref.read(clockProvider)),
       pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false), pushToken),
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it

@@ -148,7 +148,7 @@ final _serverAnswerProvider = FutureProvider.autoDispose<_ServerAnswer>((ref) as
         for (final MapEntry(:key, :value) in holds.entries) {
           if (!listed.contains(key)) continue;
           try {
-            final names = await source.collectionNames(key, value.chain);
+            final names = (await source.openNames(key, value.chain)).collections;
             collections.addAll(names);
             if (session != null) await sync.keepSpaceNames(session, account: account, collections: {key: names});
           } catch (_) {

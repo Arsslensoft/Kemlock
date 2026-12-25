@@ -533,7 +533,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       widget.onChanged?.call(next);
     } on SpaceActionError catch (e) {
       if (mounted) {
-        setState(() => _problem = e.problem.name);
+        // The reason of the server's `collection-needs-editor`
+        setState(() => _problem = e.detail == 'needs-editor' ? 'needsEditor' : e.problem.name);
       }
     } catch (_) {
       if (mounted) {
@@ -638,6 +639,12 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
     final collection = _inviteCollection;
     final grants = {if (collection != null && _state.collections.containsKey(collection)) collection: _invitePermission};
     final email = _foundEmail;
+    // Someone who declined is still in the space's records as invited
+    if (_data.declined.contains(found.account) && _state.member(found.account)?.status == MemberStatus.invited) {
+      if (!await _make(() => actions.remove(found.account))) {
+        return;
+      }
+    }
     if (await _make(() => actions.invite(found.account, _inviteRole, grants: grants))) {
       _typed[found.account] = email;
       _back();

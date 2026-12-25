@@ -18,6 +18,7 @@ import 'kemlock/km_failover.dart' show KmAway;
 import 'kemlock/km_files.dart';
 import 'kemlock/km_host.dart';
 import 'kemlock/km_models.dart' show KemlockTarget;
+import 'kemlock/km_reads.dart';
 import 'kemlock/km_session.dart';
 import 'kemlock/km_sync.dart' show KmAnchors;
 import 'kemlock_nonces.dart';
@@ -132,6 +133,7 @@ KmHost makeKmHost({
   void Function(bool enabled)? onMatching,
   bool Function()? sameVault,
   Future<void> Function()? flush,
+  KmReads? reads,
 }) {
   final made = _hosts.putIfAbsent(base64Encode(session.publicKey), () => []);
   late final KmHost host;
@@ -156,6 +158,7 @@ KmHost makeKmHost({
     dedupSites: dedupSites,
     onHints: onHints,
     onMatching: onMatching,
+    reads: reads,
   );
   made.add(host);
   return host;

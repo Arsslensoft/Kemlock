@@ -123,6 +123,18 @@ void main() {
     expect(find.textContaining('alice@example.com'), findsOneWidget);
     expect(find.textContaining(alice.id.substring(0, 8)), findsNothing);
 
+    // Answered, she still can't open the space's name: the page goes on naming the person, not the start of an id
+    await pumpScreen(
+      tester,
+      Scaffold(
+        key: const ValueKey('answered'),
+        body: source.sheetFor((id: entry.id, name: entry.name, status: 'accepted', inviter: entry.inviter)),
+      ),
+    );
+    await until(tester, find.byType(ServerSpaceSheet));
+    expect(find.text('Invitation from alice@example.com'), findsOneWidget);
+    expect(find.text(entry.name), findsNothing);
+
     // The chain says Alice invited her: a server that names someone else is not repeated
     server.listExtra = {'invitedBy': bob.id};
     expect((await tester.runAsync(source.load))!.single.inviter, isNull);

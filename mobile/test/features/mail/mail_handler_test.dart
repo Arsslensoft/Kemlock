@@ -291,22 +291,21 @@ void main() {
       expect(keyIdOf('00000000000000000000000080000000000000FF'), isNegative);
     });
 
-    test('an address with no key gives none, and an expired key is left out', () async {
+    test('an address with no key is asked about, and so is one whose key expired', () async {
       await phone.addContact(
         'c-expired',
         'keys/gnupg/expiry/expired.public.asc',
         name: 'Fixture Expired',
         fingerprint: 'C303A83AA9ECEFCCE8BEA40B1E31F533F9E4D55B',
       );
-      final answer = await send(
-        _call(
-          OpenPgp.getKeyIds,
-          extras: {
-            'user_ids': ['nobody@example.org', 'expired@example.org'],
-          },
-        ),
+      final call = _call(
+        OpenPgp.getKeyIds,
+        extras: {
+          'user_ids': ['nobody@example.org', 'expired@example.org'],
+        },
       );
-      expect(answer.result, {'result_code': 1, 'key_ids': <int>[]});
+      expect((await send(call)).result, {'result_code': 2});
+      expect(stepOf(call), isA<MissingKeysStep>().having((s) => s.addresses, 'addresses', ['nobody@example.org', 'expired@example.org']));
     });
 
     test("GET_KEY hands over a contact's public key, and no secret", () async {
@@ -523,6 +522,45 @@ void main() {
       expect(quiet.result, {
         'result_code': 0,
         'error': {'id': OpenPgp.opportunisticMissingKeys, 'message': contains('nobody@example.org')},
+      });
+    });
+
+    test('the key IDs for an address with no key bring up the missing keys, and not the keys of the others alone', () async {
+      // FairEmail asks for the sender and the recipients at once, and then encrypts to the keys it was given
+      final call = _call(
+        OpenPgp.getKeyIds,
+        extras: {
+          'user_ids': ['Nobody <nobody@example.org>', 'ed25519@example.org'],
+        },
+      );
+      expect((await send(call)).result, {'result_code': 2});
+      expect(stepOf(call), isA<MissingKeysStep>().having((s) => s.addresses, 'addresses', ['nobody@example.org']));
+
+      final quiet = await send(
+        _call(
+          OpenPgp.getKeyIds,
+          extras: {
+            'user_ids': ['nobody@example.org', 'ed25519@example.org'],
+            'opportunistic': true,
+          },
+        ),
+      );
+      expect(quiet.result, {
+        'result_code': 0,
+        'error': {'id': OpenPgp.opportunisticMissingKeys, 'message': contains('nobody@example.org')},
+      });
+
+      final known = await send(
+        _call(
+          OpenPgp.getKeyIds,
+          extras: {
+            'user_ids': ['ed25519@example.org'],
+          },
+        ),
+      );
+      expect(known.result, {
+        'result_code': 1,
+        'key_ids': [keyIdOf(edFingerprint)],
       });
     });
 

@@ -21,6 +21,7 @@ import 'package:kemlock/features/sync/kemlock/km_sends_api.dart';
 import 'package:kemlock/features/sync/sync_store.dart';
 import 'package:kemlock/platform/files.dart';
 import 'package:kemlock/platform/network.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart' show tapOn;
@@ -45,6 +46,7 @@ KmSend _send(
   int n, {
   String kind = sendKindText,
   bool disabled = false,
+  bool hasPassword = false,
   int? maxAccess,
   int accessCount = 0,
   DateTime? expiresAt,
@@ -58,7 +60,7 @@ KmSend _send(
     meta: Uint8List(40),
     sealedKey: Uint8List(sendSealedKeyLength),
     payload: Uint8List(40),
-    hasPassword: false,
+    hasPassword: hasPassword,
     accessCount: accessCount,
     hideEmail: false,
     disabled: disabled,
@@ -95,7 +97,10 @@ class _FakeService extends SendsService {
     made.add(input);
     final error = makeError;
     if (error != null) throw error;
-    return MadeSend(send: _send(90), link: 'https://kem.example.com/#/send/AAAAAAAAAAAAAAAAAAAAAA/${'B' * 43}');
+    return MadeSend(
+      send: _send(90, hasPassword: input.password?.isNotEmpty ?? false),
+      link: 'https://kem.example.com/#/send/AAAAAAAAAAAAAAAAAAAAAA/${'B' * 43}',
+    );
   }
 
   @override
@@ -241,6 +246,32 @@ void main() {
       expect(controller.text, isEmpty);
     });
 
+    testWidgets('a Send with a password says that the link alone does not open it', (tester) async {
+      final app = _SheetsApp(tester, _FakeService());
+      await app.start();
+      await app.openNewSend();
+      await fill(app);
+      await tester.enterText(_field('sends.password'), 'hunter2');
+      await tester.pump();
+
+      await tester.tap(find.text(t('sends.make')));
+      await app.pumpFor(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('sends.link.body.password')), findsOneWidget);
+      expect(find.text(t('sends.link.body')), findsNothing);
+    });
+
+    testWidgets('its switches are in line with the fields around them', (tester) async {
+      final app = _SheetsApp(tester, _FakeService());
+      await app.start();
+      await app.openNewSend();
+
+      final field = tester.getTopLeft(_field('sends.field.name')).dx;
+      expect(tester.getTopLeft(find.text(t('sends.opens.limit'))).dx, field);
+      expect(tester.getTopLeft(find.text(t('sends.hideEmail'))).dx, field);
+    });
+
     testWidgets('says so when offline mode is on, and offers nothing to make', (tester) async {
       final app = _SheetsApp(tester, _FakeService());
       await app.start();
@@ -289,6 +320,21 @@ void main() {
         expect(find.text(t(status).toUpperCase()), findsAtLeastNWidgets(1), reason: status);
       }
       expect(find.text(t('sends.status.unreadable')), findsOneWidget);
+    });
+
+    testWidgets("a Send's sheet shows the status as the list does, its buttons in line with its text", (tester) async {
+      final service = _FakeService()..listed = [_owned(_send(4, maxAccess: 1, accessCount: 1), 'Used one')];
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openPage();
+      final inList = tester.widget<StatusTag>(find.byType(StatusTag)).tone;
+      expect(inList, StatusTone.warning);
+
+      await tapOn(tester, find.text('Used one'));
+      final sheet = find.byType(SendDetailSheet);
+      expect(tester.widget<StatusTag>(find.descendant(of: sheet, matching: find.byType(StatusTag))).tone, inList);
+      final title = tester.getTopLeft(find.descendant(of: sheet, matching: find.text('Used one'))).dx;
+      expect(tester.getTopLeft(find.descendant(of: sheet, matching: find.byIcon(Icons.copy_rounded))).dx, title);
     });
 
     testWidgets('shows the empty state when nothing is listed', (tester) async {

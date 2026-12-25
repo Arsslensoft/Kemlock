@@ -23,6 +23,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math';
 
 import '../../crypto/account/encoding.dart' show Owner;
 import '../../models/secure_note.dart';
@@ -35,6 +36,7 @@ import '../spaces/space_head_store.dart';
 import '../spaces/space_manifest.dart' show SpaceManifestProblem;
 import '../spaces/space_scope.dart' show isServerSpaceId, rescopedTo, serverSpaceUuidOrNull;
 import 'attachment_sync.dart';
+import 'kemlock/km_api.dart' show KmError, KmProblem;
 import 'kemlock/km_backend.dart';
 import 'kemlock/km_files.dart' show kmUnsentFilesOf;
 import 'kemlock/km_models.dart';
@@ -157,6 +159,15 @@ class SyncScheduler {
 
   Timer? _settle;
   Timer? _period;
+
+  /// The next try after a run that didn't reach a server, or that a server refused part of for asking too often, and in how
+  /// many seconds.
+  Timer? _later;
+  int? _wait;
+
+  /// Whether the run under way didn't reach a server, and how many in a row before it didn't.
+  var _missed = false;
+  var _unreached = 0;
   void Function()? _stopRequests;
 
   /// Loads the vault's sync settings and syncs with them. If they can't be
@@ -207,6 +218,7 @@ class SyncScheduler {
     kemlock?.dispose();
     _settle?.cancel();
     _period?.cancel();
+    _later?.cancel();
     _stopRequests?.call();
     if (unload) {
       store.unload();
@@ -264,6 +276,9 @@ class SyncScheduler {
     }
     _running = true;
     _busy++;
+    _later?.cancel();
+    _wait = null;
+    _missed = false;
     store.setRunning(true);
     try {
       final revision = _revision;
@@ -325,6 +340,7 @@ class SyncScheduler {
           }
           // One side of a moved space that failed (its file or its server) shows as the scope's problem; the other side synced
           final failure = result.failure;
+          _noteWait(failure);
           statuses.add((
             key,
             ScopeStatus(
@@ -340,6 +356,7 @@ class SyncScheduler {
           }
           return failure == null;
         } catch (e) {
+          _noteWait(e);
           statuses.add((
             key,
             ScopeStatus(
@@ -366,6 +383,7 @@ class SyncScheduler {
           confirmed = await spaces.confirmedSpaces(spacesTarget);
           statuses.add((kemlockSpacesScope, ScopeStatus(lastSyncAt: _clock().millisecondsSinceEpoch)));
         } catch (e) {
+          _noteWait(e);
           statuses.add((kemlockSpacesScope, ScopeStatus(problem: problemOf(e))));
         }
       }
@@ -556,14 +574,32 @@ class SyncScheduler {
       // The vault locked while the result was written: the next unlock syncs again
     } finally {
       _running = false;
+      _unreached = _missed ? _unreached + 1 : 0;
+      if (_missed) _wait ??= min(15 << min(_unreached - 1, 2), 60);
       // Once disposed, the store was unloaded and may belong to the next session's scheduler
       if (!_disposed) store.setRunning(false);
       if (_again && !_disposed) {
         _again = false;
         _busy++;
         unawaited(Future(run).whenComplete(_leave));
+      } else if (_wait case final wait? when !_disposed) {
+        // Not left to the five-minute sync: what another device just changed would show that much later
+        _later = _startTimer(Duration(seconds: wait + 1), () {
+          if (_visible) _trigger();
+        });
       }
       _leave();
+    }
+  }
+
+  /// Keeps how long the server wants this device to wait, when [error] is its refusal of one request too many, or that no
+  /// server was reached.
+  void _noteWait(Object? error) {
+    if (error case KmError(problem: KmProblem.rateLimited, :final retryAfter)) {
+      final wait = (retryAfter ?? 60).clamp(5, 60);
+      if (wait > (_wait ?? 0)) _wait = wait;
+    } else if (error != null && problemOf(error) == SyncProblem.network) {
+      _missed = true;
     }
   }
 

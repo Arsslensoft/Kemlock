@@ -28,9 +28,12 @@ Future<void> showSendLinkSheet(BuildContext context, String link) => showAppBott
 
 /// A Send's link with Copy and Share. [onDone] closes it; by default it pops the route it is in.
 class SendLinkSheet extends ConsumerStatefulWidget {
-  const SendLinkSheet({super.key, required this.link, this.onDone});
+  const SendLinkSheet({super.key, required this.link, this.hasPassword = false, this.onDone});
 
   final String link;
+
+  /// Whether the link alone doesn't open the Send, which the sheet then says.
+  final bool hasPassword;
   final VoidCallback? onDone;
 
   @override
@@ -78,7 +81,7 @@ class _SendLinkSheetState extends ConsumerState<SendLinkSheet> {
         FilledButton(onPressed: widget.onDone ?? () => Navigator.of(context).pop(), child: Text(context.t('sends.link.done'))),
       ],
       children: [
-        SheetText(context.t('sends.link.body')),
+        SheetText(context.t(widget.hasPassword ? 'sends.link.body.password' : 'sends.link.body')),
         SecretSelection(
           child: TextField(
             enableIMEPersonalizedLearning: false,
