@@ -1212,24 +1212,7 @@ class _EditPanelState extends ConsumerState<_EditPanel> {
               ),
             ],
             const SizedBox(height: 6),
-            MergeSemantics(
-              child: InkWell(
-                onTap: () => setState(() => _noCodes = !_noCodes),
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Checkbox(value: _noCodes, onChanged: (value) => setState(() => _noCodes = value ?? false)),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(context.t('accountSheet.noBackupCodes'), style: AppType.body1.copyWith(color: p.text)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            CheckRow(value: _noCodes, onChanged: (on) => setState(() => _noCodes = on), title: context.t('accountSheet.noBackupCodes')),
             const SizedBox(height: 14),
             // One under the other when the text is too large for both on a line
             OverflowBar(

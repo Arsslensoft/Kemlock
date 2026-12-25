@@ -295,16 +295,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
 
   /// The switch for the attached files of an export of this mode.
   Widget _filesTile(BuildContext context, {required bool value, required ValueChanged<bool> onChanged, required String hint}) {
-    final p = context.palette;
-    return CheckboxListTile(
-      value: value,
-      onChanged: _loading ? null : (on) => onChanged(on ?? false),
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      title: Text(context.t('export.files.include'), style: AppType.body1.copyWith(color: p.text)),
-      subtitle: Text(hint, style: AppType.caption.copyWith(color: p.textSecondary)),
-    );
+    return CheckRow(value: value, onChanged: _loading ? null : onChanged, title: context.t('export.files.include'), hint: hint);
   }
 
   @override
@@ -369,11 +360,6 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
         // The accounts kept on a security key: their names ride along, their secrets do not.
         if (vault.keyAccounts.isNotEmpty)
           Text(context.t('export.onKey', {'count': vault.keyAccounts.length}), style: AppType.caption.copyWith(color: p.textSecondary)),
-        if (items && !_done)
-          Text(
-            context.t(carriesFiles ? (_encrypted ? 'export.items.archive' : 'export.items.archivePlain') : 'export.items.older'),
-            style: AppType.caption.copyWith(color: p.textSecondary),
-          ),
         // Attached files go in an encrypted export unless the person switches them off; a plain export's switch is below its warning
         if (attached > 0 && !_done && _encrypted)
           _filesTile(
@@ -383,11 +369,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
             hint: context.t('export.files.includeHint'),
           ),
         if (tooLarge && !_done) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.files.tooLarge'))),
-        // A version from before logins reads the rest of the file, and passes them over
-        if (logins > 0 && !_done) Text(context.t('export.logins.older'), style: AppType.caption.copyWith(color: p.textSecondary)),
-        // The same for cards and identities, and a plain file shows their numbers and codes
-        if (cards + identities > 0 && !_done)
-          Text(context.t('export.cards.older'), style: AppType.caption.copyWith(color: p.textSecondary)),
+        // A plain file shows the numbers and codes of cards and identities
         if (cards + identities > 0 && !_done && !_encrypted)
           AppAlert(
             severity: AlertSeverity.warning,
@@ -408,10 +390,6 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               ],
             ),
           ),
-        // Sending to another app on the phone: shown only once export is switched on (plan task 8.6)
-        if (!_done) const CredentialExportRow(),
-        // A CSV, a list of links or a Bitwarden JSON, to move to another manager: plain text, behind its own warning
-        if (!_done) const PlainExportRow(),
         Divider(height: 1, color: p.divider),
         if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
         if (_done) ...[
@@ -471,7 +449,6 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                 label: context.t('export.field.password'),
                 helperText: context.t('export.field.passwordHelper'),
                 enabled: !_loading,
-                autofocus: true,
                 textInputAction: TextInputAction.next,
                 onChanged: (value) => setState(() => _password = value),
               ),
@@ -488,6 +465,18 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               if (_loading) WorkingNote(caption: context.t('export.loading')),
             ]),
           ),
+        if (!_done) ...[
+          Divider(height: 1, color: p.divider),
+          const SpacedColumn(
+            spacing: 16,
+            children: [
+              // Sending to another app on the phone: shown only once export is switched on (plan task 8.6)
+              CredentialExportRow(),
+              // A CSV, a list of links or a Bitwarden JSON, to move to another manager: plain text, behind its own warning
+              PlainExportRow(),
+            ],
+          ),
+        ],
       ]),
     );
   }

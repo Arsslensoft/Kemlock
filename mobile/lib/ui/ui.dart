@@ -12,6 +12,7 @@ export 'widgets/app_dialog.dart';
 export 'widgets/app_switch.dart';
 export 'widgets/bottom_sheet.dart';
 export 'widgets/brand_mark.dart';
+export 'widgets/check_row.dart';
 export 'widgets/code_digits.dart';
 export 'widgets/confirm_dialog.dart';
 export 'widgets/countdown_ring.dart';

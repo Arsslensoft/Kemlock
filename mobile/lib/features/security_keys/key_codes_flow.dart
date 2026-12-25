@@ -202,7 +202,6 @@ class _KeyPasswordDialogState extends State<KeyPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final b = context.bmc;
     final title = context.t('keyCodes.password.title');
     return AppDialog(
       semanticLabel: title,
@@ -235,30 +234,12 @@ class _KeyPasswordDialogState extends State<KeyPasswordDialog> {
             decoration: InputDecoration(labelText: context.t('keyCodes.password.label')),
           ),
           const SizedBox(height: 6),
-          MergeSemantics(
-            child: InkWell(
-              onTap: () => setState(() => _remember = !_remember),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: _remember,
-                      onChanged: (value) => setState(() => _remember = value ?? false),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(context.t('keyCodes.password.remember'), style: AppType.body1.copyWith(color: p.text)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          CheckRow(
+            value: _remember,
+            onChanged: (on) => setState(() => _remember = on),
+            title: context.t('keyCodes.password.remember'),
+            hint: context.t('keyCodes.password.remember.detail'),
           ),
-          Text(context.t('keyCodes.password.remember.detail'), style: AppType.caption.copyWith(color: b.faint)),
         ],
       ),
       actions: [

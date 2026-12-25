@@ -289,25 +289,11 @@ class _RecoveryKitSheetState extends ConsumerState<RecoveryKitSheet> {
               ],
             ),
           if (total == 1 && hasCodes)
-            CheckboxListTile(
-              value: _withCodes,
-              onChanged: (value) => setState(() => _withCodes = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              title: Text(context.t('recovery.kit.withCodes'), style: AppType.body1.copyWith(color: p.text)),
-            ),
+            CheckRow(value: _withCodes, onChanged: (on) => setState(() => _withCodes = on), title: context.t('recovery.kit.withCodes')),
           AppAlert(severity: AlertSeverity.info, child: Text(context.t('recovery.kit.onceHint'))),
           if (_newKit != null) Text(context.t('recovery.kit.takesEffect'), style: body),
           if (_replacementKit != null || _newKit != null)
-            CheckboxListTile(
-              value: _saved,
-              onChanged: (value) => setState(() => _saved = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
-              contentPadding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              title: Text(context.t('recovery.kit.replacement.saved'), style: AppType.body1.copyWith(color: p.text)),
-            ),
+            CheckRow(value: _saved, onChanged: (on) => setState(() => _saved = on), title: context.t('recovery.kit.replacement.saved')),
         ],
         TextButton.icon(
           onPressed: _printing ? null : _print,
