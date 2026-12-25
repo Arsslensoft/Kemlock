@@ -188,6 +188,43 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
 
   String _when(DateTime? at) => at == null ? context.t('kemlock.devices.never') : syncTime(context, at.millisecondsSinceEpoch);
 
+  Widget _device(KmDevice device) {
+    final p = context.palette;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    device.name,
+                    style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
+                  ),
+                  SheetText(context.t('kemlock.devices.lastSeen', {'when': _when(device.lastSeen)})),
+                  if (device.trusted) Text(context.t('kemlock.devices.trusted'), style: AppType.caption.copyWith(color: p.textSecondary)),
+                ],
+              ),
+            ),
+          ),
+          if (device.current)
+            Text(context.t('kemlock.devices.thisPhone'), style: AppType.caption.copyWith(color: context.bmc.accentText))
+          else
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: p.error, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              onPressed: _busy ? null : () => _signOut(device),
+              child: Text(context.t('kemlock.devices.signOut')),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -210,38 +247,11 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
             ),
           if (_notice case final notice?) AppAlert(severity: AlertSeverity.info, child: Text(notice)),
           if (_busy && devices == null) const LinearProgressIndicator(),
-          for (final device in devices ?? const <KmDevice>[])
+          if (devices != null && devices.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 2,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        device.name,
-                        style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    if (device.current)
-                      Text(context.t('kemlock.devices.thisPhone'), style: AppType.caption.copyWith(color: context.bmc.accentText)),
-                    if (device.trusted)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 8),
-                        child: Text(context.t('kemlock.devices.trusted'), style: AppType.caption.copyWith(color: p.textSecondary)),
-                      ),
-                  ],
-                ),
-                SheetText(context.t('kemlock.devices.lastSeen', {'when': _when(device.lastSeen)})),
-                if (!device.current)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      style: TextButton.styleFrom(foregroundColor: p.error),
-                      onPressed: _busy ? null : () => _signOut(device),
-                      child: Text(context.t('kemlock.devices.signOut')),
-                    ),
-                  ),
+                for (final (index, device) in devices.indexed) ...[if (index > 0) const Divider(height: 1), _device(device)],
               ],
             ),
           if (others > 0)
