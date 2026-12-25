@@ -74,7 +74,7 @@ void main() {
     test('are the ones the server lists with the account confirmed', () async {
       final container = containerOf();
 
-      expect(await sourceOf(alice, invited(), container).confirmedSpaces(), [space], reason: 'Alice made the space');
+      expect(await sourceOf(alice, invited(), container).confirmedSpaces(), {space: null}, reason: 'Alice made the space');
       expect(await sourceOf(bob, invited(), container).confirmedSpaces(), isEmpty, reason: 'Bob’s invitation waits to be confirmed');
     });
 
@@ -82,7 +82,7 @@ void main() {
       final container = containerOf();
       final chain = invited()..confirm(alice, bob);
 
-      expect(await sourceOf(bob, chain, container).confirmedSpaces(), [space]);
+      expect(await sourceOf(bob, chain, container).confirmedSpaces(), {space: null});
     });
   });
 

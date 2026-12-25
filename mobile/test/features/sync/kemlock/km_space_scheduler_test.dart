@@ -72,6 +72,10 @@ class _Spaces implements KemlockSpacesBackend {
   /// The spaces the server lists as confirmed.
   List<String> confirmed = const [];
 
+  /// Whether the server names the last record of each space's chain, and what it names when that isn't the first.
+  var heads = true;
+  final records = <String, String>{};
+
   /// Thrown by the list.
   Object? listFailure;
 
@@ -98,12 +102,12 @@ class _Spaces implements KemlockSpacesBackend {
   var skipped = 1;
 
   @override
-  Future<List<String>> confirmedSpaces(KemlockTarget target) async {
+  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) async {
     lists++;
     if (listFailure case final failure?) {
       throw failure;
     }
-    return confirmed;
+    return {for (final space in confirmed) space: heads ? records[space] ?? '0 first' : null};
   }
 
   @override
@@ -293,7 +297,7 @@ void main() {
   });
 
   group('after a change', () {
-    Future<_Setup> opened() async {
+    Future<_Setup> opened({bool heads = true}) async {
       final s = await _setup(
         sees: true,
         start: false,
@@ -303,7 +307,9 @@ void main() {
           _acct('a1', spaceId: _spaceA),
         ],
       );
-      s.spaces.skipped = 0;
+      s.spaces
+        ..skipped = 0
+        ..heads = heads;
       await s.scheduler.start();
       await s.scheduler.idle;
       expect(s.spaces.runs, [_spaceA, _spaceB], reason: 'every space on open');
@@ -344,19 +350,56 @@ void main() {
       expect(s.spaces.runs, hasLength(4), reason: 'Sync now reads them all');
     });
 
-    test('reads a space again whose run failed, after a while', () async {
+    test('reads a space whose run failed at the next change, and shows its problem until then', () async {
       final s = await opened();
       s.spaces.failures[_spaceA] = const KmError(KmProblem.network);
       s.seen = const SpaceItemsSeen(cursor: '2', bySpace: {_spaceA: 'x'});
       await told(s);
+      expect(s.status[_spaceA]?.problem, SyncProblem.network);
       s.spaces.failures.clear();
       s.seen = const SpaceItemsSeen(cursor: '3', bySpace: {_spaceA: 'x'});
       await told(s);
-      expect(s.spaces.runs, [_spaceA], reason: 'not for a change elsewhere right after');
+      expect(s.spaces.runs, [_spaceA, _spaceA]);
+      expect(s.status[_spaceA]?.problem, isNull);
+    });
+
+    test('leaves a space that waits for new keys alone for a while, and goes on saying so', () async {
+      final s = await opened();
+      s.spaces.failures[_spaceA] = const SpaceSyncError(SpaceSyncIssue.keysPending);
+      s.seen = const SpaceItemsSeen(cursor: '2', bySpace: {_spaceA: 'x'});
+      await told(s);
+      final last = s.status[_spaceA];
+      expect(last?.problem, SyncProblem.spaceKeysPending);
+      s.seen = const SpaceItemsSeen(cursor: '3', bySpace: {_spaceA: 'x'});
+      await told(s);
+      expect(s.spaces.runs, [_spaceA]);
+      expect(s.status[_spaceA], last);
       s.now = s.now.add(SpaceRuns.apart);
       s.seen = const SpaceItemsSeen(cursor: '4', bySpace: {_spaceA: 'x'});
       await told(s);
       expect(s.spaces.runs, [_spaceA, _spaceA]);
+    });
+
+    test('reads a space whose chain has another last record, though an item changed elsewhere too', () async {
+      final s = await opened();
+      s.spaces.records[_spaceB] = '7 other';
+      s.seen = const SpaceItemsSeen(cursor: '2');
+      await told(s);
+      expect(s.spaces.runs, [_spaceB]);
+    });
+
+    test('with a server that names no records, a change is followed by a run over every space', () async {
+      final s = await opened(heads: false);
+      s.now = s.now.add(const Duration(seconds: 10));
+      s.seen = const SpaceItemsSeen(cursor: '2');
+      await told(s);
+      expect(s.spaces.runs, isEmpty);
+      expect(s.delays.last, const Duration(seconds: 50));
+      s.scheduler.setVisible(false);
+      s.now = s.now.add(const Duration(seconds: 50));
+      s.settleTimers.last.callback();
+      await s.scheduler.idle;
+      expect(s.spaces.runs, [_spaceA, _spaceB], reason: 'also while the app is behind');
     });
 
     test('reads every space when nothing explains it, at most twice a minute', () async {

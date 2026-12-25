@@ -104,7 +104,7 @@ class _Server implements KemlockBackend, KemlockSpacesBackend {
       _run(own, local, state);
 
   @override
-  Future<List<String>> confirmedSpaces(KemlockTarget target) async => [space];
+  Future<Map<String, String?>> confirmedSpaces(KemlockTarget target) async => {space: null};
 
   @override
   Future<KmSyncResult> syncSpace(
