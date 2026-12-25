@@ -238,7 +238,7 @@ final spaceNameProvider = Provider.autoDispose.family<String?, String?>(
 /// Loads, keeps and changes the open vault's sync settings, and passes on
 /// requests to sync.
 class SyncNotifier extends Notifier<SyncSnapshot> {
-  final _requests = <VoidCallback>{};
+  final _requests = <void Function({bool changed})>{};
   RemovalChoice? _removalChoice;
   final _restartFiles = <String>{};
 
@@ -681,15 +681,16 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     }
   }
 
-  /// Asks the scheduler to sync as soon as it can ("Sync now", or settings changed).
-  void requestSync() {
+  /// Asks the scheduler to sync as soon as it can ("Sync now", or settings changed). [changed] when the server only told of a
+  /// change made elsewhere: the server spaces it didn't touch are left out.
+  void requestSync({bool changed = false}) {
     for (final listener in [..._requests]) {
-      listener();
+      listener(changed: changed);
     }
   }
 
   /// Calls [listener] on each [requestSync]; returns the call that stops it.
-  VoidCallback onSyncRequest(VoidCallback listener) {
+  VoidCallback onSyncRequest(void Function({bool changed}) listener) {
     _requests.add(listener);
     return () => _requests.remove(listener);
   }

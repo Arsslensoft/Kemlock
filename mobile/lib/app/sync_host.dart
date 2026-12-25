@@ -222,6 +222,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
           }
         },
       ),
+      itemsSeen: kemlock.spaceItemsSeen,
       anchors: anchors,
       deletions: ref.read(pendingDeletionsProvider),
       afterSync: controller.purgeTrash,

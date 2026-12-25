@@ -156,7 +156,7 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       case KmLiveFrame.sync:
         // What the spaces were read as a moment ago may be what changed
         _liveHost?.reads?.forget();
-        ref.read(syncProvider.notifier).requestSync();
+        ref.read(syncProvider.notifier).requestSync(changed: true);
       case KmLiveFrame.approval:
         unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
     }
