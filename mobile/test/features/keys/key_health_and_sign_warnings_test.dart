@@ -40,7 +40,7 @@ void main() {
       await app.settle();
 
       expect(find.byKey(const ValueKey('key-health')), findsOneWidget);
-      expect(find.text('1 weak · 1 not post-quantum'), findsOneWidget);
+      expect(find.text('1 weak · 1 not quantum-safe'), findsOneWidget);
 
       await app.tap(find.byKey(const ValueKey('key-health')));
       expect(find.byType(KeyHealthSheet), findsOneWidget);
