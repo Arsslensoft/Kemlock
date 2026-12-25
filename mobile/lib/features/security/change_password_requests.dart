@@ -29,7 +29,7 @@ import '../spaces/space_policies_provider.dart';
 import '../spaces/space_reports_source.dart';
 import '../spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../spaces/space_state.dart';
-import '../sync/kemlock/km_api.dart' show KmError;
+import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import 'space_reports.dart';
 
 /// The verified chain of the space [login] belongs to, with its collections, or null when this phone holds none of it.
@@ -142,28 +142,50 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
 
   /// Reads the requests of every space the account may hold some in: after each sync.
   Future<void> refreshAll() async {
+    if (_refreshing) {
+      _again = true;
+      return;
+    }
+    _refreshing = true;
+    try {
+      do {
+        _again = false;
+        await _refreshAll();
+      } while (_again);
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  var _refreshing = false;
+  var _again = false;
+
+  Future<void> _refreshAll() async {
     final spaces = [
       for (final MapEntry(:key, :value) in ref.read(spacePoliciesProvider).spaces.entries)
         if (value.applies && mayHoldRequests(value.chain, value.account)) key,
     ];
     for (final space in spaces) {
-      await refresh(space);
+      // The rest would be refused as well, and count against what the server lets this phone ask in a minute
+      if (!await refresh(space)) return;
     }
   }
 
   /// Reads the requests of [space], keeps them, and takes back the ones whose login's password was changed after they were made. A
-  /// server that can't be reached leaves what was read before.
-  Future<void> refresh(String space) async {
+  /// server that can't be reached leaves what was read before. False when it can't be reached, or was asked too often.
+  Future<bool> refresh(String space) async {
     final source = _source;
     final session = ref.read(vaultControllerProvider).session;
-    if (source == null) return;
+    if (source == null) return true;
     final List<KmChangePasswordRequest> requests;
     try {
       requests = await source.changePasswordRequests(space);
+    } on KmError catch (e) {
+      return e.problem != KmProblem.rateLimited && e.problem != KmProblem.network;
     } catch (_) {
-      return;
+      return true;
     }
-    if (!_current(session)) return;
+    if (!_current(session)) return true;
     state = state.withSpace(space, requests);
     final policies = ref.read(spacePoliciesProvider);
     final hidden = ref.read(hiddenPasswordsProvider);
@@ -174,6 +196,7 @@ class ChangePasswordRequestsNotifier extends Notifier<ChangeRequests> {
     for (final request in requestsClearedByDate(requests: requests, logins: logins, space: space)) {
       await _clear(source, space, request.itemId, session);
     }
+    return true;
   }
 
   /// Asks the editors of [login] to change its password.
