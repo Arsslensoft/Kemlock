@@ -151,8 +151,11 @@ void main() {
     final seen = tester.getRect(find.text(t('kemlock.devices.lastSeen', {'when': _when(tester, _extension['lastSeenAt']! as String)})));
     expect(button.left, greaterThan(name.left));
     expect(button.center.dy, inInclusiveRange(name.top, seen.bottom));
-    // It ends where "This phone" does
-    expect(button.right, moreOrLessEquals(tester.getRect(find.text(t('kemlock.devices.thisPhone'))).right, epsilon: 1));
+    // Its words end where "This phone" does
+    expect(
+      tester.getRect(find.text(t('kemlock.devices.signOut'))).right,
+      moreOrLessEquals(tester.getRect(find.text(t('kemlock.devices.thisPhone'))).right, epsilon: 1),
+    );
   });
 
   testWidgets('nothing is signed out until the person confirms', (tester) async {

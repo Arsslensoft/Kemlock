@@ -216,7 +216,7 @@ class _KemlockDevicesSheetState extends ConsumerState<KemlockDevicesSheet> {
             Text(context.t('kemlock.devices.thisPhone'), style: AppType.caption.copyWith(color: context.bmc.accentText))
           else
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: p.error, padding: const EdgeInsets.symmetric(horizontal: 8)),
+              style: TextButton.styleFrom(foregroundColor: p.error, padding: const EdgeInsetsDirectional.only(start: 8)),
               onPressed: _busy ? null : () => _signOut(device),
               child: Text(context.t('kemlock.devices.signOut')),
             ),
