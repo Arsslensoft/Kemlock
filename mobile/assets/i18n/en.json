@@ -2953,6 +2953,7 @@
 
   "spaces.title": "Shared spaces",
   "spaces.body": "Share accounts, recovery codes, keys, notes and passkeys with family or a team; a note’s files go with it. A shared passkey lets everyone who can see it sign in as you. Everyone in a space needs access to the same WebDAV folder, such as a shared Nextcloud folder. What you put in a space syncs to everyone in it.",
+  "spaces.body.server": "Share accounts, recovery codes, keys, notes and passkeys with family or a team; a note’s files go with it. A shared passkey lets everyone who can see it sign in as you. What you put in a space syncs to everyone in it.",
   "spaces.empty": "You’re not in any space yet.",
   "spaces.row": "{count, plural, one {# item} other {# items}} · {host}",
   "spaces.invite": "Invite",
@@ -3878,6 +3879,7 @@
   "spaces.make.failed": "The space couldn’t be made.",
   "spaces.make.singleSpace": "“{space}” allows one space per member, so you can’t make another while you are in it. Leave it first.",
   "spaces.webdav.title": "Through WebDAV",
+  "spaces.webdav.body": "Everyone in the space needs access to the same WebDAV folder, such as a shared Nextcloud folder.",
   "kemlock.matching.title": "Duplicate matching",
   "kemlock.matching.switch": "Let Klavidor Server group matching logins",
   "kemlock.matching.hint": "Off by default. This phone finds duplicates without it. The server only suggests groups of logins, and this phone checks each one before it shows it.",
