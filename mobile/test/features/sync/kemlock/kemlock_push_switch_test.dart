@@ -69,6 +69,20 @@ void main() {
       expect(links.opened, [Uri.parse('https://unifiedpush.org/users/distributors/')]);
       expect(kit.settings?.kemlock?.push, isTrue, reason: 'the setting is left as it was');
     });
+
+    testWidgets('finds the one the person installed when the app comes back to the front', (tester) async {
+      final push = FakePushTokens.unifiedPush();
+      await _open(tester, push);
+      expect(tester.widget<SwitchListTile>(_tile).onChanged, isNull);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      push.installed = [_ntfy];
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('kemlock.push.unifiedpush.none')), findsNothing);
+      expect(tester.widget<SwitchListTile>(_tile).onChanged, isNotNull);
+    });
   });
 
   group('with distributors installed', () {
