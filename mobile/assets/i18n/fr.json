@@ -3010,6 +3010,7 @@
   "codeImport.check": "Comparez les codes à l’original avant d’enregistrer : la reconnaissance de texte peut confondre O et 0, ou l et 1.",
   "settings.support.title": "Soutenir Klavidor",
   "settings.support.body": "Klavidor est un logiciel libre et open source (AGPLv3).",
+  "settings.support.donate": "Faites un don sur GitHub. Klavidor est libre et open source, et toutes ses fonctions restent gratuites.",
   "backup.import.freeButton": "Importer depuis un fichier texte",
   "backup.import.freeNote": "Cette version lit les codes dans des fichiers texte. Les images et les PDF demandent des bibliothèques qui ne sont pas des logiciels libres.",
   "backup.import.notInThisBuild": "Cette version ne peut pas lire ce type de fichier.",

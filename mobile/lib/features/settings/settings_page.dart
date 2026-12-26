@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/shell_page.dart';
 import '../../app/theme_choice.dart';
+import '../../core/build_kind.dart';
 import '../../core/project_links.dart';
 import '../../core/providers.dart';
 import '../../core/toasts.dart';
@@ -484,23 +485,28 @@ class SettingsPage extends ConsumerWidget {
 }
 
 /// The one way the app asks for support: a row that says Klavidor is free and
-/// complete and opens the support page in the browser, and nothing else, ever.
+/// complete and opens a page in the browser, and nothing else, ever. The free
+/// build's goes to the donation page. The store build's goes to the README and
+/// says nothing of donations, as the App Store and Google Play refuse links to them.
 class _SupportCard extends ConsumerWidget {
   const _SupportCard();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: GroupCard(
-      child: GroupRow(
-        first: true,
-        icon: const Icon(Icons.favorite_outline_rounded),
-        primary: context.t('settings.support.title'),
-        secondary: context.t('settings.support.body'),
-        onTap: () => unawaited(ref.read(linkOpenerProvider).open(context, supportPage)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final donate = ref.watch(buildKindProvider) == BuildKind.free;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: GroupCard(
+        child: GroupRow(
+          first: true,
+          icon: const Icon(Icons.favorite_outline_rounded),
+          primary: context.t('settings.support.title'),
+          secondary: context.t(donate ? 'settings.support.donate' : 'settings.support.body'),
+          onTap: () => unawaited(ref.read(linkOpenerProvider).open(context, donate ? donationPage : supportPage)),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Turns the notifications before a PGP key expires on and off for the open

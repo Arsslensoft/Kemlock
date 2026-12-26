@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:kemlock/app/theme_choice.dart';
+import 'package:kemlock/core/build_kind.dart';
 import 'package:kemlock/core/project_links.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/crypto/keys/keys.dart' as crypto;
@@ -674,18 +675,23 @@ void main() {
   });
 
   // openspec: add-fdroid-release, design decisions 5 and 12
-  testWidgets('offers support, and opens the support page', (tester) async {
-    final links = FakeLinks();
-    await _openSettings(tester, overrides: [links.asOverride]);
+  for (final (build, body, page) in [
+    (BuildKind.free, 'settings.support.donate', donationPage),
+    (BuildKind.store, 'settings.support.body', supportPage),
+  ]) {
+    testWidgets('the ${build.name} build offers support, and opens $page', (tester) async {
+      final links = FakeLinks();
+      await _openSettings(tester, overrides: [links.asOverride, buildKindProvider.overrideWithValue(build)]);
 
-    final support = _row(t('settings.support.title'));
-    expect(find.descendant(of: support, matching: find.text(t('settings.support.body'))), findsOneWidget);
+      final support = _row(t('settings.support.title'));
+      expect(find.descendant(of: support, matching: find.text(t(body))), findsOneWidget);
 
-    await tester.tap(support);
-    await tester.pumpAndSettle();
+      await tester.tap(support);
+      await tester.pumpAndSettle();
 
-    expect(links.opened, [supportPage]);
-  });
+      expect(links.opened, [page]);
+    });
+  }
 
   testWidgets('shows sync and spaces', (tester) async {
     await _openSettings(tester);

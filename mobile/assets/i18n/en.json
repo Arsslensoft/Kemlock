@@ -3010,6 +3010,7 @@
   "codeImport.check": "Check the codes against the original before saving: text recognition can mistake O for 0, or l for 1.",
   "settings.support.title": "Support Klavidor",
   "settings.support.body": "Klavidor is free and open source software (AGPLv3).",
+  "settings.support.donate": "Donate on GitHub. Klavidor is free and open source, and every feature stays free.",
   "backup.import.freeButton": "Import from a text file",
   "backup.import.freeNote": "This build reads codes from text files. Pictures and PDFs need libraries that are not free software.",
   "backup.import.notInThisBuild": "This build can’t read that kind of file.",
