@@ -12,10 +12,6 @@
 </p>
 
 <p align="center">
-  Klavidor was called Kemlock until December 2026.
-</p>
-
-<p align="center">
   <a href="https://github.com/Arsslensoft/Klavidor/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Arsslensoft/Klavidor/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Arsslensoft/Klavidor/actions/workflows/release.yml"><img alt="Release" src="https://github.com/Arsslensoft/Klavidor/actions/workflows/release.yml/badge.svg"></a>
   <a href="https://github.com/Arsslensoft/Klavidor/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://github.com/Arsslensoft/Klavidor/actions/workflows/codeql.yml/badge.svg"></a>

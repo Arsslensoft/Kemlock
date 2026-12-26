@@ -63,7 +63,8 @@ void main() {
 
     expect(tester.getSemantics(find.bySemanticsLabel(t('export.mode.encrypted'))), isSemantics(isChecked: true));
     expect(fieldLabelled('export.field.password'), findsOneWidget);
-    expect(find.text('ML-KEM-1024'), findsOneWidget);
+    expect(find.text(t('export.chip.encrypted')), findsOneWidget);
+    expect(find.textContaining('ML-KEM'), findsNothing);
     expect(find.text(t('export.chip.accounts', {'count': 1})), findsOneWidget);
     semantics.dispose();
   });
@@ -102,7 +103,7 @@ void main() {
     expect(find.text(t('export.verify.wrongPassword')), findsOneWidget);
 
     await _verify(tester, 'long enough password');
-    expect(find.text(t('export.verify.ok', {'accounts': 1, 'services': 0})), findsOneWidget);
+    expect(find.text(t('export.verify.ok', {'list': '1 account'})), findsOneWidget);
     expect(fieldLabelled('export.verify.field'), findsNothing);
   });
 
@@ -134,7 +135,7 @@ void main() {
 
     expect(find.text(t('export.plaintext.warning')), findsOneWidget);
     expect(fieldLabelled('export.field.password'), findsNothing);
-    expect(find.text('ML-KEM-1024'), findsNothing);
+    expect(find.text(t('export.chip.encrypted')), findsNothing);
     await tapOn(tester, find.text(t('export.plaintext.button')));
 
     expect(find.text(t('export.success')), findsOneWidget);
@@ -254,7 +255,7 @@ void main() {
     await tapOn(tester, find.text(t('export.button')));
     await _verify(tester, 'long enough password');
 
-    expect(find.text(t('export.verify.ok', {'accounts': 1, 'services': 0})), findsOneWidget);
+    expect(find.text(t('export.verify.ok', {'list': '1 account'})), findsOneWidget);
     final payload = (await tester.runAsync(() => importVault(files.lastSavedText, 'long enough password', deriveKey: fastKdf)))!;
     expect(payload.keyAccounts, _onKey);
   });

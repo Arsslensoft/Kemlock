@@ -81,6 +81,8 @@ class _SearchFieldState extends State<SearchField> {
                       enableIMEPersonalizedLearning: false,
                       controller: widget.controller,
                       focusNode: _focus,
+                      // A field that keeps the focus has the keyboard over the list again once a sheet closes
+                      onTapOutside: (_) => _focus.unfocus(),
                       textInputAction: TextInputAction.search,
                       style: TextStyle(fontFamily: fontSans, fontSize: 15, color: p.text),
                       decoration: InputDecoration(

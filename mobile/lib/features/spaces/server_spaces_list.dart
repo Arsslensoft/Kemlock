@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import '../sync/kemlock_server_spaces.dart';
 import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet_frame.dart';
@@ -91,6 +92,25 @@ final spaceMoverProvider = Provider<SpaceMover?>((ref) {
   return source is SpaceMover ? source as SpaceMover : null;
 });
 
+/// The spaces, or one of them, couldn't be read: says so, and reads again when asked to.
+class ServerSpacesFailed extends StatelessWidget {
+  const ServerSpacesFailed({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => AppAlert(
+    severity: AlertSeverity.error,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.t('spaces.server.failed')),
+        TextButton(onPressed: onRetry, child: Text(context.t('spaces.server.retry'))),
+      ],
+    ),
+  );
+}
+
 /// The server spaces on the Spaces sheet.
 class ServerSpacesList extends ConsumerStatefulWidget {
   const ServerSpacesList({super.key, this.canMake = true});
@@ -106,7 +126,9 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
   List<ServerSpaceEntry>? _entries;
   var _failed = false;
   var _making = false;
-  var _makeFailed = false;
+
+  /// The message that says why the last space wasn't made, if it wasn't.
+  String? _makeFailure;
   final _name = TextEditingController();
 
   @override
@@ -169,15 +191,25 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     }
     setState(() {
       _making = true;
-      _makeFailed = false;
+      _makeFailure = null;
     });
     try {
       await source.make(name);
       _name.clear();
       await _load();
+    } on KmError catch (e) {
+      if (mounted) {
+        setState(
+          () => _makeFailure = switch (e.problem) {
+            KmProblem.network => 'spaces.make.offline',
+            KmProblem.rateLimited => 'spaces.make.tooMany',
+            _ => 'spaces.make.failed',
+          },
+        );
+      }
     } catch (_) {
       if (mounted) {
-        setState(() => _makeFailed = true);
+        setState(() => _makeFailure = 'spaces.make.failed');
       }
     }
     if (mounted) {
@@ -203,8 +235,10 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     final entries = _entries == null
         ? null
         : [
-            for (final entry in _entries!)
-              if (!represented.contains(entry.id)) entry,
+            // The invitations first: they wait for the person, and a member of many spaces wouldn't see them below the others
+            for (final invited in const [true, false])
+              for (final entry in _entries!)
+                if ((entry.status == 'invited') == invited && !represented.contains(entry.id)) entry,
           ];
     final policies = ref.watch(spacePoliciesProvider);
     final leaveOne = policies.leaveOne;
@@ -217,7 +251,13 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
           context.t('spaces.server.title'),
           style: AppType.body1.copyWith(color: p.text, fontWeight: FontWeight.w700),
         ),
-        if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.server.failed'))),
+        if (_failed)
+          ServerSpacesFailed(
+            onRetry: () {
+              setState(() => _failed = false);
+              _load();
+            },
+          ),
         // A member of two spaces, one of which allows one space per member, has to leave one of them
         if (leaveOne != null)
           AppAlert(
@@ -270,7 +310,7 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
             decoration: InputDecoration(labelText: context.t('spaces.make.name')),
             onChanged: (_) => setState(() {}),
           ),
-          if (_makeFailed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.make.failed'))),
+          if (_makeFailure case final failure?) AppAlert(severity: AlertSeverity.error, child: Text(context.t(failure))),
           if (blocked != null)
             AppAlert(
               key: serverSpacesMakeBlockedKey,

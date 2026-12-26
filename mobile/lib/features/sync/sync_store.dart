@@ -40,6 +40,7 @@ import 'kemlock/km_files.dart' show kmUnsentFilesKey, kmUnsentFilesOf;
 import 'kemlock/km_host.dart' show KmHost;
 import 'kemlock/km_models.dart';
 import 'kemlock_host_factory.dart';
+import 'kemlock_resume.dart' show needsSignIn;
 import 'removal_guard.dart';
 import 'sync.dart';
 import 'vaultwarden/vw_api.dart' show VwClientInfo;
@@ -78,6 +79,9 @@ class ScopeStatus {
   /// and only a member who can, syncing a change, gets it going again. Taking the server's copy wouldn't.
   final bool formerSigner;
 
+  /// The same, of a scope found to need no sync at [time].
+  ScopeStatus at(int time) => ScopeStatus(lastSyncAt: time, problem: problem, count: count, unsent: unsent, formerSigner: formerSigner);
+
   @override
   bool operator ==(Object other) =>
       other is ScopeStatus &&
@@ -102,6 +106,7 @@ class SyncSnapshot {
     this.status = const {},
     this.running = false,
     this.leftSpaces = const {},
+    this.unchangedSpaces = const {},
     this.listedSpaces,
     this.spaceNames = const KeptSpaceNames(),
   });
@@ -118,6 +123,9 @@ class SyncSnapshot {
   /// The server spaces this phone still holds items of though the server no longer lists the account in them.
   final Set<String> leftSpaces;
 
+  /// The server spaces the last run didn't read, because nothing in them had changed.
+  final Set<String> unchangedSpaces;
+
   /// The server spaces the account was in when the server last listed them, kept with the settings; null until it has once.
   final Set<String>? listedSpaces;
 
@@ -130,6 +138,7 @@ class SyncSnapshot {
     Map<String, ScopeStatus>? status,
     bool? running,
     Set<String>? leftSpaces,
+    Set<String>? unchangedSpaces,
     Set<String>? listedSpaces,
     KeptSpaceNames? spaceNames,
   }) => SyncSnapshot(
@@ -137,6 +146,7 @@ class SyncSnapshot {
     status: status ?? this.status,
     running: running ?? this.running,
     leftSpaces: leftSpaces ?? this.leftSpaces,
+    unchangedSpaces: unchangedSpaces ?? this.unchangedSpaces,
     listedSpaces: listedSpaces ?? this.listedSpaces,
     spaceNames: spaceNames ?? this.spaceNames,
   );
@@ -237,7 +247,7 @@ final spaceNameProvider = Provider.autoDispose.family<String?, String?>(
 /// Loads, keeps and changes the open vault's sync settings, and passes on
 /// requests to sync.
 class SyncNotifier extends Notifier<SyncSnapshot> {
-  final _requests = <VoidCallback>{};
+  final _requests = <void Function({bool changed})>{};
   RemovalChoice? _removalChoice;
   final _restartFiles = <String>{};
 
@@ -616,8 +626,25 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     if (ref.mounted) _update(state._with(status: {...state.status, scope: status}));
   }
 
+  /// The person signed in again: that the session is over is not said any more, while the sync that follows runs.
+  void signedInAgain() {
+    if (!ref.mounted) return;
+    _update(
+      state._with(
+        status: {
+          for (final MapEntry(:key, :value) in state.status.entries)
+            key: needsSignIn(value.problem) ? ScopeStatus(lastSyncAt: value.lastSyncAt, unsent: value.unsent) : value,
+        },
+      ),
+    );
+  }
+
   void setLeftSpaces(Set<String> spaces) {
     if (ref.mounted) _update(state._with(leftSpaces: spaces));
+  }
+
+  void setUnchangedSpaces(Set<String> spaces) {
+    if (ref.mounted) _update(state._with(unchangedSpaces: spaces));
   }
 
   void setRunning(bool running) {
@@ -667,15 +694,16 @@ class SyncNotifier extends Notifier<SyncSnapshot> {
     }
   }
 
-  /// Asks the scheduler to sync as soon as it can ("Sync now", or settings changed).
-  void requestSync() {
+  /// Asks the scheduler to sync as soon as it can ("Sync now", or settings changed). [changed] when the server only told of a
+  /// change made elsewhere: the server spaces it didn't touch are left out.
+  void requestSync({bool changed = false}) {
     for (final listener in [..._requests]) {
-      listener();
+      listener(changed: changed);
     }
   }
 
   /// Calls [listener] on each [requestSync]; returns the call that stops it.
-  VoidCallback onSyncRequest(VoidCallback listener) {
+  VoidCallback onSyncRequest(void Function({bool changed}) listener) {
     _requests.add(listener);
     return () => _requests.remove(listener);
   }

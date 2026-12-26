@@ -14,10 +14,10 @@ import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
 import '../keys/key_standing.dart' show pgpKeyInfoProvider;
-import '../pgp/pgp_people.dart' show groupedFingerprint, shortKeyId;
 import '../pgp/pgp_widgets.dart' show pgpVaultKeys, vaultKeyTitle;
 import 'mail_apps.dart';
 import 'mail_caller.dart';
+import 'mail_keys.dart' show pgpKeyDetail;
 import 'request_screens.dart';
 
 class MailApproveScreen extends ConsumerStatefulWidget {
@@ -116,7 +116,7 @@ class _MailApproveScreenState extends ConsumerState<MailApproveScreen> {
                     icon: const Text('PGP'),
                     primary: vaultKeyTitle(ref, key),
                     secondary: switch (ref.watch(pgpKeyInfoProvider(key.id))) {
-                      final info? => info.userIds.firstOrNull ?? groupedFingerprint(shortKeyId(info.primary.fingerprintHex)),
+                      final info? => pgpKeyDetail(vaultKeyTitle(ref, key), info),
                       null => null,
                     },
                     control: Semantics(

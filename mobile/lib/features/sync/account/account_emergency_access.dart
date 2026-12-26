@@ -514,13 +514,11 @@ class _KemlockEmergencySheetState extends ConsumerState<KemlockEmergencySheet> w
           ],
         ),
       ),
-      CheckboxListTile(
+      CheckRow(
         key: const ValueKey('emergency-compared'),
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
         value: _compared,
-        onChanged: busy ? null : (value) => setState(() => _compared = value ?? false),
-        title: Text(context.t('kemlock.acct.emergency.comparedBox')),
+        onChanged: busy ? null : (on) => setState(() => _compared = on),
+        title: context.t('kemlock.acct.emergency.comparedBox'),
       ),
       Row(
         spacing: 8,

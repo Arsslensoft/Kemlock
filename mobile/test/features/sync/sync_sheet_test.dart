@@ -318,7 +318,7 @@ void main() {
     final kit = await _open(tester);
     await _turnOn(tester, kit);
     var requests = 0;
-    kit.sync.onSyncRequest(() => requests++);
+    kit.sync.onSyncRequest(({changed = false}) => requests++);
 
     kit.sync.setScopeStatus(personalScope, const ScopeStatus(problem: SyncProblem.missing));
     await tester.pump();
@@ -377,7 +377,7 @@ void main() {
     final kit = await _open(tester);
     await _turnOn(tester, kit);
     var requests = 0;
-    kit.sync.onSyncRequest(() => requests++);
+    kit.sync.onSyncRequest(({changed = false}) => requests++);
 
     await tapButton(tester, t('sync.now'));
     expect(requests, 1);

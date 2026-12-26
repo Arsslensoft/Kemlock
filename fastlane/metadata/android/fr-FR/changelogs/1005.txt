@@ -1,0 +1,8 @@
+Ce qu’ont montré les tests de chaque fonction, sur le web, le téléphone et l’extension :
+
+• Les espaces partagés s’ouvrent plus vite et restent à jour partout
+• Si votre serveur s’arrête, l’app passe à l’autre serveur du coffre sans vous déconnecter
+• Une connexion ou une invitation refusée dit pourquoi
+• Vider la corbeille sur un appareil n’arrête plus la synchro des autres
+• Des mots simples pour les clés non post-quantiques
+• Une sauvegarde est vérifiée pour chaque type d’élément

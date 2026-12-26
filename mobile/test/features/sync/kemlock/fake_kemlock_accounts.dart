@@ -136,9 +136,13 @@ class FakeApproval {
     required this.deviceName,
     required this.createdAt,
     required this.phrase,
+    this.email,
   });
 
   final String id;
+
+  /// The address whose devices are asked.
+  final String? email;
   final Uint8List publicKey;
   final String jkt;
   final String deviceName;
@@ -193,6 +197,9 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
   /// The space whose Require SSO binds the account: each sign-in answers it with a 403 `sso-required` naming the space,
   /// once the caller's proof is right (the server's order). Null for an account no space binds.
   String? ssoRequiredSpace;
+
+  /// The reason a password sign-in with the right password is refused for (403), or null.
+  String? refusal;
 
   /// The second-step methods owed after the first step, or null for none.
   List<String>? secondStep;
@@ -329,6 +336,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
         }
         final space = ssoRequiredSpace;
         if (space != null) return problem(403, 'sso-required', extra: {'spaceId': space});
+        if (refusal case final slug?) return problem(403, slug);
         devicesSeen.add(body['device']! as Map<String, Object?>);
         return _signedIn(jkt);
       case '/auth/sso/start':
@@ -375,6 +383,7 @@ class FakeKemlockAccountServer extends FakeKemlockServer {
           deviceName: (body['device']! as Map<String, Object?>)['name']! as String,
           createdAt: created,
           phrase: phraseOverride ?? approvalPhrase(publicKey, approvalWords),
+          email: body['email'] as String?,
         );
         approvals[id] = request;
         return answer({'requestId': id, 'phrase': request.phrase, 'expiresAt': request.expiresAt.toIso8601String()}, status: 201);

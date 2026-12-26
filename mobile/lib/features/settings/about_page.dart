@@ -28,6 +28,10 @@ const _promises = [
   (icon: Icons.enhanced_encryption_outlined, titleId: 'app.about.postquantum.title', bodyId: 'app.about.postquantum.body'),
 ];
 
+/// The algorithms and protocols in use today, as the code and docs/crypto.md have them. Their names are shown here and in
+/// no ordinary screen: the section starts closed.
+const _technical = ['vault', 'password', 'server', 'signin', 'device', 'transfer'];
+
 /// About, `routes/about.tsx`: the mark, the name, the tagline and version,
 /// what the app does and what it promises, and the way to the terms. The
 /// back button, and the phone's back gesture, go to Settings.
@@ -136,6 +140,7 @@ class AboutPage extends ConsumerWidget {
             body: context.t(promise.bodyId),
             delay: Duration(milliseconds: 240 + i * 60),
           ),
+        const _TechnicalDetails(),
         SectionLabel(context.t('about.section.credits')),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -227,6 +232,101 @@ class _InfoCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The row that opens and closes the technical details, and the details themselves once opened.
+class _TechnicalDetails extends StatefulWidget {
+  const _TechnicalDetails();
+
+  @override
+  State<_TechnicalDetails> createState() => _TechnicalDetailsState();
+}
+
+class _TechnicalDetailsState extends State<_TechnicalDetails> {
+  var _open = false;
+
+  void _toggle() => setState(() => _open = !_open);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final label = context.t('about.tech.title');
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.paper,
+          border: Border.all(color: p.divider),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              button: true,
+              expanded: _open,
+              label: label,
+              onTap: _toggle,
+              excludeSemantics: true,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: _toggle,
+                  borderRadius: BorderRadius.circular(20),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 56),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              label,
+                              style: AppType.body1.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0, color: p.text),
+                            ),
+                          ),
+                          AnimatedRotation(
+                            turns: _open ? .5 : 0,
+                            duration: Motion.reduced(context) ? Duration.zero : const Duration(milliseconds: 350),
+                            curve: Ease.sheet,
+                            child: Icon(Icons.expand_more_rounded, color: p.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (_open)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 12,
+                  children: [
+                    for (final part in _technical)
+                      MergeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.t('about.tech.$part.title'),
+                              style: AppType.body2.copyWith(fontWeight: FontWeight.w600, color: p.text),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(context.t('about.tech.$part.body'), style: AppType.body2.copyWith(color: p.textSecondary)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );

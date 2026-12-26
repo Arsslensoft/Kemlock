@@ -105,6 +105,9 @@ class KmSetupFlow {
   Uri? _server;
   String? _pin;
   var _email = '';
+
+  /// Whether SSO or a passkey said who signs in, which may be another account than the address typed.
+  var _namedByServer = false;
   KmSecretKeyEntry? _entry;
 
   /// The sign-in attempt, once [connect] ran.
@@ -139,6 +142,7 @@ class KmSetupFlow {
     _server = url;
     _pin = pin;
     _email = email.trim();
+    _namedByServer = false;
     final keys = secretKeys;
     final pinnedIdentity = keys == null ? null : await keys.opaque2ServerKey(url);
     final signIn = _signIn = KmSignIn(
@@ -166,7 +170,9 @@ class KmSetupFlow {
 
   /// The master password through OPAQUE. An account that uses 2SKD also needs its Secret Key: [secretKey] is what the person
   /// typed or scanned, kept for the rest of this attempt, and stored on this phone once the sign-in finishes.
-  Future<KmSignInStep> password(String password, {KmSecretKeyEntry? secretKey}) {
+  Future<KmSignInStep> password(String password, {KmSecretKeyEntry? secretKey}) async {
+    // The address came from the server: what this phone remembers of that account's sign-ins is read for it first
+    if (_namedByServer) await connect(server.toString(), _email, pin: _pin);
     if (secretKey != null) {
       _entry?.wipeKey();
       _entry = secretKey;
@@ -187,13 +193,25 @@ class KmSetupFlow {
   Future<KmSignInStep> securityKeyStep(KmPasskeyAsserter asserter) => kmSecurityKeySecondStep(signIn, asserter, prfEvalInput);
 
   /// SSO in the system's browser sheet.
-  Future<KmSignInStep> sso() => kmSsoSignIn(signIn, browser);
+  Future<KmSignInStep> sso() {
+    _namedByServer = true;
+    return kmSsoSignIn(signIn, browser);
+  }
 
   /// Ends the browser sheet the person cancelled from this sheet.
   Future<void> cancelSso() => browser.cancel();
 
   /// A passkey or security key, with its PRF when it has one.
-  Future<KmSignInStep> passkey(KmPasskeyAsserter asserter) => kmPasskeySignIn(signIn, asserter, _email, prfEvalInput);
+  Future<KmSignInStep> passkey(KmPasskeyAsserter asserter) {
+    _namedByServer = true;
+    return kmPasskeySignIn(signIn, asserter, _email, prfEvalInput);
+  }
+
+  /// Takes the address of the account [session] is for, when SSO or a passkey signed it in: a request for approval has to
+  /// reach that account's devices, and the settings name it. What was typed stands when the server doesn't say.
+  Future<void> settleEmail(KmSession session) async {
+    if (_namedByServer) _email = await emailOf(session) ?? _email;
+  }
 
   /// Whether to offer the phone's own passkey: the phone's credential provider can be asked (Android 14 and later)
   /// and the server's `assetlinks.json` names this app, which Credential Manager checks itself, so a way in that

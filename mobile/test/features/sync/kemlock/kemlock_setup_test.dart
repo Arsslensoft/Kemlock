@@ -19,6 +19,7 @@ import 'package:kemlock/features/spaces/space_state.dart';
 import 'package:kemlock/features/sync/kemlock/km_approvals.dart';
 import 'package:kemlock/features/sync/kemlock/km_platform_passkey.dart';
 import 'package:kemlock/features/sync/kemlock/km_session.dart';
+import 'package:kemlock/features/sync/kemlock/km_signin.dart';
 import 'package:kemlock/features/sync/kemlock/km_sso.dart';
 import 'package:kemlock/features/sync/kemlock/km_trust.dart';
 import 'package:kemlock/features/sync/kemlock_flow.dart';
@@ -29,7 +30,7 @@ import 'package:kemlock/platform/device_keys.dart';
 import 'package:kemlock/platform/platform_passkeys.dart';
 import 'package:kemlock/platform/push.dart';
 import 'package:kemlock/platform/security_keys.dart';
-import 'package:kemlock/ui/ui.dart' show AppAlert;
+import 'package:kemlock/ui/ui.dart' show AlertSeverity, AppAlert;
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart' show ChoiceChip, Navigator, Text, ValueKey;
 
@@ -61,8 +62,9 @@ class _Browser implements KmBrowserAuth {
 }
 
 /// Signs in with SSO on a phone with no trusted copy and asks the other devices. The sheet is left waiting.
-Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTester tester) async {
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTester tester, {String? signedInAs}) async {
   final server = await _opaqueServer();
+  if (signedInAs != null) server.profileEmail = signedInAs;
   server
     ..approvalWords = _words
     ..methods = {
@@ -82,8 +84,8 @@ Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _asking(WidgetTest
 }
 
 /// [_asking], and another device approves. The sheet is left on whatever follows the answer.
-Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester) async {
-  final (:kit, :server) = await _asking(tester);
+Future<({SyncSheetKit kit, FakeKemlockAccountServer server})> _approved(WidgetTester tester, {String? signedInAs}) async {
+  final (:kit, :server) = await _asking(tester, signedInAs: signedInAs);
   final request = server.approvals.values.single;
   final sealed = await tester.runAsync(
     () => sealBox(request.publicKey, _account.root, context: SealContext.deviceApproval, aad: approvalAad(_account.userId, request.id)),
@@ -220,6 +222,15 @@ void main() {
 
     expect(kit.settings?.kemlock, isNotNull);
     expect(keys.calls.where((call) => call.startsWith('create')), isEmpty);
+  });
+
+  testWidgets('the account the browser signed in is asked and kept, not the address that was typed', (tester) async {
+    final (:kit, :server) = await _approved(tester, signedInAs: 'ada@example.com');
+    expect(server.approvals.values.single.email, 'ada@example.com');
+
+    final own = _account.bundle.fingerprintDigits.split(' ');
+    await _typeGroups(tester, [for (final number in _asked(tester)) own[number - 1]]);
+    expect(kit.settings?.kemlock?.email, 'ada@example.com');
   });
 
   testWidgets('one wrong group ends the sign-in and saves nothing', (tester) async {
@@ -580,6 +591,10 @@ void main() {
 
     expect(held, isTrue);
     expect(holds.isHeld, isFalse);
+    // Closing the browser is the person's own choice, not a fault
+    final said = tester.widget<AppAlert>(find.widgetWithText(AppAlert, t('kemlock.signin.cancelled')));
+    expect(said.severity, AlertSeverity.info);
+    expect(find.text(t('kemlock.ways.ssoWaiting')), findsNothing);
   });
 
   /// What the phone holds of one verified space where Sam is Owner, Ana an Admin and Theo a Member, with Require SSO on:
@@ -651,6 +666,30 @@ void main() {
     expect(find.text(t('kemlock.ways.ssoRequired')), findsNothing);
     expect(field(t('kemlock.field.password')), findsOneWidget);
     expect(find.text(t('kemlock.ways.key')), findsOneWidget);
+  });
+
+  testWidgets('a disabled account is not told its password is wrong', (tester) async {
+    final server = await _opaqueServer()
+      ..refusal = 'account-disabled';
+    final kit = await _open(tester, server);
+
+    await _connect(tester);
+    await tester.enterText(field(t('kemlock.field.password')), _password);
+    await tester.pump();
+    await tapButton(tester, t('kemlock.signIn'));
+
+    expect(find.text(t('kemlock.signin.accountDisabled')), findsOneWidget);
+    expect(find.text(t('kemlock.signin.wrongPassword')), findsNothing);
+    expect(kit.settings?.kemlock, isNull);
+  });
+
+  test('both languages have words for whatever stops a sign-in', () {
+    for (final language in ['en', 'fr']) {
+      final words = jsonDecode(File('assets/i18n/$language.json').readAsStringSync()) as Map<String, Object?>;
+      for (final issue in KmSignInIssue.values) {
+        expect(words, contains('kemlock.signin.${issue.name}'), reason: language);
+      }
+    }
   });
 
   testWidgets("a password the server accepts but a space's Require SSO refuses says so, and offers SSO only", (tester) async {

@@ -344,7 +344,12 @@ class FakeSpaceServer {
   /// The member's `state` in the list: `confirmed`, `invited`, `accepted` (the chain doesn't record it) or `revoked`.
   String _stateOf(SpaceMember member, String account) => switch (member.status) {
     MemberStatus.confirmed => 'confirmed',
-    MemberStatus.invited => accepted.contains(account) ? 'accepted' : 'invited',
+    MemberStatus.invited =>
+      declined.contains(account)
+          ? 'revoked'
+          : accepted.contains(account)
+          ? 'accepted'
+          : 'invited',
     MemberStatus.removed => 'revoked',
   };
 

@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_view.dart';
@@ -140,25 +141,38 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
   var _scanUnreadable = false;
   var _busy = false;
 
-  /// The last step didn't go through, with no network or a server that refused it.
-  var _failed = false;
+  /// What to say of the last step, which didn't go through: no network, or a server that refused it. Null when it did.
+  String? _problem;
 
   /// Runs a step that asks the server, and says so when it fails: an invitation that looks declined and isn't would be
   /// left open.
   Future<void> _ask(FutureOr<void> Function() action) async {
     setState(() {
       _busy = true;
-      _failed = false;
+      _problem = null;
     });
     try {
       await action();
+    } on KmError catch (e) {
+      // A rule of the space, or of one the account is in, can stand in the way: the server names it, and says it only here
+      _say(switch (e.slug) {
+        'policy-two-step-required' => 'accept.refused.twoStep',
+        'policy-single-space' => 'accept.refused.singleSpace',
+        'policy-other-space-single' => 'accept.refused.otherSpaceSingle',
+        _ when e.problem == KmProblem.network => 'sends.error.network',
+        _ => null,
+      });
     } catch (_) {
-      if (mounted) {
-        setState(() => _failed = true);
-      }
+      _say(null);
     }
     if (mounted) {
       setState(() => _busy = false);
+    }
+  }
+
+  void _say(String? key) {
+    if (mounted) {
+      setState(() => _problem = key == null ? context.t('space.error', {'problem': 'other'}) : context.t(key));
     }
   }
 
@@ -237,7 +251,7 @@ class _AcceptSpaceSheetState extends State<AcceptSpaceSheet> {
             child: Text(context.t(widget.restored ? 'accept.mismatchRestored' : 'accept.mismatch')),
           ),
         },
-        if (_failed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('space.error', {'problem': 'other'}))),
+        if (_problem case final problem?) AppAlert(severity: AlertSeverity.error, child: Text(problem)),
         if (_step == _Step.pick)
           for (final owner in contact.candidates)
             OutlinedButton(

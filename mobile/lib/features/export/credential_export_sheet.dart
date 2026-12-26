@@ -261,21 +261,19 @@ class _CredentialExportSheetState extends ConsumerState<CredentialExportSheet> {
           for (final warning in target.warnings)
             AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.cxf.warn.${warning.name}', {'app': app ?? ''}))),
           for (final kind in offered)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
+            CheckRow(
               value: picked.contains(kind),
               onChanged: _busy || _done || !kind.askedFor(target.askedTypes)
                   ? null
                   : (on) => setState(() {
-                      if (on ?? false) {
+                      if (on) {
                         _off.remove(kind);
                       } else {
                         _off.add(kind);
                       }
                     }),
-              title: Text(context.t('export.cxf.kind.${kind.name}', {'count': plan.counts[kind]})),
-              subtitle: kind.askedFor(target.askedTypes) ? null : Text(context.t('export.cxf.kind.notAsked', {'app': app ?? ''})),
+              title: context.t('export.cxf.kind.${kind.name}', {'count': plan.counts[kind]}),
+              hint: kind.askedFor(target.askedTypes) ? null : context.t('export.cxf.kind.notAsked', {'app': app ?? ''}),
             ),
           if (sending > 0)
             Text(

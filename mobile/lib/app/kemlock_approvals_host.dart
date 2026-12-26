@@ -103,7 +103,7 @@ class _KemlockPushBridge {
     }
     switch (nudge) {
       case PushNudge.sync:
-        _ref.read(syncProvider.notifier).requestSync();
+        _ref.read(syncProvider.notifier).requestSync(changed: true);
       case PushNudge.approval:
         if (!_ref.read(appShownProvider)()) unawaited(_raiseNotice(until));
         // The server sends no sync beside it

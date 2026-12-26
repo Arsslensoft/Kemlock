@@ -61,6 +61,7 @@ import 'kemlock_host_factory.dart';
 import 'kemlock_key_step.dart';
 import 'kemlock_move_sheet.dart';
 import 'kemlock_resume.dart';
+import 'phrase_view.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
@@ -496,6 +497,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
         if (await _refuseAnother(signed.session, signed.account)) return;
         if (!mounted) return;
         _signedIn = signed.session.userId;
+        await _flow!.settleEmail(signed.session);
         // An account with no keys yet (SSO made it) is enrolled by this phone, which holds its copy of the root key
         // from then on; any other account opens with the phone's copy, or is left for an approval or the password
         final enrolled = signed.account == null ? await _flow!.enrolKeys(signed) : null;
@@ -531,6 +533,7 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       // Signed in again to the same account, which was checked above: its settings and what sync knows of its items stay
       final resumed = resumedTarget(before, done.target) ?? done.target;
       await store.saveSettings((store.snapshot.settings ?? noSync).copyWith(kemlock: resumed), vaultSession);
+      store.signedInAgain();
       if (mounted) _passwordText.clear();
       widget.onResumed?.call();
       return;
@@ -704,8 +707,10 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
     if (error == null) return null;
     // At the second step a 401 is about the code or the key, not the email and password, which were taken
     final refused = _step == _Step.secondStep && error is KmError && error.problem == KmProblem.auth;
+    // The person's own Cancel is no fault: it is said, and nothing more
+    final cancelled = error is KmSignInError && error.issue == KmSignInIssue.cancelled;
     return AppAlert(
-      severity: AlertSeverity.error,
+      severity: cancelled ? AlertSeverity.info : AlertSeverity.error,
       child: Text(refused ? context.t('kemlock.step.notAccepted') : kemlockProblemText(context, error, host: kmHost(_server.text))),
     );
   }
@@ -857,11 +862,14 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
                   : context.t('kemlock.ways.sso', {'provider': methods.ssoProvider!}),
             ),
           ),
-          if (_inBrowser)
+          // A browser that was closed doesn't always say so
+          if (_inBrowser) ...[
+            SheetText(context.t('kemlock.ways.ssoWaiting')),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(onPressed: _cancelSso, child: Text(context.t('changePw.cancel'))),
             ),
+          ],
         ],
         if (only) AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.ways.ssoRequired'))),
         if (platform)
@@ -1087,7 +1095,17 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       Text(context.t('kemlock.open.approval'), style: AppType.h6),
       Semantics(
         liveRegion: true,
-        child: AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.approval.waiting', {'words': _phrase ?? ''}))),
+        child: AppAlert(
+          severity: AlertSeverity.info,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Text(context.t('kemlock.approval.waiting')),
+              if (_phrase case final phrase?) PhraseView(phrase: phrase),
+            ],
+          ),
+        ),
       ),
       const LinearProgressIndicator(),
     ],

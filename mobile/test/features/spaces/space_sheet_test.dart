@@ -4,12 +4,14 @@ import 'package:kemlock/features/spaces/server_space_sheet.dart';
 import 'package:kemlock/features/spaces/server_spaces_list.dart';
 import 'package:kemlock/features/spaces/space_actions.dart';
 import 'package:kemlock/features/spaces/space_chain.dart';
+import 'package:kemlock/features/spaces/space_chain_client.dart';
 import 'package:kemlock/features/spaces/space_invites.dart';
 import 'package:kemlock/features/spaces/space_overview.dart';
 import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_replace.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -83,6 +85,8 @@ void main() {
     Future<void> Function(String member)? keepReturned,
     Set<String> unchecked = const {},
     Map<String, String>? names,
+    Set<String> declined = const {},
+    SpaceActions? actions,
     Future<SpaceState> Function()? reloadState,
     VoidCallback? onConfirmed,
   }) => Scaffold(
@@ -96,7 +100,7 @@ void main() {
       reloadState: reloadState ?? () async => chain,
       onConfirmed: onConfirmed,
       now: () => 2000,
-      actions: withActions ? actionsFor(who) : null,
+      actions: actions ?? (withActions ? actionsFor(who) : null),
       copyOpen: copyOpen,
       homeDown: homeDown,
       scan: scan,
@@ -115,6 +119,7 @@ void main() {
         collectionNames: {everyone: 'Everyone'},
         memberNames: names ?? {alice.id: 'Alice', bob.id: 'Bob', carol.id: 'Carol', theo.id: 'Theo', dave.id: 'Dave', newcomer.id: 'New'},
         offers: {theo.id: (bundle: theo.bundle, bundleSignature: theo.bundleSignature)},
+        declined: declined,
       ),
     ),
   );
@@ -134,6 +139,72 @@ void main() {
     await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
 
     expect(tester.widget<Text>(find.byKey(actionKey('member', newcomer.id))).data, 'new@example.com');
+  });
+
+  testWidgets('says who declined, and invites them again after taking the old invitation out', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    await pumpScreen(
+      tester,
+      sheet(
+        alice,
+        declined: {carol.id},
+        resendInvite: (member) async {},
+        lookup: (email) async => (account: carol.id, bundle: carol.bundle),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.textContaining(messages.t('space.member.status', {'status': 'declined'})), findsOneWidget);
+    expect(find.byKey(actionKey('member-resend', carol.id)), findsNothing, reason: 'the invitation was answered');
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite')));
+    await tester.enterText(find.byKey(const ValueKey('space-invite-email')), 'carol@example.com');
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite-send')));
+    await _tapOn(tester, find.byKey(const ValueKey('space-invite-confirm')));
+
+    expect(calls, ['remove', 'invite']);
+  });
+
+  testWidgets('says what to do first when the last editor of a collection can not be taken out', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    final refusing = SpaceActions(
+      account: alice.id,
+      readChain: () async => chain,
+      openKeyring: (state) async => throw StateError('no key is opened in these tests'),
+      append: (request) async => throw const ChainAppendError(ChainAppendFailure.refused, reason: 'needs-editor'),
+      sign: (entry) async => SignedChainEntry(entry, fakeSignature(alice.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
+      now: () => 2000,
+    );
+    await pumpScreen(tester, sheet(alice, actions: refusing));
+    await tester.pump(const Duration(seconds: 10));
+
+    await _tapOn(tester, find.byKey(actionKey('member-remove', carol.id)));
+    await _tapOn(tester, find.byKey(const ValueKey('space-remove-confirm')));
+
+    expect(find.text(messages.t('space.error', {'problem': 'needsEditor'})), findsOneWidget);
+  });
+
+  testWidgets('names the rule or the fault that stood in the way of a change', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    const refusal = KmError(KmProblem.auth, status: 403, slug: 'policy-two-step-required');
+    final refusing = SpaceActions(
+      account: alice.id,
+      readChain: () async => chain,
+      openKeyring: (state) async => throw StateError('no key is opened in these tests'),
+      append: (request) async => throw refusal,
+      sign: (entry) async => SignedChainEntry(entry, fakeSignature(alice.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
+      now: () => 2000,
+    );
+    await pumpScreen(tester, sheet(alice, actions: refusing));
+    await tester.pump(const Duration(seconds: 10));
+
+    Future<void> remove() async {
+      await _tapOn(tester, find.byKey(actionKey('member-remove', carol.id)));
+      await _tapOn(tester, find.byKey(const ValueKey('space-remove-confirm')));
+    }
+
+    await remove();
+    expect(find.text(messages.t('space.error', {'problem': 'twoStepRequired'})), findsOneWidget);
+    expect(messages.t('space.error', {'problem': 'twoStepRequired'}), isNot(messages.t('space.error', {'problem': 'other'})));
   });
 
   testWidgets('says that a grant which hides passwords closes the WebDAV copy, and makes it only once agreed', (tester) async {
@@ -620,6 +691,7 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
 
         expect(find.text(messages.t('space.waiting.title')), findsOneWidget);
+        expect(find.text(messages.t('space.overview', {'role': 'member'})), findsNothing, reason: 'not yet a member');
         expect(find.text(messages.t('space.members.title')), findsNothing);
         expect(find.text(messages.t('space.collections.title')), findsNothing);
       });
@@ -667,13 +739,19 @@ void main() {
 }
 
 class _Source implements ServerSpacesSource {
-  _Source(this.entries);
+  _Source(this.entries, {this.refusal});
 
   final List<ServerSpaceEntry> entries;
   final made = <String>[];
 
+  /// What making a space throws, if anything.
+  final Object? refusal;
+
+  /// How many reads still fail.
+  var failing = 0;
+
   @override
-  Future<List<ServerSpaceEntry>> load() async => entries;
+  Future<List<ServerSpaceEntry>> load() async => failing-- > 0 ? throw StateError('not read') : entries;
 
   @override
   Widget sheetFor(ServerSpaceEntry entry) => Text('sheet of ${entry.name}');
@@ -681,6 +759,9 @@ class _Source implements ServerSpacesSource {
   @override
   Future<ServerSpaceEntry> make(String name) async {
     made.add(name);
+    if (refusal case final refusal?) {
+      throw refusal;
+    }
     final entry = (id: 'new', name: name, status: 'owner', inviter: null);
     entries.add(entry);
     return entry;
@@ -723,6 +804,26 @@ void _listTests() {
       }
       expect(find.text(messages.t('spaces.server.invitationFrom', {'person': 'sam@example.com'})), findsOneWidget);
       expect(find.text(uuid(0x5a).substring(0, 8)), findsNothing);
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      expect(top('Family'), lessThan(top('Example Co')), reason: 'an invitation waits for the person');
+    });
+
+    testWidgets('reads the spaces again when asked to, after a read that failed, in ${locale.name}', (tester) async {
+      final source = _Source([(id: 'a', name: 'Example Co', status: 'owner', inviter: null)])..failing = 1;
+      await pumpScreen(
+        tester,
+        const Scaffold(body: SingleChildScrollView(child: ServerSpacesList())),
+        locale: locale,
+        overrides: [serverSpacesSourceProvider.overrideWithValue(source)],
+      );
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(messages.t('spaces.server.failed')), findsOneWidget);
+      expect(find.text('Example Co'), findsNothing);
+
+      await tester.tap(find.text(messages.t('spaces.server.retry')));
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text(messages.t('spaces.server.failed')), findsNothing);
+      expect(find.text('Example Co'), findsOneWidget);
     });
 
     testWidgets('holds back making a space while the account is in one that allows one per member, in ${locale.name}', (tester) async {
@@ -793,6 +894,23 @@ void _listTests() {
 
       expect(source.made, ['Example Co']);
       expect(find.text('Example Co'), findsOneWidget);
+    });
+
+    testWidgets('says the server could not be reached when a space is not made for that, in ${locale.name}', (tester) async {
+      final source = _Source([], refusal: const KmError(KmProblem.network));
+      await pumpScreen(
+        tester,
+        const Scaffold(body: SingleChildScrollView(child: ServerSpacesList())),
+        locale: locale,
+        overrides: [serverSpacesSourceProvider.overrideWithValue(source)],
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await tester.enterText(find.byKey(const ValueKey('server-space-name')), 'Example Co');
+      await tester.pump();
+      await _tapOn(tester, find.byKey(const ValueKey('server-space-make')));
+
+      expect(find.text(messages.t('spaces.make.offline')), findsOneWidget);
+      expect(find.text(messages.t('spaces.make.failed')), findsNothing);
     });
   }
 }

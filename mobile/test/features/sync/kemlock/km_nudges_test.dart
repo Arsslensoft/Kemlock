@@ -38,7 +38,7 @@ Future<({SyncSheetKit kit, FakePushTokens push, List<int> requests})> _open(
   );
   if (settings != null) await kit.save(settings);
   final requests = <int>[];
-  final stop = kit.sync.onSyncRequest(() => requests.add(1));
+  final stop = kit.sync.onSyncRequest(({changed = false}) => requests.add(changed ? 1 : 2));
   addTearDown(stop);
   await tester.pumpAndSettle();
   requests.clear();
@@ -110,7 +110,7 @@ void main() {
 
       await changed(tester, push);
 
-      expect(opened.requests, [1]);
+      expect(opened.requests, [2]);
     });
 
     testWidgets('a lost endpoint is taken back from the server', (tester) async {

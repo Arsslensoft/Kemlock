@@ -240,6 +240,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 key: const ValueKey('kemlock-restored'),
+                style: textAlignedButton,
                 onPressed: _busy || offline || sync.running ? null : () => unawaited(_acceptRestored(older)),
                 icon: const Icon(Icons.restore_rounded, size: 20),
                 label: Text(context.t('kemlock.restored.choose')),
@@ -251,6 +252,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
+              style: textAlignedButton,
               onPressed: _busy || offline ? null : () => unawaited(showKemlockDevices(context)),
               icon: const Icon(Icons.devices_rounded, size: 20),
               label: Text(context.t('kemlock.devices.open')),
@@ -262,6 +264,7 @@ class _KemlockOnState extends ConsumerState<KemlockOn> {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               key: const ValueKey('kemlock-account-open'),
+              style: textAlignedButton,
               onPressed: _busy || offline ? null : () => unawaited(showKemlockAccount(context)),
               icon: const Icon(Icons.manage_accounts_rounded, size: 20),
               label: Text(context.t('kemlock.acct.open')),

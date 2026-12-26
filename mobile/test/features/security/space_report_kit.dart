@@ -100,6 +100,9 @@ class FakeSpaceReports implements SpaceReportsSource {
   /// When set, the list of requests is answered once it completes: a read that is on its way.
   Completer<void>? holdList;
 
+  /// Thrown by the list of requests while set.
+  Object? listError;
+
   @override
   Future<SpaceReportMetaRead> readReportMeta(String space) async {
     calls.add('read');
@@ -150,6 +153,7 @@ class FakeSpaceReports implements SpaceReportsSource {
     calls.add('list');
     final answer = [...requests];
     await holdList?.future;
+    if (listError case final error?) throw error;
     return answer;
   }
 

@@ -3,6 +3,7 @@ import 'package:kemlock/features/mail/mail_caller.dart';
 import 'package:kemlock/features/mail/mail_grants.dart';
 import 'package:kemlock/features/mail/mail_handler.dart';
 import 'package:kemlock/features/settings/auto_lock.dart';
+import 'package:kemlock/ui/widgets/grouped.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../flows/flow_kit.dart';
@@ -35,6 +36,34 @@ void main() {
       expect(rsa, lessThan(ed));
       expect(find.byKey(const ValueKey('pick-pgp-expired')), findsNothing);
       expect(find.byKey(const ValueKey('pick-pgp-revoked')), findsNothing);
+    });
+
+    testWidgets('a key called what its user ID says shows its ID beneath, not the same words again', (tester) async {
+      final mail = await upTo(tester);
+      await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
+      final row = find.byKey(const ValueKey('pick-pgp-rsa'));
+      final said = [for (final text in tester.widgetList<Text>(find.descendant(of: row, matching: find.byType(Text)))) text.data].nonNulls
+          .toList();
+      expect(said.toSet(), hasLength(said.length));
+    });
+
+    testWidgets('a note names the keys GnuPG cannot open mail of, and is not there without one', (tester) async {
+      final mail = await upTo(tester);
+      await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
+      expect(find.text(t('mail.pick.title', {'app': 'Thunderbird'})), findsOneWidget);
+      expect(find.byKey(const ValueKey('pick-post-quantum')), findsNothing);
+    });
+
+    testWidgets('a post-quantum key brings the note', (tester) async {
+      final mail = await upTo(tester);
+      // The one in GnuPG's own format signs with Ed25519, which GnuPG opens
+      await mail.addKey('pq-gnupg');
+      await mail.addKey('pq-standard');
+      await mail.bringUp(mail.call(OpenPgp.getSignKeyId));
+      expect(find.text(t('mail.pick.postQuantum', {'keys': 'Ada, post-quantum'})), findsOneWidget);
+      // Clear of the list above it
+      final list = tester.getRect(find.byType(GroupCard)), note = tester.getRect(find.byKey(const ValueKey('pick-post-quantum')));
+      expect(note.top - list.bottom, greaterThanOrEqualTo(8));
     });
 
     testWidgets('picking allows the key for the app and hands back its id', (tester) async {

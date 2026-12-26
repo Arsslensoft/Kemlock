@@ -120,6 +120,8 @@ void main() {
     // The eye names what it shows: a card number is no password
     expect(inSheet(find.bySemanticsLabel(t('lock.showNamed', {'name': t('cards.number')}))), findsOneWidget);
     expect(inSheet(find.bySemanticsLabel(t('lock.showPassword'))), findsNothing);
+    // Nor is a PIN
+    expect(inSheet(find.bySemanticsLabel(t('lock.showNamed', {'name': t('cards.pin')}))), findsOneWidget);
     await tapOn(tester, inSheet(find.byType(RevealPasswordButton)).first);
     expect(inSheet(find.bySemanticsLabel(t('lock.hideNamed', {'name': t('cards.number')}))), findsOneWidget);
     expect(inSheet(find.text('4111 1111 1111 1111')), findsOneWidget);

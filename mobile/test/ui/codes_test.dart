@@ -296,7 +296,7 @@ void main() {
   });
 
   group('BrandWordmark', () {
-    testWidgets('is steel on the dark theme and says its label to screen readers', (tester) async {
+    testWidgets('has light letters on the dark theme and says its label to screen readers', (tester) async {
       await pumpOnPage(tester, const BrandWordmark(label: 'Klavidor'));
       final svg = find.byType(SvgPicture);
       expect(((tester.widget<SvgPicture>(svg)).bytesLoader as SvgAssetLoader).assetName, BrandWordmark.darkAsset);

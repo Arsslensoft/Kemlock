@@ -60,15 +60,18 @@ String qrPrintMeta(QrPrintout printout) {
   final services =
       '${printout.services > 0 ? ' + ${_plural(printout.services, 'backup service')}' : ''}'
       '${printout.items > 0 ? ' + ${_plural(printout.items, 'item')}' : ''}';
-  final scheme = printout.encrypted ? ' · Encrypted with AES-256-GCM + PBKDF2' : '';
+  final scheme = printout.encrypted ? ' · Encrypted' : '';
   return 'Exported $date · ${_plural(printout.accounts, 'account')}$services · ${_plural(printout.chunks.length, 'QR code')}$scheme';
 }
 
-/// How to bring the codes back.
+/// How to bring the codes back. It is the small print at the foot, so it also names the format: a sheet of paper may be
+/// opened years later, by someone without this app.
 String qrPrintHowTo(QrPrintout printout) {
   final total = printout.chunks.length;
-  final password = printout.encrypted ? ' You will need your export password to decrypt.' : '';
-  return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Klavidor app (Import → Scan QR Vault).$password';
+  final password = printout.encrypted
+      ? ' You will need your export password to decrypt. Format: AES-256-GCM, with PBKDF2-SHA256 from the password.'
+      : '';
+  return 'Scan all $total QR code${total > 1 ? 's' : ''} in the Klavidor app (Settings → Scan transfer QR codes).$password';
 }
 
 const _muted = PdfColor.fromInt(0xFF555555);

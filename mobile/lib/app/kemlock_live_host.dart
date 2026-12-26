@@ -4,11 +4,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/providers.dart';
+import '../features/sync/kemlock/km_failover.dart' show failoverFailures;
 import '../features/sync/kemlock/km_host.dart';
 import '../features/sync/kemlock/km_live.dart';
 import '../features/sync/kemlock/km_models.dart';
 import '../features/sync/kemlock_approval.dart';
 import '../features/sync/kemlock_nonces.dart';
+import '../features/sync/sync.dart' show SyncProblem, kemlockScope;
 import '../features/sync/sync_store.dart';
 import '../platform/network.dart';
 import '../platform/pinned_http.dart' show CertificatePins;
@@ -17,7 +19,9 @@ import '../platform/pinned_http.dart' show CertificatePins;
 /// Klavidor Server sync on (add-kemlock-server-sync, design 13). The server's `sync` frame runs the scheduler as a
 /// push nudge does, and its `approval` frame reads the requests. Hiding the app, locking the vault, turning sync
 /// off or turning offline mode on closes the socket; showing, unlocking or turning offline mode off opens it
-/// again, with the back-off of [KmLive] after a failure. The five-minute schedule is the floor under it.
+/// again, with the back-off of [KmLive] after a failure. Each time it opens a sync runs, for what changed meanwhile, and
+/// one runs when it can't be opened, which moves the phone to the vault's next server when the one in use is down. The
+/// five-minute schedule is the floor under it.
 class KemlockLiveHost extends ConsumerStatefulWidget {
   const KemlockLiveHost({super.key, required this.child});
 
@@ -35,6 +39,9 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
   String? _liveHome;
   String? _liveDevice;
   late final CertificatePins _pins;
+
+  /// The attempts that failed since the socket was last open.
+  var _lost = 0;
 
   @override
   void initState() {
@@ -65,6 +72,10 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       (_, _) => _update(),
     );
     ref.listenManual(offlineProvider, (_, _) => _update());
+    // A sync reached the server again: the socket doesn't wait out what it backed off by while there was no network
+    ref.listenManual(syncProvider.select((sync) => sync.status[kemlockScope]?.problem), (before, now) {
+      if (before == SyncProblem.network && now == null && _lost > 0) _restart();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _update());
   }
 
@@ -88,23 +99,44 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
       _liveHome = target.home.url;
       _liveDevice = target.deviceId;
       _live = KmLive(
-        upgrade: () => host.liveUpgrade(_currentTarget(target)),
-        connect: (url, {headers = const {}, pin}) => connectWithServerNonce(
-          ref.read(liveSocketConnectorProvider),
-          url,
-          headers: headers,
-          // The certificate trusted on this phone since, in place of the saved target's
-          pin: ref.read(certificatePinsProvider).trustedFor(url, pin),
-          resign: () => host.liveUpgrade(_currentTarget(target)),
-        ),
+        upgrade: () => _noticing(host.liveUpgrade(_currentTarget(target))),
+        connect: (url, {headers = const {}, pin}) async {
+          final socket = await _noticing(
+            connectWithServerNonce(
+              ref.read(liveSocketConnectorProvider),
+              url,
+              headers: headers,
+              // The certificate trusted on this phone since, in place of the saved target's
+              pin: ref.read(certificatePinsProvider).trustedFor(url, pin),
+              resign: () => host.liveUpgrade(_currentTarget(target)),
+            ),
+          );
+          _lost = 0;
+          // Whatever changed while no socket was open
+          if (mounted) ref.read(syncProvider.notifier).requestSync();
+          return socket;
+        },
         onFrame: _frame,
         clock: ref.read(clockProvider),
       )..start();
     }
   }
 
+  /// Waits for one step of an attempt. The second attempt in a row that fails asks for one sync: only a sync finds out
+  /// that the server is down and moves to the vault's next one, where the attempts after it then go.
+  Future<T> _noticing<T>(Future<T> step) async {
+    try {
+      return await step;
+    } on Object {
+      if (++_lost == failoverFailures && mounted) ref.read(syncProvider.notifier).requestSync();
+      rethrow;
+    }
+  }
+
   /// A certificate was taken back: the socket may rest on it, so it is closed and opened anew.
-  void _takenBack(String _) {
+  void _takenBack(String _) => _restart();
+
+  void _restart() {
     final live = _live;
     if (live == null) return;
     _live = null;
@@ -122,7 +154,9 @@ class _KemlockLiveHostState extends ConsumerState<KemlockLiveHost> {
     }
     switch (frame) {
       case KmLiveFrame.sync:
-        ref.read(syncProvider.notifier).requestSync();
+        // What the spaces were read as a moment ago may be what changed
+        _liveHost?.reads?.forget();
+        ref.read(syncProvider.notifier).requestSync(changed: true);
       case KmLiveFrame.approval:
         unawaited(ref.read(kemlockApprovalsProvider.notifier).refresh());
     }

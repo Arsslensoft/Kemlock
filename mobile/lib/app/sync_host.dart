@@ -10,10 +10,12 @@ import '../features/security/change_password_requests.dart';
 import '../features/spaces/hidden_passwords.dart';
 import '../features/spaces/remembered_export_policies.dart' show spaceAnchorStoreProvider;
 import '../features/spaces/space_policies_provider.dart';
+import '../features/spaces/space_scope.dart' show serverSpaceUuidOrNull;
 import '../features/sync/account/account_emergency_access.dart' show emergencyRequestsProvider;
 import '../features/sync/attachment_downloads.dart';
 import '../features/sync/attachment_sync.dart';
 import '../features/sync/kemlock/km_host.dart' show KmHost;
+import '../features/sync/kemlock/km_reads.dart';
 import '../features/sync/kemlock_host_factory.dart';
 import '../features/sync/kemlock_matching.dart';
 import '../features/sync/kemlock_move.dart';
@@ -77,7 +79,8 @@ class _SyncHostState extends ConsumerState<SyncHost> {
         // A member of a space is told at the next sync when an admin turned server matching on for it
         unawaited(ref.read(kemlockMatchingNoticesProvider.notifier).refresh());
         // And the editors of a login are shown the requests to change its password that managers made since
-        unawaited(ref.read(changePasswordRequestsProvider.notifier).refreshAll());
+        final unchanged = {for (final id in ref.read(syncProvider).unchangedSpaces) ?serverSpaceUuidOrNull(id)};
+        unawaited(ref.read(changePasswordRequestsProvider.notifier).refreshAll(unchanged: unchanged));
         // And the person is shown a contact's request for emergency access, which the server's nudge only hints at
         unawaited(ref.read(emergencyRequestsProvider.notifier).refresh());
       }
@@ -153,6 +156,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
       files: VaultKmFiles(ref.read(attachmentStoreProvider), vaultId),
       anchors: kmAnchorsOf(anchors, session),
       clock: ref.read(clockProvider),
+      reads: KmReads(clock: ref.read(clockProvider)),
       pushToken: () => pushTokenWhile(() => mounted && (ref.read(syncProvider).settings?.kemlock?.push ?? false), pushToken),
       onList: (next) {
         // The home gave a new server list that passed the checks: the settings keep it, so a restart still has it
@@ -220,6 +224,7 @@ class _SyncHostState extends ConsumerState<SyncHost> {
           }
         },
       ),
+      itemsSeen: kemlock.spaceItemsSeen,
       anchors: anchors,
       deletions: ref.read(pendingDeletionsProvider),
       afterSync: controller.purgeTrash,

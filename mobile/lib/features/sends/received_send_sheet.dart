@@ -286,8 +286,14 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
     icon: const Icon(Icons.link_rounded),
     title: _received?.payload.name ?? context.t('sends.received.title'),
     actions: [
-      ...actions,
-      FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('sends.received.close'))),
+      // One button stands out: what there is to do here, and Close only when there is nothing
+      if (actions.any((action) => action is FilledButton)) ...[
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('sends.received.close'))),
+        ...actions,
+      ] else ...[
+        ...actions,
+        FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t('sends.received.close'))),
+      ],
     ],
     children: children,
   );
@@ -398,7 +404,7 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
             if (text != null) ...[
               if (text.length <= noteTextLimit)
                 TextButton(onPressed: () => unawaited(_saveNote(received)), child: Text(context.t('sends.received.saveNote'))),
-              FilledButton.tonal(onPressed: () => unawaited(_copy(text)), child: Text(context.t('sends.received.copy'))),
+              FilledButton(onPressed: () => unawaited(_copy(text)), child: Text(context.t('sends.received.copy'))),
             ] else if (received.tooBig)
               TextButton(onPressed: () => unawaited(_browser()), child: Text(context.t('sends.received.browser')))
             else ...[
@@ -406,7 +412,7 @@ class _ReceivedSendSheetState extends ConsumerState<ReceivedSendSheet> {
                 onPressed: _busy ? null : () => unawaited(_saveFile(received, share: true)),
                 child: Text(context.t('sends.received.share')),
               ),
-              FilledButton.tonal(
+              FilledButton(
                 onPressed: _busy ? null : () => unawaited(_saveFile(received, share: false)),
                 child: Text(context.t('sends.received.save')),
               ),

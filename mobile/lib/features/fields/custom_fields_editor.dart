@@ -240,7 +240,8 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
             alignment: AlignmentDirectional.centerStart,
             child: PopupMenuButton<Object>(
               key: const ValueKey('fields-add'),
-              tooltip: context.t('fields.add'),
+              // No tooltip: the button is labelled already, and a screen reader would hear the words twice
+              tooltip: '',
               onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
               onSelected: (choice) => _add(choice is KmFieldDefinition ? choice.toField() : _ownField),
               itemBuilder: (context) => [
@@ -256,11 +257,17 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
                 if (offered.isNotEmpty && allowOwn) const PopupMenuDivider(),
                 if (allowOwn) PopupMenuItem<Object>(key: const ValueKey('fields-own'), value: 'own', child: Text(context.t('fields.own'))),
               ],
-              child: IgnorePointer(
-                child: TextButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: Text(context.t('fields.add')),
+              // The label is the menu button's own, so that there is one thing to focus; the text button is only its look
+              child: Semantics(
+                label: context.t('fields.add'),
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: TextButton.icon(
+                      onPressed: () {},
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: Text(context.t('fields.add')),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -329,18 +336,12 @@ class _FieldRow extends StatelessWidget {
     final Widget control;
     if (field.kind == CustomFieldKind.boolean) {
       // Its own Material, so the row's tinted box doesn't hide the tile's splash
-      control = Material(
-        type: MaterialType.transparency,
-        child: CheckboxListTile(
-          key: ValueKey('field-tick-$index'),
-          focusNode: admin ? row.focus : null,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          dense: true,
-          title: Text(admin ? field.name : context.t('fields.checked'), style: AppType.body1.copyWith(color: p.text)),
-          value: field.isChecked,
-          onChanged: (ticked) => onTick(ticked ?? false),
-        ),
+      control = CheckRow(
+        key: ValueKey('field-tick-$index'),
+        focusNode: admin ? row.focus : null,
+        title: admin ? field.name : context.t('fields.checked'),
+        value: field.isChecked,
+        onChanged: onTick,
       );
     } else if (field.kind == CustomFieldKind.hidden) {
       control = SecretSelection(

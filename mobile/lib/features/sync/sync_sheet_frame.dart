@@ -26,7 +26,7 @@ class SyncSheetFrame extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
           child: DefaultTextStyle.merge(
             style: AppType.body1.copyWith(color: context.palette.text),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 16, children: children),
+            child: SpacedColumn(spacing: 16, children: children),
           ),
         ),
       ),

@@ -118,29 +118,7 @@ class _KeyTransferDialogState extends State<KeyTransferDialog> {
             AppAlert(severity: AlertSeverity.info, child: Text(context.t('keyCodes.move.warning.backups'))),
           ],
           const SizedBox(height: 6),
-          MergeSemantics(
-            child: InkWell(
-              onTap: () => setState(() => _touch = !_touch),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  children: [
-                    Checkbox(
-                      value: _touch,
-                      onChanged: (value) => setState(() => _touch = value ?? false),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(context.t('keyCodes.move.touch'), style: AppType.body1.copyWith(color: p.text)),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          CheckRow(value: _touch, onChanged: (on) => setState(() => _touch = on), title: context.t('keyCodes.move.touch')),
         ],
       ),
       actions: [

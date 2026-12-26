@@ -65,7 +65,7 @@ class Group extends StatelessWidget {
 }
 
 /// Whether the phone's text is at one of its accessibility sizes, where a row puts its value or button under its texts.
-bool rowStacks(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 15;
+bool rowStacks(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 14;
 
 /// A row's control that a tap anywhere on the row works too, as a switch does.
 abstract interface class RowToggle {
@@ -110,6 +110,7 @@ class GroupRow extends StatelessWidget {
     this.tagBelow = false,
     this.labelled = false,
     this.selected = false,
+    this.inset = 14,
   });
 
   final Widget? icon;
@@ -159,6 +160,10 @@ class GroupRow extends StatelessWidget {
   /// Read out as selected: the row whose item the detail pane of the wide layout holds.
   final bool selected;
 
+  /// The space at the row's sides: none for a row that stands in a sheet without a card around it, in line with the texts and
+  /// fields above and under it.
+  final double inset;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -182,7 +187,7 @@ class GroupRow extends StatelessWidget {
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 54),
       child: Padding(
-        padding: EdgeInsets.only(left: 14, right: action == null ? 14 : 4),
+        padding: EdgeInsets.only(left: inset, right: action == null ? inset : 4),
         child: Row(
           children: [
             if (leading != null) ...[
@@ -219,7 +224,7 @@ class GroupRow extends StatelessWidget {
             ],
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: secondary != null || below ? 8 : 0),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -305,10 +310,10 @@ class GroupRow extends StatelessWidget {
           : _SeparatorPainter(
               color: p.divider,
               inset: leading != null
-                  ? 72
+                  ? inset + 58
                   : icon != null
-                  ? 60
-                  : 14,
+                  ? inset + 46
+                  : inset,
             ),
       child: action == null
           ? body

@@ -8,6 +8,7 @@ import 'package:kemlock/features/spaces/space_types.dart';
 import 'package:kemlock/features/vault/vault_items.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/platform/network.dart' show offlineProvider;
+import 'package:kemlock_core/features/sync/kemlock/km_api.dart' show KmError, KmProblem;
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart' show KmChangePasswordRequest, KmSpaceHomeOnly;
 import 'package:material_ui/material_ui.dart';
 
@@ -58,6 +59,66 @@ void main() {
   final editor = chainOf(grants: {everyone: CollectionPermission.edit});
 
   group('an editor', () {
+    testWidgets('reads them once more, not once each, for the syncs that end while it reads', (tester) async {
+      final reports = FakeSpaceReports(requests: [_request('l1')])..holdList = Completer<void>();
+      final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');
+      final requests = app.container.read(changePasswordRequestsProvider.notifier);
+      for (var i = 0; i < 3; i++) {
+        unawaited(requests.refreshAll());
+        await tester.pump();
+      }
+      expect(reports.calls, ['list']);
+      reports.holdList!.complete();
+      await tester.pumpAndSettle();
+      expect(reports.calls, ['list', 'list']);
+
+      // Asked too often, or out of reach: no other space is worth asking for now
+      for (final (problem, goesOn) in [(KmProblem.rateLimited, false), (KmProblem.network, false), (KmProblem.server, true)]) {
+        reports.listError = KmError(problem);
+        bool? went;
+        unawaited(requests.refresh(space).then((done) => went = done));
+        await tester.pumpAndSettle();
+        expect(went, goesOn, reason: problem.name);
+      }
+      expect(_read(app).requests.requestedIds(app.state.logins), {'l1'}, reason: 'what was read before stays');
+    });
+
+    testWidgets('doesn’t read them again for a space nothing changed in, unless the last read failed', (tester) async {
+      final reports = FakeSpaceReports(requests: [_request('l1')]);
+      final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');
+      final requests = app.container.read(changePasswordRequestsProvider.notifier);
+      Future<List<String>> after(Set<String> unchanged) async {
+        reports.calls.clear();
+        unawaited(requests.refreshAll(unchanged: unchanged));
+        await tester.pumpAndSettle();
+        return [...reports.calls];
+      }
+
+      reports.listError = const KmError(KmProblem.rateLimited);
+      expect(await after({space}), ['list'], reason: 'never read');
+      expect(await after({space}), ['list'], reason: 'the last read failed');
+      reports.listError = null;
+      expect(await after({space}), ['list']);
+      expect(await after({space}), isEmpty);
+      expect(_read(app).requests.requestedIds(app.state.logins), {'l1'}, reason: 'what was read before stays');
+      expect(await after({}), ['list'], reason: 'the space changed');
+
+      // Two syncs end while it reads: the second had no reason to read the space, the first did
+      reports.calls.clear();
+      reports.holdList = Completer<void>();
+      for (final unchanged in [
+        <String>{},
+        <String>{},
+        {space},
+      ]) {
+        unawaited(requests.refreshAll(unchanged: unchanged));
+        await tester.pump();
+      }
+      reports.holdList!.complete();
+      await tester.pumpAndSettle();
+      expect(reports.calls, ['list', 'list']);
+    });
+
     testWidgets('reads the requests after a sync, sees a banner on the login they stand on, and the Vault tab tags it', (tester) async {
       final reports = FakeSpaceReports(requests: [_request('l1')]);
       final app = await openSpaceApp(tester, chain: editor, logins: logins, collections: inEveryone, reports: reports, route: '/vault');

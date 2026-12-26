@@ -7,13 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kemlock/crypto/bytes.dart';
 import 'package:kemlock/features/export/export_sheet.dart';
 import 'package:kemlock/features/settings/prefs.dart';
+import 'package:kemlock/models/identity.dart';
 import 'package:kemlock/models/json.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
 import 'package:kemlock/models/passkey.dart';
+import 'package:kemlock/models/payment_card.dart';
 import 'package:kemlock/models/secure_note.dart';
 import 'package:kemlock/models/vault_key.dart';
 import 'package:kemlock/platform/files.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/attachment_store.dart';
 import 'package:kemlock/vault/export_archive.dart';
 import 'package:kemlock/vault/vault_export.dart';
@@ -138,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('counts each kind on the sheet, and says what older versions read', (tester) async {
+  testWidgets('counts each kind on the sheet', (tester) async {
     await open(tester);
 
     for (final (id, count) in [
@@ -150,21 +153,15 @@ void main() {
     ]) {
       expect(find.text(t(id, {'count': count})), findsOneWidget, reason: id);
     }
-    // The files go in an encrypted export until the person switches them off
-    expect(find.text(t('export.items.archive')), findsOneWidget);
-    expect(find.text(t('export.items.older')), findsNothing);
-    await toggleFiles(tester);
-    expect(find.text(t('export.items.older')), findsOneWidget);
-    expect(find.text(t('export.items.archive')), findsNothing);
   });
 
   testWidgets('offers to include the files in an encrypted export, on at first, and in a plain one, off at first', (tester) async {
     await open(tester);
 
-    final box = find.ancestor(of: find.text(t('export.files.include')), matching: find.byType(CheckboxListTile));
+    final box = find.ancestor(of: find.text(t('export.files.include')), matching: find.byType(CheckRow));
     expect(find.text(t('export.files.include')), findsOneWidget);
     expect(find.text(t('export.files.includeHint')), findsOneWidget);
-    expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+    expect(tester.widget<CheckRow>(box).value, isTrue);
     expect(find.text(t('export.files.plain')), findsNothing);
 
     await tapOn(tester, find.text(t('export.mode.plaintext')));
@@ -173,7 +170,7 @@ void main() {
     expect(find.text(t('export.files.include')), findsOneWidget);
     expect(find.text(t('export.files.plain')), findsOneWidget);
     expect(find.text(t('export.files.includeHint')), findsNothing);
-    expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+    expect(tester.widget<CheckRow>(box).value, isFalse);
   });
 
   testWidgets('offers no choice of files in a vault that has none', (tester) async {
@@ -217,8 +214,6 @@ void main() {
 
   testWidgets('exports a vault without attached files as JSON, from bytes', (tester) async {
     await open(tester, notes: [note.copyWith(attachments: unset)]);
-
-    expect(find.text(t('export.items.older')), findsOneWidget);
     await exportEncrypted(tester);
 
     final saved = files.saved.single;
@@ -234,9 +229,16 @@ void main() {
 
     await verify(tester);
 
-    final ok = t('export.verify.ok', {'accounts': 1, 'services': 0});
-    final items = t('export.verify.items', {'keys': 1, 'notes': 1, 'files': 2, 'passkeys': 1});
-    expect(find.text('$ok $items'), findsOneWidget);
+    expect(find.text(t('export.verify.ok', {'list': '1 account, 1 key, 1 note, 2 attached files, 1 passkey'})), findsOneWidget);
+  });
+
+  testWidgets('the check names no files when they were left out', (tester) async {
+    await open(tester);
+    await exportEncrypted(tester, withFiles: false);
+
+    await verify(tester);
+
+    expect(find.text(t('export.verify.ok', {'list': '1 account, 1 key, 1 note, 1 passkey'})), findsOneWidget);
   });
 
   testWidgets('the check fails, by name, for a file missing from the archive', (tester) async {
@@ -432,8 +434,7 @@ void main() {
       expect(payload!.contacts, contacts);
       await verify(tester);
 
-      final ok = t('export.verify.ok', {'accounts': 1, 'services': 0});
-      expect(find.text('$ok ${t('export.verify.contacts', {'count': 2})}'), findsOneWidget);
+      expect(find.text(t('export.verify.ok', {'list': '1 account, 2 keys of other people'})), findsOneWidget);
     });
 
     testWidgets('are in the plain file', (tester) async {
@@ -472,15 +473,13 @@ void main() {
       vault: RecordingVault(accounts: const [_account]),
     );
 
-    expect(find.text(t('export.items.older')), findsNothing);
     expect(find.text(t('export.chip.keys', {'count': 0})), findsNothing);
-    expect(find.text(t('export.logins.older')), findsNothing);
     await tapOn(tester, find.text(t('export.mode.plaintext')));
     expect(find.text(t('export.plaintext.warning')), findsOneWidget);
   });
 
   // openspec: add-passwords, task 7.6
-  testWidgets('counts the logins, says older versions leave them out, and exports them', (tester) async {
+  testWidgets('counts the logins and exports them', (tester) async {
     const login = Login(id: 'l1', name: 'Larkspur Mail', username: 'ada', password: 'hunter2', addedAt: 0);
     await openSheet(
       tester,
@@ -496,10 +495,79 @@ void main() {
     );
 
     expect(find.text(t('export.chip.logins', {'count': 2})), findsOneWidget);
-    expect(find.text(t('export.logins.older')), findsOneWidget);
     await exportEncrypted(tester);
 
     final payload = await importVault(utf8.decode(files.saved.single.bytes), 'export password', deriveKey: fastKdf);
     expect(payload.logins.map((login) => login.id), ['l1', 'l2']);
+  });
+
+  group('the check compares what was easy to miss', () {
+    const all = (
+      accounts: 1,
+      services: 0,
+      keys: 0,
+      notes: 0,
+      files: 0,
+      passkeys: 0,
+      contacts: 0,
+      logins: 1,
+      cards: 1,
+      identities: 1,
+      onKey: 0,
+    );
+    late String exported;
+
+    setUp(() async {
+      exported = await exportVault(
+        const [_account],
+        const [],
+        'export password',
+        logins: const [Login(id: 'l1', name: 'Larkspur Mail', password: 'hunter2', addedAt: 0)],
+        cards: const [PaymentCard(id: 'c1', name: 'Everyday Visa', number: '4111111111111111', addedAt: 0)],
+        identities: const [Identity(id: 'i1', name: 'Me', addedAt: 0)],
+        deriveKey: fastKdf,
+      );
+    });
+
+    Future<void> check(WidgetTester tester, ExportedCounts counts) async {
+      await pumpOnPage(
+        tester,
+        SingleChildScrollView(
+          child: VerifyBackup(exported: exported, counts: counts),
+        ),
+        overrides: [fastExportKey],
+      );
+      await verify(tester);
+    }
+
+    testWidgets('a backup with every login, card and identity is verified, and they are named', (tester) async {
+      await check(tester, all);
+      expect(find.text(t('export.verify.ok', {'list': '1 account, 1 login, 1 card, 1 identity'})), findsOneWidget);
+    });
+
+    for (final (kind, counts) in [
+      (
+        'login',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 2, cards: 1, identities: 1, onKey: 0),
+      ),
+      (
+        'card',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 2, identities: 1, onKey: 0),
+      ),
+      (
+        'identity',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 2, onKey: 0),
+      ),
+      (
+        'code on a security key',
+        (accounts: 1, services: 0, keys: 0, notes: 0, files: 0, passkeys: 0, contacts: 0, logins: 1, cards: 1, identities: 1, onKey: 1),
+      ),
+    ]) {
+      testWidgets('a backup that lacks one $kind is not', (tester) async {
+        await check(tester, counts);
+        expect(find.textContaining('something is missing from it'), findsOneWidget);
+        expect(find.textContaining('Verified'), findsNothing);
+      });
+    }
   });
 }

@@ -30,6 +30,13 @@ class _Host extends Fake implements KmHost {
   }
 }
 
+/// Answers every upgrade, so what happens next is up to the connector.
+class _ReadyHost extends Fake implements KmHost {
+  @override
+  Future<KmLiveUpgrade> liveUpgrade(KemlockTarget target) async =>
+      KmLiveUpgrade(url: Uri.parse('wss://kem.example.com/kem/v1/live'), headers: const {});
+}
+
 void main() {
   testWidgets('opens the socket on a resume that follows no show', (tester) async {
     final kit = SyncSheetKit();
@@ -72,5 +79,66 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(host.asked, 2);
+  });
+
+  testWidgets('a sync runs once the server can not be reached, and again when the socket opens', (tester) async {
+    final kit = SyncSheetKit()..live.refuse = true;
+    await kit.pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => const KemlockLiveHost(child: SizedBox()),
+      ),
+    );
+    await kit.save(const SyncSettings(kemlock: _target));
+    var asked = 0;
+    kit.container.read(syncProvider.notifier).onSyncRequest(({changed = false}) => asked++);
+    kit.container.read(kemlockHostProvider.notifier).set(_ReadyHost());
+    await kit.open(tester);
+    expect(asked, 0, reason: 'one failure may be nothing');
+
+    await tester.pump(KmLive.firstDelay);
+    await tester.pumpAndSettle();
+    expect(asked, 1, reason: 'the second in a row lets a sync find the next server');
+
+    await tester.pump(KmLive.firstDelay * 2);
+    await tester.pumpAndSettle();
+    expect(asked, 1, reason: 'once for each outage');
+
+    kit.live.refuse = false;
+    await tester.pump(KmLive.firstDelay * 4);
+    await tester.pumpAndSettle();
+    expect(asked, 2, reason: 'what changed while no socket was open');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a sync that reaches the server again opens the socket at once, whatever it backed off by', (tester) async {
+    final kit = SyncSheetKit()..live.refuse = true;
+    await kit.pump(
+      tester,
+      (context) => showDialog<void>(
+        context: context,
+        builder: (_) => const KemlockLiveHost(child: SizedBox()),
+      ),
+    );
+    await kit.save(const SyncSettings(kemlock: _target));
+    final sync = kit.container.read(syncProvider.notifier);
+    var asked = 0;
+    sync.onSyncRequest(({changed = false}) => asked++);
+    kit.container.read(kemlockHostProvider.notifier).set(_ReadyHost());
+    await kit.open(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(KmLive.firstDelay * (1 << i));
+      await tester.pumpAndSettle();
+    }
+    sync.setScopeStatus(kemlockScope, const ScopeStatus(problem: SyncProblem.network));
+    await tester.pumpAndSettle();
+    asked = 0;
+
+    kit.live.refuse = false;
+    sync.setScopeStatus(kemlockScope, const ScopeStatus(lastSyncAt: 1));
+    await tester.pumpAndSettle();
+    expect(asked, 1, reason: 'the socket opened, and a sync follows');
+    await tester.pumpWidget(const SizedBox());
   });
 }

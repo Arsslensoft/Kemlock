@@ -148,6 +148,11 @@ void main() {
       t('spaces.server.row', {'status': SpaceRole.owner.wire}),
     );
     expect(find.text(t('spaces.server.failed')), findsNothing);
+    // Create and Join make and join a WebDAV space: they sit under that title, after the server's own part
+    double top(String key) => tester.getTopLeft(find.text(t(key))).dy;
+    expect(top('spaces.server.title'), lessThan(top('spaces.webdav.title')));
+    expect(top('spaces.webdav.title'), lessThan(top('spaces.create')));
+    expect(find.text(t('spaces.body')), findsNothing, reason: 'its members need no WebDAV folder');
   });
 
   testWidgets('a server space whose fingerprint this phone never compared asks for the comparison, not a role', (tester) async {
@@ -156,7 +161,7 @@ void main() {
     expect(
       tester.widget<Text>(find.byKey(ValueKey('server-space-status-$_space'))).data,
       t('spaces.server.row', {'status': 'compare'}),
-      reason: 'listing a space makes no anchor, so it is no space this phone trusts',
+      reason: 'the chain names another key as its maker, so nothing vouches for it on this phone',
     );
   });
 

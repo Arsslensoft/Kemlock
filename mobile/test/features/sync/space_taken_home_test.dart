@@ -118,7 +118,7 @@ void main() {
     final held = idsOf(phone.lists);
 
     // The restore was accepted: the anchor the phone holds now is one no fingerprint was compared for
-    phone.spaces.source = sourceOn(family.server, sam, <String, Object?>{});
+    phone.spaces.source = sourceOn(family.server, sam, restoredStore(family.server));
     await phone.sync();
 
     expect(idsOf(phone.lists), held);

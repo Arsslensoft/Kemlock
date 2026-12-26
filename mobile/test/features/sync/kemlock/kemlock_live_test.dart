@@ -50,7 +50,7 @@ Future<({SyncSheetKit kit, _Host host, List<int> requests})> _open(WidgetTester 
   final kit = SyncSheetKit();
   await kit.pump(tester, showSyncSheet, syncHost: true);
   final requests = <int>[];
-  final stop = kit.sync.onSyncRequest(() => requests.add(1));
+  final stop = kit.sync.onSyncRequest(({changed = false}) => requests.add(changed ? 1 : 2));
   addTearDown(stop);
   final host = _Host();
   if (settings != null) {

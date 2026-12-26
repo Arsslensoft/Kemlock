@@ -31,8 +31,8 @@ import 'sync_store.dart';
 /// The page that lists the apps that deliver UnifiedPush, which the switch links to when there is none on the phone.
 final unifiedPushDistributorsPage = Uri.parse('https://unifiedpush.org/users/distributors/');
 
-/// The distributors the phone has and the one in use. It reads again each time the sheet opens, and after the person
-/// starts, changes or stops the push.
+/// The distributors the phone has and the one in use. It reads again each time the sheet opens or the app comes back
+/// to the front, and after the person starts, changes or stops the push.
 final pushDistributorsProvider = FutureProvider.autoDispose<PushDistributors>((ref) => ref.watch(pushTokensProvider).distributors());
 
 /// The push switch of [target]; [disabled] holds it while the sheet is busy.
@@ -48,6 +48,24 @@ class KemlockPushSwitch extends ConsumerStatefulWidget {
 
 class _KemlockPushSwitchState extends ConsumerState<KemlockPushSwitch> {
   var _working = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // The person may come back from installing a distributor, or from removing one
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (!_working && ref.read(pushTokensProvider).choosesDistributor) ref.invalidate(pushDistributorsProvider);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   /// The push switch: turning it on makes the push ready first (a distributor, for UnifiedPush) and leaves it off when the
   /// person goes back; turning it off is saved first, so the next run no longer registers the token, then the server is
@@ -137,6 +155,7 @@ class _KemlockPushSwitchState extends ConsumerState<KemlockPushSwitch> {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
+              style: textAlignedButton,
               onPressed: () => unawaited(ref.read(linkOpenerProvider).open(context, unifiedPushDistributorsPage)),
               icon: const Icon(Icons.open_in_new_rounded, size: 20),
               label: Text(context.t('kemlock.push.unifiedpush.get')),

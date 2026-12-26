@@ -243,6 +243,17 @@ void main() {
     expect(phone.vaultStore.hasBiometricUnlock(), isFalse);
   });
 
+  testWidgets('an unnamed vault shows the name it is listed under, and what leaving the field empty does', (tester) async {
+    final phone = _Phone();
+    await phone.open(tester);
+
+    final field = tester.widget<TextField>(_field(t('vaults.field.thisName')));
+    expect(field.controller!.text, isEmpty);
+    expect(field.decoration!.hintText, t('vaults.defaultName'));
+    expect(field.decoration!.floatingLabelBehavior, FloatingLabelBehavior.always);
+    expect(find.text(t('vaults.field.thisName.help', {'name': t('vaults.defaultName')})), findsOneWidget);
+  });
+
   testWidgets('keeps a name typed just before the sheet closes', (tester) async {
     final phone = _Phone();
     await phone.open(tester);

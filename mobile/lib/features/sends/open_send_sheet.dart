@@ -59,7 +59,8 @@ class _OpenSendSheetState extends ConsumerState<OpenSendSheet> {
     if (!handled) {
       setState(() => _notALink = true);
     } else {
-      _link.clear();
+      // The Send was shown and closed: there is nothing left to do here
+      Navigator.of(context).pop();
     }
   }
 

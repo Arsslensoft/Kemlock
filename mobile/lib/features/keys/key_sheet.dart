@@ -714,16 +714,7 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
             errorText: _mismatch ? context.t('export.field.mismatch') : null,
           ),
         ),
-        // Its own Material, so the tile's ink shows over the dialog's paper
-        Material(
-          type: MaterialType.transparency,
-          child: CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _none,
-            onChanged: (value) => setState(() => _none = value ?? false),
-            title: Text(context.t('keys.export.none')),
-          ),
-        ),
+        CheckRow(value: _none, onChanged: (on) => setState(() => _none = on), title: context.t('keys.export.none')),
       ],
     ),
     actions: [

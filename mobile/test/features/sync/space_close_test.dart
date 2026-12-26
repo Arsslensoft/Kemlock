@@ -134,16 +134,19 @@ void main() {
       expect(mover.space(familyId).onServer!.fileDeleted, isFalse, reason: 'deleting the file is an offer, never done by itself');
     }, timeout: timeout);
 
-    test('an Owner who never compared the space’s fingerprint can’t close it, and opens no key and writes nothing', () async {
+    test('an Owner who has the fingerprint to compare can’t close it, and opens no key and writes nothing', () async {
       final family = await MovedFamily.make(sam);
-      final store = <String, Object?>{};
+      final store = restoredStore(family.server);
       final events = family.server.events.length;
 
       await expectLater(
         sourceOn(family.server, sam, store).closeCopy(familyId),
         throwsA(isA<SpaceMoveError>().having((e) => e.problem, 'problem', SpaceMoveProblem.exists)),
       );
-      await expectLater(syncFor(family.server, sam, store).markBridge(closed: true, now: 30000), throwsA(isA<SpaceMoveError>()));
+      await expectLater(
+        syncFor(family.server, sam, store, restored: true).markBridge(closed: true, now: 30000),
+        throwsA(isA<SpaceMoveError>()),
+      );
       expect(family.server.items.values.where((item) => item.kind == KmKind.bridgeClosed), isEmpty, reason: 'no closed marker went up');
       expect(family.server.events, hasLength(events), reason: 'the items of the space were not read');
       expect(store.keys.where((key) => key.startsWith('backmycodes_kemlock_space_')), isEmpty, reason: 'no key was opened, nothing kept');

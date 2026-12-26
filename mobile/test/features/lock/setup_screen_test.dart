@@ -293,6 +293,28 @@ void main() {
     expect(isEnabled(tester, t('setup.button')), isTrue);
   });
 
+  testWidgets('names no algorithm, on the form or while the vault is made', (tester) async {
+    final algorithms = find.textContaining(RegExp('ML-KEM|ML-DSA|AES|scrypt|Argon2|PBKDF2|FIPS|NIST'));
+    await open(tester);
+
+    expect(find.text(t('setup.tag.local')), findsOneWidget);
+    expect(find.text(t('setup.tag.quantum')), findsOneWidget);
+    expect(algorithms, findsNothing);
+
+    await fill(tester, _strong, _strong);
+    await tester.ensureVisible(buttonLabelled(t('setup.button')));
+    await tester.tap(buttonLabelled(t('setup.button')));
+    await tester.pump();
+
+    expect(find.text(t('setup.step.keypair')), findsOneWidget);
+    expect(algorithms, findsNothing);
+    // The vault is made and opened before the test ends
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 3 * 280));
+    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('creates the vault with the chosen password, showing each step', (tester) async {
     final phone = await open(tester);
     await fill(tester, _strong, _strong);

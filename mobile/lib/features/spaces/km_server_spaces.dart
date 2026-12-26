@@ -31,6 +31,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kemlock_core/features/spaces/space_mover.dart' show KmSpaceMover;
+import 'package:kemlock_core/features/spaces/space_names.dart' show SpaceNames;
 import 'package:kemlock_core/features/spaces/space_report_store.dart';
 import 'package:kemlock_core/features/sync/kemlock/km_space_reports_api.dart';
 import 'package:kemlock_core/models/space_report_meta.dart';
@@ -259,14 +260,14 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
     ];
   }
 
-  /// The ids of the spaces the server lists with this account a confirmed member (`member.state`), which the scheduler
-  /// runs as scopes. The chain, not this list, decides what a run does: a space whose chain doesn’t confirm the account
+  /// The spaces the server lists with this account a confirmed member (`member.state`), by id with the last record of their
+  /// chain, which the scheduler runs as scopes. The chain, not this list, decides what a run does: a space whose chain doesn’t confirm the account
   /// gives an empty document, as it does for a member who left.
-  Future<List<String>> confirmedSpaces() => run(
-    (connection, account) async => [
+  Future<Map<String, String?>> confirmedSpaces() => run(
+    (connection, account) async => {
       for (final listed in await _listed(connection))
-        if (listed.state == 'confirmed') listed.id,
-    ],
+        if (listed.state == 'confirmed') listed.id: listed.head,
+    },
   );
 
   /// Syncs [space] once, as the scheduler's scope: the run of `KmSpaceSync.sync`, reporting each chain it verified to
@@ -428,10 +429,10 @@ class KmServerSpaces implements ServerSpacesSource, SpaceMover, SpaceReportsSour
   @override
   Future<void> closeCopy(String appSpaceId) => _mover.closeCopy(appSpaceId);
 
-  /// The text of the collections' names of [space], by id, opened through [chain]'s commitments (`KmSpaceSync.openNames`).
+  /// The text of the names of [space] and its collections, by id, opened through [chain]'s commitments (`KmSpaceSync.openNames`).
   /// One that can't be shown is left out.
-  Future<Map<String, String>> collectionNames(String space, SpaceState chain) =>
-      run((connection, account) async => (await _sync(space, connection, account).openNames(chain)).collections);
+  Future<SpaceNames> openNames(String space, SpaceState chain) =>
+      run((connection, account) => _sync(space, connection, account).openNames(chain));
 
   /// The space's chain, read and checked.
   Future<SpaceState> readChain(String space) => run((connection, account) => _sync(space, connection, account).chainState());
@@ -678,17 +679,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
   /// again, now that the account holds the space's key.
   Future<void> _onConfirmed() async {
     _confirmed = true;
-    final source = widget.source;
-    final sync = ref.read(syncProvider.notifier)..requestSync();
-    final session = ref.read(vaultControllerProvider).session;
-    final account = sync.snapshot.settings?.kemlock?.accountId;
+    ref.read(syncProvider.notifier).requestSync();
     await _read();
-    try {
-      final entries = await source.load();
-      if (session != null) await sync.keepSpaceNames(session, account: account, spaces: openedNames(entries));
-    } catch (_) {
-      // The list reads the names again when the sheet closes
-    }
   }
 
   Future<void> _read() async {
@@ -747,9 +739,10 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       var collectionNames = const <String, String>{};
       if (first == null) {
         try {
-          collectionNames = await source.collectionNames(space, state);
+          final names = await source.openNames(space, state);
+          collectionNames = names.collections;
           if (session != null) {
-            unawaited(sync.keepSpaceNames(session, account: account, collections: {space: collectionNames}));
+            unawaited(sync.keepSpaceNames(session, account: account, spaces: {space: ?names.space}, collections: {space: collectionNames}));
           }
         } catch (_) {
           collectionNames = const {};
@@ -883,7 +876,8 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     if (anchor != null) {
       // After a restore the comparison has stored it already; without one, core refuses this
       await widget.source.rememberAnchor(widget.entry.id, anchor);
-      if (_restored && mounted) {
+      // The space's items wait for this: they come now, not with the next sync
+      if (mounted) {
         ref.read(syncProvider.notifier).requestSync();
       }
     }
@@ -932,7 +926,12 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
     if (_failed) {
       return Padding(
         padding: const EdgeInsets.all(16),
-        child: AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.server.failed'))),
+        child: ServerSpacesFailed(
+          onRetry: () {
+            setState(() => _failed = false);
+            unawaited(_read());
+          },
+        ),
       );
     }
     final restore = _restore;
@@ -1007,11 +1006,12 @@ class _SpaceViewState extends ConsumerState<_SpaceView> {
       scan: () => scanFingerprint(context),
       onConfirmed: () => unawaited(_onConfirmed()),
       data: SpaceSheetData(
-        spaceName: withKeptNames([widget.entry], names).single.name,
+        spaceName: serverSpaceTitle(context, withKeptNames([widget.entry], names).single),
         collectionNames: _collectionNames,
         memberNames: {..._inviterName, ..._members.names},
         offers: _members.offers,
         reconfirm: _members.reconfirm,
+        declined: _members.declined,
       ),
       confirmMember: (member, offer) => source.confirmMember(space, member, offer),
       // A lock would cut the run short halfway, so the app stays unlocked while it goes

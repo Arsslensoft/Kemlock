@@ -51,7 +51,36 @@ final exportScratchProvider = Provider<Future<Directory> Function()>(
 );
 
 /// What an export was made of, for the check that the file opens.
-typedef ExportedCounts = ({int accounts, int services, int keys, int notes, int passkeys, int files, int contacts});
+typedef ExportedCounts = ({
+  int accounts,
+  int services,
+  int keys,
+  int notes,
+  int files,
+  int passkeys,
+  int contacts,
+  int logins,
+  int cards,
+  int identities,
+
+  /// Codes kept on a security key, of which the export holds only that they are there.
+  int onKey,
+});
+
+/// "4 accounts", "26 logins": what an export holds, kind by kind, with its attached files when it carries them ([files]). The
+/// accounts are named even when there are none.
+List<String> _countLabels(BuildContext context, ExportedCounts counts, {bool files = true}) => [
+  context.t('export.chip.accounts', {'count': counts.accounts}),
+  if (counts.services > 0) context.t('export.chip.backupServices', {'count': counts.services}),
+  if (counts.keys > 0) context.t('export.chip.keys', {'count': counts.keys}),
+  if (counts.notes > 0) context.t('export.chip.notes', {'count': counts.notes}),
+  if (files && counts.files > 0) context.t('export.chip.files', {'count': counts.files}),
+  if (counts.passkeys > 0) context.t('export.chip.passkeys', {'count': counts.passkeys}),
+  if (counts.contacts > 0) context.t('export.chip.contacts', {'count': counts.contacts}),
+  if (counts.logins > 0) context.t('export.chip.logins', {'count': counts.logins}),
+  if (counts.cards > 0) context.t('export.chip.cards', {'count': counts.cards}),
+  if (counts.identities > 0) context.t('export.chip.identities', {'count': counts.identities}),
+];
 
 /// The export sheet: encrypted by default, under an export password typed
 /// twice (and, when the vault has a Recovery Kit, also openable with the
@@ -272,6 +301,10 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               passkeys: passkeys.length,
               files: attached.length,
               contacts: vault.contacts.length,
+              logins: logins.length,
+              cards: exportable.cards.length,
+              identities: exportable.identities.length,
+              onKey: vault.keyAccounts.length,
             ),
           );
         }
@@ -295,16 +328,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
 
   /// The switch for the attached files of an export of this mode.
   Widget _filesTile(BuildContext context, {required bool value, required ValueChanged<bool> onChanged, required String hint}) {
-    final p = context.palette;
-    return CheckboxListTile(
-      value: value,
-      onChanged: _loading ? null : (on) => onChanged(on ?? false),
-      controlAffinity: ListTileControlAffinity.leading,
-      contentPadding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      title: Text(context.t('export.files.include'), style: AppType.body1.copyWith(color: p.text)),
-      subtitle: Text(hint, style: AppType.caption.copyWith(color: p.textSecondary)),
-    );
+    return CheckRow(value: value, onChanged: _loading ? null : onChanged, title: context.t('export.files.include'), hint: hint);
   }
 
   @override
@@ -312,21 +336,25 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
     final p = context.palette;
     final vault = ref.watch(vaultControllerProvider);
     final exportable = ExportableVault.of(vault, ref.watch(spaceExportRuleProvider));
-    final accounts = exportable.accounts.length;
-    final services = exportable.backupServices.length;
-    final keys = exportable.keys.length;
-    final notes = exportable.notes.length;
-    final passkeys = ref.watch(hiddenPasswordsProvider).withoutHiddenKeys(exportable.passkeys).length;
-    final contacts = vault.contacts.length;
-    final logins = ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length;
-    final cards = exportable.cards.length;
-    final identities = exportable.identities.length;
     final attachedList = attachedFiles(notes: exportable.notes, files: exportable.files);
     final attached = attachedList.length;
+    final counts = (
+      accounts: exportable.accounts.length,
+      services: exportable.backupServices.length,
+      keys: exportable.keys.length,
+      notes: exportable.notes.length,
+      files: attached,
+      passkeys: ref.watch(hiddenPasswordsProvider).withoutHiddenKeys(exportable.passkeys).length,
+      contacts: vault.contacts.length,
+      logins: ref.watch(hiddenPasswordsProvider).withoutHidden(exportable.logins).length,
+      cards: exportable.cards.length,
+      identities: exportable.identities.length,
+      onKey: vault.keyAccounts.length,
+    );
     final carriesFiles = attached > 0 && exportCarriesFiles(encrypted: _encrypted, includeFiles: _wantsFiles(attached > 0));
     // The archive would be over what a reader takes (the JSON itself is small beside it)
     final tooLarge = carriesFiles && !archiveFits(attachedList, encrypted: _encrypted);
-    final items = keys + notes + passkeys > 0;
+    final items = counts.keys + counts.notes + counts.passkeys > 0;
 
     return TransferSheet(
       icon: Icons.file_download_outlined,
@@ -353,27 +381,13 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (_encrypted) ...const [TransferTag('ML-KEM-1024', tone: TagTone.accent), TransferTag('AES-256-GCM', tone: TagTone.accent)],
-            TransferTag(context.t('export.chip.accounts', {'count': accounts})),
-            if (services > 0) TransferTag(context.t('export.chip.backupServices', {'count': services})),
-            if (keys > 0) TransferTag(context.t('export.chip.keys', {'count': keys})),
-            if (notes > 0) TransferTag(context.t('export.chip.notes', {'count': notes})),
-            if (attached > 0) TransferTag(context.t('export.chip.files', {'count': attached})),
-            if (passkeys > 0) TransferTag(context.t('export.chip.passkeys', {'count': passkeys})),
-            if (contacts > 0) TransferTag(context.t('export.chip.contacts', {'count': contacts})),
-            if (logins > 0) TransferTag(context.t('export.chip.logins', {'count': logins})),
-            if (cards > 0) TransferTag(context.t('export.chip.cards', {'count': cards})),
-            if (identities > 0) TransferTag(context.t('export.chip.identities', {'count': identities})),
+            if (_encrypted) TransferTag(context.t('export.chip.encrypted'), tone: TagTone.accent),
+            for (final label in _countLabels(context, counts)) TransferTag(label),
           ],
         ),
         // The accounts kept on a security key: their names ride along, their secrets do not.
         if (vault.keyAccounts.isNotEmpty)
           Text(context.t('export.onKey', {'count': vault.keyAccounts.length}), style: AppType.caption.copyWith(color: p.textSecondary)),
-        if (items && !_done)
-          Text(
-            context.t(carriesFiles ? (_encrypted ? 'export.items.archive' : 'export.items.archivePlain') : 'export.items.older'),
-            style: AppType.caption.copyWith(color: p.textSecondary),
-          ),
         // Attached files go in an encrypted export unless the person switches them off; a plain export's switch is below its warning
         if (attached > 0 && !_done && _encrypted)
           _filesTile(
@@ -383,12 +397,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
             hint: context.t('export.files.includeHint'),
           ),
         if (tooLarge && !_done) AppAlert(severity: AlertSeverity.warning, child: Text(context.t('export.files.tooLarge'))),
-        // A version from before logins reads the rest of the file, and passes them over
-        if (logins > 0 && !_done) Text(context.t('export.logins.older'), style: AppType.caption.copyWith(color: p.textSecondary)),
-        // The same for cards and identities, and a plain file shows their numbers and codes
-        if (cards + identities > 0 && !_done)
-          Text(context.t('export.cards.older'), style: AppType.caption.copyWith(color: p.textSecondary)),
-        if (cards + identities > 0 && !_done && !_encrypted)
+        // A plain file shows the numbers and codes of cards and identities
+        if (counts.cards + counts.identities > 0 && !_done && !_encrypted)
           AppAlert(
             severity: AlertSeverity.warning,
             icon: const Icon(Icons.lock_open_rounded, size: 20),
@@ -408,10 +418,6 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               ],
             ),
           ),
-        // Sending to another app on the phone: shown only once export is switched on (plan task 8.6)
-        if (!_done) const CredentialExportRow(),
-        // A CSV, a list of links or a Bitwarden JSON, to move to another manager: plain text, behind its own warning
-        if (!_done) const PlainExportRow(),
         Divider(height: 1, color: p.divider),
         if (_error != null) AppAlert(severity: AlertSeverity.error, child: Text(_error!)),
         if (_done) ...[
@@ -446,8 +452,8 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                 child: Text(
                   items || carriesFiles
                       ? context.t('export.plaintext.warning.items', {
-                          'keys': keys,
-                          'passkeys': passkeys,
+                          'keys': counts.keys,
+                          'passkeys': counts.passkeys,
                           'files': carriesFiles ? attached : 0,
                         })
                       : context.t('export.plaintext.warning'),
@@ -471,7 +477,6 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
                 label: context.t('export.field.password'),
                 helperText: context.t('export.field.passwordHelper'),
                 enabled: !_loading,
-                autofocus: true,
                 textInputAction: TextInputAction.next,
                 onChanged: (value) => setState(() => _password = value),
               ),
@@ -488,12 +493,24 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
               if (_loading) WorkingNote(caption: context.t('export.loading')),
             ]),
           ),
+        if (!_done) ...[
+          Divider(height: 1, color: p.divider),
+          const SpacedColumn(
+            spacing: 16,
+            children: [
+              // Sending to another app on the phone: shown only once export is switched on (plan task 8.6)
+              CredentialExportRow(),
+              // A CSV, a list of links or a Bitwarden JSON, to move to another manager: plain text, behind its own warning
+              PlainExportRow(),
+            ],
+          ),
+        ],
       ]),
     );
   }
 }
 
-/// Whether the password typed again opened the backup with everything in it.
+/// Whether the password typed again opened the backup, with everything in it that it was made to hold.
 enum _Verdict { ok, wrongPassword, mismatch, missingFile }
 
 /// Decrypts the file just saved with a password the person types from
@@ -540,6 +557,10 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
           restored.notes.length == counts.notes &&
           restored.passkeys.length == counts.passkeys &&
           restored.contacts.length == counts.contacts &&
+          restored.logins.length == counts.logins &&
+          restored.cards.length == counts.cards &&
+          restored.identities.length == counts.identities &&
+          restored.keyAccounts.length == counts.onKey &&
           restored.fileCount == counts.files;
       verdict = matches ? _Verdict.ok : _Verdict.mismatch;
       if (matches && widget.archive != null) {
@@ -565,7 +586,6 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
     final b = context.bmc;
     final verdict = _verdict;
     final counts = widget.counts;
-    final items = counts.keys + counts.notes + counts.passkeys > 0;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Column(
@@ -614,22 +634,11 @@ class _VerifyBackupState extends ConsumerState<VerifyBackup> {
               key: _verdictKey,
               severity: verdict == _Verdict.ok ? AlertSeverity.success : AlertSeverity.error,
               child: Text(
-                [
-                  context.t('export.verify.${verdict.name}', {
-                    'accounts': counts.accounts,
-                    'services': counts.services,
-                    'note': _missing?.note ?? '',
-                    'file': _missing?.file ?? '',
-                  }),
-                  if (items && verdict == _Verdict.ok)
-                    context.t('export.verify.items', {
-                      'keys': counts.keys,
-                      'notes': counts.notes,
-                      'files': counts.files,
-                      'passkeys': counts.passkeys,
-                    }),
-                  if (counts.contacts > 0 && verdict == _Verdict.ok) context.t('export.verify.contacts', {'count': counts.contacts}),
-                ].join(' '),
+                context.t('export.verify.${verdict.name}', {
+                  'list': _countLabels(context, counts, files: widget.archive != null).join(', '),
+                  'note': _missing?.note ?? '',
+                  'file': _missing?.file ?? '',
+                }),
               ),
             ),
           ],

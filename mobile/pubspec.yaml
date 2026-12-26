@@ -4,7 +4,7 @@ publish_to: "none"
 
 # The build number is above the last Capacitor build (versionCode 1, build 1),
 # so this ships as an update to the same store listings.
-version: 0.2.1+4
+version: 0.2.2+5
 
 environment:
   sdk: ^3.14.3
@@ -33,7 +33,7 @@ dependencies:
   kemlock_core:
     git:
       url: https://github.com/Arsslensoft/Klavidor-core.git
-      ref: 2edc0ac2bee010088ff6da4dbc541498a503a48e
+      ref: 836b8b5bdeb09cbf6056b73c22a78b10db115ad7
   # The interfaces of the parts the free build replaces (openspec: add-fdroid-release).
   kemlock_ports:
     path: packages/kemlock_ports

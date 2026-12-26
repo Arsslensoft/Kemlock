@@ -196,7 +196,14 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
             textCapitalization: TextCapitalization.sentences,
             onSubmitted: (_) => _thisNameFocus.unfocus(),
             onTapOutside: (_) => _thisNameFocus.unfocus(),
-            decoration: InputDecoration(labelText: context.t('vaults.field.thisName'), hintText: context.t('vaults.defaultName')),
+            // The label stays up, so that an unnamed vault shows the name it is listed under, and what leaving it empty does
+            decoration: InputDecoration(
+              labelText: context.t('vaults.field.thisName'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              hintText: context.t('vaults.defaultName'),
+              helperText: context.t('vaults.field.thisName.help', {'name': context.t('vaults.defaultName')}),
+              helperMaxLines: 2,
+            ),
           ),
           _LabelledControl(
             label: context.t('vaults.showOnLock'),
@@ -300,11 +307,7 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
               helperText: ' ',
             ),
           ),
-          _LabelledControl(
-            label: context.t('vaults.new.hide'),
-            onTap: _busy ? null : () => setState(() => _hidden = !_hidden),
-            control: Checkbox(value: _hidden, onChanged: _busy ? null : (value) => setState(() => _hidden = value ?? false)),
-          ),
+          CheckRow(value: _hidden, onChanged: _busy ? null : (on) => setState(() => _hidden = on), title: context.t('vaults.new.hide')),
           if (_hidden) AppAlert(severity: AlertSeverity.info, child: Text(context.t('vaults.new.hideHint'))),
           if (_busy) const LinearProgressIndicator(),
         ],

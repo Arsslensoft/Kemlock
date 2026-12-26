@@ -511,12 +511,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _Phase.idle => 'lock.title.locked',
       _Phase.quick || _Phase.password || _Phase.key => 'lock.title.verifying',
     };
+    // Nothing under "Vault locked": the heading already says it
     final sub = switch (_phase) {
       _Phase.open => context.t('lock.sub.open'),
       _ when _atKey => _keyStepLine(context),
       _Phase.password => context.t('unlock.loading'),
       _Phase.quick => context.t('unlock.passkey.waitingBiometric'),
-      _Phase.idle || _Phase.key => context.t('lock.sub.locked'),
+      _Phase.idle || _Phase.key => null,
     };
 
     // Whether something is said over the password field, which would push it down
@@ -537,8 +538,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
           maxWidth: 440,
           child: Column(
             children: [
-              BrandWordmark(height: 26, label: context.t('app.title')),
-              const SizedBox(height: 32),
+              _FoldingWordmark(shown: 1 - (MediaQuery.viewInsetsOf(context).bottom / 200).clamp(0, 1)),
               VaultDial(
                 state: switch (_phase) {
                   _Phase.open => VaultDialState.open,
@@ -563,15 +563,17 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   style: AppType.h2.copyWith(fontSize: 31, letterSpacing: -1.085, color: p.text),
                 ),
               ),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 330),
-                child: Text(
-                  sub,
-                  textAlign: TextAlign.center,
-                  style: AppType.body1.copyWith(color: p.textSecondary),
+              if (sub != null) ...[
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 330),
+                  child: Text(
+                    sub,
+                    textAlign: TextAlign.center,
+                    style: AppType.body1.copyWith(color: p.textSecondary),
+                  ),
                 ),
-              ),
+              ],
               const Expanded(child: SizedBox(height: 32)),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1083,4 +1085,32 @@ class _QuickUnlock extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The name over the dial. It folds away as the keyboard comes up: the screen scrolls to keep the password field in
+/// view then, which would cut the name in half under the status bar.
+class _FoldingWordmark extends StatelessWidget {
+  const _FoldingWordmark({required this.shown});
+
+  /// 1 with no keyboard, 0 with the keyboard up.
+  final double shown;
+
+  static const _height = 26.0;
+  static const _gap = 32.0;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: (_height + _gap) * shown,
+    child: ClipRect(
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        minHeight: 0,
+        maxHeight: _height + _gap,
+        child: Opacity(
+          opacity: shown,
+          child: BrandWordmark(height: _height, label: context.t('app.title')),
+        ),
+      ),
+    ),
+  );
 }
