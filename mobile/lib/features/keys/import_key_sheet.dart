@@ -249,7 +249,7 @@ class _ImportKeySheetState extends ConsumerState<ImportKeySheet> {
         DialogHeading(icon: const Icon(Icons.file_open_outlined), title: context.t('keys.import.title')),
         Flexible(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
