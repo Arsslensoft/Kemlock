@@ -11,6 +11,7 @@ import 'package:kemlock/features/spaces/space_policies.dart';
 import 'package:kemlock/features/spaces/space_policies_provider.dart';
 import 'package:kemlock/features/spaces/space_replace.dart';
 import 'package:kemlock/features/spaces/space_state.dart';
+import 'package:kemlock/features/sync/kemlock/km_api.dart';
 import 'package:kemlock/i18n/messages.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -180,6 +181,30 @@ void main() {
     await _tapOn(tester, find.byKey(const ValueKey('space-remove-confirm')));
 
     expect(find.text(messages.t('space.error', {'problem': 'needsEditor'})), findsOneWidget);
+  });
+
+  testWidgets('names the rule or the fault that stood in the way of a change', (tester) async {
+    final messages = testCatalog.of(AppLocale.en);
+    const refusal = KmError(KmProblem.auth, status: 403, slug: 'policy-two-step-required');
+    final refusing = SpaceActions(
+      account: alice.id,
+      readChain: () async => chain,
+      openKeyring: (state) async => throw StateError('no key is opened in these tests'),
+      append: (request) async => throw refusal,
+      sign: (entry) async => SignedChainEntry(entry, fakeSignature(alice.bundle.sig1PublicKey, 'space-chain', entry.bytes)),
+      now: () => 2000,
+    );
+    await pumpScreen(tester, sheet(alice, actions: refusing));
+    await tester.pump(const Duration(seconds: 10));
+
+    Future<void> remove() async {
+      await _tapOn(tester, find.byKey(actionKey('member-remove', carol.id)));
+      await _tapOn(tester, find.byKey(const ValueKey('space-remove-confirm')));
+    }
+
+    await remove();
+    expect(find.text(messages.t('space.error', {'problem': 'twoStepRequired'})), findsOneWidget);
+    expect(messages.t('space.error', {'problem': 'twoStepRequired'}), isNot(messages.t('space.error', {'problem': 'other'})));
   });
 
   testWidgets('says that a grant which hides passwords closes the WebDAV copy, and makes it only once agreed', (tester) async {
@@ -714,10 +739,13 @@ void main() {
 }
 
 class _Source implements ServerSpacesSource {
-  _Source(this.entries);
+  _Source(this.entries, {this.refusal});
 
   final List<ServerSpaceEntry> entries;
   final made = <String>[];
+
+  /// What making a space throws, if anything.
+  final Object? refusal;
 
   /// How many reads still fail.
   var failing = 0;
@@ -731,6 +759,9 @@ class _Source implements ServerSpacesSource {
   @override
   Future<ServerSpaceEntry> make(String name) async {
     made.add(name);
+    if (refusal case final refusal?) {
+      throw refusal;
+    }
     final entry = (id: 'new', name: name, status: 'owner', inviter: null);
     entries.add(entry);
     return entry;
@@ -863,6 +894,23 @@ void _listTests() {
 
       expect(source.made, ['Example Co']);
       expect(find.text('Example Co'), findsOneWidget);
+    });
+
+    testWidgets('says the server could not be reached when a space is not made for that, in ${locale.name}', (tester) async {
+      final source = _Source([], refusal: const KmError(KmProblem.network));
+      await pumpScreen(
+        tester,
+        const Scaffold(body: SingleChildScrollView(child: ServerSpacesList())),
+        locale: locale,
+        overrides: [serverSpacesSourceProvider.overrideWithValue(source)],
+      );
+      await tester.pump(const Duration(seconds: 10));
+      await tester.enterText(find.byKey(const ValueKey('server-space-name')), 'Example Co');
+      await tester.pump();
+      await _tapOn(tester, find.byKey(const ValueKey('server-space-make')));
+
+      expect(find.text(messages.t('spaces.make.offline')), findsOneWidget);
+      expect(find.text(messages.t('spaces.make.failed')), findsNothing);
     });
   }
 }

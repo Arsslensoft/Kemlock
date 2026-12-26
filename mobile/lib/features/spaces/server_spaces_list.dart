@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
 import '../../vault/vault_controller.dart';
+import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import '../sync/kemlock_server_spaces.dart';
 import '../sync/sync.dart' show Space;
 import '../sync/sync_sheet_frame.dart';
@@ -125,7 +126,9 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
   List<ServerSpaceEntry>? _entries;
   var _failed = false;
   var _making = false;
-  var _makeFailed = false;
+
+  /// The message that says why the last space wasn't made, if it wasn't.
+  String? _makeFailure;
   final _name = TextEditingController();
 
   @override
@@ -188,15 +191,25 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
     }
     setState(() {
       _making = true;
-      _makeFailed = false;
+      _makeFailure = null;
     });
     try {
       await source.make(name);
       _name.clear();
       await _load();
+    } on KmError catch (e) {
+      if (mounted) {
+        setState(
+          () => _makeFailure = switch (e.problem) {
+            KmProblem.network => 'spaces.make.offline',
+            KmProblem.rateLimited => 'spaces.make.tooMany',
+            _ => 'spaces.make.failed',
+          },
+        );
+      }
     } catch (_) {
       if (mounted) {
-        setState(() => _makeFailed = true);
+        setState(() => _makeFailure = 'spaces.make.failed');
       }
     }
     if (mounted) {
@@ -297,7 +310,7 @@ class _ServerSpacesListState extends ConsumerState<ServerSpacesList> {
             decoration: InputDecoration(labelText: context.t('spaces.make.name')),
             onChanged: (_) => setState(() {}),
           ),
-          if (_makeFailed) AppAlert(severity: AlertSeverity.error, child: Text(context.t('spaces.make.failed'))),
+          if (_makeFailure case final failure?) AppAlert(severity: AlertSeverity.error, child: Text(context.t(failure))),
           if (blocked != null)
             AppAlert(
               key: serverSpacesMakeBlockedKey,

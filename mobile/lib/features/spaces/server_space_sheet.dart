@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/account/bundle.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_view.dart';
@@ -535,6 +536,20 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
       if (mounted) {
         // The reason of the server's `collection-needs-editor`
         setState(() => _problem = e.detail == 'needs-editor' ? 'needsEditor' : e.problem.name);
+      }
+    } on KmError catch (e) {
+      // A rule of this space, or of one the member is in, can stand in the way, and only the server's answer names it
+      if (mounted) {
+        setState(
+          () => _problem = switch (e.slug) {
+            'policy-two-step-required' => 'twoStepRequired',
+            'policy-single-space' => 'singleSpace',
+            'policy-other-space-single' => 'otherSingle',
+            _ when e.problem == KmProblem.network => 'network',
+            _ when e.problem == KmProblem.rateLimited => 'tooMany',
+            _ => 'other',
+          },
+        );
       }
     } catch (_) {
       if (mounted) {
