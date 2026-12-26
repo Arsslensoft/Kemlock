@@ -1,0 +1,8 @@
+What testing every feature on the web, the phone and the browser extension found:
+
+• Shared spaces open faster and stay in step on all your devices
+• If your server stops, the app moves to your vault’s other server and stays signed in
+• A refused sign-in or invitation says why
+• Emptying the trash on one device no longer stops sync on the others
+• Plain words for keys that aren’t quantum-safe
+• A backup is checked for every kind of item

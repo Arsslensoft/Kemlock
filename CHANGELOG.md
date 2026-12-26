@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.2](https://github.com/Arsslensoft/Klavidor/compare/v0.2.1...v0.2.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **accounts:** correct what the tests on a simulator found ([#95](https://github.com/Arsslensoft/Klavidor/issues/95)) ([9a9c579](https://github.com/Arsslensoft/Klavidor/commit/9a9c5790315c34054fa9f95fa69f9d96132ef5d9))
+* **i18n:** keep technical words to one section, and fix the small faults of the phone round ([#102](https://github.com/Arsslensoft/Klavidor/issues/102)) ([b697ddc](https://github.com/Arsslensoft/Klavidor/commit/b697ddce7cc1b6ca08b885afd03fa954418cadbf))
+* **keys:** say "not quantum-safe" and explain what it means ([#93](https://github.com/Arsslensoft/Klavidor/issues/93)) ([803c0e0](https://github.com/Arsslensoft/Klavidor/commit/803c0e0f0cd10cdd5127db13e1c5b1b2b7da59d5))
+* **sync:** find a push app installed while the Sync page was open ([#103](https://github.com/Arsslensoft/Klavidor/issues/103)) ([6b1b5a1](https://github.com/Arsslensoft/Klavidor/commit/6b1b5a118c4c774b367c5a5a9414de431440369f))
+* **sync:** keep many spaces in step, name them at once, and tidy what testing found ([#99](https://github.com/Arsslensoft/Klavidor/issues/99)) ([3b92902](https://github.com/Arsslensoft/Klavidor/commit/3b9290205b1f3b540df1f208fbafc837c64f518d))
+* **sync:** move to the vault's other server when the one in use stops ([#96](https://github.com/Arsslensoft/Klavidor/issues/96)) ([f65045d](https://github.com/Arsslensoft/Klavidor/commit/f65045d6f2806aa9e8465de27a720e1885e5c2ae))
+* **sync:** open the spaces you made, and fetch their items at once ([#98](https://github.com/Arsslensoft/Klavidor/issues/98)) ([3d8662d](https://github.com/Arsslensoft/Klavidor/commit/3d8662d295fc70a2116fea38e8ac09289f277c62))
+* **sync:** read only the spaces a change touched, and check every kind of item in a backup ([#100](https://github.com/Arsslensoft/Klavidor/issues/100)) ([6caeabf](https://github.com/Arsslensoft/Klavidor/commit/6caeabf44dbca9c746231675869bc89028002c61))
+* **sync:** say why a sign-in was refused instead of "wrong password" ([#97](https://github.com/Arsslensoft/Klavidor/issues/97)) ([8014801](https://github.com/Arsslensoft/Klavidor/commit/8014801224893dbc9161ce6ef3fbaf50db034053))
+* **sync:** stay signed in when a vault's home moves, and tidy the lock and devices screens ([#101](https://github.com/Arsslensoft/Klavidor/issues/101)) ([066b30b](https://github.com/Arsslensoft/Klavidor/commit/066b30bafa715e00c1d0cb6a8506b4b062b00ef6))
+
 ## [0.2.1](https://github.com/Arsslensoft/Klavidor/compare/v0.2.0...v0.2.1) (2026-12-24)
 
 
