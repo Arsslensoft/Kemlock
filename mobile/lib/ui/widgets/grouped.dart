@@ -65,7 +65,7 @@ class Group extends StatelessWidget {
 }
 
 /// Whether the phone's text is at one of its accessibility sizes, where a row puts its value or button under its texts.
-bool rowStacks(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 15;
+bool rowStacks(BuildContext context) => MediaQuery.textScalerOf(context).scale(10) > 14;
 
 /// A row's control that a tap anywhere on the row works too, as a switch does.
 abstract interface class RowToggle {
@@ -224,7 +224,7 @@ class GroupRow extends StatelessWidget {
             ],
             Expanded(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: secondary != null || below ? 8 : 0),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
