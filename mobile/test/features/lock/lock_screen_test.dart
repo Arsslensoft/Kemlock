@@ -77,7 +77,8 @@ void main() {
       await open(tester, phone);
 
       expect(find.text(t('lock.title.locked')), findsOneWidget);
-      expect(find.text(t('lock.sub.locked')), findsOneWidget);
+      // The heading says it: no line under it, and no algorithm name anywhere on the screen
+      expect(find.textContaining(RegExp('ML-KEM|ML-DSA|AES|scrypt|Argon2|PBKDF2')), findsNothing);
       expect(field(tester).focusNode!.hasFocus, isTrue);
       expect(find.text(t('unlock.passkey.useBiometric')), findsNothing);
       expect(phone.biometrics.prompts, isEmpty);

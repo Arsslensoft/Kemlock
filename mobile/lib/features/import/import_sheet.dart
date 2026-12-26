@@ -763,11 +763,7 @@ class _ImportSheetState extends ConsumerState<ImportSheet> {
         ],
         if (_loading) ...[
           const SizedBox(height: 10),
-          WorkingNote(
-            caption: detected != null && detected.encrypted
-                ? context.t(detected.foreign ? 'import.loading.foreign' : 'import.loading')
-                : null,
-          ),
+          WorkingNote(caption: detected != null && detected.encrypted ? context.t('import.loading') : null),
         ],
 
         // Step 3 – Preview & mode

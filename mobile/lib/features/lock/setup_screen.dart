@@ -24,11 +24,7 @@ export 'password_strength.dart' show passwordScore, passwordStrength;
 const _checkIds = ['setup.check.length', 'setup.check.uppercase', 'setup.check.lowercase', 'setup.check.number', 'setup.check.special'];
 
 /// What making the vault does, as its steps show it.
-const _steps = [
-  (titleId: 'setup.step.derive', detail: 'scrypt · N=2¹⁷ · r=8 · p=1'),
-  (titleId: 'setup.step.keypair', detail: 'ML-KEM-1024 · NIST FIPS 203'),
-  (titleId: 'setup.step.seal', detail: 'AES-256-GCM'),
-];
+const _steps = ['setup.step.derive', 'setup.step.keypair', 'setup.step.seal'];
 
 enum _Phase { form, forging, done }
 
@@ -212,10 +208,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> with LeakChecking {
           Wrap(
             spacing: 6,
             runSpacing: 6,
-            children: [
-              for (final label in const ['ML-KEM-1024', 'AES-256-GCM', 'scrypt']) _Tag(label),
-              _Tag(context.t('setup.tag.local'), accent: true),
-            ],
+            children: [_Tag(context.t('setup.tag.local'), accent: true), _Tag(context.t('setup.tag.quantum'))],
           ),
           if (_error case final error?) ...[const SizedBox(height: 20), AppAlert(severity: AlertSeverity.error, child: Text(error))],
           const SizedBox(height: 28),
@@ -489,7 +482,7 @@ class _Forging extends StatelessWidget {
             child: Column(
               children: [
                 for (final (i, s) in _steps.indexed)
-                  _StepRow(title: context.t(s.titleId), detail: s.detail, first: i == 0, done: i < step, active: i == step && !done),
+                  _StepRow(title: context.t(s), first: i == 0, done: i < step, active: i == step && !done),
               ],
             ),
           ),
@@ -502,10 +495,9 @@ class _Forging extends StatelessWidget {
 /// One step of making the vault: waiting, under way (a spinning arc) or
 /// done (a tick).
 class _StepRow extends StatelessWidget {
-  const _StepRow({required this.title, required this.detail, required this.first, required this.done, required this.active});
+  const _StepRow({required this.title, required this.first, required this.done, required this.active});
 
   final String title;
-  final String detail;
   final bool first;
   final bool done;
   final bool active;
@@ -517,7 +509,7 @@ class _StepRow extends StatelessWidget {
     final lit = done || active;
     final duration = Motion.reduced(context) ? Duration.zero : const Duration(milliseconds: 300);
     return Container(
-      constraints: const BoxConstraints(minHeight: 66),
+      constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: p.divider)),
@@ -552,17 +544,10 @@ class _StepRow extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedDefaultTextStyle(
-                  duration: duration,
-                  style: TextStyle(fontFamily: fontSans, fontSize: 15, fontWeight: FontWeight.w600, color: lit ? p.text : b.faint),
-                  child: Text(title),
-                ),
-                Text(detail, style: AppType.mono(fontSize: 11.5, color: b.faint)),
-              ],
+            child: AnimatedDefaultTextStyle(
+              duration: duration,
+              style: TextStyle(fontFamily: fontSans, fontSize: 15, fontWeight: FontWeight.w600, color: lit ? p.text : b.faint),
+              child: Text(title),
             ),
           ),
         ],

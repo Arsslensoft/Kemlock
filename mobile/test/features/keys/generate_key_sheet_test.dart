@@ -197,7 +197,7 @@ void main() {
       expect(t('keys.generate.pgp.pqCat5.caption'), contains('ML-KEM-1024'));
       expect(t('keys.generate.pgp.pqStandard.caption'), contains('Sequoia and Proton, not by GnuPG'));
       expect(t('keys.generate.pgp.pqGnupg.caption'), contains('signatures stay Ed25519'));
-      expect(t('keys.generate.pgp.ed25519.caption'), contains('Not post-quantum'));
+      expect(t('keys.generate.pgp.ed25519.caption'), contains('Not quantum-safe'));
     });
 
     testWidgets('the request carries the chosen type and expiry', (tester) async {

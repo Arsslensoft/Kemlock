@@ -122,7 +122,7 @@ class SettingsPage extends ConsumerWidget {
 
     final setUp = context.t('settings.health.setUp');
     final health = [
-      HealthItem(id: 'pq', ok: true, title: context.t('settings.health.pq'), detail: 'ML-KEM-1024 · AES-256-GCM'),
+      HealthItem(id: 'pq', ok: true, title: context.t('settings.health.pq'), detail: context.t('settings.health.pq.detail')),
       // Until the key pair is replaced (openspec: replace-vault-key-pair, decision 8)
       if (state.keyExposed)
         HealthItem(

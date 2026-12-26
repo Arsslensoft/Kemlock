@@ -764,7 +764,7 @@ void main() {
       expect(find.textContaining('ML-DSA-65 + Ed25519'), findsOneWidget);
       expect(find.textContaining('ML-KEM-768 + X25519'), findsOneWidget);
       expect(find.text(t('keys.pgp.readers.standard')), findsOneWidget);
-      expect(t('keys.pgp.readers.standard'), contains('RFC 9980'));
+      expect(t('keys.pgp.readers.standard'), contains('new OpenPGP standard'));
       expect(find.byKey(const ValueKey('keys.pgp.cannotSign')), findsNothing);
       expect(keys.keys.single.kind, KeyKind.pgp);
     });

@@ -30,8 +30,11 @@ void main() {
     final keys = await open(tester);
 
     expect(inSheet(find.text(t('keys.change.subkey.pqCat5'))), findsOneWidget);
+    // A plain name in the choice, the algorithms under it
+    expect(inSheet(find.text(t('keys.change.subkey.pqCat5.caption'))), findsOneWidget);
     expect(inSheet(find.text(t('keys.change.expiry.neverBody'))), findsOneWidget);
     await keys.tap(inSheet(find.text(t('keys.change.subkey.sign'))));
+    expect(inSheet(find.text(t('keys.change.subkey.pqCat5.caption'))), findsNothing);
     expect(inSheet(find.text(t('keys.change.subkey.ed25519'))), findsOneWidget);
     expect(inSheet(find.byKey(const ValueKey('key-crypto-warning-notPostQuantum'))), findsOneWidget);
 

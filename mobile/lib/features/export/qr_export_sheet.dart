@@ -221,7 +221,7 @@ class _QrExportSheetState extends ConsumerState<QrExportSheet> {
         spacing: 8,
         runSpacing: 8,
         children: [
-          if (_encrypted) ...const [TransferTag('AES-256-GCM', tone: TagTone.accent), TransferTag('PBKDF2-SHA256', tone: TagTone.accent)],
+          if (_encrypted) TransferTag(context.t('export.chip.encrypted'), tone: TagTone.accent),
           TransferTag(context.t('export.chip.accounts', {'count': accounts})),
           if (services > 0) TransferTag(context.t('export.chip.backupServices', {'count': services})),
           if (items.count > 0) TransferTag(context.t('qrExport.chip.items', {'count': items.count})),
