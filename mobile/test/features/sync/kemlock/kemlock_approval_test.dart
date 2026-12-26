@@ -138,6 +138,14 @@ void main() {
     _test = await KmTestAccount.create('00000000-0000-4000-8000-000000000001');
   });
 
+  test('a network address the server cut is written in plain form', () {
+    expect(plainNetwork('203.0.113.0/24'), '203.0.113.x');
+    expect(plainNetwork('2001:db8:1::/48'), '2001:db8:1:x');
+    for (final other in ['::/48', '203.0.113.7', '2001:db8::1', '']) {
+      expect(plainNetwork(other), other);
+    }
+  });
+
   testWidgets('shows who asks, from where, and the five words computed here from the request\'s key', (tester) async {
     await _open(tester, publicKey: _key(1));
 
