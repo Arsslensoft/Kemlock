@@ -446,7 +446,7 @@ void main() {
 
       final page = await api.sync(_server, token);
       expect(await api.sync(_server, token, since: page!.cursor), isNull, reason: 'a 304');
-      expect(await api.resolveSiblings(_server, token, _itemA), 0);
+      expect(await api.resolveSiblings(_server, token, _itemA, merged: [(revision: 1, hash: b64urlEncode(Uint8List(32)))]), 0);
       await api.putKeyCopy(_server, token, Uint8List(40), 'software');
       expect(await api.keyCopy(_server, token), isNotNull);
       await api.deleteKeyCopy(_server, token);
