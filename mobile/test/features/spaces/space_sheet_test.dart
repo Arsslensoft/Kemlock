@@ -666,6 +666,7 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
 
         expect(find.text(messages.t('space.waiting.title')), findsOneWidget);
+        expect(find.text(messages.t('space.overview', {'role': 'member'})), findsNothing, reason: 'not yet a member');
         expect(find.text(messages.t('space.members.title')), findsNothing);
         expect(find.text(messages.t('space.collections.title')), findsNothing);
       });

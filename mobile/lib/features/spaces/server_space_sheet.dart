@@ -899,7 +899,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         allows(_state, () => buildInviteAction(state: _state, by: widget.account, member: _probe, role: SpaceRole.member, at: 0));
     final mayReplace = widget.replaceKeys != null && _confirmed && _homeUp && !_working;
     return [
-      if (me != null) SheetText(context.t('space.overview', {'role': me.role.wire})),
+      // Not "you are a member" while the space still waits to confirm them: the lines below say where they stand
+      if (me != null && !waiting) SheetText(context.t('space.overview', {'role': me.role.wire})),
       if (waiting) ...[
         AppAlert(severity: AlertSeverity.info, child: Text(context.t('space.waiting.title'))),
         SheetText(context.t('space.waiting.body')),
