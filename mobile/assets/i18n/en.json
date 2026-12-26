@@ -2839,6 +2839,7 @@
   "vaults.defaultName": "My vault",
   "vaults.body": "Each vault has its own password, accounts and backups. The lock screen lists your vaults, except hidden ones, which open when you type their password.",
   "vaults.field.thisName": "This vault’s name",
+  "vaults.field.thisName.help": "Left empty, it is listed as “{name}”.",
   "vaults.showOnLock": "Show on the lock screen",
   "vaults.hidden.alone": "No vault is listed on the lock screen, so it shows only a password field. Type a vault’s password to open it.",
   "vaults.hidden.hint": "This vault doesn’t appear on the lock screen. To open it, type its password while any vault is selected.",

@@ -2839,6 +2839,7 @@
   "vaults.defaultName": "Mon coffre",
   "vaults.body": "Chaque coffre a son propre mot de passe, ses comptes et ses sauvegardes. L’écran de verrouillage liste vos coffres, sauf les coffres cachés, qui s’ouvrent quand vous tapez leur mot de passe.",
   "vaults.field.thisName": "Nom de ce coffre",
+  "vaults.field.thisName.help": "Laissé vide, il est affiché sous le nom « {name} ».",
   "vaults.showOnLock": "Afficher sur l’écran de verrouillage",
   "vaults.hidden.alone": "Aucun coffre n’est listé sur l’écran de verrouillage : il n’affiche qu’un champ de mot de passe. Tapez le mot de passe d’un coffre pour l’ouvrir.",
   "vaults.hidden.hint": "Ce coffre n’apparaît pas sur l’écran de verrouillage. Pour l’ouvrir, tapez son mot de passe, quel que soit le coffre sélectionné.",

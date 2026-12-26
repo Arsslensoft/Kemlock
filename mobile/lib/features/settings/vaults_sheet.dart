@@ -196,7 +196,14 @@ class _VaultsSheetState extends ConsumerState<VaultsSheet> {
             textCapitalization: TextCapitalization.sentences,
             onSubmitted: (_) => _thisNameFocus.unfocus(),
             onTapOutside: (_) => _thisNameFocus.unfocus(),
-            decoration: InputDecoration(labelText: context.t('vaults.field.thisName'), hintText: context.t('vaults.defaultName')),
+            // The label stays up, so that an unnamed vault shows the name it is listed under, and what leaving it empty does
+            decoration: InputDecoration(
+              labelText: context.t('vaults.field.thisName'),
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              hintText: context.t('vaults.defaultName'),
+              helperText: context.t('vaults.field.thisName.help', {'name': context.t('vaults.defaultName')}),
+              helperMaxLines: 2,
+            ),
           ),
           _LabelledControl(
             label: context.t('vaults.showOnLock'),
