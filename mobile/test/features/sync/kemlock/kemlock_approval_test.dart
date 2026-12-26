@@ -142,7 +142,11 @@ void main() {
     await _open(tester, publicKey: _key(1));
 
     expect(find.text(t('kemlock.approval.title', {'device': 'Firefox on Linux'})), findsOneWidget);
-    expect(find.text(t('kemlock.approval.words', {'words': 'slurp series primary ruined afraid'})), findsOneWidget);
+    expect(find.text(t('kemlock.approval.words')), findsOneWidget);
+    // Each word on its own, to be compared one by one
+    for (final word in 'slurp series primary ruined afraid'.split(' ')) {
+      expect(find.text(word), findsOneWidget, reason: word);
+    }
     expect(find.text(t('kemlock.approval.differ')), findsOneWidget);
     expect(button(tester, t('kemlock.approval.approve')).onPressed, isNotNull);
   });

@@ -24,6 +24,7 @@ import '../vault/owner_check.dart';
 import 'kemlock/km_approvals.dart';
 import 'kemlock/km_auth_api.dart';
 import 'kemlock_setup.dart' show kemlockProblemText;
+import 'phrase_view.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
 
@@ -170,12 +171,13 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
           SheetText(context.t('kemlock.approval.address', {'ip': request.ip})),
           SheetText(context.t('kemlock.approval.age', {'minutes': _pending.age.inMinutes})),
           if (phrase != null)
-            Semantics(
-              container: true,
-              child: Text(
-                context.t('kemlock.approval.words', {'words': phrase}),
-                style: AppType.body1.copyWith(color: context.bmc.accentText),
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Text(context.t('kemlock.approval.words'), style: AppType.body1),
+                PhraseView(phrase: phrase),
+              ],
             ),
           if (phrase == null)
             AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.approval.problem.noKey')))
