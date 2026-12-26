@@ -32,8 +32,13 @@ String sendsErrorText(BuildContext context, Object error) {
       return context.t('sends.error.upload');
     case SendsError(:final problem, :final detail, :final maxSize):
       return switch (problem) {
-        SendsProblem.policy =>
-          detail == null || detail.isEmpty ? context.t('sends.error.policyPlain') : context.t('sends.error.policy', {'reason': detail}),
+        SendsProblem.policy => switch (detail) {
+          // The server's two rules, said in the person's language; any other keeps the server's words
+          final said? when said.contains('only to delete') => context.t('sends.error.disabled'),
+          final said? when said.contains('show your email') => context.t('sends.error.showEmail'),
+          final said? when said.isNotEmpty => context.t('sends.error.policy', {'reason': said}),
+          _ => context.t('sends.error.policyPlain'),
+        },
         SendsProblem.fileTooLarge =>
           maxSize == null ? context.t('sends.error.server') : context.t('sends.error.tooLarge', {'size': fileSizeText(context, maxSize)}),
         SendsProblem.storage => context.t('sends.error.storage'),

@@ -3700,6 +3700,8 @@
   "sends.error.maxAccess": "The number of opens must be at least {min}.",
   "sends.error.policy": "Your server doesn’t allow this: {reason}",
   "sends.error.policyPlain": "A rule of your server doesn’t allow this.",
+  "sends.error.disabled": "A space you’re in doesn’t allow Sends. You can still delete the ones you have.",
+  "sends.error.showEmail": "A space you’re in requires Sends to show your email address. Turn off “Hide my email”, then try again.",
   "sends.error.tooLarge": "Your server takes files up to {size}.",
   "sends.error.storage": "Your storage on the server doesn’t have room for it.",
   "sends.error.upload": "The file didn’t go up, so the Send was deleted. Try again.",

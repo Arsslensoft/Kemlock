@@ -167,6 +167,22 @@ void main() {
       expect(service.made.single.text, 'on the fridge');
     });
 
+    testWidgets('says a rule it knows in the person’s own language', (tester) async {
+      final service = _FakeService()
+        ..makeError = const SendsError(SendsProblem.policy, detail: 'a policy of one of your spaces requires Sends to show your email');
+      final app = _SheetsApp(tester, service);
+      await app.start();
+      await app.openNewSend();
+      await fill(app);
+
+      await tester.tap(find.text(t('sends.make')));
+      await app.pumpFor(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t('sends.error.showEmail')), findsOneWidget);
+      expect(find.textContaining('a policy of one of your spaces'), findsNothing);
+    });
+
     testWidgets('refuses a file of 50 MB and a byte before anything is made', (tester) async {
       final service = _FakeService();
       final app = _SheetsApp(tester, service);

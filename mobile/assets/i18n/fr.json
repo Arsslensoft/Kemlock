@@ -3700,6 +3700,8 @@
   "sends.error.maxAccess": "Le nombre d’ouvertures doit être d’au moins {min}.",
   "sends.error.policy": "Votre serveur ne l’autorise pas : {reason}",
   "sends.error.policyPlain": "Une règle de votre serveur ne l’autorise pas.",
+  "sends.error.disabled": "Un espace dont vous êtes membre n’autorise pas les Sends. Vous pouvez encore supprimer ceux que vous avez.",
+  "sends.error.showEmail": "Un espace dont vous êtes membre exige que les Sends affichent votre adresse e-mail. Désactivez « Masquer mon e-mail », puis réessayez.",
   "sends.error.tooLarge": "Votre serveur accepte des fichiers jusqu’à {size}.",
   "sends.error.storage": "Votre stockage sur le serveur n’a plus la place.",
   "sends.error.upload": "Le fichier n’a pas été transmis, l’envoi a donc été supprimé. Réessayez.",
