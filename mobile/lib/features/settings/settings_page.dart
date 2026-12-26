@@ -122,7 +122,7 @@ class SettingsPage extends ConsumerWidget {
 
     final setUp = context.t('settings.health.setUp');
     final health = [
-      HealthItem(id: 'pq', ok: true, title: context.t('settings.health.pq'), detail: 'ML-KEM-1024 · AES-256-GCM'),
+      HealthItem(id: 'pq', ok: true, title: context.t('settings.health.pq'), detail: context.t('settings.health.pq.detail')),
       // Until the key pair is replaced (openspec: replace-vault-key-pair, decision 8)
       if (state.keyExposed)
         HealthItem(
@@ -422,7 +422,7 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.dark_mode_outlined),
               primary: context.t('settings.theme'),
               control: SizedBox(
-                width: 196,
+                width: rowStacks(context) ? double.infinity : 196,
                 child: SegmentedControl<ThemeChoice>(
                   size: SegmentSize.small,
                   semanticLabel: context.t('settings.theme'),
@@ -439,7 +439,7 @@ class SettingsPage extends ConsumerWidget {
               icon: const Icon(Icons.translate_rounded),
               primary: context.t('app.settings.language'),
               control: SizedBox(
-                width: 196,
+                width: rowStacks(context) ? double.infinity : 196,
                 child: SegmentedControl<AppLocale>(
                   size: SegmentSize.small,
                   semanticLabel: context.t('app.settings.language'),

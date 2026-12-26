@@ -240,7 +240,8 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
             alignment: AlignmentDirectional.centerStart,
             child: PopupMenuButton<Object>(
               key: const ValueKey('fields-add'),
-              tooltip: context.t('fields.add'),
+              // No tooltip: the button is labelled already, and a screen reader would hear the words twice
+              tooltip: '',
               onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
               onSelected: (choice) => _add(choice is KmFieldDefinition ? choice.toField() : _ownField),
               itemBuilder: (context) => [
@@ -256,11 +257,17 @@ class _CustomFieldsEditorState extends ConsumerState<CustomFieldsEditor> {
                 if (offered.isNotEmpty && allowOwn) const PopupMenuDivider(),
                 if (allowOwn) PopupMenuItem<Object>(key: const ValueKey('fields-own'), value: 'own', child: Text(context.t('fields.own'))),
               ],
-              child: IgnorePointer(
-                child: TextButton.icon(
-                  onPressed: () {},
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: Text(context.t('fields.add')),
+              // The label is the menu button's own, so that there is one thing to focus; the text button is only its look
+              child: Semantics(
+                label: context.t('fields.add'),
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: TextButton.icon(
+                      onPressed: () {},
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: Text(context.t('fields.add')),
+                    ),
+                  ),
                 ),
               ),
             ),

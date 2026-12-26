@@ -126,6 +126,13 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
     ];
   }
 
+  /// The message naming the algorithms of the post-quantum [type] among [types]; a classical one's name says it.
+  String? _captionOf(List<(crypto.PgpKeyType, String)> types, crypto.PgpKeyType type) {
+    const classical = {crypto.PgpKeyType.ed25519, crypto.PgpKeyType.rsa4096};
+    final message = types.where((entry) => entry.$1 == type).firstOrNull?.$2;
+    return message == null || classical.contains(type) ? null : '$message.caption';
+  }
+
   crypto.PgpKeyInfo? _keyInfo(VaultKey key) {
     try {
       return crypto.readPgpKeyInfo(unb64(key.publicKey ?? key.privateKey));
@@ -220,6 +227,11 @@ class _KeySubkeySheetState extends ConsumerState<KeySubkeySheet> {
                     items: [for (final (value, message) in types) DropdownMenuItem(value: value, child: Text(context.t(message)))],
                     onChanged: working || _busy ? null : (type) => setState(() => _type = type ?? _type),
                   ),
+                  // The choices are named in plain words; the algorithms of a post-quantum one are named under the field
+                  if (_captionOf(types, type) case final caption?) ...[
+                    const SizedBox(height: 6),
+                    Text(context.t(caption), style: AppType.caption.copyWith(color: p.textSecondary)),
+                  ],
                   if (readers != null) ...[
                     const SizedBox(height: 6),
                     Text(

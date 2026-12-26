@@ -511,12 +511,13 @@ class _LockScreenState extends ConsumerState<LockScreen> {
       _Phase.idle => 'lock.title.locked',
       _Phase.quick || _Phase.password || _Phase.key => 'lock.title.verifying',
     };
+    // Nothing under "Vault locked": the heading already says it
     final sub = switch (_phase) {
       _Phase.open => context.t('lock.sub.open'),
       _ when _atKey => _keyStepLine(context),
       _Phase.password => context.t('unlock.loading'),
       _Phase.quick => context.t('unlock.passkey.waitingBiometric'),
-      _Phase.idle || _Phase.key => context.t('lock.sub.locked'),
+      _Phase.idle || _Phase.key => null,
     };
 
     // Whether something is said over the password field, which would push it down
@@ -562,15 +563,17 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   style: AppType.h2.copyWith(fontSize: 31, letterSpacing: -1.085, color: p.text),
                 ),
               ),
-              const SizedBox(height: 10),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 330),
-                child: Text(
-                  sub,
-                  textAlign: TextAlign.center,
-                  style: AppType.body1.copyWith(color: p.textSecondary),
+              if (sub != null) ...[
+                const SizedBox(height: 10),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 330),
+                  child: Text(
+                    sub,
+                    textAlign: TextAlign.center,
+                    style: AppType.body1.copyWith(color: p.textSecondary),
+                  ),
                 ),
-              ),
+              ],
               const Expanded(child: SizedBox(height: 32)),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

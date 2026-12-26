@@ -24,8 +24,16 @@ import '../vault/owner_check.dart';
 import 'kemlock/km_approvals.dart';
 import 'kemlock/km_auth_api.dart';
 import 'kemlock_setup.dart' show kemlockProblemText;
+import 'phrase_view.dart';
 import 'sync_sheet_frame.dart';
 import 'sync_store.dart';
+
+/// A network address the server cut to its first parts, in plain form: `203.0.113.0/24` is `203.0.113.x`.
+String plainNetwork(String ip) {
+  if (RegExp(r'^(\d+\.\d+\.\d+)\.0/24$').firstMatch(ip) case final cut?) return '${cut[1]}.x';
+  if (RegExp(r'^([0-9a-fA-F:]+?)::/48$').firstMatch(ip) case final cut?) return '${cut[1]}:x';
+  return ip;
+}
 
 /// The pending requests of the open vault's account, newest first, as the last read found them.
 final kemlockApprovalsProvider = NotifierProvider<KemlockApprovals, List<KmPendingApproval>>(KemlockApprovals.new);
@@ -167,15 +175,16 @@ class _KemlockApprovalSheetState extends ConsumerState<KemlockApprovalSheet> {
         ],
         children: [
           Text(context.t('kemlock.approval.title', {'device': request.deviceName}), style: AppType.h6),
-          SheetText(context.t('kemlock.approval.address', {'ip': request.ip})),
+          SheetText(context.t('kemlock.approval.address', {'ip': plainNetwork(request.ip)})),
           SheetText(context.t('kemlock.approval.age', {'minutes': _pending.age.inMinutes})),
           if (phrase != null)
-            Semantics(
-              container: true,
-              child: Text(
-                context.t('kemlock.approval.words', {'words': phrase}),
-                style: AppType.body1.copyWith(color: context.bmc.accentText),
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                Text(context.t('kemlock.approval.words'), style: AppType.body1),
+                PhraseView(phrase: phrase),
+              ],
             ),
           if (phrase == null)
             AppAlert(severity: AlertSeverity.warning, child: Text(context.t('kemlock.approval.problem.noKey')))

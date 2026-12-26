@@ -19,13 +19,6 @@ import '../../platform/secret_selection.dart';
 import '../../ui/ui.dart';
 import '../sync/sync_sheet_frame.dart';
 
-/// Shows [link], a Send's link.
-Future<void> showSendLinkSheet(BuildContext context, String link) => showAppBottomSheet<void>(
-  context,
-  label: context.t('sends.link.title'),
-  builder: (_) => SendLinkSheet(link: link),
-);
-
 /// A Send's link with Copy and Share. [onDone] closes it; by default it pops the route it is in.
 class SendLinkSheet extends ConsumerStatefulWidget {
   const SendLinkSheet({super.key, required this.link, this.hasPassword = false, this.onDone});

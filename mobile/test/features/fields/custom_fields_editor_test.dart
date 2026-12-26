@@ -385,6 +385,16 @@ void main() {
       expect(find.text(t('fields.adminOnly')), findsOneWidget);
     });
 
+    testWidgets('a screen reader hears Add a field once, on the one thing that opens the menu', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+
+      final add = find.bySemanticsLabel(t('fields.add'));
+      expect(add, findsOneWidget);
+      expect(tester.getSemantics(add), isSemantics(label: t('fields.add'), tooltip: '', isButton: true, hasTapAction: true));
+      semantics.dispose();
+    });
+
     testWidgets('are offered when no admin fields were ever read', (tester) async {
       await _pump(tester);
       await _openMenu(tester);

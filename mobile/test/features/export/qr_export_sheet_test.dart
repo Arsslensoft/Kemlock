@@ -58,7 +58,8 @@ void main() {
 
     expect(find.text(t('qrExport.body', {'accountCount': 1, 'serviceCount': 0})), findsOneWidget);
     expect(tester.getSemantics(find.bySemanticsLabel(t('export.mode.encrypted'))), isSemantics(isChecked: true));
-    expect(find.text('PBKDF2-SHA256'), findsOneWidget);
+    expect(find.text(t('export.chip.encrypted')), findsOneWidget);
+    expect(find.textContaining('PBKDF2'), findsNothing);
     expect(fieldLabelled('export.field.password'), findsOneWidget);
     semantics.dispose();
   });
@@ -189,10 +190,11 @@ void main() {
     final printout = QrPrintout(chunks: const ['BMC1:01/01:abc'], encrypted: true, accounts: 1, services: 2, exportedAt: testNow);
 
     expect(qrPrintTitle(printout), 'Klavidor — Encrypted Vault QR Export');
-    expect(qrPrintMeta(printout), endsWith('· 1 account + 2 backup services · 1 QR code · Encrypted with AES-256-GCM + PBKDF2'));
+    expect(qrPrintMeta(printout), endsWith('· 1 account + 2 backup services · 1 QR code · Encrypted'));
     expect(
       qrPrintHowTo(printout),
-      'Scan all 1 QR code in the Klavidor app (Settings → Scan transfer QR codes). You will need your export password to decrypt.',
+      'Scan all 1 QR code in the Klavidor app (Settings → Scan transfer QR codes). You will need your export password to decrypt. '
+      'Format: AES-256-GCM, with PBKDF2-SHA256 from the password.',
     );
   });
 

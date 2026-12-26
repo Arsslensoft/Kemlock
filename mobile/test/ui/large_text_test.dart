@@ -11,11 +11,13 @@ import 'package:kemlock/features/logins/login_edit_sheet.dart';
 import 'package:kemlock/features/vault/add_to_vault_sheet.dart';
 import 'package:kemlock/models/login.dart';
 import 'package:kemlock/models/otp_account.dart';
+import 'package:kemlock/ui/ui.dart';
 import 'package:kemlock/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../flows/flow_kit.dart';
 import '../helpers/app_harness.dart';
+import '../helpers/test_app.dart';
 
 /// A small phone at twice the usual text size: every main page and sheet is laid out with nothing run over.
 void main() {
@@ -50,6 +52,23 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$name, scrolled');
     }
   }
+
+  testWidgets('at 150% text the theme and the language get the whole row for their choices', (tester) async {
+    await open(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    await tester.pump(const Duration(milliseconds: 500));
+    await tapOn(tester, tab('nav.settings'));
+    for (final (label, choice) in [('settings.theme', 'settings.theme.dark'), ('app.settings.language', null)]) {
+      final row = find.widgetWithText(GroupRow, t(label));
+      await tester.scrollUntilVisible(row, 300, scrollable: find.byType(Scrollable).hitTestable().first);
+      await tester.pump(const Duration(seconds: 1));
+      final title = tester.getRect(find.descendant(of: row, matching: find.text(t(label))));
+      final control = tester.getRect(find.descendant(of: row, matching: find.byWidgetPredicate((w) => w is SegmentedControl)));
+      expect(control.top, greaterThanOrEqualTo(title.bottom), reason: label);
+      expect(control.width, greaterThan(210), reason: label);
+      if (choice != null) expect(find.descendant(of: row, matching: find.text(t(choice))), findsOneWidget);
+    }
+  });
 
   for (final page in ['nav.vault', 'nav.codes', 'nav.generator', 'nav.settings']) {
     testWidgets('the $page page fits at 200% text', (tester) async {

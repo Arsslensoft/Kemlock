@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../crypto/account/bundle.dart';
 import '../../i18n/messages.dart';
 import '../../ui/ui.dart';
+import '../sync/kemlock/km_api.dart' show KmError, KmProblem;
 import '../sync/sync_sheet_frame.dart';
 import 'fingerprint.dart';
 import 'fingerprint_view.dart';
@@ -536,6 +537,20 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         // The reason of the server's `collection-needs-editor`
         setState(() => _problem = e.detail == 'needs-editor' ? 'needsEditor' : e.problem.name);
       }
+    } on KmError catch (e) {
+      // A rule of this space, or of one the member is in, can stand in the way, and only the server's answer names it
+      if (mounted) {
+        setState(
+          () => _problem = switch (e.slug) {
+            'policy-two-step-required' => 'twoStepRequired',
+            'policy-single-space' => 'singleSpace',
+            'policy-other-space-single' => 'otherSingle',
+            _ when e.problem == KmProblem.network => 'network',
+            _ when e.problem == KmProblem.rateLimited => 'tooMany',
+            _ => 'other',
+          },
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(() => _problem = 'other');
@@ -899,7 +914,8 @@ class _ServerSpaceSheetState extends State<ServerSpaceSheet> {
         allows(_state, () => buildInviteAction(state: _state, by: widget.account, member: _probe, role: SpaceRole.member, at: 0));
     final mayReplace = widget.replaceKeys != null && _confirmed && _homeUp && !_working;
     return [
-      if (me != null) SheetText(context.t('space.overview', {'role': me.role.wire})),
+      // Not "you are a member" while the space still waits to confirm them: the lines below say where they stand
+      if (me != null && !waiting) SheetText(context.t('space.overview', {'role': me.role.wire})),
       if (waiting) ...[
         AppAlert(severity: AlertSeverity.info, child: Text(context.t('space.waiting.title'))),
         SheetText(context.t('space.waiting.body')),

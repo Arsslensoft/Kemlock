@@ -63,7 +63,8 @@ void main() {
 
     expect(tester.getSemantics(find.bySemanticsLabel(t('export.mode.encrypted'))), isSemantics(isChecked: true));
     expect(fieldLabelled('export.field.password'), findsOneWidget);
-    expect(find.text('ML-KEM-1024'), findsOneWidget);
+    expect(find.text(t('export.chip.encrypted')), findsOneWidget);
+    expect(find.textContaining('ML-KEM'), findsNothing);
     expect(find.text(t('export.chip.accounts', {'count': 1})), findsOneWidget);
     semantics.dispose();
   });
@@ -134,7 +135,7 @@ void main() {
 
     expect(find.text(t('export.plaintext.warning')), findsOneWidget);
     expect(fieldLabelled('export.field.password'), findsNothing);
-    expect(find.text('ML-KEM-1024'), findsNothing);
+    expect(find.text(t('export.chip.encrypted')), findsNothing);
     await tapOn(tester, find.text(t('export.plaintext.button')));
 
     expect(find.text(t('export.success')), findsOneWidget);

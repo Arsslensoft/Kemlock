@@ -58,6 +58,28 @@ void main() {
       }
     });
 
+    testWidgets('keeps the algorithm names in Technical details, closed at first', (tester) async {
+      await _open(tester, '/about');
+      final algorithms = find.textContaining(RegExp('ML-KEM|ML-DSA|AES|scrypt|Argon2|PBKDF2|OPAQUE|DPoP'));
+
+      expect(find.text(t('about.tech.title')), findsOneWidget);
+      expect(algorithms, findsNothing);
+
+      await tester.ensureVisible(find.text(t('about.tech.title')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(t('about.tech.title')));
+      await tester.pumpAndSettle();
+
+      for (final part in ['vault', 'password', 'server', 'signin', 'device', 'transfer']) {
+        expect(find.text(t('about.tech.$part.title')), findsOneWidget, reason: part);
+        expect(find.text(t('about.tech.$part.body')), findsOneWidget, reason: part);
+      }
+
+      await tester.tap(find.text(t('about.tech.title')));
+      await tester.pumpAndSettle();
+      expect(algorithms, findsNothing);
+    });
+
     // openspec: add-passwords, task 3.5
     testWidgets('credits the word list and the Public Suffix List', (tester) async {
       await _open(tester, '/about');

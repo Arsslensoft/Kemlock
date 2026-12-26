@@ -381,7 +381,7 @@ class _ExportSheetState extends ConsumerState<ExportSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (_encrypted) ...const [TransferTag('ML-KEM-1024', tone: TagTone.accent), TransferTag('AES-256-GCM', tone: TagTone.accent)],
+            if (_encrypted) TransferTag(context.t('export.chip.encrypted'), tone: TagTone.accent),
             for (final label in _countLabels(context, counts)) TransferTag(label),
           ],
         ),

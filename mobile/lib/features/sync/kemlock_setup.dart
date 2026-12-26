@@ -61,6 +61,7 @@ import 'kemlock_host_factory.dart';
 import 'kemlock_key_step.dart';
 import 'kemlock_move_sheet.dart';
 import 'kemlock_resume.dart';
+import 'phrase_view.dart';
 import 'sync.dart';
 import 'sync_messages.dart';
 import 'sync_sheet_frame.dart';
@@ -1094,7 +1095,17 @@ class _KemlockSetupState extends ConsumerState<KemlockSetup> {
       Text(context.t('kemlock.open.approval'), style: AppType.h6),
       Semantics(
         liveRegion: true,
-        child: AppAlert(severity: AlertSeverity.info, child: Text(context.t('kemlock.approval.waiting', {'words': _phrase ?? ''}))),
+        child: AppAlert(
+          severity: AlertSeverity.info,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Text(context.t('kemlock.approval.waiting')),
+              if (_phrase case final phrase?) PhraseView(phrase: phrase),
+            ],
+          ),
+        ),
       ),
       const LinearProgressIndicator(),
     ],
